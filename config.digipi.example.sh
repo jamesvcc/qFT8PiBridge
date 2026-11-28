@@ -1,6 +1,8 @@
 # Copy to config.sh and edit locally. Never commit your passwords.
 HARDWARE_PROFILE=digipi
 RTC_ENABLED=0
+# Waveshare UPS HAT (C), Pi Hut WAV-19739; set none for other hardware.
+UPS_PROFILE=waveshare-c
 AP_SSID='qFT8-DigiPi'
 AP_PASSWORD='CHANGE_ME_hotspot_password'
 CLIENT_SSID='CHANGE_ME_router_name'

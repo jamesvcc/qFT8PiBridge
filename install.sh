@@ -60,6 +60,8 @@ esac
 TFT_ROTATION=${TFT_ROTATION:-180}
 TFT_Y_OFFSET=${TFT_Y_OFFSET:-80}
 RADIO_MATCH=${RADIO_MATCH:-}
+UPS_PROFILE=${UPS_PROFILE:-none}
+[[ "$UPS_PROFILE" == none || "$UPS_PROFILE" == waveshare-c ]] || { echo 'Invalid UPS_PROFILE' >&2; exit 1; }
 [[ "$RTC_ENABLED" =~ ^[01]$ ]] || { echo 'RTC_ENABLED must be 0 or 1' >&2; exit 1; }
 [[ "$TFT_ROTATION" =~ ^(0|90|180|270)$ && "$TFT_Y_OFFSET" =~ ^(0|80)$ ]] || { echo 'Invalid TFT geometry' >&2; exit 1; }
 [[ "$RADIO_MATCH" != *$'\n'* && "$RADIO_MATCH" != *$'\r'* ]] || { echo 'Invalid RADIO_MATCH' >&2; exit 1; }
@@ -141,6 +143,9 @@ DEBIAN_FRONTEND=noninteractive apt-get install -y \
     usbutils pipewire pipewire-pulse wireplumber dbus-user-session
 if [[ "$HARDWARE_PROFILE" == digipi ]]; then
   DEBIAN_FRONTEND=noninteractive apt-get install -y python3-spidev
+fi
+if [[ "$UPS_PROFILE" == waveshare-c ]]; then
+  DEBIAN_FRONTEND=noninteractive apt-get install -y python3-smbus
 fi
 install -d -m 755 /opt/qft8 /etc/qft8 /usr/local/lib/qft8
 # Shared release resolver used by the installer and WLAN updater.
@@ -437,6 +442,7 @@ HARDWARE_PROFILE=$HARDWARE_PROFILE
 BUTTON_WIFI=$BUTTON_WIFI
 BUTTON_SHUT=$BUTTON_SHUT
 RTC_ENABLED=$RTC_ENABLED
+UPS_PROFILE=$UPS_PROFILE
 TFT_ROTATION=$TFT_ROTATION
 TFT_Y_OFFSET=$TFT_Y_OFFSET
 RADIO_MATCH=$RADIO_MATCH
@@ -456,6 +462,64 @@ cat > /usr/local/lib/qft8/qft8_hardware.py <<'PY'
 from pathlib import Path
 import time
 import struct
+from dataclasses import dataclass
+
+@dataclass(frozen=True)
+class UpsReading:
+    voltage: float
+    current_ma: float
+
+    @property
+    def capacity(self):
+        # Voltage-only estimate, not a calibrated fuel gauge.
+        return round(max(0, min(100, (self.voltage - 3.0) / 1.2 * 100)))
+
+    @property
+    def state(self):
+        if self.current_ma > 20:
+            return 'Charging'
+        if self.current_ma < -20:
+            return 'Discharging'
+        return 'Idle'
+
+    def lines(self):
+        warning = ' LOW' if self.voltage <= 3.4 and self.current_ma < -20 else ''
+        return (f'Battery: ~{self.capacity}%  {self.voltage:.2f}V{warning}',
+                f'{self.state}  {self.current_ma:+.0f}mA')
+
+def decode_ina219(bus_register, shunt_register):
+    # INA219 bus register: 4mV/bit, bits 15:3; bit 0 flags math overflow.
+    # Shunt voltage: signed 16-bit, 10uV/bit, across a 0.1 ohm resistor.
+    if bus_register & 1:
+        raise ValueError('INA219 overflow')
+    voltage = (bus_register >> 3) * 0.004
+    signed = shunt_register - 65536 if shunt_register & 0x8000 else shunt_register
+    current_ma = signed * 0.1
+    if not 2.5 <= voltage <= 4.35 or abs(current_ma) > 3200:
+        raise ValueError('Implausible battery reading')
+    return UpsReading(voltage, current_ma)
+
+def waveshare_c_read(bus_factory=None):
+    """Read only measurement registers; no INA219 configuration writes."""
+    if bus_factory is None:
+        from smbus import SMBus
+        bus_factory = SMBus
+    bus = bus_factory(1)
+    try:
+        def register(number):
+            data = bus.read_i2c_block_data(0x43, number, 2)
+            return (data[0] << 8) | data[1]
+        return decode_ina219(register(0x02), register(0x01))
+    finally:
+        bus.close()
+
+def ups_lines(config, reader=waveshare_c_read):
+    if config.get('UPS_PROFILE') != 'waveshare-c':
+        return (battery_status(), '')
+    try:
+        return reader().lines()
+    except (OSError, ValueError, ImportError, IndexError):
+        return ('UPS: unavailable', 'Check I2C / battery')
 
 def radio_ports(dev=Path('/dev'), match=''):
     """USB serial candidates, not proof of CAT or audio capability."""
@@ -557,7 +621,7 @@ class DigiPiDisplay:
         finally:
             self.spi.close()
 
-def colour_frame(heading, lines, battery='Battery: unavailable'):
+def colour_frame(heading, lines, battery=('Battery: unavailable', '')):
     from PIL import Image, ImageDraw, ImageFont
     image = Image.new('RGB', (240, 240), '#0c1520')
     draw = ImageDraw.Draw(image)
@@ -579,7 +643,10 @@ def colour_frame(heading, lines, battery='Battery: unavailable'):
         colour = '#ffb36b' if 'STOPPED' in line or 'not detected' in line else '#e4f2f7'
         label(10, y, line, 17, colour)
         draw.line((10, y+26, 230, y+26), fill='#263848')
-    label(10, 184, battery, 13, '#8ac5df')
+    if isinstance(battery, str):
+        battery = (battery, '')
+    label(10, 179, battery[0], 13, '#ffb36b' if ' LOW' in battery[0] else '#8ac5df')
+    label(10, 194, battery[1], 12, '#8ac5df')
     draw.rectangle((0, 211, 239, 239), fill='#16394f')
     label(10, 217, 'A: Page/WLAN  B: Wake/Off', 13, '#ffffff')
     return image
@@ -1296,7 +1363,7 @@ cat > /usr/local/lib/qft8/controller.py <<'PY'
 import fcntl, json, logging, os, subprocess, threading, time
 import gpiod
 from qft8_pages import ButtonMonitor, SystemPages, IdleBrightness
-from qft8_hardware import DigiPiDisplay, colour_frame, radio_ports, battery_status
+from qft8_hardware import DigiPiDisplay, colour_frame, radio_ports, ups_lines
 from gpiod.line import Direction, Bias, Value
 logging.basicConfig(level=logging.INFO, format='%(asctime)s %(levelname)s %(message)s')
 log = logging.getLogger('qft8-controller')
@@ -1428,7 +1495,7 @@ class OledStatus:
         last_frame = None
         last_contrast = None
         retry_at = 0
-        battery = 'Battery: unavailable'
+        battery = ('Battery: unavailable', '')
         next_battery = 0
         while True:
             self.wake.wait(1.0)
@@ -1444,7 +1511,7 @@ class OledStatus:
                         device = serial = DigiPiDisplay(CONFIG)
                         last_frame = last_contrast = None
                     if time.monotonic() >= next_battery:
-                        battery = battery_status()
+                        battery = ups_lines(CONFIG)
                         next_battery = time.monotonic() + 15
                     if contrast != last_contrast:
                         device.contrast(contrast)
