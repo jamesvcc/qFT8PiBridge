@@ -14,7 +14,7 @@ COUNTRY='GB'
 AP_IP='192.168.50.1'
 WIFI_IF='wlan0'
 # Home Wi-Fi is attempted once at boot; fall back to the hotspot.
-WIFI_CONNECT_TIMEOUT=20
+WIFI_CONNECT_TIMEOUT=45
 # Backlight off after 60 seconds; 0 disables idle timeout.
 OLED_DIM_AFTER=60
 TFT_ROTATION=180

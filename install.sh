@@ -59,7 +59,7 @@ TFT_ROTATION=${TFT_ROTATION:-180}
 TFT_Y_OFFSET=${TFT_Y_OFFSET:-80}
 RADIO_MATCH=${RADIO_MATCH:-}
 UPS_PROFILE=${UPS_PROFILE:-waveshare-c}
-WIFI_CONNECT_TIMEOUT=${WIFI_CONNECT_TIMEOUT:-20}
+WIFI_CONNECT_TIMEOUT=${WIFI_CONNECT_TIMEOUT:-45}
 [[ "$WIFI_CONNECT_TIMEOUT" =~ ^([5-9]|[1-5][0-9]|60)$ ]] || { echo 'WIFI_CONNECT_TIMEOUT must be 5–60 seconds' >&2; exit 1; }
 [[ "$UPS_PROFILE" == none || "$UPS_PROFILE" == waveshare-c ]] || { echo 'Invalid UPS_PROFILE' >&2; exit 1; }
 [[ "$RTC_ENABLED" =~ ^[01]$ ]] || { echo 'RTC_ENABLED must be 0 or 1' >&2; exit 1; }
@@ -498,7 +498,7 @@ def main():
     config = dict(line.split('=', 1) for line in Path('/etc/qft8/controller.conf').read_text().splitlines()
                   if '=' in line and not line.lstrip().startswith('#'))
     interface = config.get('WIFI_IF', 'wlan0')
-    timeout = int(config.get('WIFI_CONNECT_TIMEOUT', '20'))
+    timeout = int(config.get('WIFI_CONNECT_TIMEOUT', '45'))
     def status():
         result = subprocess.run(['nmcli', '-g', 'GENERAL.CONNECTION,IP4.ADDRESS', 'device', 'show', interface],
                                 text=True, capture_output=True, timeout=5)
@@ -509,8 +509,18 @@ def main():
         result = subprocess.run(['nmcli', '--wait', str(seconds), 'connection', 'up', 'id', profile,
                                  'ifname', interface], text=True, capture_output=True, timeout=seconds+5)
         if result.returncode:
-            log.warning('%s activation did not succeed (exit %s)', profile, result.returncode)
+            # nmcli is not passed credentials here; log its diagnostic, not the saved profile.
+            log.warning('%s activation failed (exit %s): %s', profile, result.returncode,
+                        (result.stderr or result.stdout).strip()[:600])
         return result.returncode == 0
+    # NetworkManager can be running before Wi-Fi firmware/scan results are ready.
+    try:
+        scan = subprocess.run(['nmcli', '--wait', '10', 'device', 'wifi', 'rescan', 'ifname', interface],
+                              capture_output=True, text=True, timeout=15)
+        if scan.returncode:
+            log.info('Initial Wi-Fi scan not ready: %s', scan.stderr.strip()[:300])
+    except (OSError, subprocess.SubprocessError) as exc:
+        log.info('Initial Wi-Fi scan unavailable: %s', exc)
     mode = select_network(activate, status, timeout, prefer_client=True)
     if mode is None:
         log.error('Neither network is available; controller will retry hotspot recovery')
@@ -533,7 +543,7 @@ Before=qft8-bridge.service qft8-controller.service qft8-status.service
 Type=oneshot
 ExecStart=/usr/bin/python3 /usr/local/lib/qft8/qft8_network.py
 RemainAfterExit=yes
-TimeoutStartSec=130
+TimeoutStartSec=160
 [Install]
 WantedBy=multi-user.target
 EOF
@@ -658,7 +668,7 @@ class TftDisplay:
         try:
             self.spi.open(0, 0)
             self.spi.mode = 0
-            self.spi.max_speed_hz = 24000000
+            self.spi.max_speed_hz = 16000000  # conservative margin during commissioning
             self.io = gpiod.request_lines(config.get('GPIO_CHIP', '/dev/gpiochip0'),
                 consumer='qft8-tft',
                 config={p: gpiod.LineSettings(direction=Direction.OUTPUT,
@@ -668,7 +678,9 @@ class TftDisplay:
             self.command(0x11)
             time.sleep(0.12)
             self.command(0x3A, b'\x55')  # 16-bit colour
-            self.command(0x36, b'\x00')
+            # Match the Mini PiTFT reference driver: MX+MY with RGB order.
+            # Its 240-row viewport begins at RAM row 80 in this mode.
+            self.command(0x36, b'\xc0')
             self.command(0x21)  # IPS inversion
             self.command(0x13)
             self.command(0x29)
@@ -1475,7 +1487,7 @@ IF = CONFIG.get('WIFI_IF', 'wlan0')
 BUTTON_WIFI = int(CONFIG.get('BUTTON_WIFI', '17'))
 BUTTON_SHUT = int(CONFIG.get('BUTTON_SHUT', '27'))
 TFT = CONFIG.get('HARDWARE_PROFILE', 'tft') == 'tft'
-WIFI_CONNECT_TIMEOUT = int(CONFIG.get('WIFI_CONNECT_TIMEOUT', '20'))
+WIFI_CONNECT_TIMEOUT = int(CONFIG.get('WIFI_CONNECT_TIMEOUT', '45'))
 
 # Run a system command and return its result to this helper program.
 def run(*cmd, timeout=30):

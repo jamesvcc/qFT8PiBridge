@@ -71,7 +71,7 @@ The original OLED implementation is preserved for reference on [upstream-origina
 | UPS/RTC SDA | 2 | 3 |
 | UPS/RTC SCL | 3 | 5 |
 
-The display uses software reset and userspace SPI; do not enable a conflicting framebuffer overlay. The UPS uses I²C, separate from the display. See [Adafruit pinouts](https://learn.adafruit.com/adafruit-mini-pitft-135x240-color-tft-add-on-for-raspberry-pi/pinouts) and [Waveshare documentation](https://www.waveshare.com/wiki/UPS_HAT_(C)).
+The display uses software reset and userspace SPI with MADCTL 0xC0, a 240 × 240 viewport at RAM row 80 and a conservative 16 MHz SPI clock; do not enable a conflicting framebuffer overlay. The UPS uses I²C, separate from the display. See [Adafruit pinouts](https://learn.adafruit.com/adafruit-mini-pitft-135x240-color-tft-add-on-for-raspberry-pi/pinouts) and [Waveshare documentation](https://www.waveshare.com/wiki/UPS_HAT_(C)).
 
 ## Installation
 
@@ -129,7 +129,7 @@ At home, connect the qFT8 client to the same LAN and use the bridge name/passwor
 | BRIDGE_PASSWORD | Required | Bridge password, at least 7 characters |
 | COUNTRY | GB | WLAN regulatory country |
 | WIFI_IF | wlan0 | WLAN interface |
-| WIFI_CONNECT_TIMEOUT | 20 | Home activation timeout in seconds (5–60) |
+| WIFI_CONNECT_TIMEOUT | 45 | Home activation timeout in seconds (5–60) |
 | AP_IP | 192.168.50.1 | Hotspot IPv4 address |
 | TX_VOLUME | 100 | qFT8 transmit audio setting; adjust per radio |
 | UPS_PROFILE | waveshare-c | Waveshare telemetry; none disables this driver |
@@ -155,7 +155,7 @@ flowchart TD
     A -->|Button A held 3 seconds| H
 ```
 
-A dedicated boot service explicitly tries the home profile before the hotspot; both managed profiles have autonomous activation disabled. The default home attempt allows 20 seconds for NetworkManager activation, plus command and startup overhead. A usable IPv4 connection is required. If the home network is absent, credentials fail or DHCP fails, the service attempts the hotspot. If neither network is usable the controller retries hotspot recovery.
+A dedicated boot service requests an initial Wi-Fi scan and explicitly tries the home profile before the hotspot; both managed profiles have autonomous activation disabled. The default home attempt allows 45 seconds for NetworkManager activation, plus command and startup overhead. A usable IPv4 connection is required. If the home network is absent, credentials fail or DHCP fails, the service attempts the hotspot. If neither network is usable the controller retries hotspot recovery.
 
 When already in hotspot mode, the appliance does not automatically scan and switch back to home Wi-Fi, avoiding deliberate disruption of field QSOs. Reboot or hold button A to retry home Wi-Fi. A lost home connection falls back to the hotspot. Returning home during field operation does not itself trigger a switch.
 
@@ -256,7 +256,7 @@ ls -l /dev/ttyACM* /dev/ttyUSB* /dev/serial/by-id/
 
 | Symptom | Check |
 | --- | --- |
-| Home connection fails | SSID, credentials, 2.4 GHz availability, WPA compatibility, DHCP, network journal |
+| Home connection fails | SSID, credentials, 2.4 GHz availability, WPA compatibility, DHCP, network journal (now includes nmcli failure details) |
 | Hotspot unavailable | NetworkManager, regulatory country, network/controller journal |
 | TFT blank | Short press, SPI device, correct panel, reboot, controller journal |
 | TFT rotated/cropped | TFT_ROTATION and TFT_Y_OFFSET |
@@ -270,7 +270,7 @@ Manual network recovery from a local console (may disconnect SSH):
 ```bash
 sudo nmcli connection up qft8-hotspot
 # Or explicitly attempt home:
-sudo nmcli --wait 20 connection up qft8-maintenance
+sudo nmcli --wait 45 connection up qft8-maintenance
 ```
 
 UPS read-only probe:
@@ -322,3 +322,7 @@ Record hardware revisions, OS, installed qFT8 version and Git commit. Remaining 
 Derived from [OomJan/qFT8PiBridge](https://github.com/OomJan/qFT8PiBridge). The [official qFT8 project](https://github.com/lquesada/qFT8) and [qft8.com](https://qft8.com/) provide the independently distributed executable and client documentation. This project and its predecessor used AI-assisted development (OpenAI ChatGPT/Codex); independent review and testing are required.
 
 The installer and support files are licensed under the [MIT Licence](LICENSE). qFT8 itself is downloaded separately and remains subject to its upstream licence.
+
+### Commissioning update for existing installations
+
+If the appliance is already installed, the [update-commissioning.sh](update-commissioning.sh) helper applies the display and Wi-Fi commissioning fixes without downloading packages or the qFT8 executable. Transfer a current clone over the hotspot if the Pi has no Internet connection. Run `sudo bash update-commissioning.sh` from the clone, then reboot. The helper backs up the previous installed files and retains credentials. The updated home timeout is 45 seconds; set `WIFI_CONNECT_TIMEOUT=45` in your private config before any later full reinstall.
