@@ -20,10 +20,8 @@ set -Eeuo pipefail
 AP_SSID='qFT8-Bridge'
 # Password used by your phone/computer to join the Pi hotspot (8 to 63 characters).
 AP_PASSWORD=''
-# Name of your existing router Wi-Fi; spelling and capital letters must match.
-CLIENT_SSID=''
-# Password for that router Wi-Fi (this script accepts 8 to 63 characters).
-CLIENT_PASSWORD=''
+# Existing NetworkManager home profile; empty selects the active infrastructure WLAN.
+HOME_PROFILE=''
 # Password for connecting a qFT8 client to this radio bridge (at least 7 characters).
 BRIDGE_PASSWORD=''
 # Name shown to qFT8 clients when they choose this bridge.
@@ -85,11 +83,11 @@ fi
 fail() { echo "ERROR: $*" >&2; exit 1; }
 # Report the failed step without printing a command that might contain a password.
 trap 'echo "Installation stopped at line $LINENO. Fix the error before rerunning." >&2' ERR
-for name in AP_SSID CLIENT_SSID AP_PASSWORD CLIENT_PASSWORD BRIDGE_PASSWORD; do
+for name in AP_SSID AP_PASSWORD BRIDGE_PASSWORD; do
   [[ -n "${!name}" && "${!name}" != CHANGE_ME* ]] || fail "Set $name in your private configuration"
 done
 # These settings are inserted into single-line configuration files.
-for value in "$AP_SSID" "$CLIENT_SSID" "$AP_PASSWORD" "$CLIENT_PASSWORD" "$AP_IP" "$WIFI_IF"; do
+for value in "$AP_SSID" "$HOME_PROFILE" "$AP_PASSWORD" "$AP_IP" "$WIFI_IF"; do
   [[ "$value" != *$'\n'* && "$value" != *$'\r'* ]] || fail 'Settings must not contain line breaks'
 done
 [[ "$WIFI_IF" =~ ^[a-zA-Z0-9_.-]+$ ]] || fail 'Invalid wireless interface name'
@@ -104,8 +102,8 @@ done
 source /etc/os-release
 # Check that the operating-system release is Trixie.
 [[ "${VERSION_CODENAME:-}" == trixie ]] || fail 'Raspberry Pi OS Trixie required'
-# Check both Wi-Fi password lengths before changing network settings.
-[[ ${#AP_PASSWORD} -ge 8 && ${#AP_PASSWORD} -le 63 && ${#CLIENT_PASSWORD} -ge 8 && ${#CLIENT_PASSWORD} -le 63 ]] || fail 'WPA password length invalid'
+# Check the hotspot password; home credentials remain in the OS profile.
+[[ ${#AP_PASSWORD} -ge 8 && ${#AP_PASSWORD} -le 63 ]] || fail 'Hotspot WPA password length invalid'
 # Check the minimum bridge-password length.
 [[ ${#BRIDGE_PASSWORD} -ge 7 ]] || fail 'Bridge password too short'
 # Require ARM64: a 32-bit operating system cannot run this downloaded program.
@@ -129,6 +127,14 @@ done
 RUN_USER="$SUDO_USER"
 RUN_UID="$(id -u "$RUN_USER")"
 RUN_GROUP="$(id -gn "$RUN_USER")"
+# Validate the existing home profile before performing installation changes.
+[[ -n "$HOME_PROFILE" ]] || HOME_PROFILE="$(nmcli -g GENERAL.CONNECTION device show "$WIFI_IF")"
+[[ -n "$HOME_PROFILE" && "$HOME_PROFILE" != -- && "$HOME_PROFILE" != qft8-hotspot && "$HOME_PROFILE" != qft8-maintenance ]] || fail "Connect to your home Wi-Fi first or set HOME_PROFILE to its existing profile name"
+[[ "$HOME_PROFILE" != *$'\n'* && "$HOME_PROFILE" != *$'\r'* ]] || fail "Invalid home profile name"
+[[ "$(nmcli -g connection.type connection show id "$HOME_PROFILE")" == 802-11-wireless ]] || fail "HOME_PROFILE is not an existing Wi-Fi profile"
+HOME_MODE="$(nmcli -g 802-11-wireless.mode connection show id "$HOME_PROFILE")"
+[[ "$HOME_MODE" == infrastructure || "$HOME_MODE" == -- || -z "$HOME_MODE" ]] || fail "HOME_PROFILE must be infrastructure Wi-Fi"
+echo "Using existing home Wi-Fi profile: $HOME_PROFILE"
 
 # =============================================================================
 # STEP 3: INSTALL REQUIRED LINUX SOFTWARE
@@ -137,7 +143,7 @@ RUN_GROUP="$(id -gn "$RUN_USER")"
 apt-get update
 # Install packages without interactive questions. Existing listed packages may also be upgraded.
 DEBIAN_FRONTEND=noninteractive apt-get install -y \
-    network-manager openssh-server python3 python3-libgpiod python3-luma.oled \
+    network-manager dnsmasq-base openssh-server python3 python3-libgpiod python3-luma.oled \
     python3-pil fonts-dejavu-core raspi-utils gpiod i2c-tools \
     curl ca-certificates tar gzip alsa-utils \
     usbutils pipewire pipewire-pulse wireplumber dbus-user-session
@@ -375,29 +381,12 @@ nmcli connection modify qft8-hotspot \
     ipv4.method shared \
     ipv4.addresses "$AP_IP/24" \
     ipv6.method disabled
-ensure_wifi_profile qft8-maintenance "$CLIENT_SSID"
-# Save router Wi-Fi credentials; the boot service explicitly tries this profile first.
-nmcli connection modify qft8-maintenance \
-    connection.autoconnect no \
-    802-11-wireless.mode infrastructure \
-    802-11-wireless-security.key-mgmt wpa-psk \
-    802-11-wireless-security.psk "$CLIENT_PASSWORD" \
-    ipv4.method auto \
-    ipv4.may-fail no \
-    ipv4.dhcp-timeout "$WIFI_CONNECT_TIMEOUT" \
-    ipv6.method auto \
-    ipv6.may-fail yes
-# Prevent unrelated saved Wi-Fi profiles from racing the explicit boot selector.
-# Visit other saved Wi-Fi profiles and stop them from automatically taking precedence over the hotspot.
-# Look up our two UUIDs once, rather than twice for every saved profile.
-AP_UUID=$(nmcli -g connection.uuid connection show qft8-hotspot)
-CLIENT_UUID=$(nmcli -g connection.uuid connection show qft8-maintenance)
-while IFS=: read -r uuid type; do
-  [[ "$type" == '802-11-wireless' ]] || continue
-  [[ "$uuid" == "$AP_UUID" || "$uuid" == "$CLIENT_UUID" ]] && continue
-  # Disable automatic connection for this other saved Wi-Fi profile; do not delete it.
-  nmcli connection modify "$uuid" connection.autoconnect no
-done < <(nmcli -t -f UUID,TYPE connection show)
+# Keep the proven OS profile and credentials unchanged; restore autoconnect as a recovery route.
+nmcli connection modify id "$HOME_PROFILE" connection.autoconnect yes
+# The obsolete duplicate is retained but cannot autoconnect. Do not touch other profiles.
+if nmcli connection show id qft8-maintenance >/dev/null 2>&1; then
+    nmcli connection modify id qft8-maintenance connection.autoconnect no
+fi
 # RTC kernel overlay: preserves existing settings, under [all].
 
 # =============================================================================
@@ -439,6 +428,7 @@ AP_IP=$AP_IP
 # Linux name of the wireless adapter; wlan0 is the expected adapter here.
 WIFI_IF=$WIFI_IF
 WIFI_CONNECT_TIMEOUT=$WIFI_CONNECT_TIMEOUT
+HOME_PROFILE=$HOME_PROFILE
 # Linux device representing the GPIO pins read by the button controller.
 GPIO_CHIP=/dev/gpiochip0
 HARDWARE_PROFILE=$HARDWARE_PROFILE
@@ -474,16 +464,21 @@ def connected(profile, state):
     name, addresses = state
     return name == profile and any(addresses)
 
-def needs_hotspot(state):
-    """Do not replace a working connection or scan during an active hotspot session."""
-    return not (connected(CLIENT, state) or connected(AP, state))
+def recovery_enabled():
+    """A marker on the Mac-readable boot partition disables custom Wi-Fi management."""
+    return Path('/boot/firmware/qft8-recovery').exists()
 
-def select_network(activate, status, timeout, prefer_client=True):
+def needs_hotspot(state):
+    """Never replace a usable active profile, including OS recovery connections."""
+    name, addresses = state
+    return not (name and name != '--' and any(addresses))
+
+def select_network(activate, status, timeout, prefer_client=True, client=CLIENT):
     """Try the saved router once, require IPv4, then activate the hotspot."""
     if prefer_client:
         try:
-            if connected(CLIENT, status()) or (activate(CLIENT, timeout) and connected(CLIENT, status())):
-                return CLIENT
+            if connected(client, status()) or (activate(client, timeout) and connected(client, status())):
+                return client
         except (OSError, subprocess.SubprocessError, RuntimeError) as exc:
             log.warning('Client connection failed: %s', exc)
     try:
@@ -498,6 +493,10 @@ def main():
     config = dict(line.split('=', 1) for line in Path('/etc/qft8/controller.conf').read_text().splitlines()
                   if '=' in line and not line.lstrip().startswith('#'))
     interface = config.get('WIFI_IF', 'wlan0')
+    client = config.get('HOME_PROFILE', CLIENT)
+    if recovery_enabled():
+        log.warning('Recovery marker present: leaving network management to Raspberry Pi OS')
+        return 0
     timeout = int(config.get('WIFI_CONNECT_TIMEOUT', '45'))
     def status():
         result = subprocess.run(['nmcli', '-g', 'GENERAL.CONNECTION,IP4.ADDRESS', 'device', 'show', interface],
@@ -513,6 +512,10 @@ def main():
             log.warning('%s activation failed (exit %s): %s', profile, result.returncode,
                         (result.stderr or result.stdout).strip()[:600])
         return result.returncode == 0
+    # Do not rescan or reactivate a working home connection.
+    if connected(client, status()):
+        log.info('Existing home connection already active: %s', client)
+        return 0
     # NetworkManager can be running before Wi-Fi firmware/scan results are ready.
     try:
         scan = subprocess.run(['nmcli', '--wait', '10', 'device', 'wifi', 'rescan', 'ifname', interface],
@@ -521,7 +524,7 @@ def main():
             log.info('Initial Wi-Fi scan not ready: %s', scan.stderr.strip()[:300])
     except (OSError, subprocess.SubprocessError) as exc:
         log.info('Initial Wi-Fi scan unavailable: %s', exc)
-    mode = select_network(activate, status, timeout, prefer_client=True)
+    mode = select_network(activate, status, timeout, prefer_client=True, client=client)
     if mode is None:
         log.error('Neither network is available; controller will retry hotspot recovery')
         return 1
@@ -822,7 +825,7 @@ def require_client():
             1) for line in stream if line.strip() and (not line.lstrip().startswith('#'))))
     interface = config.get('WIFI_IF', 'wlan0')
     mode = command('nmcli', '-g', 'GENERAL.CONNECTION', 'device', 'show', interface, timeout=5).stdout.strip()
-    if mode != 'qft8-maintenance':
+    if mode != config.get('HOME_PROFILE', 'qft8-maintenance'):
         raise RuntimeError('Client WLAN is not connected')
 
 # Convert version text to numbers so 3.30 sorts after 3.9; treat 3.30.0 as 3.30.
@@ -1339,8 +1342,9 @@ class SystemPages:
     """Collect data in a worker, so slow hardware queries do not block buttons."""
 
     # Prepare the data needed by this object before it is used.
-    def __init__(self, interface):
+    def __init__(self, interface, home_profile='qft8-maintenance'):
         self.interface = interface
+        self.home_profile = home_profile
         self.cpu = CpuAverage()
         self.lock = threading.Lock()
         self.pages = {1: ('CPU%: collecting...',
@@ -1404,7 +1408,7 @@ class SystemPages:
             mode = system_output('nmcli', '-g', 'GENERAL.CONNECTION', 'device', 'show', self.interface)
             if mode == 'qft8-hotspot':
                 wlan = 'WiFi:AP'
-            elif mode == 'qft8-maintenance':
+            elif mode == self.home_profile:
                 # Use NetworkManager's last known signal; do not force a disruptive scan.
                 listing = system_output('nmcli',
                     '-t',
@@ -1457,7 +1461,7 @@ import fcntl, json, logging, os, subprocess, threading, time
 import gpiod
 from qft8_pages import ButtonMonitor, SystemPages, IdleBrightness
 from qft8_hardware import TftDisplay, colour_frame, radio_ports, ups_lines
-from qft8_network import needs_hotspot
+from qft8_network import needs_hotspot, recovery_enabled
 from gpiod.line import Direction, Bias, Value
 logging.basicConfig(level=logging.INFO, format='%(asctime)s %(levelname)s %(message)s')
 log = logging.getLogger('qft8-controller')
@@ -1482,7 +1486,7 @@ def read_config():
 CONFIG = read_config()
 CHIP = CONFIG.get('GPIO_CHIP', '/dev/gpiochip0')
 AP = 'qft8-hotspot'
-CLIENT = 'qft8-maintenance'
+CLIENT = CONFIG.get('HOME_PROFILE', 'qft8-maintenance')
 IF = CONFIG.get('WIFI_IF', 'wlan0')
 BUTTON_WIFI = int(CONFIG.get('BUTTON_WIFI', '17'))
 BUTTON_SHUT = int(CONFIG.get('BUTTON_SHUT', '27'))
@@ -1670,7 +1674,7 @@ class OledStatus:
 # Watch the two buttons, recover Wi-Fi/radio connections, request updates, and refresh OLED status.
 def main():
     display = OledStatus()
-    pages = SystemPages(IF)
+    pages = SystemPages(IF, CLIENT)
     # Page 1 at startup; brief presses cycle through all three.
     current_page = 0
     with gpiod.request_lines(CHIP,
@@ -1714,7 +1718,7 @@ def main():
                     last_status = 0
             # More than 50 ms through 1000 ms changes a page on release. A three-second
             # hold requests WLAN once. Presses in between have no action.
-            if 'wifi' in actions and (not switching):
+            if 'wifi' in actions and (not switching) and not recovery_enabled():
                 display.touch()
                 switching = True
                 display.show('WLAN SWITCH', 'Changing network...', 'Please wait')
@@ -1748,7 +1752,7 @@ def main():
                 if radio_restart_pending and present:
                     if restart_radio_bridge():
                         radio_restart_pending = False
-                if needs_hotspot(network_status()):
+                if not recovery_enabled() and needs_hotspot(network_status()):
                     # Both a boot-selected client and a manually selected client can fail.
                     # Stay in AP mode after fallback; no background switching to home Wi-Fi.
                     log.warning('No usable WLAN; recovering hotspot')
@@ -1765,14 +1769,16 @@ def main():
                     last_bridge_check = now
                     bridge_ok = run('systemctl', 'is-active', 'qft8-bridge.service').returncode == 0
                 wifi_mode, ip = network_status()
-                mode = 'HOME NETWORK' if wifi_mode == CLIENT and ip else 'PORTABLE HOTSPOT' if wifi_mode == AP and ip else 'OFFLINE'
+                mode = ('RECOVERY MODE' if recovery_enabled() else 'HOME NETWORK' if wifi_mode == CLIENT and ip
+                        else 'PORTABLE HOTSPOT' if wifi_mode == AP and ip else 'LAN' if ip else 'OFFLINE')
                 # Remember Wi-Fi transitions; check for updates once per client connection with an IP address.
                 if wifi_mode != CLIENT:
                     last_update_mode = wifi_mode
                 elif ip and last_update_mode != CLIENT:
                     # One check per connection, including a client connection made outside the button.
-                    request_update()
-                    last_update_mode = CLIENT
+                    if not recovery_enabled():
+                        request_update()
+                        last_update_mode = CLIENT
                 ip = ip[0].split('/')[0] if ip else 'No IPv4 address'
                 radio = 'detected' if last_radio else 'checking' if last_radio is None else 'not detected'
                 progress_lines = update_progress()

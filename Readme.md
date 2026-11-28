@@ -102,7 +102,7 @@ chmod 600 config.sh
 nano config.sh
 ```
 
-Replace all CHANGE_ME values: home Wi-Fi SSID/password, portable hotspot password and qFT8 bridge password. Keep the Wi-Fi country correct. The configuration is trusted Bash executed with administrative privileges; never commit or share the private file.
+Replace all CHANGE_ME values: portable hotspot password and qFT8 bridge password. The installer adopts the active Raspberry Pi Imager Wi-Fi profile (or an explicit HOME_PROFILE) without asking for its password again. Keep the Wi-Fi country correct. The configuration is trusted Bash executed with administrative privileges; never commit or share the private file.
 
 ### 4. Install and reboot
 
@@ -123,8 +123,7 @@ At home, connect the qFT8 client to the same LAN and use the bridge name/passwor
 | --- | --- | --- |
 | AP_SSID | qFT8-Bridge | Portable hotspot name |
 | AP_PASSWORD | Required | Hotspot password, 8–63 characters |
-| CLIENT_SSID | Required | Home Wi-Fi SSID |
-| CLIENT_PASSWORD | Required | Home Wi-Fi password, 8–63 characters |
+| HOME_PROFILE | Empty (auto-detect active Wi-Fi) | Existing NetworkManager infrastructure profile name |
 | BRIDGE_NAME | qFT8-Bridge | qFT8 bridge identity |
 | BRIDGE_PASSWORD | Required | Bridge password, at least 7 characters |
 | COUNTRY | GB | WLAN regulatory country |
@@ -155,7 +154,7 @@ flowchart TD
     A -->|Button A held 3 seconds| H
 ```
 
-A dedicated boot service requests an initial Wi-Fi scan and explicitly tries the home profile before the hotspot; both managed profiles have autonomous activation disabled. The default home attempt allows 45 seconds for NetworkManager activation, plus command and startup overhead. A usable IPv4 connection is required. If the home network is absent, credentials fail or DHCP fails, the service attempts the hotspot. If neither network is usable the controller retries hotspot recovery.
+A dedicated boot service requests an initial Wi-Fi scan and explicitly tries the home profile before the hotspot; the hotspot has autonomous activation disabled, while the existing OS Wi-Fi profile retains autoconnect. It is not recreated or reconfigured with new credentials. The default home attempt allows 45 seconds for NetworkManager activation, plus command and startup overhead. A usable IPv4 connection is required. If the home network is absent, credentials fail or DHCP fails, the service attempts the hotspot. If neither network is usable the controller retries hotspot recovery.
 
 When already in hotspot mode, the appliance does not automatically scan and switch back to home Wi-Fi, avoiding deliberate disruption of field QSOs. Reboot or hold button A to retry home Wi-Fi. A lost home connection falls back to the hotspot. Returning home during field operation does not itself trigger a switch.
 
@@ -226,7 +225,7 @@ sudo bash install.sh ./config.sh
 sudo reboot
 ```
 
-Back up the SD card and private configuration first. A rerun is a full reconfiguration, not transactional; do not run concurrently with automatic updates. Original saved Wi-Fi profiles are retained but their autoconnect is disabled. Automatic executable rollback does not restore an interrupted full installation.
+Back up the SD card and private configuration first. A rerun is a full reconfiguration, not transactional; do not run concurrently with automatic updates. Original saved Wi-Fi profiles are retained; the selected home profile retains autoconnect and other profiles are not changed. Automatic executable rollback does not restore an interrupted full installation.
 
 ## Troubleshooting
 
@@ -270,7 +269,7 @@ Manual network recovery from a local console (may disconnect SSH):
 ```bash
 sudo nmcli connection up qft8-hotspot
 # Or explicitly attempt home:
-sudo nmcli --wait 45 connection up qft8-maintenance
+sudo nmcli --wait 45 connection up id "$(sed -n 's/^HOME_PROFILE=//p' /etc/qft8/controller.conf)"
 ```
 
 UPS read-only probe:
@@ -325,4 +324,8 @@ The installer and support files are licensed under the [MIT Licence](LICENSE). q
 
 ### Commissioning update for existing installations
 
-If the appliance is already installed, the [update-commissioning.sh](update-commissioning.sh) helper applies the display and Wi-Fi commissioning fixes without downloading packages or the qFT8 executable. Transfer a current clone over the hotspot if the Pi has no Internet connection. Run `sudo bash update-commissioning.sh` from the clone, then reboot. The helper backs up the previous installed files and retains credentials. The updated home timeout is 45 seconds; set `WIFI_CONNECT_TIMEOUT=45` in your private config before any later full reinstall.
+If the appliance is already installed, the [update-commissioning.sh](update-commissioning.sh) helper applies the display and Wi-Fi commissioning fixes without downloading packages or the qFT8 executable. Transfer a current clone over the hotspot if the Pi has no Internet connection. Run `sudo bash update-commissioning.sh 'YOUR_EXISTING_HOME_PROFILE'` from the clone, then reboot. Omit the argument when already connected to the working home profile. The helper backs up the previous installed files, retains credentials, enables autoconnect on the original home profile and does not change the active network. It leaves the controller stopped until reboot. The updated home timeout is 45 seconds; set `WIFI_CONNECT_TIMEOUT=45` in your private config before any later full reinstall.
+
+### Emergency Wi-Fi recovery
+
+If neither Wi-Fi mode is accessible, shut down safely, remove the SD card and create an empty file named `qft8-recovery` (no extension) on the FAT boot partition using your Mac or PC. Reinsert and boot. The custom boot selector and controller Wi-Fi switching/recovery are bypassed; Raspberry Pi OS manages Wi-Fi with its existing profiles. This cannot fix invalid credentials or hardware failure. Remove the marker and reboot to resume normal appliance networking. Keep the original working profile and its credentials intact.

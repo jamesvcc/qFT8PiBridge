@@ -34,3 +34,12 @@ assert needs_hotspot((AP, []))
 # Both attempts fail: controller recovery remains possible.
 assert select_network(Mock(return_value=False), Mock(return_value=('', [])), 20) is None
 print('PASS: home-first, IPv4 check, timeout, hotspot fallback and stable-session policy.')
+
+# Adopt a working OS profile instead of creating a duplicate.
+home = 'netplan-wlan0-Home'
+activate = Mock()
+assert select_network(activate, Mock(return_value=(home, ['10.0.0.155/24'])), 45, client=home) == home
+activate.assert_not_called()
+assert not needs_hotspot((home, ['10.0.0.155/24']))
+assert not needs_hotspot(('another-working-profile', ['10.0.0.2/24']))
+assert needs_hotspot(('--', []))

@@ -4,8 +4,8 @@ RTC_ENABLED=0
 UPS_PROFILE=waveshare-c
 AP_SSID='qFT8-Bridge'
 AP_PASSWORD='CHANGE_ME_hotspot_password'
-CLIENT_SSID='CHANGE_ME_router_name'
-CLIENT_PASSWORD='CHANGE_ME_router_password'
+# Reuse the Raspberry Pi Imager Wi-Fi profile; leave blank to select the active one.
+HOME_PROFILE=''
 BRIDGE_NAME='qFT8-Bridge'
 BRIDGE_PASSWORD='CHANGE_ME_bridge_password'
 # 100 for QRP Labs USB radios; confirm for other radios before TX.
