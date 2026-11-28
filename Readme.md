@@ -1,3 +1,5 @@
+**Experimental DigiPi profile:** see [DigiPi installation and hardware guide](DigiPi.md).
+
 # qFT8 Pi Bridge with OLED
 
 Turn a Raspberry Pi Zero 2 WH into a headless qFT8 radio bridge with a Wi-Fi hotspot, physical controls, and an SH1106 status display. This installer targets **Raspberry Pi OS Trixie, 64-bit**, with an IC-7300 connected by USB.

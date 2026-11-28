@@ -50,6 +50,25 @@ QFT8_RELEASE_API='https://api.github.com/repos/lquesada/qFT8/releases/latest'
 [[ $# -eq 1 && -f "$1" ]] || { echo "Usage: sudo bash $0 ./config.sh" >&2; exit 1; }
 source -- "$1"
 
+# Hardware profiles; the original configuration remains the default.
+HARDWARE_PROFILE=${HARDWARE_PROFILE:-oled}
+case "$HARDWARE_PROFILE" in
+  oled) BUTTON_WIFI=17; BUTTON_SHUT=27; RTC_ENABLED=${RTC_ENABLED:-1} ;;
+  digipi) BUTTON_WIFI=23; BUTTON_SHUT=24; RTC_ENABLED=${RTC_ENABLED:-0} ;;
+  *) echo 'Unknown HARDWARE_PROFILE' >&2; exit 1 ;;
+esac
+TFT_ROTATION=${TFT_ROTATION:-180}
+TFT_Y_OFFSET=${TFT_Y_OFFSET:-80}
+RADIO_MATCH=${RADIO_MATCH:-}
+[[ "$RTC_ENABLED" =~ ^[01]$ ]] || { echo 'RTC_ENABLED must be 0 or 1' >&2; exit 1; }
+[[ "$TFT_ROTATION" =~ ^(0|90|180|270)$ && "$TFT_Y_OFFSET" =~ ^(0|80)$ ]] || { echo 'Invalid TFT geometry' >&2; exit 1; }
+[[ "$RADIO_MATCH" != *$'\n'* && "$RADIO_MATCH" != *$'\r'* ]] || { echo 'Invalid RADIO_MATCH' >&2; exit 1; }
+# Mini PiTFT has a binary backlight.
+if [[ "$HARDWARE_PROFILE" == digipi ]]; then
+  OLED_CONTRAST=255
+  OLED_DIM_CONTRAST=0
+fi
+
 # GPIO BCM: maintenance 17, shutdown 27; GPIO22/23/24 are unused.
 # SH1106 128x64: I2C-1 SDA=GPIO2 (pin 3), SCL=GPIO3 (pin 5).
 # Physical yellow band: rows 0-15; status text uses rows 16-63.
@@ -120,6 +139,9 @@ DEBIAN_FRONTEND=noninteractive apt-get install -y \
     python3-pil fonts-dejavu-core raspi-utils gpiod i2c-tools \
     curl ca-certificates tar gzip alsa-utils \
     usbutils pipewire pipewire-pulse wireplumber dbus-user-session
+if [[ "$HARDWARE_PROFILE" == digipi ]]; then
+  DEBIAN_FRONTEND=noninteractive apt-get install -y python3-spidev
+fi
 install -d -m 755 /opt/qft8 /etc/qft8 /usr/local/lib/qft8
 # Shared release resolver used by the installer and WLAN updater.
 
@@ -379,7 +401,7 @@ BOOT_CFG=/boot/firmware/config.txt
 # Check that the expected Raspberry Pi boot configuration file exists.
 [[ -f "$BOOT_CFG" ]] || fail "Missing $BOOT_CFG"
 # Check for an existing setting first, so ordinary reruns do not append the same setting again.
-if ! grep -Eq '^[[:space:]]*dtoverlay=i2c-rtc,ds3231([[:space:]]|$)' "$BOOT_CFG"; then
+if [[ "$RTC_ENABLED" == 1 ]] && ! grep -Eq '^[[:space:]]*dtoverlay=i2c-rtc,ds3231([[:space:]]|$)' "$BOOT_CFG"; then
   # Append the hardware setting under [all], where it applies to every Pi model.
   printf '\n[all]\ndtoverlay=i2c-rtc,ds3231\n' >> "$BOOT_CFG"
 fi
@@ -394,6 +416,9 @@ install -d -m 755 /etc/modules-load.d
 printf 'i2c-dev\n' > /etc/modules-load.d/qft8-i2c.conf
 # Load that I2C driver now; the hardware boot settings may still need a reboot.
 modprobe i2c-dev
+if [[ "$HARDWARE_PROFILE" == digipi ]] && ! grep -Eq '^[[:space:]]*dtparam=spi=on([[:space:]]|$)' "$BOOT_CFG"; then
+  printf '\n[all]\ndtparam=spi=on\n' >> "$BOOT_CFG"
+fi
 # Keep NTP when connected: it corrects both the system time and RTC.
 # No GPIO3 wake button: GPIO3 is I2C SCL and the DS3231 needs it.
 
@@ -408,6 +433,13 @@ AP_IP=$AP_IP
 WIFI_IF=$WIFI_IF
 # Linux device representing the GPIO pins read by the button controller.
 GPIO_CHIP=/dev/gpiochip0
+HARDWARE_PROFILE=$HARDWARE_PROFILE
+BUTTON_WIFI=$BUTTON_WIFI
+BUTTON_SHUT=$BUTTON_SHUT
+RTC_ENABLED=$RTC_ENABLED
+TFT_ROTATION=$TFT_ROTATION
+TFT_Y_OFFSET=$TFT_Y_OFFSET
+RADIO_MATCH=$RADIO_MATCH
 # I2C bus number. Bus 1 uses GPIO2/SDA and GPIO3/SCL on this Pi.
 OLED_I2C_BUS=$OLED_I2C_BUS
 # OLED address on the shared bus; usually 0x3C, sometimes 0x3D.
@@ -418,6 +450,141 @@ OLED_CONTRAST=$OLED_CONTRAST
 OLED_DIM_CONTRAST=$OLED_DIM_CONTRAST
 EOF
 chmod 644 /etc/qft8/controller.conf
+
+cat > /usr/local/lib/qft8/qft8_hardware.py <<'PY'
+"""DigiPi ST7789 backend and hardware-independent USB/power probes."""
+from pathlib import Path
+import time
+import struct
+
+def radio_ports(dev=Path('/dev'), match=''):
+    """USB serial candidates, not proof of CAT or audio capability."""
+    stable = {}
+    for link in sorted((dev / 'serial/by-id').glob('*')):
+        try:
+            stable[link.resolve(strict=True).name] = link.name
+        except OSError:
+            continue
+    ports = []
+    for pattern in ('ttyACM*', 'ttyUSB*'):
+        for port in sorted(dev.glob(pattern)):
+            name = stable.get(port.name, port.name)
+            if not match or match.casefold() in name.casefold() or match.casefold() in port.name.casefold():
+                ports.append((name, port.name))
+    return tuple(sorted(ports))
+
+def battery_status(root=Path('/sys/class/power_supply')):
+    """Only report battery data exposed by Linux; never guess a percentage."""
+    for supply in sorted(root.glob('*')):
+        try:
+            if (supply / 'type').read_text().strip() != 'Battery':
+                continue
+            capacity = int((supply / 'capacity').read_text().strip())
+            if not 0 <= capacity <= 100:
+                continue
+            try:
+                status = (supply / 'status').read_text().strip()
+            except OSError:
+                status = ''
+            return f'Battery: {capacity}% {status}'.strip()
+        except (OSError, ValueError):
+            continue
+    return 'Battery: unavailable'
+
+def rgb565(image):
+    data = bytearray()
+    for r, g, b in image.convert('RGB').getdata():
+        value = ((r & 248) << 8) | ((g & 252) << 3) | (b >> 3)
+        data.extend((value >> 8, value & 255))
+    return data
+
+class DigiPiDisplay:
+    """Mini PiTFT 240x240: SPI0 CE0, DC25, backlight22, no GPIO reset."""
+    def __init__(self, config):
+        import spidev
+        import gpiod
+        from gpiod.line import Direction, Value
+        self.Value = Value
+        self.rotation = int(config.get('TFT_ROTATION', '180'))
+        self.offset = int(config.get('TFT_Y_OFFSET', '80'))
+        self.dc, self.bl = 25, 22
+        self.spi = spidev.SpiDev()
+        self.io = None
+        try:
+            self.spi.open(0, 0)
+            self.spi.mode = 0
+            self.spi.max_speed_hz = 24000000
+            self.io = gpiod.request_lines(config.get('GPIO_CHIP', '/dev/gpiochip0'),
+                consumer='qft8-tft',
+                config={p: gpiod.LineSettings(direction=Direction.OUTPUT,
+                    output_value=Value.INACTIVE) for p in (self.dc, self.bl)})
+            self.command(0x01)  # software reset; GPIO24 is a button
+            time.sleep(0.15)
+            self.command(0x11)
+            time.sleep(0.12)
+            self.command(0x3A, b'\x55')  # 16-bit colour
+            self.command(0x36, b'\x00')
+            self.command(0x21)  # IPS inversion
+            self.command(0x13)
+            self.command(0x29)
+            time.sleep(0.1)
+        except Exception:
+            self.cleanup()
+            raise
+
+    def command(self, cmd, data=b''):
+        self.io.set_value(self.dc, self.Value.INACTIVE)
+        self.spi.writebytes([cmd])
+        if data:
+            self.io.set_value(self.dc, self.Value.ACTIVE)
+            self.spi.writebytes2(data)
+
+    def contrast(self, level):
+        # Mini PiTFT backlight is binary; dim means off, not software PWM.
+        self.io.set_value(self.bl, self.Value.ACTIVE if level else self.Value.INACTIVE)
+
+    def display(self, image):
+        image = image.rotate(self.rotation)
+        self.command(0x2A, struct.pack('>HH', 0, 239))
+        self.command(0x2B, struct.pack('>HH', self.offset, self.offset + 239))
+        self.command(0x2C, rgb565(image))
+
+    def cleanup(self):
+        try:
+            if self.io is not None:
+                self.io.release()
+                self.io = None
+        finally:
+            self.spi.close()
+
+def colour_frame(heading, lines, battery='Battery: unavailable'):
+    from PIL import Image, ImageDraw, ImageFont
+    image = Image.new('RGB', (240, 240), '#0c1520')
+    draw = ImageDraw.Draw(image)
+    path = '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf'
+    bold = '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf'
+    def label(x, y, value, size, colour, fontpath=path):
+        value = str(value)
+        font = ImageFont.truetype(fontpath, size)
+        while size > 10 and draw.textlength(value, font=font) > 220:
+            size -= 1
+            font = ImageFont.truetype(fontpath, size)
+        while value and draw.textlength(value, font=font) > 220:
+            value = value[:-1]
+        draw.text((x, y), value, font=font, fill=colour)
+    draw.rectangle((0, 0, 239, 38), fill='#16394f')
+    label(10, 10, heading, 17, '#ffffff', bold)
+    for i, line in enumerate(lines[:4]):
+        y = 48 + 33 * i
+        colour = '#ffb36b' if 'STOPPED' in line or 'not detected' in line else '#e4f2f7'
+        label(10, y, line, 17, colour)
+        draw.line((10, y+26, 230, y+26), fill='#263848')
+    label(10, 184, battery, 13, '#8ac5df')
+    draw.rectangle((0, 211, 239, 239), fill='#16394f')
+    label(10, 217, 'A: Page/WLAN  B: Wake/Off', 13, '#ffffff')
+    return image
+PY
+chmod 644 /usr/local/lib/qft8/qft8_hardware.py
 
 # =============================================================================
 # STEP 12: CREATE THE AUTOMATIC UPDATER
@@ -744,6 +911,9 @@ def main():
         with open('/etc/qft8/controller.conf', encoding='utf-8') as stream:
             config = dict((line.strip().split('=',
                 1) for line in stream if line.strip() and (not line.lstrip().startswith('#'))))
+        if config.get('HARDWARE_PROFILE') == 'digipi':
+            # The controller owns the TFT for the entire running session.
+            return
         bus = int(config.get('OLED_I2C_BUS', '1'))
         address = int(config.get('OLED_I2C_ADDRESS', '0x3C'), 0)
         # Device nodes can appear shortly after the modules-load service completes.
@@ -902,7 +1072,7 @@ class ButtonMonitor:
     # Read both GPIO inputs every 10 ms and queue the requested actions.
     def worker(self):
         wifi = PressGesture(3.0, short=True)
-        shutdown = PressGesture(5.0)
+        shutdown = PressGesture(5.0, short=True)
         while not self.stop.is_set():
             now = time.monotonic()
             try:
@@ -911,7 +1081,7 @@ class ButtonMonitor:
                 if w:
                     self.events.put('page' if w == 'short' else 'wifi')
                 if s:
-                    self.events.put('shutdown')
+                    self.events.put('wake' if s == 'short' else 'shutdown')
             except Exception:
                 logging.exception('Button input failed')
                 self.events.put('input-error')
@@ -1126,6 +1296,7 @@ cat > /usr/local/lib/qft8/controller.py <<'PY'
 import fcntl, json, logging, os, subprocess, threading, time
 import gpiod
 from qft8_pages import ButtonMonitor, SystemPages, IdleBrightness
+from qft8_hardware import DigiPiDisplay, colour_frame, radio_ports, battery_status
 from gpiod.line import Direction, Bias, Value
 logging.basicConfig(level=logging.INFO, format='%(asctime)s %(levelname)s %(message)s')
 log = logging.getLogger('qft8-controller')
@@ -1152,8 +1323,9 @@ CHIP = CONFIG.get('GPIO_CHIP', '/dev/gpiochip0')
 AP = 'qft8-hotspot'
 CLIENT = 'qft8-maintenance'
 IF = CONFIG.get('WIFI_IF', 'wlan0')
-BUTTON_WIFI = 17
-BUTTON_SHUT = 27
+BUTTON_WIFI = int(CONFIG.get('BUTTON_WIFI', '17'))
+BUTTON_SHUT = int(CONFIG.get('BUTTON_SHUT', '27'))
+DIGIPI = CONFIG.get('HARDWARE_PROFILE') == 'digipi'
 
 # Run a system command and return its result to this helper program.
 def run(*cmd, timeout=30):
@@ -1182,10 +1354,7 @@ def network_status():
 
 # Look for a matching USB device and a serial-port device; this is not an audio or CAT test.
 def usb_radio():
-    # Detect a matching USB device and a serial port; USB audio is not verified here.
-    devices = run('lsusb').stdout.lower()
-    return ('10c4:ea60' in devices or 'icom' in devices) and any((p.startswith(('ttyUSB',
-        'ttyACM')) for p in os.listdir('/dev')))
+    return radio_ports(match=CONFIG.get('RADIO_MATCH', ''))
 
 # Read recent update messages; hide finished messages after 12 seconds and stale ones after 180.
 def update_progress():
@@ -1259,6 +1428,8 @@ class OledStatus:
         last_frame = None
         last_contrast = None
         retry_at = 0
+        battery = 'Battery: unavailable'
+        next_battery = 0
         while True:
             self.wake.wait(1.0)
             self.wake.clear()
@@ -1268,6 +1439,22 @@ class OledStatus:
                 heading, lines, painted = self.frame
                 contrast = self.brightness.level(time.monotonic())
             try:
+                if DIGIPI:
+                    if device is None:
+                        device = serial = DigiPiDisplay(CONFIG)
+                        last_frame = last_contrast = None
+                    if time.monotonic() >= next_battery:
+                        battery = battery_status()
+                        next_battery = time.monotonic() + 15
+                    if contrast != last_contrast:
+                        device.contrast(contrast)
+                        last_contrast = contrast
+                    frame = (heading, lines, battery)
+                    if contrast and frame != last_frame:
+                        device.display(colour_frame(heading, lines, battery))
+                        last_frame = frame
+                    painted.set()
+                    continue
                 if device is None:
                     from luma.core.interface.serial import i2c
                     from luma.oled.device import sh1106
@@ -1357,6 +1544,8 @@ def main():
                 run('systemctl', 'poweroff', timeout=10)
                 return
             for action in actions:
+                if action == 'wake':
+                    display.touch()
                 if action == 'page':
                     if display.touch():
                         continue  # First short press restores brightness without changing pages.
@@ -1371,7 +1560,11 @@ def main():
                 display.show('WLAN SWITCH', 'Connecting client...', 'Please wait')
                 try:
                     log.info('Maintenance WLAN requested')
-                    nm('connection', 'down', 'id', AP, timeout=15)
+                    if DIGIPI and active() == CLIENT:
+                        nm('connection', 'up', 'id', AP, 'ifname', IF, timeout=40)
+                        maintenance = False
+                        wifi_fail = False
+                        continue
                     nm('connection', 'up', 'id', CLIENT, 'ifname', IF, timeout=50)
                     if not address():
                         raise RuntimeError('No IPv4 address from DHCP')
@@ -1394,7 +1587,7 @@ def main():
                 last_poll = now
                 present = usb_radio()
                 if last_radio is not None and present != last_radio:
-                    log.warning('IC7300 USB change: %s', present)
+                    log.warning('USB serial candidates changed: %s', present)
                     if present:
                         radio_restart_pending = True
                 last_radio = present
@@ -1427,7 +1620,7 @@ def main():
                     request_update()
                     last_update_mode = CLIENT
                 ip = ip[0].split('/')[0] if ip else 'No IPv4 address'
-                radio = 'detected' if last_radio else 'not detected' if last_radio is False else 'checking'
+                radio = 'detected' if last_radio else 'checking' if last_radio is None else 'not detected'
                 progress_lines = update_progress()
                 # Show update progress in place of ordinary status until the message expires.
                 if progress_lines:
@@ -1520,8 +1713,7 @@ class Handler(BaseHTTPRequestHandler):
             'Controller': run('systemctl',
             'is-active',
             'qft8-controller'),
-            'RTC': run('hwclock',
-            '--show'),
+            'RTC': run('hwclock', '--show') if CONFIG.get('RTC_ENABLED', '1') == '1' else 'Not configured',
             'Radio serial': ', '.join((x for x in os.listdir('/dev') if x.startswith(('ttyUSB',
             'ttyACM')))) or 'Not detected',
             'USB devices': run('lsusb'),
@@ -1602,9 +1794,14 @@ systemctl enable --now qft8-bridge.service qft8-controller.service qft8-status.s
 echo 'Installation written. Reboot from local console; AP mode will be primary at boot.'
 echo 'NOTE: ensure qft8-hotspot is selected at boot: nmcli connection up qft8-hotspot'
 echo "Status URL after AP start: http://$AP_IP:8080"
-echo 'After RTC is initialized and system clock is correct: sudo hwclock --systohc --utc'
-echo 'OLED: SH1106 128x64 on I2C; reboot to apply I2C boot configuration.'
-echo 'Early OLED boot message enabled; visible after Linux initializes I2C, before normal services.'
+if [[ "$RTC_ENABLED" == 1 ]]; then
+  echo 'After RTC is initialized and system clock is correct: sudo hwclock --systohc --utc'
+fi
+if [[ "$HARDWARE_PROFILE" == digipi ]]; then
+  echo 'DigiPi ST7789 on SPI; reboot to apply SPI boot configuration.'
+else
+  echo 'OLED: SH1106 128x64 on I2C; reboot to apply I2C boot configuration.'
+fi
 echo 'Automatic qFT8 updates: checked on each client WLAN connection; progress shown on OLED.'
 echo 'WLAN button: >50 to 1000 ms = wake dimmed screen or next page; hold 3 seconds = client WLAN.'
 echo 'Shutdown button: hold 5 seconds. Hardware statistics refresh every 5 seconds.'
