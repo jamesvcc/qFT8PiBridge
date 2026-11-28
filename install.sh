@@ -27,11 +27,11 @@ CLIENT_PASSWORD=''
 # Password for connecting a qFT8 client to this radio bridge (at least 7 characters).
 BRIDGE_PASSWORD=''
 # Name shown to qFT8 clients when they choose this bridge.
-BRIDGE_NAME='IC7300-Bridge'
+BRIDGE_NAME='qFT8-Bridge'
 # Transmit audio-volume value passed to qFT8; this does not set the radio RF power.
-TX_VOLUME=70
+TX_VOLUME=100
 # Two-letter Wi-Fi country code used for local radio-channel rules.
-COUNTRY='DE'
+COUNTRY='GB'
 # Pi address on its own hotspot. The status page uses this address on port 8080.
 AP_IP='192.168.50.1'
 # Linux name of the wireless adapter; wlan0 is the expected adapter here.
@@ -50,28 +50,28 @@ QFT8_RELEASE_API='https://api.github.com/repos/lquesada/qFT8/releases/latest'
 [[ $# -eq 1 && -f "$1" ]] || { echo "Usage: sudo bash $0 ./config.sh" >&2; exit 1; }
 source -- "$1"
 
-# Hardware profiles; the original configuration remains the default.
-HARDWARE_PROFILE=${HARDWARE_PROFILE:-oled}
-case "$HARDWARE_PROFILE" in
-  oled) BUTTON_WIFI=17; BUTTON_SHUT=27; RTC_ENABLED=${RTC_ENABLED:-1} ;;
-  digipi) BUTTON_WIFI=23; BUTTON_SHUT=24; RTC_ENABLED=${RTC_ENABLED:-0} ;;
-  *) echo 'Unknown HARDWARE_PROFILE' >&2; exit 1 ;;
-esac
+# The standard appliance uses the colour TFT; the legacy OLED code remains internal.
+HARDWARE_PROFILE=tft
+BUTTON_WIFI=23
+BUTTON_SHUT=24
+RTC_ENABLED=${RTC_ENABLED:-0}
 TFT_ROTATION=${TFT_ROTATION:-180}
 TFT_Y_OFFSET=${TFT_Y_OFFSET:-80}
 RADIO_MATCH=${RADIO_MATCH:-}
-UPS_PROFILE=${UPS_PROFILE:-none}
+UPS_PROFILE=${UPS_PROFILE:-waveshare-c}
+WIFI_CONNECT_TIMEOUT=${WIFI_CONNECT_TIMEOUT:-20}
+[[ "$WIFI_CONNECT_TIMEOUT" =~ ^([5-9]|[1-5][0-9]|60)$ ]] || { echo 'WIFI_CONNECT_TIMEOUT must be 5–60 seconds' >&2; exit 1; }
 [[ "$UPS_PROFILE" == none || "$UPS_PROFILE" == waveshare-c ]] || { echo 'Invalid UPS_PROFILE' >&2; exit 1; }
 [[ "$RTC_ENABLED" =~ ^[01]$ ]] || { echo 'RTC_ENABLED must be 0 or 1' >&2; exit 1; }
 [[ "$TFT_ROTATION" =~ ^(0|90|180|270)$ && "$TFT_Y_OFFSET" =~ ^(0|80)$ ]] || { echo 'Invalid TFT geometry' >&2; exit 1; }
 [[ "$RADIO_MATCH" != *$'\n'* && "$RADIO_MATCH" != *$'\r'* ]] || { echo 'Invalid RADIO_MATCH' >&2; exit 1; }
 # Mini PiTFT has a binary backlight.
-if [[ "$HARDWARE_PROFILE" == digipi ]]; then
+if [[ "$HARDWARE_PROFILE" == tft ]]; then
   OLED_CONTRAST=255
   OLED_DIM_CONTRAST=0
 fi
 
-# GPIO BCM: maintenance 17, shutdown 27; GPIO22/23/24 are unused.
+# Standard TFT: page/WLAN GPIO23, shutdown GPIO24, backlight GPIO22, DC GPIO25.
 # SH1106 128x64: I2C-1 SDA=GPIO2 (pin 3), SCL=GPIO3 (pin 5).
 # Physical yellow band: rows 0-15; status text uses rows 16-63.
 # Use 3.3 V-compatible I2C levels; check the salvaged module pin labels.
@@ -141,7 +141,7 @@ DEBIAN_FRONTEND=noninteractive apt-get install -y \
     python3-pil fonts-dejavu-core raspi-utils gpiod i2c-tools \
     curl ca-certificates tar gzip alsa-utils \
     usbutils pipewire pipewire-pulse wireplumber dbus-user-session
-if [[ "$HARDWARE_PROFILE" == digipi ]]; then
+if [[ "$HARDWARE_PROFILE" == tft ]]; then
   DEBIAN_FRONTEND=noninteractive apt-get install -y python3-spidev
 fi
 if [[ "$UPS_PROFILE" == waveshare-c ]]; then
@@ -314,8 +314,8 @@ chmod 600 /etc/qft8/bridge.env
 cat > /etc/systemd/system/qft8-bridge.service <<EOF
 [Unit]
 Description=qFT8 headless bridge
-After=NetworkManager.service user@${RUN_UID}.service
-Wants=NetworkManager.service
+After=NetworkManager.service qft8-network.service user@${RUN_UID}.service
+Wants=NetworkManager.service qft8-network.service
 Requires=user@${RUN_UID}.service
 [Service]
 User=$RUN_USER
@@ -344,7 +344,7 @@ TimeoutStopSec=15
 [Install]
 WantedBy=multi-user.target
 EOF
-# NetworkManager has exclusive control of wlan0, AP default each boot.
+# NetworkManager owns wlan0; the boot service selects home Wi-Fi before AP.
 
 # =============================================================================
 # STEP 9: CONFIGURE HOTSPOT AND ROUTER WI-FI
@@ -364,10 +364,9 @@ ensure_wifi_profile() {
   nmcli connection modify "$profile" connection.interface-name "$WIFI_IF" 802-11-wireless.ssid "$ssid"
 }
 ensure_wifi_profile qft8-hotspot "$AP_SSID"
-# Make the hotspot the preferred automatic connection, use 2.4 GHz channel 6, and share IPv4 with clients.
+# Disable autonomous activation: the boot service explicitly selects either profile.
 nmcli connection modify qft8-hotspot \
-    connection.autoconnect yes \
-    connection.autoconnect-priority 100 \
+    connection.autoconnect no \
     802-11-wireless.mode ap \
     802-11-wireless.band bg \
     802-11-wireless.channel 6 \
@@ -377,15 +376,18 @@ nmcli connection modify qft8-hotspot \
     ipv4.addresses "$AP_IP/24" \
     ipv6.method disabled
 ensure_wifi_profile qft8-maintenance "$CLIENT_SSID"
-# Save router Wi-Fi credentials, obtain addresses automatically, and leave automatic connection disabled.
+# Save router Wi-Fi credentials; the boot service explicitly tries this profile first.
 nmcli connection modify qft8-maintenance \
     connection.autoconnect no \
     802-11-wireless.mode infrastructure \
     802-11-wireless-security.key-mgmt wpa-psk \
     802-11-wireless-security.psk "$CLIENT_PASSWORD" \
     ipv4.method auto \
-    ipv6.method auto
-# NetworkManager will fail over correctly, but other saved wifi client connections must not supersede AP.
+    ipv4.may-fail no \
+    ipv4.dhcp-timeout "$WIFI_CONNECT_TIMEOUT" \
+    ipv6.method auto \
+    ipv6.may-fail yes
+# Prevent unrelated saved Wi-Fi profiles from racing the explicit boot selector.
 # Visit other saved Wi-Fi profiles and stop them from automatically taking precedence over the hotspot.
 # Look up our two UUIDs once, rather than twice for every saved profile.
 AP_UUID=$(nmcli -g connection.uuid connection show qft8-hotspot)
@@ -421,7 +423,7 @@ install -d -m 755 /etc/modules-load.d
 printf 'i2c-dev\n' > /etc/modules-load.d/qft8-i2c.conf
 # Load that I2C driver now; the hardware boot settings may still need a reboot.
 modprobe i2c-dev
-if [[ "$HARDWARE_PROFILE" == digipi ]] && ! grep -Eq '^[[:space:]]*dtparam=spi=on([[:space:]]|$)' "$BOOT_CFG"; then
+if [[ "$HARDWARE_PROFILE" == tft ]] && ! grep -Eq '^[[:space:]]*dtparam=spi=on([[:space:]]|$)' "$BOOT_CFG"; then
   printf '\n[all]\ndtparam=spi=on\n' >> "$BOOT_CFG"
 fi
 # Keep NTP when connected: it corrects both the system time and RTC.
@@ -436,6 +438,7 @@ cat > /etc/qft8/controller.conf <<EOF
 AP_IP=$AP_IP
 # Linux name of the wireless adapter; wlan0 is the expected adapter here.
 WIFI_IF=$WIFI_IF
+WIFI_CONNECT_TIMEOUT=$WIFI_CONNECT_TIMEOUT
 # Linux device representing the GPIO pins read by the button controller.
 GPIO_CHIP=/dev/gpiochip0
 HARDWARE_PROFILE=$HARDWARE_PROFILE
@@ -457,8 +460,86 @@ OLED_DIM_CONTRAST=$OLED_DIM_CONTRAST
 EOF
 chmod 644 /etc/qft8/controller.conf
 
+cat > /usr/local/lib/qft8/qft8_network.py <<'PY'
+"""Explicit boot network selection and bounded recovery, independent of GPIO."""
+import logging
+import subprocess
+from pathlib import Path
+
+CLIENT = 'qft8-maintenance'
+AP = 'qft8-hotspot'
+log = logging.getLogger('qft8-network')
+
+def connected(profile, state):
+    name, addresses = state
+    return name == profile and any(addresses)
+
+def needs_hotspot(state):
+    """Do not replace a working connection or scan during an active hotspot session."""
+    return not (connected(CLIENT, state) or connected(AP, state))
+
+def select_network(activate, status, timeout, prefer_client=True):
+    """Try the saved router once, require IPv4, then activate the hotspot."""
+    if prefer_client:
+        try:
+            if connected(CLIENT, status()) or (activate(CLIENT, timeout) and connected(CLIENT, status())):
+                return CLIENT
+        except (OSError, subprocess.SubprocessError, RuntimeError) as exc:
+            log.warning('Client connection failed: %s', exc)
+    try:
+        if connected(AP, status()) or (activate(AP, 30) and connected(AP, status())):
+            return AP
+    except (OSError, subprocess.SubprocessError, RuntimeError) as exc:
+        log.warning('Hotspot connection failed: %s', exc)
+    return None
+
+def main():
+    logging.basicConfig(level=logging.INFO, format='%(levelname)s %(message)s')
+    config = dict(line.split('=', 1) for line in Path('/etc/qft8/controller.conf').read_text().splitlines()
+                  if '=' in line and not line.lstrip().startswith('#'))
+    interface = config.get('WIFI_IF', 'wlan0')
+    timeout = int(config.get('WIFI_CONNECT_TIMEOUT', '20'))
+    def status():
+        result = subprocess.run(['nmcli', '-g', 'GENERAL.CONNECTION,IP4.ADDRESS', 'device', 'show', interface],
+                                text=True, capture_output=True, timeout=5)
+        lines = result.stdout.splitlines() if result.returncode == 0 else []
+        return (lines[0], lines[1:]) if lines else ('', [])
+    def activate(profile, seconds):
+        log.info('Activating %s (timeout %ss)', profile, seconds)
+        result = subprocess.run(['nmcli', '--wait', str(seconds), 'connection', 'up', 'id', profile,
+                                 'ifname', interface], text=True, capture_output=True, timeout=seconds+5)
+        if result.returncode:
+            log.warning('%s activation did not succeed (exit %s)', profile, result.returncode)
+        return result.returncode == 0
+    mode = select_network(activate, status, timeout, prefer_client=True)
+    if mode is None:
+        log.error('Neither network is available; controller will retry hotspot recovery')
+        return 1
+    log.info('Selected %s', mode)
+    return 0
+
+if __name__ == '__main__':
+    raise SystemExit(main())
+PY
+chmod 644 /usr/local/lib/qft8/qft8_network.py
+
+cat > /etc/systemd/system/qft8-network.service <<'EOF'
+[Unit]
+Description=qFT8 preferred Wi-Fi selection with hotspot fallback
+Wants=NetworkManager.service
+After=NetworkManager.service
+Before=qft8-bridge.service qft8-controller.service qft8-status.service
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /usr/local/lib/qft8/qft8_network.py
+RemainAfterExit=yes
+TimeoutStartSec=130
+[Install]
+WantedBy=multi-user.target
+EOF
+
 cat > /usr/local/lib/qft8/qft8_hardware.py <<'PY'
-"""DigiPi ST7789 backend and hardware-independent USB/power probes."""
+"""TFT ST7789 backend and hardware-independent USB/power probes."""
 from pathlib import Path
 import time
 import struct
@@ -562,7 +643,7 @@ def rgb565(image):
         data.extend((value >> 8, value & 255))
     return data
 
-class DigiPiDisplay:
+class TftDisplay:
     """Mini PiTFT 240x240: SPI0 CE0, DC25, backlight22, no GPIO reset."""
     def __init__(self, config):
         import spidev
@@ -978,7 +1059,7 @@ def main():
         with open('/etc/qft8/controller.conf', encoding='utf-8') as stream:
             config = dict((line.strip().split('=',
                 1) for line in stream if line.strip() and (not line.lstrip().startswith('#'))))
-        if config.get('HARDWARE_PROFILE') == 'digipi':
+        if config.get('HARDWARE_PROFILE') == 'tft':
             # The controller owns the TFT for the entire running session.
             return
         bus = int(config.get('OLED_I2C_BUS', '1'))
@@ -1363,7 +1444,8 @@ cat > /usr/local/lib/qft8/controller.py <<'PY'
 import fcntl, json, logging, os, subprocess, threading, time
 import gpiod
 from qft8_pages import ButtonMonitor, SystemPages, IdleBrightness
-from qft8_hardware import DigiPiDisplay, colour_frame, radio_ports, ups_lines
+from qft8_hardware import TftDisplay, colour_frame, radio_ports, ups_lines
+from qft8_network import needs_hotspot
 from gpiod.line import Direction, Bias, Value
 logging.basicConfig(level=logging.INFO, format='%(asctime)s %(levelname)s %(message)s')
 log = logging.getLogger('qft8-controller')
@@ -1392,7 +1474,8 @@ CLIENT = 'qft8-maintenance'
 IF = CONFIG.get('WIFI_IF', 'wlan0')
 BUTTON_WIFI = int(CONFIG.get('BUTTON_WIFI', '17'))
 BUTTON_SHUT = int(CONFIG.get('BUTTON_SHUT', '27'))
-DIGIPI = CONFIG.get('HARDWARE_PROFILE') == 'digipi'
+TFT = CONFIG.get('HARDWARE_PROFILE', 'tft') == 'tft'
+WIFI_CONNECT_TIMEOUT = int(CONFIG.get('WIFI_CONNECT_TIMEOUT', '20'))
 
 # Run a system command and return its result to this helper program.
 def run(*cmd, timeout=30):
@@ -1506,9 +1589,9 @@ class OledStatus:
                 heading, lines, painted = self.frame
                 contrast = self.brightness.level(time.monotonic())
             try:
-                if DIGIPI:
+                if TFT:
                     if device is None:
-                        device = serial = DigiPiDisplay(CONFIG)
+                        device = serial = TftDisplay(CONFIG)
                         last_frame = last_contrast = None
                     if time.monotonic() >= next_battery:
                         battery = ups_lines(CONFIG)
@@ -1563,7 +1646,7 @@ class OledStatus:
                     last_frame = (heading, lines)
                 painted.set()
             except Exception as exc:
-                log.warning('OLED unavailable; retrying in 30s: %s', exc)
+                log.warning('Display unavailable; retrying in 30s: %s', exc)
                 if serial is not None:
                     try:
                         serial.cleanup()
@@ -1589,7 +1672,6 @@ def main():
         lambda: io.get_value(BUTTON_SHUT) == Value.ACTIVE) as buttons:
         last_update_mode = None
         radio_restart_pending = False
-        maintenance = False
         switching = False
         last_radio = None
         last_poll = 0
@@ -1597,7 +1679,6 @@ def main():
         last_bridge_check = float("-inf")
         bridge_ok = False
         wifi_mode = ''
-        wifi_fail = False
         while True:
             now = time.monotonic()
             actions = buttons.pending()
@@ -1624,24 +1705,18 @@ def main():
             if 'wifi' in actions and (not switching):
                 display.touch()
                 switching = True
-                display.show('WLAN SWITCH', 'Connecting client...', 'Please wait')
+                display.show('WLAN SWITCH', 'Changing network...', 'Please wait')
                 try:
                     log.info('Maintenance WLAN requested')
-                    if DIGIPI and active() == CLIENT:
+                    if TFT and active() == CLIENT:
                         nm('connection', 'up', 'id', AP, 'ifname', IF, timeout=40)
-                        maintenance = False
-                        wifi_fail = False
                         continue
-                    nm('connection', 'up', 'id', CLIENT, 'ifname', IF, timeout=50)
+                    nm('connection', 'up', 'id', CLIENT, 'ifname', IF, timeout=WIFI_CONNECT_TIMEOUT)
                     if not address():
                         raise RuntimeError('No IPv4 address from DHCP')
-                    maintenance = True
-                    wifi_fail = False
                     log.info('Maintenance connected at %s', address())
                 except Exception as e:
                     log.warning('Maintenance failed: %s; restoring AP', e)
-                    wifi_fail = True
-                    maintenance = False
                     display.show('WLAN RECOVERY', 'Client failed', 'Restoring access point')
                     try:
                         nm('connection', 'up', 'id', AP, 'ifname', IF, timeout=40)
@@ -1661,11 +1736,11 @@ def main():
                 if radio_restart_pending and present:
                     if restart_radio_bridge():
                         radio_restart_pending = False
-                if maintenance and active() != CLIENT:
-                    # Recovery on spontaneous client disconnection; manual mode persists only until reboot.
-                    log.warning('Maintenance WLAN lost; returning to AP')
-                    maintenance = False
-                    display.show('WLAN RECOVERY', 'Client disconnected', 'Restoring access point')
+                if needs_hotspot(network_status()):
+                    # Both a boot-selected client and a manually selected client can fail.
+                    # Stay in AP mode after fallback; no background switching to home Wi-Fi.
+                    log.warning('No usable WLAN; recovering hotspot')
+                    display.show('WLAN RECOVERY', 'Network unavailable', 'Restoring access point')
                     try:
                         nm('connection', 'up', 'id', AP, 'ifname', IF, timeout=40)
                     except Exception:
@@ -1678,7 +1753,7 @@ def main():
                     last_bridge_check = now
                     bridge_ok = run('systemctl', 'is-active', 'qft8-bridge.service').returncode == 0
                 wifi_mode, ip = network_status()
-                mode = 'CLIENT' if wifi_mode == CLIENT else 'AP' if wifi_mode == AP else 'OFFLINE'
+                mode = 'HOME NETWORK' if wifi_mode == CLIENT and ip else 'PORTABLE HOTSPOT' if wifi_mode == AP and ip else 'OFFLINE'
                 # Remember Wi-Fi transitions; check for updates once per client connection with an IP address.
                 if wifi_mode != CLIENT:
                     last_update_mode = wifi_mode
@@ -1708,9 +1783,9 @@ chmod 755 /usr/local/lib/qft8/controller.py
 
 cat > /etc/systemd/system/qft8-controller.service <<'EOF'
 [Unit]
-Description=qFT8 buttons, OLED and network controller
-Wants=qft8-oled-boot.service
-After=NetworkManager.service qft8-oled-boot.service
+Description=qFT8 display, buttons and network controller
+Wants=qft8-network.service
+After=NetworkManager.service qft8-network.service
 Requires=NetworkManager.service
 [Service]
 Type=simple
@@ -1804,7 +1879,7 @@ PY
 cat > /etc/systemd/system/qft8-status.service <<'EOF'
 [Unit]
 Description=qFT8 read-only local status dashboard
-After=NetworkManager.service
+After=NetworkManager.service qft8-network.service
 [Service]
 User=nobody
 Group=nogroup
@@ -1847,28 +1922,27 @@ systemctl restart systemd-journald
 # Tell systemd to reread the service files this installer just wrote.
 systemctl daemon-reload
 # Stop the previous OLED writer before starting the configured display services.
-systemctl stop qft8-controller.service
+systemctl stop qft8-controller.service 2>/dev/null || true
 # Enable the early boot message for future boots.
-systemctl enable qft8-oled-boot.service
-# Enable the regular services for future boots and start them now. The updater remains on-demand.
-systemctl enable --now qft8-bridge.service qft8-controller.service qft8-status.service
+systemctl disable qft8-oled-boot.service 2>/dev/null || true
+# Enable services for the next boot. Do not change the active installation network mid-install.
+systemctl enable qft8-network.service qft8-bridge.service qft8-controller.service qft8-status.service
 # The messages below do not switch Wi-Fi. Profile changes above may already have interrupted a wireless connection.
 
 # =============================================================================
 # STEP 18: FINISH AND REBOOT WHEN READY
 # These final messages explain how to use the completed installation. This script does not reboot the Pi itself.
 # =============================================================================
-echo 'Installation written. Reboot from local console; AP mode will be primary at boot.'
-echo 'NOTE: ensure qft8-hotspot is selected at boot: nmcli connection up qft8-hotspot'
+echo 'Installation complete. Reboot to select home Wi-Fi first, then hotspot if unavailable.'
 echo "Status URL after AP start: http://$AP_IP:8080"
 if [[ "$RTC_ENABLED" == 1 ]]; then
   echo 'After RTC is initialized and system clock is correct: sudo hwclock --systohc --utc'
 fi
-if [[ "$HARDWARE_PROFILE" == digipi ]]; then
-  echo 'DigiPi ST7789 on SPI; reboot to apply SPI boot configuration.'
+if [[ "$HARDWARE_PROFILE" == tft ]]; then
+  echo 'TFT ST7789 on SPI; reboot to apply SPI boot configuration.'
 else
   echo 'OLED: SH1106 128x64 on I2C; reboot to apply I2C boot configuration.'
 fi
-echo 'Automatic qFT8 updates: checked on each client WLAN connection; progress shown on OLED.'
-echo 'WLAN button: >50 to 1000 ms = wake dimmed screen or next page; hold 3 seconds = client WLAN.'
+echo 'Automatic qFT8 updates: checked on each home WLAN connection; progress shown on the display.'
+echo 'Button A: short press = wake/next page; hold 3 seconds = switch network.'
 echo 'Shutdown button: hold 5 seconds. Hardware statistics refresh every 5 seconds.'
