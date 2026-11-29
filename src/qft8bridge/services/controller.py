@@ -1,9 +1,10 @@
 #!/usr/bin/python3
 """GPIO buttons, NM mode switching, SH1106 status, and radio USB recovery."""
 import fcntl, json, logging, os, subprocess, threading, time
+from contextlib import contextmanager
 import gpiod
 from qft8_pages import ButtonMonitor, SystemPages, IdleBrightness
-from qft8_hardware import TftDisplay, colour_frame, radio_ports, ups_lines
+from qft8_hardware import TftDisplay, colour_frame, radio_ports, ups_sample
 from qft8_network import needs_hotspot, recovery_enabled
 from gpiod.line import Direction, Bias, Value
 logging.basicConfig(level=logging.INFO, format='%(asctime)s %(levelname)s %(message)s')
@@ -89,15 +90,29 @@ def request_update():
         log.exception('Cannot request update check')
 
 # Restart after a radio reconnect, unless the updater currently holds the installation lock.
-def restart_radio_bridge():
-    # Do not let USB recovery interrupt executable replacement or rollback.
-    os.makedirs('/run/qft8-update', mode=0o755, exist_ok=True)
-    with open('/run/qft8-update/install.lock', 'a') as lock:
+@contextmanager
+def maintenance_guard():
+    """Same nonblocking lock used by web, package and appliance maintenance."""
+    with open('/run/lock/qft8-maintenance.lock', 'a') as lock:
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
+            yield False
+            return
+        yield True
+
+def restart_radio_bridge():
+    # Do not let USB recovery interrupt executable replacement or rollback.
+    with maintenance_guard() as acquired:
+        if not acquired:
             return False
-        return run('systemctl', 'restart', 'qft8-bridge.service', timeout=20).returncode == 0
+        os.makedirs('/run/qft8-update', mode=0o755, exist_ok=True)
+        with open('/run/qft8-update/install.lock', 'a') as lock:
+            try:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                return False
+            return run('systemctl', 'restart', 'qft8-bridge.service', timeout=20).returncode == 0
 
 # One owner for display writes; other code only queues messages.
 class OledStatus:
@@ -145,7 +160,7 @@ class OledStatus:
             # Keep UPS telemetry available even if the TFT is disconnected.
             if TFT:
                 if time.monotonic() >= next_battery:
-                    battery = ups_lines(CONFIG)
+                    battery, reading = ups_sample(CONFIG)
                     next_battery = time.monotonic() + 15
                     # Share existing measurements, not I2C access, with the unprivileged web service.
                     try:
@@ -153,7 +168,7 @@ class OledStatus:
                         directory = Path('/run/qft8-telemetry')
                         directory.mkdir(mode=0o755, exist_ok=True)
                         temporary = directory / 'battery.tmp'
-                        temporary.write_text(json.dumps({'lines': battery, 'monotonic': time.monotonic()}))
+                        temporary.write_text(json.dumps({'schema': 2, 'lines': battery, 'reading': reading, 'monotonic': time.monotonic()}))
                         temporary.chmod(0o644)
                         os.replace(temporary, directory / 'battery.json')
                     except OSError:
@@ -258,11 +273,15 @@ def main():
                 raise RuntimeError('Button reader stopped; restarting controller')
             # A shutdown request takes priority over pending page/WLAN actions.
             if 'shutdown' in actions:
-                display.touch()
-                display.show('SHUTTING DOWN', 'Shutdown requested', 'Wait for Pi to halt', wait=True)
-                log.warning('Safe shutdown requested after five-second hold')
-                run('systemctl', 'poweroff', timeout=10)
-                return
+                with maintenance_guard() as acquired:
+                    display.touch()
+                    if not acquired:
+                        display.show('MAINTENANCE BUSY', 'Shutdown deferred', 'Try again when idle', wait=True)
+                        continue
+                    display.show('SHUTTING DOWN', 'Shutdown requested', 'Wait for Pi to halt', wait=True)
+                    log.warning('Safe shutdown requested after five-second hold')
+                    if run('systemctl', '--no-block', 'poweroff', timeout=10).returncode == 0:
+                        return
             for action in actions:
                 if action == 'wake':
                     display.touch()
@@ -275,27 +294,31 @@ def main():
             # More than 50 ms through 1000 ms changes a page on release. A three-second
             # hold requests WLAN once. Presses in between have no action.
             if 'wifi' in actions and (not switching) and not recovery_enabled():
-                display.touch()
-                switching = True
-                display.show('WLAN SWITCH', 'Changing network...', 'Please wait')
-                try:
-                    log.info('Maintenance WLAN requested')
-                    if TFT and active() == CLIENT:
-                        nm('connection', 'up', 'id', AP, 'ifname', IF, timeout=40)
+                with maintenance_guard() as acquired:
+                    if not acquired:
+                        display.show('MAINTENANCE BUSY', 'Network switch deferred', 'Try again when idle', wait=True)
                         continue
-                    nm('connection', 'up', 'id', CLIENT, 'ifname', IF, timeout=WIFI_CONNECT_TIMEOUT)
-                    if not address():
-                        raise RuntimeError('No IPv4 address from DHCP')
-                    log.info('Maintenance connected at %s', address())
-                except Exception as e:
-                    log.warning('Maintenance failed: %s; restoring AP', e)
-                    display.show('WLAN RECOVERY', 'Client failed', 'Restoring access point')
+                    display.touch()
+                    switching = True
+                    display.show('WLAN SWITCH', 'Changing network...', 'Please wait')
                     try:
-                        nm('connection', 'up', 'id', AP, 'ifname', IF, timeout=40)
-                    except Exception:
-                        log.exception('AP restore failed')
-                finally:
-                    switching = False
+                        log.info('Maintenance WLAN requested')
+                        if TFT and active() == CLIENT:
+                            nm('connection', 'up', 'id', AP, 'ifname', IF, timeout=40)
+                            continue
+                        nm('connection', 'up', 'id', CLIENT, 'ifname', IF, timeout=WIFI_CONNECT_TIMEOUT)
+                        if not address():
+                            raise RuntimeError('No IPv4 address from DHCP')
+                        log.info('Maintenance connected at %s', address())
+                    except Exception as e:
+                        log.warning('Maintenance failed: %s; restoring AP', e)
+                        display.show('WLAN RECOVERY', 'Client failed', 'Restoring access point')
+                        try:
+                            nm('connection', 'up', 'id', AP, 'ifname', IF, timeout=40)
+                        except Exception:
+                            log.exception('AP restore failed')
+                    finally:
+                        switching = False
             # Every eight seconds, check radio presence and recover a lost client connection.
             if now - last_poll > 8:
                 last_poll = now
@@ -309,14 +332,17 @@ def main():
                     if restart_radio_bridge():
                         radio_restart_pending = False
                 if not recovery_enabled() and needs_hotspot(network_status()):
-                    # Both a boot-selected client and a manually selected client can fail.
-                    # Stay in AP mode after fallback; no background switching to home Wi-Fi.
-                    log.warning('No usable WLAN; recovering hotspot')
-                    display.show('WLAN RECOVERY', 'Network unavailable', 'Restoring access point')
-                    try:
-                        nm('connection', 'up', 'id', AP, 'ifname', IF, timeout=40)
-                    except Exception:
-                        log.exception('AP recovery failed')
+                    with maintenance_guard() as acquired:
+                        if not acquired:
+                            continue
+                        # Both a boot-selected client and a manually selected client can fail.
+                        # Stay in AP mode after fallback; no background switching to home Wi-Fi.
+                        log.warning('No usable WLAN; recovering hotspot')
+                        display.show('WLAN RECOVERY', 'Network unavailable', 'Restoring access point')
+                        try:
+                            nm('connection', 'up', 'id', AP, 'ifname', IF, timeout=40)
+                        except Exception:
+                            log.exception('AP recovery failed')
             # About once per second, refresh service/network status and the OLED.
             if now - last_status > 1:
                 last_status = now

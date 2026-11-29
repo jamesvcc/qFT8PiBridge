@@ -14,7 +14,7 @@ import subprocess
 import threading
 import time
 from urllib.parse import urlsplit
-from qft8_hardware import radio_ports
+from qft8_hardware import radio_ports, battery_snapshot
 from qft8_pages import cpu_counters
 
 log = logging.getLogger('qft8-status')
@@ -81,17 +81,7 @@ def json_file(path):
         return {}
 
 def battery(now):
-    value = json_file(BATTERY_PATH)
-    timestamp = value.get('monotonic')
-    lines = value.get('lines')
-    if not isinstance(timestamp, (int,float)) or not 0 <= now-timestamp <= 45 or not isinstance(lines,list) or not lines or not all(isinstance(x,str) for x in lines):
-        return {'available':False, 'state':'Telemetry unavailable or stale'}
-    match = re.search(r'~(\d+)%\s+([\d.]+)V', lines[0])
-    current = re.search(r'(Charging|Discharging|Idle)\s+([+-]?\d+)mA', lines[1] if len(lines)>1 else '')
-    if not match or not current:
-        return {'available':False, 'state':lines[0][:100]}
-    return {'available':True, 'percent':int(match[1]), 'voltage':float(match[2]), 'state':current[1],
-            'current_ma':int(current[2]), 'low':' LOW' in lines[0], 'age':round(now-timestamp)}
+    return battery_snapshot(BATTERY_PATH, now)
 
 def service_states():
     output = command('systemctl','show','--property=Id,ActiveState',*[v+'.service' for v in SERVICES.values()])
@@ -172,7 +162,7 @@ def collect(previous, history):
                     'ram':round(100*mem['used']/mem['total'],1) if mem.get('total') else None,
                     'voltage':b.get('voltage'),'current':b.get('current_ma'),'traffic':traffic,'throughput':throughput})
     # Runtime estimate requires at least two minutes of reasonably stable discharge.
-    currents=[x['current'] for x in history if isinstance(x.get('current'),int) and now-x['monotonic']<=120]
+    currents=[x['current'] for x in history if isinstance(x.get('current'),(int,float)) and now-x['monotonic']<=120]
     if b.get('available') and b.get('state')=='Discharging' and len(currents)>=18 and all(x < -20 for x in currents):
         average=-sum(currents)/len(currents)
         if max(currents)-min(currents) <= average*.5:

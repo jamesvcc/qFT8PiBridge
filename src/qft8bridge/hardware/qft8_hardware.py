@@ -2,6 +2,9 @@
 from pathlib import Path
 import time
 import struct
+import json
+import math
+import re
 from dataclasses import dataclass
 
 @dataclass(frozen=True)
@@ -52,6 +55,53 @@ def waveshare_c_read(bus_factory=None):
         return decode_ina219(register(0x02), register(0x01))
     finally:
         bus.close()
+
+def ups_sample(config, reader=waveshare_c_read):
+    """Read once; expose numerical telemetry and independently rendered labels."""
+    if config.get('UPS_PROFILE') != 'waveshare-c':
+        return (battery_status(), ''), None
+    try:
+        reading = reader()
+        return reading.lines(), {
+            'available': True, 'voltage': reading.voltage,
+            'current_ma': reading.current_ma, 'percent': reading.capacity,
+            'state': reading.state,
+            'low': reading.voltage <= 3.4 and reading.current_ma < -20,
+        }
+    except (OSError, ValueError, ImportError, IndexError):
+        return ('UPS: unavailable', 'Check I2C / battery'), None
+
+def battery_snapshot(path, now):
+    """Validate shared UPS telemetry, with one transitional legacy decoder."""
+    unavailable = {'available': False, 'state': 'Telemetry unavailable or stale'}
+    try:
+        data = json.loads(Path(path).read_text())
+        stamp = data['monotonic']
+        if type(stamp) not in (int, float) or not 0 <= now - stamp <= 45:
+            return unavailable
+        reading = data.get('reading')
+        if 'reading' in data:
+            if not isinstance(reading, dict):
+                return unavailable
+            v, a, p = (reading[k] for k in ('voltage', 'current_ma', 'percent'))
+            if not all(type(x) in (int, float) and math.isfinite(x) for x in (v, a, p)):
+                return unavailable
+            if not (2.5 <= v <= 4.35 and abs(a) <= 3200 and 0 <= p <= 100):
+                return unavailable
+            if reading.get('state') not in ('Charging', 'Discharging', 'Idle'):
+                return unavailable
+            return {**reading, 'available': True, 'age': round(now - stamp)}
+        # Only old controller publications need this compatibility path.
+        lines = data.get('lines', [])
+        v = re.search(r'~(\d+)%\s+([\d.]+)V', lines[0])
+        a = re.search(r'(Charging|Discharging|Idle)\s+([+-]?\d+)mA', lines[1])
+        if not v or not a:
+            return unavailable
+        return {'available': True, 'percent': int(v[1]), 'voltage': float(v[2]),
+                'state': a[1], 'current_ma': int(a[2]), 'low': ' LOW' in lines[0],
+                'age': round(now - stamp)}
+    except (OSError, ValueError, TypeError, KeyError, IndexError):
+        return unavailable
 
 def ups_lines(config, reader=waveshare_c_read):
     if config.get('UPS_PROFILE') != 'waveshare-c':

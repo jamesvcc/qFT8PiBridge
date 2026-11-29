@@ -20,6 +20,9 @@ with tempfile.TemporaryDirectory() as directory:
         b=status.battery(110)
         assert b['available'] and b['percent']==63 and b['current_ma']==-51
         assert not status.battery(160)['available']
+        p.write_text(json.dumps({'monotonic':100,'reading':{'voltage':3.8,'current_ma':-250.4,'percent':67,'state':'Discharging','low':False}}))
+        assert status.battery(110)['current_ma']==-250.4
+        assert not status.battery(160)['available']
 assert '/api/status' in status.JS and 'HADARS' not in status.HTML and 'qFT8 Station Console' in status.HTML and '#E67202' in status.CSS
 server=ThreadingHTTPServer(('127.0.0.1',0),status.Handler)
 server.sampler=status.Sampler()

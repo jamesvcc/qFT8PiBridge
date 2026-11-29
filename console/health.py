@@ -3,6 +3,7 @@
 import fcntl,json,os,re,sqlite3,subprocess,time
 from pathlib import Path
 from settings import load
+from qft8_hardware import battery_snapshot
 ROOT=Path('/var/lib/qft8')
 RUN=Path('/run/qft8-health')
 LOCK=Path('/run/lock/qft8-maintenance.lock')
@@ -15,14 +16,11 @@ def cmd(*args):
         return p.stdout.strip() if not p.returncode else None
     except (OSError,subprocess.SubprocessError):return None
 def battery(now):
-    try:
-        d=json.loads(read('/run/qft8-telemetry/battery.json'))
-        if not 0<=now-d['monotonic']<=45:return {}
-        v=re.search(r'~(\d+)%\s+([\d.]+)V',d['lines'][0])
-        a=re.search(r'(Charging|Discharging|Idle)\s+([+-]?\d+)mA',d['lines'][1])
-        if v and a:return {'percent':int(v[1]),'voltage':float(v[2]),'current':int(a[2]),'state':a[1]}
-    except (ValueError,KeyError,TypeError,IndexError):pass
-    return {}
+    reading = battery_snapshot('/run/qft8-telemetry/battery.json', now)
+    if not reading.get('available'):
+        return {}
+    return {**reading, 'current': reading['current_ma']}
+
 def audio():
     cards=[]
     for p in sorted(Path('/sys/class/sound').glob('card[0-9]*')):
