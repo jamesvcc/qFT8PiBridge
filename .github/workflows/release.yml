@@ -28,6 +28,16 @@ jobs:
           sudo apt-get update && sudo apt-get install -y python3-pil
           /usr/bin/python3 tests/run.py
           node --check web/js/app.js
+          node --check web/manual/search.js
+      - name: Validate portal and manual in browser
+        run: |
+          npm install --no-save --no-package-lock playwright
+          npx playwright install chromium
+          /usr/bin/python3 tests/browser/serve.py &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for attempt in {1..30}; do curl -fsS http://127.0.0.1:8765/health && break; sleep 1; done
+          node tests/browser/smoke.mjs
       - name: Package fixed appliance files
         run: |
           python3 scripts/build_compat.py "$RUNNER_TEMP/qft8-bundle"
