@@ -24,7 +24,8 @@ jobs:
           go install github.com/gitleaks/gitleaks/v8@v8.24.2
           go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.7
       - name: Scan accessible history (redacted)
-        run: "$(go env GOPATH)/bin/gitleaks" git --log-opts=--all --redact=100 --no-banner .
+        run: |
+          "$(go env GOPATH)/bin/gitleaks" git --log-opts=--all --redact=100 --no-banner .
       - name: Validate workflows
         run: '"$(go env GOPATH)/bin/actionlint" -shellcheck='
   dependencies:
