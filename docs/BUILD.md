@@ -1,66 +1,79 @@
-# Build and commissioning guide
+# Build and commissioning
 
-## Bill of materials
+Commissioning demonstrates that a particular assembled appliance behaves as expected before it is relied on in the field. The tests in this chapter complement the automated software tests; they are not a certification.
 
-| Part | Specification | Notes |
-|---|---|---|
-| Raspberry Pi Zero 2 W / WH | 64-bit Raspberry Pi OS Lite Trixie | Use soldered 40-pin header or WH |
-| Display | Adafruit Mini PiTFT 1.3-inch 240×240 ST7789 | Verify CE0/DC25/BL22; buttons GPIO23/24 |
-| UPS | Waveshare UPS HAT (C), 1000 mAh cell | Confirm actual cell and polarity; I²C 0x43 |
-| Storage | Quality high-endurance microSD, 16 GB or larger | Standard Raspberry Pi Imager install; no custom image |
-| Radio cable | USB OTG adapter and appropriate USB cable | Data-capable, not charge-only |
-| Mechanics | M2.5 standoffs and screws, insulating spacers | Measure stack clearance; keep battery away from screws |
-| Optional RTC | 3.3 V DS3231 at I²C 0x68 | No RTC needed for browser synchronisation |
+If you are building a new appliance, start with [Hardware and assembly](manual/hardware.md) and [Installation and first start](manual/installation.md). If you are updating an existing appliance, start with [Updates and recovery](UPDATES.md).
 
-Do not place a Li-ion cell against sharp solder joints, hot components or compress it in an enclosure. Follow the UPS manufacturer's charging and battery instructions. The enclosure source is parametric, not a tested mechanical design.
+## Record the test configuration
 
-## First installation
+Complete a record for each hardware build or significant change:
 
-Use Raspberry Pi Imager: Raspberry Pi OS Lite (64-bit), Trixie; set hostname, user, SSH, country and home Wi-Fi. Connect over SSH. Install Git if needed, clone the public repository and run:
+| Item | Record |
+|---|---|
+| Appliance version | |
+| Upstream qFT8 version | |
+| Pi model and hardware profile | |
+| OS release and architecture | |
+| Display, UPS and cell revision/capacity | |
+| Radio, firmware and interface | |
+| Power supply and storage card | |
+| Test date and operator | |
+| Result and outstanding defects | |
+
+Retrieve the installed versions using:
 
 ```bash
-git clone https://github.com/jamesvcc/qFT8PiBridge.git
-cd qFT8PiBridge
-bash configure.sh
-sudo bash install.sh ./config.sh
-sudo reboot
+cat /usr/local/lib/qft8/APPLIANCE_VERSION
+cat /opt/qft8/VERSION
+dpkg --print-architecture
+grep '^VERSION_CODENAME=' /etc/os-release
 ```
 
-The local wizard uses the active OS home profile and asks privately for hotspot and bridge credentials. It does not store them in the browser. The normal installer will set up the bridge and all appliance services. Keep config.sh private (mode 600).
+Do not include passwords or private network identifiers in a shared commissioning record.
 
-## Operation
+## Acceptance sequence
 
-At home, open http://qFT8.local:8080/ (or your hostname). In portable mode connect to the hotspot and open http://192.168.50.1:8080/. Port 8080 is intentionally unauthenticated; only use on a trusted private network. Button A short: page; hold 3 seconds: switch WLAN. B hold 5 seconds: orderly poweroff. Avoid disconnecting power during shutdown or maintenance. TFT pages: station, CPU/RAM, storage/update, power, UTC, connection. Optional connection QR: install python3-qrcode on home Wi-Fi and restart controller. The connection page contains only URL, no passwords.
+Use a suitable bench supply, keep TX disabled except for controlled radio tests, and retain a recovery route. Record the actual result, not simply that a command ran.
 
-Use Overview for passive pre-flight checks. USB serial/audio inventory is not proof of CAT or PTT. qFT8 owns the serial/audio devices, so the console does not open them. Select preferred radio in Settings for a manual label. Confirm operating frequency, mode, power, PTT and SWR in the radio and qFT8 application. Time & sync supports NTP, browser and manual qFT8 RF offset transfer. Always disable TX before clock steps.
+| ID | Test | Expected result |
+|---|---|---|
+| C01 | Cold boot on home Wi-Fi | Existing infrastructure profile connects with IPv4; console reachable |
+| C02 | Boot away from home Wi-Fi | Portable hotspot activates after bounded home attempt; local client connects |
+| C03 | Force hotspot and rejoin home | Correct network change; expected browser interruption; access restored |
+| C04 | Reference TFT and buttons | Orientation correct; six pages; short A cycles, long A switches, long B requests halt |
+| C05 | Backlight timeout | First brief press after dimming wakes only; zero means always on |
+| C06 | Receive path | qFT8 client connects; audio and FT8 receive work with verified UTC |
+| C07 | Controlled transmit | CAT/frequency, PTT, RF output and SWR verified independently; no unexpected TX |
+| C08 | USB reconnect | Radio inventory changes; bridge recovery works while idle; client reconnects |
+| C09 | Browser time transfer | Read-only comparison, confirmed correction and residual verified against trusted UTC |
+| C10 | NTP recovery | OS converges when Internet returns; provenance and status understood |
+| C11 | Optional RF correction | Client's signed correction independently verified; no whole-slot ambiguity |
+| C12 | Optional RTC | Linux detects RTC; correct retention after complete power loss |
+| C13 | UPS readings | Voltage and signed current agree with independent reference under charge/discharge |
+| C14 | Endurance estimate | Compare actual discharge duration with estimate; calibrate nominal capacity conservatively |
+| C15 | Optional low-voltage halt | Sustained threshold produces orderly halt before hardware cutoff; supervised |
+| C16 | Optional watchdog | Device exists; manager configuration verified after reboot; recovery route tested |
+| C17 | Release checks | Empty/current/available/error outcomes clearly distinguished |
+| C18 | Individual updates | Each channel completes and relevant services recover; external power present |
+| C19 | Appliance migration and rollback | Version path, service health and prior version verified; configuration remains intact |
+| C20 | Maintenance interlock | Physical WLAN/shutdown requests are deferred during a controlled maintenance lock test |
+| C21 | Settings export/import/reset | Non-secret settings restored correctly; private credentials remain intact |
+| C22 | Recovery marker | Custom switching bypassed; saved OS profile accessible; marker removed afterwards |
+| C23 | Enclosure | Clearance, insulation, ventilation, controls and cable strain relief verified |
 
-Settings: nominal cell capacity, voltage thresholds, delay, low-battery shutdown, watchdog, display timeout, radio label, automatic qFT8 updates. Export/import non-secret JSON; reset does not erase Wi-Fi or bridge credentials. Display timeout/watchdog changes require reboot. Manage home profile/credentials via local Raspberry Pi OS (nmcli/Imager) and private config.sh, not unauthenticated web forms. Do not overwrite working home profiles; retain emergency recovery marker access.
+!!! danger "Do not test by cutting power during a real update"
+    Power-loss recovery qualification belongs on a sacrificial test card or dedicated bench appliance with a recoverable backup. Do not deliberately corrupt the working station. Never test watchdog or battery cutoff while transmitting.
 
-## Commission in this order
+## Commission the radio separately
 
-- [ ] Record baseline version, home IP, battery readings and service state; copy the SD card contents/configuration if practical.
-- [ ] Test normal boot, portal, radio receive and TX using appropriate dummy load or antenna; verify CAT and audio in qFT8.
-- [ ] Check TFT orientation, six pages, short/long button actions and backlight.
-- [ ] Test force hotspot and rejoin home. Keep access to SD recovery marker; do not run both button and browser network commands at once.
-- [ ] Check browser sync against independent UTC; verify NTP recovery and RF offset sign before transferring.
-- [ ] Test USB detach/reconnect and bridge crash recovery while TX disabled.
-- [ ] Verify battery current direction against known charging/discharging state, voltage against meter, and measured discharge capacity. Observe several discharge cycles before choosing voltage thresholds.
-- [ ] Only then enable low-voltage shutdown; test with no radio TX and external power ready. Verify orderly halt before UPS cuts output. Restore defaults if readings are unreliable.
-- [ ] Test watchdog separately with local access, never during package updates. Check /dev/watchdog0 and systemd manager RuntimeWatchdogUSec after reboot. The watchdog covers manager/kernel lockup, not every application failure.
-- [ ] Scan OS/qFT8 updates; install individually on stable external power; inspect service status afterward. Test appliance rollback using a known previous snapshot.
-- [ ] Verify export excludes credentials. Test factory defaults (non-secret settings only).
-- [ ] Check mechanical measurements and make a small fit test before printing full enclosure.
+The portal's device and service checks are passive. Verify the actual upstream qFT8 receive and transmit functions on the intended radio and interface. Use the manufacturer's instructions, a suitable antenna or rated dummy load and lawful operating conditions. The bridge cannot be signed off solely because its process is active.
 
-## Recovery
+## Commission optional power protection
 
-SSH to current home IP or hostname. If networking fails, power down safely, create empty qft8-recovery at the root of the SD boot partition, and reboot. This bypasses custom network switching; the OS must still have a working home profile. Remove marker after repair.
+Leave automatic shutdown and the watchdog disabled until the appropriate tests above pass. Confirm that the actual battery and UPS protection characteristics permit an orderly halt before choosing thresholds. For detailed procedures, see [Power and battery](manual/power.md). A successful supervised battery test on one cell does not establish safe behaviour for every cell or load.
 
-To inspect: `systemctl status qft8-bridge qft8-controller qft8-status qft8-admin qft8-health`; use `journalctl -u UNIT -b`. For appliance rollback from SSH: `sudo python3 /usr/local/lib/qft8/console/appliance.py rollback`. Software snapshots do not roll back OS packages or qFT8 upstream application updates. Keep the original SD and configuration backed up. If watchdog causes a boot loop, remove its system.conf.d drop-in from the root filesystem using another Linux system.
+## Acceptance and defects
 
-## Enclosure
+Classify each item as **Pass**, **Fail**, **Not applicable**, or **Not tested**. A failed or untested safety-critical or recovery test must remain an explicit limitation. Document the reproduction steps, observed and expected results, software versions and any mitigations. Do not enable optional protective controls whose acceptance checks have not passed.
 
-Open hardware/enclosure/qft8-case.scad in OpenSCAD. Measure your actual UPS/TFT stack, display centre, button positions, cable ports, standoff height and battery clearance. Adjust parameters, add button openings and export base/lid individually. This is a design starting point, not a validated fit. Print in PETG or other suitable nonconductive material; use insulating standoffs, ventilation and strain relief. Do not cover display or UPS power switch.
-
-### Hardware profiles
-
-The default `DEVICE_PROFILE=zero2-tft-ups` matches the reference stack. `zero2-headless`, `pi4-headless`, and `pi5-headless` are experimental installation profiles without GPIO buttons or a TFT. Set `UPS_PROFILE=none` for headless use. All require ARM64 Trixie and a supported network interface. Headless profiles are software-tested, not hardware-qualified. Use the portal for network/reboot operations. Changing a profile on an installed appliance requires a controlled local configuration migration; ordinary updates preserve the existing profile.
+Keep the release-candidate designation until the reference hardware, radio operation, migration and recovery have been physically commissioned. A passing GitHub Actions run is software evidence, not a substitute for this checklist.
