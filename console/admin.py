@@ -141,6 +141,9 @@ def job(action,payload=None):
                 fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
                 if action=='scan':
                     apt_scan(); release_scan()
+                    try:
+                        rel=appliance.release();publish(appliance_latest=rel['version'],appliance_available=appliance.version(rel['version'])>appliance.version(appliance.current()))
+                    except (OSError,ValueError):publish(appliance_latest=None,appliance_available=False)
                 elif action=='scan-qft8': release_scan()
                 elif action in ('update-os','update-all'):
                     apt_scan(); apt_install()
@@ -158,6 +161,11 @@ def job(action,payload=None):
                     return
         if action in ('update-qft8','update-all'):
             qft8_install()
+            if action=='update-all':
+                try:rel=appliance.release()
+                except (OSError,ValueError):rel=None
+                if rel and appliance.version(rel['version'])>appliance.version(appliance.current()):
+                    short('systemctl','--no-block','start','qft8-appliance-update.service')
         if action in ('update-appliance','rollback-appliance'):
             if action=='update-appliance':home_required()
             short('systemctl','--no-block','start','qft8-appliance-'+('update' if action=='update-appliance' else 'rollback')+'.service')

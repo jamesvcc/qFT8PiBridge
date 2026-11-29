@@ -1629,6 +1629,22 @@ class OledStatus:
         while True:
             self.wake.wait(1.0)
             self.wake.clear()
+            # Keep UPS telemetry available even if the TFT is disconnected.
+            if TFT:
+                if time.monotonic() >= next_battery:
+                    battery = ups_lines(CONFIG)
+                    next_battery = time.monotonic() + 15
+                    # Share existing measurements, not I2C access, with the unprivileged web service.
+                    try:
+                        from pathlib import Path
+                        directory = Path('/run/qft8-telemetry')
+                        directory.mkdir(mode=0o755, exist_ok=True)
+                        temporary = directory / 'battery.tmp'
+                        temporary.write_text(json.dumps({'lines': battery, 'monotonic': time.monotonic()}))
+                        temporary.chmod(0o644)
+                        os.replace(temporary, directory / 'battery.json')
+                    except OSError:
+                        log.warning('Could not publish battery telemetry', exc_info=True)
             if time.monotonic() < retry_at:
                 continue
             with self.lock:
@@ -1639,20 +1655,6 @@ class OledStatus:
                     if device is None:
                         device = serial = TftDisplay(CONFIG)
                         last_frame = last_contrast = None
-                    if time.monotonic() >= next_battery:
-                        battery = ups_lines(CONFIG)
-                        next_battery = time.monotonic() + 15
-                        # Share existing measurements, not I2C access, with the unprivileged web service.
-                        try:
-                            from pathlib import Path
-                            directory = Path('/run/qft8-telemetry')
-                            directory.mkdir(mode=0o755, exist_ok=True)
-                            temporary = directory / 'battery.tmp'
-                            temporary.write_text(json.dumps({'lines': battery, 'monotonic': time.monotonic()}))
-                            temporary.chmod(0o644)
-                            os.replace(temporary, directory / 'battery.json')
-                        except OSError:
-                            log.warning('Could not publish battery telemetry', exc_info=True)
                     if contrast != last_contrast:
                         device.contrast(contrast)
                         last_contrast = contrast

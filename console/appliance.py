@@ -72,8 +72,11 @@ def restart():
         try:
             if all(subprocess.run(['systemctl','is-active','--quiet',s+'.service']).returncode==0 for s in available):
                 with urllib.request.urlopen('http://127.0.0.1:8080/health',timeout=2) as response:
-                    if response.status==200 and response.read(16).startswith(b'OK'):return
-        except OSError:pass
+                    if response.status!=200 or not response.read(16).startswith(b'OK'):raise RuntimeError('Health response invalid')
+                with urllib.request.urlopen('http://127.0.0.1:8080/api/status',timeout=2) as response:
+                    data=json.load(response)
+                    if isinstance(data,dict) and data.get('services'):return
+        except (OSError,ValueError,RuntimeError):pass
         time.sleep(2)
     raise RuntimeError('Appliance services did not become healthy')
 def restore(source):
