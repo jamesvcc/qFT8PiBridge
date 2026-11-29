@@ -17,6 +17,8 @@ import uuid
 from pathlib import Path
 API='https://api.github.com/repos/jamesvcc/qFT8PiBridge/releases?per_page=100'
 ASSET='qft8-pibridge.tar.gz'
+# Pre-baseline development tags are excluded from the new release train.
+LEGACY_TAGS={f'v1.0.0-rc.{n}' for n in range(1,6)}
 LIB=Path('/usr/local/lib/qft8')
 RELEASES=Path('/usr/local/lib/qft8-releases')
 BACKUP=Path('/var/backups/qft8-appliance')
@@ -45,6 +47,7 @@ def select_release(data,installed):
         if not isinstance(item,dict):raise ValueError('Invalid GitHub release entry')
         tag=item.get('tag_name','')
         if item.get('draft') or not isinstance(tag,str) or not re.fullmatch(r'v\d+\.\d+\.\d+(?:-rc\.\d+)?',tag):continue
+        if not installed.startswith('1.0.0-rc.') and version(installed)>=version('0.9.0-rc.1') and tag in LEGACY_TAGS:continue
         rc='-rc.' in tag
         if bool(item.get('prerelease'))!=rc or (rc and not candidate_channel):continue
         eligible.append((version(tag[1:]),item))
@@ -443,7 +446,12 @@ def main():
             if mode=='enable-recovery':
                 install_recovery_service();return
             if mode=='recover':
-                recover_pending();return
+                recover_pending()
+                if (Path('/opt/qft8')/'update-intent.json').exists():
+                    sys.path.insert(0,str(LIB))
+                    from qft8_update import recover_binary
+                    recover_binary()
+                return
             if JOURNAL.exists():raise RuntimeError('Interrupted activation requires recovery before maintenance')
             if mode=='rollback':
                 publish('running','Switching to previous appliance release');result=rollback()

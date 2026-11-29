@@ -159,6 +159,46 @@ def save_version(path, version):
         os.fsync(stream.fileno())
     path.chmod(0o644)
 
+# Persist the previous executable and metadata on the same filesystem.
+def sync_root():
+    fd = os.open(ROOT, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+
+def clear_intent():
+    (ROOT / 'update-intent.json').unlink(missing_ok=True)
+    sync_root()
+
+
+def recover_binary():
+    """Restore a previous executable and version after interrupted replacement."""
+    intent = ROOT / 'update-intent.json'
+    if not intent.exists():
+        return False
+    record = json.loads(intent.read_text())
+    if record.get('schema') != 1:
+        raise ValueError('Invalid upstream update journal')
+    old_version = record['previous_version']
+    version_key(old_version)
+    backup = ROOT / 'qFT8.previous'
+    if not backup.is_file() or backup.is_symlink():
+        raise ValueError('Previous executable missing; local recovery required')
+    if (ROOT / 'VERSION.previous').read_text().strip() != old_version:
+        raise ValueError('Previous executable metadata mismatch')
+    with tempfile.TemporaryDirectory(prefix='.recover-', dir=ROOT) as directory:
+        staging = Path(directory)
+        os.link(backup, staging / 'binary')
+        os.replace(staging / 'binary', ROOT / 'qFT8')
+        save_version(staging / 'version', old_version)
+        os.replace(staging / 'version', ROOT / 'VERSION')
+        sync_root()
+    clear_intent()
+    return True
+
+
 # Back up the current executable, install the verified candidate, and restore the backup if startup fails.
 def install(candidate, version, staging):
     # Controller USB-recovery restarts use this lock too.
@@ -177,6 +217,13 @@ def install(candidate, version, staging):
         os.replace(staging / 'VERSION.previous', ROOT / 'VERSION.previous')
         new_metadata = staging / 'VERSION'
         save_version(new_metadata, version)
+        intent = staging / 'update-intent.json'
+        with intent.open('w') as stream:
+            json.dump({'schema': 1, 'previous_version': old_version}, stream)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(intent, ROOT / 'update-intent.json')
+        sync_root()
         stopping = replaced = False
         try:
             progress(f'Installing v{version}', 'Restarting bridge...', 'Please wait')
@@ -216,7 +263,10 @@ def install(candidate, version, staging):
                 os.replace(new_metadata, metadata)
             if stopping:
                 command('systemctl', 'start', 'qft8-bridge.service', timeout=25)
+            clear_intent()
             raise RolledBack(old_version) from exc
+        sync_root()
+        clear_intent()
         progress(f'Installed v{version}', 'Bridge is running', done=True)
 
 # Check for a newer version, download and verify it, then install it or report the failure.
@@ -225,6 +275,8 @@ def main():
     signal.signal(signal.SIGINT, cancel)
     try:
         STATE.mkdir(mode=0o755, parents=True, exist_ok=True)
+        if (ROOT / 'update-intent.json').exists():
+            raise RuntimeError('Interrupted upstream update; reboot with recovery service enabled or recover locally')
         current = (ROOT / 'VERSION').read_text(encoding='ascii').strip()
         version_key(current)
         version, url, checksum = latest()

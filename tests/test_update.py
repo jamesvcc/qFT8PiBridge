@@ -79,6 +79,16 @@ class UpdateTests(unittest.TestCase):
         self.assertEqual(self.status()['lines'][0], 'Installed v3.31')
         self.assertTrue(self.status()['done'])
 
+    def test_interrupted_binary_recovery(self):
+        (self.root / 'qFT8.previous').write_bytes(b'old executable')
+        (self.root / 'VERSION.previous').write_text('3.30\n')
+        (self.root / 'qFT8').write_bytes(b'incomplete new executable')
+        (self.root / 'update-intent.json').write_text(json.dumps({'schema':1,'previous_version':'3.30'}))
+        self.assertTrue(update.recover_binary())
+        self.assertEqual((self.root / 'qFT8').read_bytes(), b'old executable')
+        self.assertEqual((self.root / 'VERSION').read_text(), '3.30\n')
+        self.assertFalse(update.recover_binary())
+
     def test_up_to_date_no_download_or_restart(self):
         with patch.object(update, 'latest', return_value=('3.30.0', 'url', 'hash')):
             self.assertEqual(update.main(), 0)

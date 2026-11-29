@@ -81,3 +81,8 @@ with tempfile.TemporaryDirectory() as tmp:
         assert appliance.current()=='1.0.0-rc.5'
         assert appliance.previous_target().name.startswith('legacy-')
 print('PASS: persistent activation journal and interrupted legacy/versioned recovery')
+
+# Legacy development release tags must never outrank the rebased 0.9 release train.
+assert select_release([item('v1.0.0-rc.4',True),item('v0.9.0-rc.2',True)],'0.9.0-rc.1')['version']=='0.9.0-rc.2'
+assert select_release([item('v1.0.0-rc.4',True)],'0.9.0-rc.1') is None
+assert select_release([item('v1.0.0')],'0.9.0-rc.1')['version']=='1.0.0'
