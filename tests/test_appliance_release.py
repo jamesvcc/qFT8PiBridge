@@ -86,3 +86,19 @@ print('PASS: persistent activation journal and interrupted legacy/versioned reco
 assert select_release([item('v1.0.0-rc.4',True),item('v0.9.0-rc.2',True)],'0.9.0-rc.1')['version']=='0.9.0-rc.2'
 assert select_release([item('v1.0.0-rc.4',True)],'0.9.0-rc.1') is None
 assert select_release([item('v1.0.0')],'0.9.0-rc.1')['version']=='1.0.0'
+
+# Explicit rollback must also carry a durable journal and recover on restart failure.
+with tempfile.TemporaryDirectory() as tmp:
+    root=Path(tmp);lib=root/'qft8';store=root/'qft8-releases';store.mkdir()
+    old=store/'0.9.0-rc.1-123456789abc';old.mkdir()
+    new=store/'0.9.0-rc.2-123456789abc';new.mkdir()
+    (old/'APPLIANCE_VERSION').write_text('0.9.0-rc.1')
+    (new/'APPLIANCE_VERSION').write_text('0.9.0-rc.2')
+    lib.symlink_to(new);(store/'previous').symlink_to(old)
+    with patch.object(appliance,'LIB',lib),patch.object(appliance,'RELEASES',store),patch.object(appliance,'JOURNAL',root/'activation.json'),patch.object(appliance,'STATE',root/'job.json'),patch.object(appliance,'restart',side_effect=[RuntimeError('failed'),None]):
+        try: appliance.rollback()
+        except RuntimeError: pass
+        else: raise AssertionError('Failed rollback accepted')
+        assert appliance.active_target()==new and appliance.previous_target()==old
+        assert not appliance.JOURNAL.exists()
+print('PASS: failed explicit rollback restores original release')

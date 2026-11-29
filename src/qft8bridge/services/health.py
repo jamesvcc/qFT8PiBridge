@@ -95,7 +95,8 @@ def main():
                     j=json.loads(read(ROOT/'appliance-job.json') or '{}')
                     # The lock is authoritative for appliance workers; a stale
                     # previous-boot job must not suppress battery protection.
-                    active_job=j.get('phase')=='running' and j.get('boot_id')==boot
+                    states=cmd('systemctl','show','-p','ActiveState','--value','qft8-update.service','qft8-appliance-update.service','qft8-appliance-rollback.service')
+                    active_job=states is None or any(x.strip() in ('active','activating','deactivating','reloading') for x in states.splitlines())
                     if m.get('phase')!='running' and not active_job and not (ROOT/'activation.json').exists():
                         print('Sustained low voltage; orderly poweroff requested',flush=True)
                         subprocess.run(['systemctl','--no-block','poweroff'],timeout=15,check=True);return

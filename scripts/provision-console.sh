@@ -13,7 +13,7 @@ install -m 644 health.service /etc/systemd/system/qft8-health.service
 install -m 644 appliance-update.service /etc/systemd/system/qft8-appliance-update.service
 install -m 644 appliance-rollback.service /etc/systemd/system/qft8-appliance-rollback.service
 install -m 644 ../VERSION /usr/local/lib/qft8/APPLIANCE_VERSION
-install -m 644 ../LICENSE ../THIRD_PARTY.md /usr/local/lib/qft8/
+install -m 644 ../LICENSE ../THIRD_PARTY.md ../MANIFEST.json /usr/local/lib/qft8/
 # Establish deterministic public-state permissions before any services start.
 install -d -o root -g root -m 0755 /var/lib/qft8
 # Root broker needs existing updater helpers on its module search path.

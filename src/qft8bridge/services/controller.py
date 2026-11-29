@@ -115,7 +115,10 @@ def maintenance_guard():
                 reserved = json.load(state_file).get('phase') == 'running'
         except (OSError, ValueError):
             reserved = False
-        if reserved or os.path.exists('/var/lib/qft8/activation.json'):
+        # Also cover the systemd handoff after the broker has returned.
+        active_workers=run('systemctl','show','-p','ActiveState','--value','qft8-update.service','qft8-appliance-update.service','qft8-appliance-rollback.service',timeout=5)
+        worker_busy=active_workers.returncode!=0 or any(x.strip() in ('active','activating','deactivating','reloading') for x in active_workers.stdout.splitlines())
+        if reserved or worker_busy or os.path.exists('/var/lib/qft8/activation.json'):
             yield False
             return
         yield True

@@ -11,6 +11,7 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import sqlite3
 import tarfile
 import tempfile
 
@@ -75,9 +76,19 @@ def retire(apply):
     print('Retirement plan: stop and disable qFT8 services; retain software, credentials, OS, network profiles and hardware settings.')
     if not apply:return
     for unit in SERVICES:
-        subprocess.run(['systemctl','disable','--now',unit+'.service'],check=False,timeout=60)
+        result=subprocess.run(['systemctl','disable','--now',unit+'.service'],check=False,timeout=60)
+        if result.returncode: print('Inspect failed retirement of '+unit)
     print('Service retirement requested. Inspect systemctl status; no OS packages or files deleted.')
     print('Remove retained files and hardware overlays only after reviewing the original installation changes.')
+
+def clear_history(apply):
+    path=Path('/var/lib/qft8/health.sqlite3')
+    print('Plan: delete recorded telemetry samples; future sampling continues. This is not secure erasure.')
+    if apply and path.is_file():
+        with sqlite3.connect(path,timeout=10) as database:
+            database.execute('delete from samples')
+        print('Recorded samples cleared; new telemetry can still be collected.')
+
 
 def network_info():
     """Show non-secret saved infrastructure profiles without scanning or switching."""
@@ -121,6 +132,7 @@ def main():
     r=sub.add_parser('restore');r.add_argument('path',type=Path);r.add_argument('--apply',action='store_true')
     x=sub.add_parser('retire');x.add_argument('--apply',action='store_true')
     sub.add_parser('networks')
+    history=sub.add_parser('clear-history');history.add_argument('--apply',action='store_true')
     host=sub.add_parser('hostname');host.add_argument('name');host.add_argument('--apply',action='store_true')
     args=p.parse_args()
     if os.geteuid()!=0:raise SystemExit('Run locally with sudo; never through the web portal')
@@ -132,5 +144,6 @@ def main():
         elif args.action=='restore':restore(args.path,args.apply)
         elif args.action=='retire':retire(args.apply)
         elif args.action=='networks':network_info()
+        elif args.action=='clear-history':clear_history(args.apply)
         elif args.action=='hostname':rename_host(args.name,args.apply)
 if __name__=='__main__':main()
