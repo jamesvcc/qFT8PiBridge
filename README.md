@@ -14,6 +14,10 @@ A lightweight, portable digital radio appliance for Raspberry Pi OS Trixie (64-b
 
 No cloud dashboard, Node runtime, Docker or custom SD image is required.
 
+## User manual
+
+Read the [online manual](https://jamesvcc.github.io/qFT8PiBridge/) once GitHub Pages is enabled, or browse the [manual source](docs/index.md) directly in this repository. It covers installation, everyday operation, time, power, networking, radio integration, maintenance and recovery, with searchable navigation and screenshots generated from the actual portal using simulated data. The [documentation workflow](https://github.com/jamesvcc/qFT8PiBridge/actions/workflows/documentation.yml) also produces a downloadable static-site ZIP for offline reading.
+
 ## Quick start
 
 Use Raspberry Pi Imager to install **Raspberry Pi OS Lite (64-bit), Trixie**. Configure SSH, a user and home Wi-Fi. On the Pi:

@@ -1,0 +1,3 @@
+# Documentation build dependencies only; not installed on the Pi.
+mkdocs==1.6.1
+mkdocs-material==9.6.14

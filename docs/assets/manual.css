@@ -1,0 +1,31 @@
+/* qFT8 Pi Bridge documentation identity. No remote fonts. */
+:root {
+  --md-primary-fg-color: #1f1f1f;
+  --md-primary-fg-color--light: #374151;
+  --md-primary-fg-color--dark: #151515;
+  --md-accent-fg-color: #ac5300;
+  --md-typeset-a-color: #9d4900;
+}
+[data-md-color-scheme="slate"] {
+  --md-primary-fg-color: #1f1f1f;
+  --md-accent-fg-color: #ffae60;
+  --md-typeset-a-color: #ffae60;
+}
+.md-header { border-bottom: 3px solid #e67202; }
+.md-tabs { border-bottom: 1px solid #8594a533; }
+.md-typeset h1 { font-weight: 700; letter-spacing: -.025em; }
+.md-typeset h2 { font-weight: 650; }
+.md-typeset img { max-width: 100%; height: auto; }
+.md-typeset table:not([class]) th { background: var(--md-default-fg-color--lightest); }
+.md-typeset .grid.cards > ul > li { border-top: 3px solid #e67202; border-radius: .4rem; }
+.md-typeset .admonition { border-radius: .3rem; }
+.md-typeset figure { margin: 1.5rem 0; }
+.md-typeset figcaption { font-size: .75rem; }
+@media print {
+  .md-header,.md-sidebar,.md-footer,.md-tabs,.md-search,.md-content__button,.md-top { display:none !important; }
+  .md-main__inner,.md-content { display:block; width:100%; max-width:none; margin:0; }
+  .md-typeset { color:#111; font-size:10pt; }
+  .md-typeset a { color:#111; text-decoration:underline; }
+  .md-typeset pre,.md-typeset table,.md-typeset img,.md-typeset .admonition { break-inside:avoid; }
+  h1,h2,h3 { break-after:avoid; }
+}
