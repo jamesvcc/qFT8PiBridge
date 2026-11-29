@@ -27,6 +27,9 @@ fi
 config="$(realpath -- "$1")"
 exec 8>/run/lock/qft8-install.lock
 flock -n 8 || { echo "Another installer is running" >&2; exit 1; }
+if [[ $resume == 0 && ( -e /usr/local/lib/qft8/status.py || -L /usr/local/lib/qft8 || -e "$pending" ) ]]; then
+    echo "Appliance installed or provisioning interrupted" >&2; exit 1
+fi
 if [[ $resume == 1 ]]; then
     [[ -f "$pending" && ! -L /usr/local/lib/qft8 ]] || { echo "No resumable fresh installation" >&2; exit 1; }
     [[ "$(cat "$pending")" == "$(cat "$root/VERSION")" ]] || { echo "Resume using the same appliance version" >&2; exit 1; }
@@ -39,11 +42,13 @@ log="/var/log/qft8/install-$(date -u +%Y%m%dT%H%M%SZ).log"
 (umask 077; printf '%s Installation started\n' "$(date -u +%FT%TZ)" > "$log")
 trap 'code=$?; printf "%s Installer exit %s\n" "$(date -u +%FT%TZ)" "$code" >> "$log"; rm -rf -- "$work"' EXIT
 install -d -m 700 /var/lib/qft8-install
+python3 "$root/scripts/host_state.py" begin
 # Record an interrupted fresh install without retaining credentials.
 (umask 077; cat "$root/VERSION" > "$pending")
 bash "$work/install.sh" "$config"
 printf '%s Provisioning completed\n' "$(date -u +%FT%TZ)" >> "$log"
 python3 /usr/local/lib/qft8/console/appliance.py enable-recovery
 printf '%s Recovery service enabled; reboot and run scripts/verify-install.py\n' "$(date -u +%FT%TZ)" >> "$log"
+python3 "$root/scripts/host_state.py" finish
 rm -f -- "$pending"
 echo "Installation stage log: $log"

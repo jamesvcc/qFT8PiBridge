@@ -39,3 +39,7 @@ The distribution currently retains the legacy flat module names and embedded ass
 The maintenance lock /run/lock/qft8-maintenance.lock coordinates web operations, automatic updates, USB reconnect, physical WLAN switch, poweroff and battery shutdown. The existing upstream executable-install lock is retained as a nested compatibility lock. Automatic background job admission still has small handoff windows between systemd jobs; do not start overlapping jobs deliberately.
 
 The web server runs as qft8-web; the broker and hardware controller require root for their fixed OS/hardware operations. No arbitrary shell command is accepted. The HTTP listener is intentionally unauthenticated and must remain on trusted networks.
+
+## Assurance design decisions
+
+See [trusted-network administration](architecture/decisions/0003-trusted-network.md), [release format and recovery](architecture/decisions/0007-release-recovery.md) and [privacy](assurance/privacy.md). The current distribution preserves the generated compatibility shape but now includes a strict manifest and original licensing notices. Local migration is required before accepting this format. Recovery and service ordering have been hardened in source; physical systemd/power-loss validation is still required.

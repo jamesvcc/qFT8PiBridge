@@ -18,7 +18,7 @@ The appliance prefers its saved infrastructure Wi-Fi profile. The Pi and client 
 
 Open `http://qFT8.local:8080/` or the current IPv4 address shown on the TFT. Use your actual hostname if different. Connect the qFT8 client to the bridge using upstream instructions. Internet NTP and upstream software updates are available when connectivity and DNS work.
 
-Automatic qFT8 update requests are enabled by default on a new home-network connection; this can restart the bridge. Before a time-critical operating session, allow maintenance to complete or disable **Check and install qFT8 updates on home Wi-Fi** in **Settings**.
+Automatic qFT8 updates are off by default for new installations. If enabled, a new home-network connection can trigger an update and restart the bridge. Before a time-critical operating session, allow maintenance to complete or disable **Check and install qFT8 updates on home Wi-Fi** in **Settings**.
 
 ## In the field
 
