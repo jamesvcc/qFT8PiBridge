@@ -62,3 +62,5 @@ If the watchdog causes repeated reboots, see [Troubleshooting](troubleshooting.m
 The portal reports Raspberry Pi firmware undervoltage/throttling flags and recent matching kernel storage warnings when available. Active or historical warnings can be meaningful even if the CPU looks idle. Check power supply quality, cable resistance, cooling, SD card reliability and kernel logs. No warning is not proof of media health. The firmware flags can include historical events since boot.
 
 For portable operation, prioritise a proven power supply, correctly fitted battery and orderly shutdown over extra telemetry.
+
+The 256 MiB free-storage warning in Radio & system is advisory. Keep sufficient space for package downloads, staging and backups. The portable presets reduce display on-time and avoid automatic upstream update requests; neither is a measured battery-life guarantee. No change is made to the timing or audio path.

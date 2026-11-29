@@ -124,3 +124,18 @@ If accessible, disable the watchdog and automatic low-battery shutdown in **Sett
 Use **Maintenance → Download sanitised report** and review the downloaded JSON. Record appliance version, upstream qFT8 version, OS/model, hardware profile, radio/interface, network mode, exact error, steps to reproduce and whether it followed an upgrade. Include relevant redacted log excerpts. Do not include `config.sh`, bridge passwords, home Wi-Fi passwords or an entire private journal.
 
 Report reproducible appliance defects in the [repository issues](https://github.com/jamesvcc/qFT8PiBridge/issues). For upstream qFT8 application behaviour, consult the upstream project first.
+
+## Safe mode for optional hardware or automation faults
+
+The boot marker `qft8-safe-mode` is distinct from the network-only `qft8-recovery` marker. Create an empty file on the boot partition using the same safe SD removal procedure above. On the Pi, the marker path is `/boot/firmware/qft8-safe-mode`.
+
+After reboot, safe mode suppresses custom network selection, physical display/button use by the controller, automatic upstream qFT8 update requests, automatic USB bridge restarts and automatic low-voltage shutdown. The OS uses its existing saved WLAN profiles. The upstream bridge, management portal and health monitoring still run. This is not a rescue OS, and does not disable the separately configured systemd hardware watchdog. Use stable external power; physical button shutdown is unavailable in safe mode.
+
+When repairs are complete, remove the safe-mode marker while idle and reboot:
+
+```bash
+sudo rm -f /boot/firmware/qft8-safe-mode
+sudo reboot
+```
+
+Verify safe mode and boot recovery helper status in **Radio & system**.

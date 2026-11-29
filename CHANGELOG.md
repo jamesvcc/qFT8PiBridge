@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.0-rc.5 — product-readiness candidate
+
+- Persistent appliance activation journal and independent boot-time recovery helper; local first migration required.
+- Safe-mode boot marker, additional fixed maintenance actions, cached WLAN inventory, contextual help, portable presets and storage warning.
+- Installer preflight and post-install checks, private stage log, local configuration backup/restore planning and service retirement.
+- Expanded browser matrix, release file inventory and provenance workflow, support and security policies, compatibility records, downloadable manual export workflow.
+- Physical commissioning, complete transaction coordination, installer resume, full network credential management, hardware qualification and complete uninstall remain outstanding.
+
 ## 1.0.0-rc.4
 
 - Guided first installer: hostname, home profile, hotspot and bridge credentials, hardware and operational settings; private confirmed configuration.

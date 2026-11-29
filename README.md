@@ -2,7 +2,7 @@
 
 A lightweight, portable digital radio appliance for Raspberry Pi OS Trixie (64-bit). It runs the official qFT8 bridge and provides local network management, a web console, hardware telemetry and software maintenance.
 
-**Version: 1.0.0-rc.4 (release candidate).** The Pi Zero 2 W, Adafruit Mini PiTFT and Waveshare UPS HAT (C) are the reference hardware. Headless Zero 2 W, Pi 4 and Pi 5 profiles are experimental. Do not assume that a passing software test proves radio or UPS compatibility.
+**Version: 1.0.0-rc.5 (release candidate).** The Pi Zero 2 W, Adafruit Mini PiTFT and Waveshare UPS HAT (C) are the reference hardware. Headless Zero 2 W, Pi 4 and Pi 5 profiles are experimental. Do not assume that a passing software test proves radio or UPS compatibility.
 
 ## What it does
 
@@ -16,7 +16,7 @@ No cloud dashboard, Node runtime, Docker or custom SD image is required.
 
 ## User manual
 
-Use **User manual** in the appliance console, or open `/manual/` on the same local address, even when offline. Each appliance release includes the matching documentation. Read the [online manual](https://jamesvcc.github.io/qFT8PiBridge/) once GitHub Pages is enabled, or browse the [manual source](docs/index.md) directly in this repository. It covers installation, everyday operation, time, power, networking, radio integration, maintenance and recovery, with searchable navigation and screenshots generated from the actual portal using simulated data. The [documentation workflow](https://github.com/jamesvcc/qFT8PiBridge/actions/workflows/documentation.yml) also produces a downloadable static-site ZIP for offline reading.
+Use **User manual** in the appliance console, or open `/manual/` on the same local address, even when offline. Each appliance release includes the matching documentation. Read the [online manual](https://jamesvcc.github.io/qFT8PiBridge/), or browse the [manual source](docs/index.md) directly in this repository. It covers installation, everyday operation, time, power, networking, radio integration, maintenance and recovery, with searchable navigation and screenshots generated from the actual portal using simulated data. The [documentation workflow](https://github.com/jamesvcc/qFT8PiBridge/actions/workflows/documentation.yml) also produces a downloadable static-site ZIP for offline reading.
 
 ## Quick start
 
@@ -32,6 +32,8 @@ sudo reboot
 The guided installer asks for hostname, saved home Wi-Fi profile, hotspot and bridge settings, hardware and operating preferences, then creates private config.sh and installs through sudo. If you prefer to review the file first, run bash configure.sh followed by sudo bash install.sh ./config.sh. Do not commit config.sh. Open http://qFT8.local:8080/ using your chosen hostname, or http://192.168.50.1:8080/ when connected to the appliance hotspot.
 
 ## Existing installations
+
+For the first rc.5 migration, use the SSH update path below to provision the independent boot recovery service. A portal-only upgrade from rc.4 does not install that service.
 
 While idle and on external power:
 
@@ -54,6 +56,10 @@ The rc.2-to-rc.3 local migration can atomically exchange the old software direct
 | [Hardware](hardware/README.md) | Reference stack, headless profiles and enclosure |
 | [Contributing](CONTRIBUTING.md) | Testing and release workflow |
 | [Changelog](CHANGELOG.md) | Version history |
+
+## Project support
+
+[Compatibility](hardware/COMPATIBILITY.md) · [Support](SUPPORT.md) · [Roadmap](ROADMAP.md) · [Security](SECURITY.md) · [Third-party software](THIRD_PARTY.md)
 
 ## Important operating limits
 

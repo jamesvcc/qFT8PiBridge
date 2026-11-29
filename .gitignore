@@ -13,3 +13,5 @@ __pycache__/
 /.venv-docs/
 /docs/assets/screenshots/
 /qFT8-Pi-Bridge-manual.zip
+
+/manual-export/

@@ -1,6 +1,6 @@
 # qFT8 Pi Bridge user manual
 
-**Edition 1.0 · Applies to appliance software 1.0.0-rc.4**
+**Edition 1.0 · Applies to appliance software 1.0.0-rc.5**
 
 A practical guide to building, commissioning, operating and maintaining the qFT8 Pi Bridge — a portable Raspberry Pi appliance for the official qFT8 radio bridge.
 
@@ -9,7 +9,7 @@ A practical guide to building, commissioning, operating and maintaining the qFT8
 The bridge makes a radio available to a qFT8 client across a local network. The management console is a separate interface for the appliance itself: it reports system health, manages networking and time, and provides software maintenance. It is not an FT8 decoder, a logging application or a substitute for the qFT8 operating client.
 
 !!! warning "Release candidate"
-    This edition describes rc.4. Automated software and simulated browser tests have passed. The reference hardware, radio combinations, live migration, battery protection and power-loss recovery still require physical commissioning. Headless profiles are experimental. Do not treat the manual as evidence of hardware qualification.
+    This edition describes rc.5. Automated software and simulated browser tests have passed. The reference hardware, radio combinations, live migration, battery protection and power-loss recovery still require physical commissioning. Headless profiles are experimental. Do not treat the manual as evidence of hardware qualification.
 
 ## Choose your starting point
 

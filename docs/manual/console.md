@@ -53,6 +53,10 @@ This tab contains administration, software release checks, package lists, job ac
 | Force hotspot | Switch to portable WLAN |
 | Join home Wi-Fi | Request saved infrastructure WLAN |
 | Reboot appliance | Restart the Pi |
+| Shut down appliance | Orderly halt; wait before removing power |
+| Restart qFT8 bridge | Restart upstream process; verify radio operation afterwards |
+| Restart controller | Restart display and network monitoring |
+| View cached Wi-Fi networks | Display cached SSID, signal and security inventory in home mode; no active scan |
 | Check appliance release | Query the installed appliance release channel |
 | Install appliance release | Install an eligible verified package |
 | Restore previous appliance | Roll back appliance code if a previous release exists |
@@ -70,3 +74,5 @@ Contains schema-driven fields for display name, radio label, battery capacity, t
 
 !!! warning "Trusted networks only"
     No portal login or TLS is present. Anyone with network access to port 8080 may be able to initiate management operations. Do not expose it on the public Internet or an untrusted shared network. The portal's origin checks and fixed-action broker are not authentication.
+
+Each tab now links directly to its relevant offline manual chapter. The Settings presets **Normal**, **Portable** and **Endurance** change the form's backlight timeout and automatic qFT8 update preference, but do not apply settings until Save. The latter two disable automatic upstream update requests and use 60- or 20-second backlight timeouts; reboot to apply the timeout. Battery savings have not been measured. Radio timing, audio and network operation are not deliberately throttled.

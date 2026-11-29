@@ -64,3 +64,7 @@ Open `http://127.0.0.1:8000/` in your browser. The site uses local assets and se
 - Never include real passwords, private Wi-Fi identifiers, unredacted logs or personal details.
 - Update the relevant manual pages and edition label when UI, defaults or operational behaviour change.
 - Run the strict build and browser validation before merging documentation-affecting changes.
+
+## Portable document editions
+
+The documentation workflow also generates a single-volume PDF and EPUB from the canonical chapters, using the same lightweight renderer as the bundled manual. These exports omit the hosted screenshot gallery. The generated files are downloadable as workflow artifacts and are not installed on the Pi. Check the build result before relying on a particular edition.

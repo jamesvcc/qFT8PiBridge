@@ -65,7 +65,7 @@ sudo systemctl restart qft8-controller
 
 Finish the QSO and disable TX. Close the qFT8 operating session. Confirm maintenance is idle.
 
-For the reference build, hold B for five seconds. For headless operation, use SSH while idle:
+For the reference build, hold B for five seconds. From the portal choose **Maintenance → Shut down appliance** while idle. For headless operation, SSH is also available:
 
 ```bash
 sudo systemctl poweroff
@@ -73,4 +73,18 @@ sudo systemctl poweroff
 
 Wait for the Pi to halt before removing power or using the UPS power switch, following the UPS manufacturer's instructions. The TFT may stop updating before all storage writes are complete. A Linux shutdown does not necessarily disconnect the UPS battery or remove board power.
 
-The portal's **Reboot appliance** button is a restart, not a power-off control. Do not use it to end a portable session.
+The portal's **Reboot appliance** button is a restart, not a power-off control; use **Shut down appliance** instead. Do not use it to end a portable session.
+
+## Field quick reference
+
+| Task | Action |
+|---|---|
+| Connect away from home | Join configured hotspot; open its IP on port 8080 |
+| Verify UTC | Time & sync → Measure clock difference |
+| Confirm radio | Check passive inventory; verify receive/CAT/TX in qFT8 |
+| Read instructions offline | User manual, or contextual help on the active tab |
+| Preserve battery | Select Portable preset, review and save; verify endurance independently |
+| Finish operating | Finish QSO, disable TX, check maintenance idle, request orderly shutdown |
+| Fault recovery | Use Troubleshooting before changing the system |
+
+**Why does a detected radio still not work?** Detection is passive kernel inventory. Check the actual qFT8 client, audio, CAT and radio settings. **Why is there no Internet on the hotspot?** Local operation intentionally does not require it. **Why is an update unavailable?** The appliance must be on the configured home profile with Internet; its release channel must contain an eligible package.

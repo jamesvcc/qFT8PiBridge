@@ -9,6 +9,8 @@ on:
       - 'scripts/capture-manual.mjs'
       - 'scripts/build_compat.py'
       - 'scripts/build_manual.py'
+      - 'scripts/export_manual.py'
+      - 'scripts/print_manual.mjs'
       - 'tests/browser/**'
       - 'src/**'
       - 'web/**'
@@ -22,6 +24,8 @@ on:
       - 'scripts/capture-manual.mjs'
       - 'scripts/build_compat.py'
       - 'scripts/build_manual.py'
+      - 'scripts/export_manual.py'
+      - 'scripts/print_manual.mjs'
       - 'tests/browser/**'
       - 'src/**'
       - 'web/**'
@@ -59,6 +63,19 @@ jobs:
           node scripts/capture-manual.mjs
       - name: Build and validate
         run: mkdocs build --strict
+      - name: Build printable and e-reader editions
+        run: |
+          sudo apt-get update && sudo apt-get install -y pandoc
+          python scripts/export_manual.py
+          node scripts/print_manual.mjs
+          cd manual-export
+          pandoc manual.html --from=html --to=epub3 --metadata title="qFT8 Pi Bridge User Manual" --metadata lang=en-GB --resource-path=. --toc -o qFT8-Pi-Bridge-manual.epub
+      - uses: actions/upload-artifact@v4
+        with:
+          name: qFT8-Pi-Bridge-print-and-ebook
+          path: |
+            manual-export/qFT8-Pi-Bridge-manual.pdf
+            manual-export/qFT8-Pi-Bridge-manual.epub
       - name: Package offline manual
         run: |
           cd site

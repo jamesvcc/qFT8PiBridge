@@ -51,11 +51,17 @@ git clone https://github.com/jamesvcc/qFT8PiBridge.git
 cd qFT8PiBridge
 ```
 
-The default branch contains release-candidate development. Review the repository's [releases](https://github.com/jamesvcc/qFT8PiBridge/releases) and `VERSION` before installing. Use the corresponding tagged checkout when you need a reproducible version. For this edition, the intended appliance version is rc.4.
+The default branch contains release-candidate development. Review the repository's [releases](https://github.com/jamesvcc/qFT8PiBridge/releases) and `VERSION` before installing. Use the corresponding tagged checkout when you need a reproducible version. For this edition, the intended appliance version is rc.5.
 
 ## 4. Guided installation
 
-Run the installer as your normal user:
+Before installing, run a read-only prerequisite check (substitute the intended wireless interface if needed):
+
+```bash
+bash install.sh --check --interface wlan0
+```
+
+The check verifies architecture, OS, disk space, NetworkManager, interface, IPv4 and basic GitHub TCP reachability. The `--dry-run` alias is the same read-only check, not a simulation of every provisioning command. Run the installer as your normal user:
 
 ```bash
 bash install.sh
@@ -131,3 +137,7 @@ Power the radio according to its own instructions. Connect a data-capable cable 
 Set the preferred radio in **Settings** if helpful; the setting is a label and does not program the rig. Configure the qFT8 client using upstream instructions and the bridge name/password. Verify receive first, then CAT and controlled transmit according to [Radio integration](radio.md). Do not assume a detected USB device proves a working radio path.
 
 Complete the [commissioning checklist](../BUILD.md) before relying on the appliance in the field.
+
+## Post-install validation and stage log
+
+After reboot, from the checkout run `python3 scripts/verify-install.py`. It checks the relevant services, fresh telemetry and the offline manual for up to 60 seconds. It does not test CAT, audio, TX or clock accuracy. The installer records stage and exit status in a private `/var/log/qft8/install-*.log`; it deliberately avoids collecting raw command output that might contain credentials. An interrupted fresh installation is not yet automatically resumable. Inspect the stage log and preserve private configuration before repairing it.

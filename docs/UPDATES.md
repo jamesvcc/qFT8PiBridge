@@ -98,3 +98,52 @@ A rollback to the legacy installation may restore the original real directory. A
 Use the [troubleshooting guide](manual/troubleshooting.md) for the correct network recovery marker procedure and diagnostics. Check the independent appliance job and service journal. Keep external power connected. If there is a persistent boot or storage failure, restore from a known-good backup rather than guessing at on-disk changes.
 
 A candidate package does not become stable simply because it can be installed. Complete the [commissioning checklist](BUILD.md) for the physical appliance.
+
+## Interrupted appliance activation (rc.5)
+
+Use the local SSH upgrade path for the first rc.5 migration. The new script provisions a root-owned, version-independent recovery helper and enables `qft8-recovery.service`. This service runs at boot before the appliance services. The updater records its intended activation and old version in a durable journal before switching pointers, and removes the journal only after sustained software health checks. If activation is interrupted, the helper attempts to restore the previous code and pointer state at next boot.
+
+Verify the helper after installation:
+
+```bash
+systemctl is-enabled qft8-recovery.service
+journalctl -u qft8-recovery -b --no-pager
+```
+
+A portal-only first transition from rc.4 does not install the independent service. After that transition, while idle, install it locally:
+
+```bash
+sudo python3 /usr/local/lib/qft8/console/appliance.py enable-recovery
+```
+
+If recovery is required and SSH is available, first stop transmitting and ensure maintenance is idle. Inspect the recovery journal and service log, then run:
+
+```bash
+sudo python3 /usr/local/lib/qft8-recovery.py recover
+sudo reboot
+```
+
+Do not manually delete activation.json or the active directory. If recovery reports an ambiguous state, retain the storage and obtain local recovery assistance. The journal protects activation of appliance code; it does not provide an equivalent guarantee for explicit rollback, APT transactions, upstream qFT8 executable updates or every possible power-loss/storage failure. Physical power-loss tests remain outstanding.
+
+## Private configuration backup and restore
+
+The local administrative tool can create a private, mode-0600 archive of controller.conf, bridge.env and appliance.json when present. The archive contains credentials; it is not encrypted. Store it on protected storage, never in Git or an issue.
+
+```bash
+cd ~/qFT8PiBridge
+sudo python3 scripts/manage.py backup /var/backups/qft8-private.tgz
+sudo python3 scripts/manage.py restore /var/backups/qft8-private.tgz
+```
+
+The restore command without `--apply` validates archive members and describes the plan. Use only a trusted backup from the same appliance, with the corresponding NetworkManager profiles still available. To apply the restore while idle, add `--apply`; the tool first creates a local backup of the previous appliance configuration. Reboot and verify the radio, network and protective settings. This is not a complete OS or network backup; NetworkManager profiles, hostname, watchdog systemd drop-in, telemetry, upstream binary and OS packages are excluded. Keep a separate secure OS backup for disaster recovery.
+
+## Retire the appliance
+
+A local retirement command can stop and disable project services, without deleting OS packages, credentials, network profiles or hardware overlays:
+
+```bash
+sudo python3 scripts/manage.py retire
+sudo python3 scripts/manage.py retire --apply
+```
+
+Run only with local access, stable power and TX disabled. The first command is a plan. The second requests service retirement; verify the result. It is not a complete uninstall or factory reset. A full removal procedure needs a verified inventory of changes and is not yet implemented.
