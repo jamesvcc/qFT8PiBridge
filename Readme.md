@@ -133,7 +133,7 @@ At home, connect the qFT8 client to the same LAN and use the bridge name/passwor
 | TX_VOLUME | 100 | qFT8 transmit audio setting; adjust per radio |
 | UPS_PROFILE | waveshare-c | Waveshare telemetry; none disables this driver |
 | RTC_ENABLED | 0 | Enable DS3231 overlay only if fitted |
-| OLED_DIM_AFTER | 60 | Backlight timeout, 0 disables (legacy internal setting name) |
+| OLED_DIM_AFTER | 0 | Always-on display; positive seconds enable timeout (legacy internal setting name) |
 | TFT_ROTATION | 180 | 0, 90, 180 or 270 degrees |
 | TFT_Y_OFFSET | 80 | Panel RAM offset, 0 or 80 |
 | RADIO_MATCH | Empty | Optional USB serial identity substring |
@@ -171,7 +171,7 @@ Home connection triggers the existing official update mechanism. Accurate UTC is
 
 Three status pages show bridge state, radio presence, network mode/IP; CPU/RAM/temperature/clock; and storage, WLAN signal, uptime and last update. Statistics refresh approximately every five seconds; CPU averages fill over five minutes. Update, recovery and shutdown messages replace normal status temporarily. The screen begins when the controller starts.
 
-The backlight turns off after the idle timeout. Either button wakes it. This is binary backlight switching, not PWM dimming.
+The display stays on by default. Set OLED_DIM_AFTER to a positive number of seconds to enable idle backlight power saving; either button wakes it. This is binary backlight switching, not PWM dimming. The colour theme uses HADARS orange (#E67202), blue-grey (#D5E0EB) and charcoal (#1F1F1F), with high-contrast green/blue/red status text. DejaVu Sans is used for the installed display font.
 
 ### Waveshare UPS HAT (C)
 
@@ -325,6 +325,10 @@ The installer and support files are licensed under the [MIT Licence](LICENSE). q
 ### Commissioning update for existing installations
 
 If the appliance is already installed, the [update-commissioning.sh](update-commissioning.sh) helper applies the display and Wi-Fi commissioning fixes without downloading packages or the qFT8 executable. Transfer a current clone over the hotspot if the Pi has no Internet connection. Run `sudo bash update-commissioning.sh 'YOUR_EXISTING_HOME_PROFILE'` from the clone, then reboot. Omit the argument when already connected to the working home profile. The helper backs up the previous installed files, retains credentials, enables autoconnect on the original home profile and does not change the active network. It leaves the controller stopped until reboot. The updated home timeout is 45 seconds; set `WIFI_CONNECT_TIMEOUT=45` in your private config before any later full reinstall.
+
+### Display-only update
+
+For an existing installation, run `git pull --ff-only` followed by `sudo bash update-display.sh`. This compiles and installs only the display hardware helper, sets the installed backlight timeout to zero and restarts the controller. It does not reinstall qFT8, change network profiles, or require a reboot. Backups are saved under /var/backups. Set OLED_DIM_AFTER=0 in your private config.sh as well before a future full installer run.
 
 ### Emergency Wi-Fi recovery
 

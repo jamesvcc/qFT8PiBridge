@@ -37,7 +37,7 @@ WIFI_IF='wlan0'
 OLED_I2C_BUS=1
 OLED_I2C_ADDRESS=0x3C # Change to 0x3D if your module uses that address.
 # Seconds without a recognized button action before dimming; 0 disables dimming.
-OLED_DIM_AFTER=60
+OLED_DIM_AFTER=0
 # SH1106 contrast values, from 0 to 255. These are not percentages.
 OLED_CONTRAST=96
 OLED_DIM_CONTRAST=8
@@ -717,9 +717,17 @@ class TftDisplay:
         finally:
             self.spi.close()
 
+# HADARS brand colours; dark text on orange and light blue-grey maximises contrast.
+HADARS_ORANGE = '#E67202'
+HADARS_BLUE_GREY = '#D5E0EB'
+HADARS_CHARCOAL = '#1F1F1F'
+HADARS_BLUE = '#005BB8'
+STATUS_OK = '#126333'
+STATUS_WARN = '#A32B13'
+
 def colour_frame(heading, lines, battery=('Battery: unavailable', '')):
     from PIL import Image, ImageDraw, ImageFont
-    image = Image.new('RGB', (240, 240), '#0c1520')
+    image = Image.new('RGB', (240, 240), HADARS_BLUE_GREY)
     draw = ImageDraw.Draw(image)
     path = '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf'
     bold = '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf'
@@ -732,19 +740,28 @@ def colour_frame(heading, lines, battery=('Battery: unavailable', '')):
         while value and draw.textlength(value, font=font) > 220:
             value = value[:-1]
         draw.text((x, y), value, font=font, fill=colour)
-    draw.rectangle((0, 0, 239, 38), fill='#16394f')
-    label(10, 10, heading, 17, '#ffffff', bold)
+    draw.rectangle((0, 0, 239, 38), fill=HADARS_ORANGE)
+    label(10, 10, heading, 17, HADARS_CHARCOAL, bold)
     for i, line in enumerate(lines[:4]):
-        y = 48 + 33 * i
-        colour = '#ffb36b' if 'STOPPED' in line or 'not detected' in line else '#e4f2f7'
-        label(10, y, line, 17, colour)
-        draw.line((10, y+26, 230, y+26), fill='#263848')
+        y = 46 + 33 * i
+        value = str(line)
+        colour = HADARS_CHARCOAL
+        fontpath = path
+        if any(term in value for term in ('STOPPED', 'not detected', 'OFFLINE', 'RECOVERY MODE', 'failed')):
+            colour, fontpath = STATUS_WARN, bold
+        elif value.startswith(('Bridge: running', 'Radio: detected')):
+            colour, fontpath = STATUS_OK, bold
+        elif 'HOME NETWORK' in value or 'PORTABLE HOTSPOT' in value:
+            colour, fontpath = HADARS_BLUE, bold
+        label(10, y, value, 17, colour, fontpath)
+        draw.line((10, y+26, 230, y+26), fill='#AAB9C7')
     if isinstance(battery, str):
         battery = (battery, '')
-    label(10, 179, battery[0], 13, '#ffb36b' if ' LOW' in battery[0] else '#8ac5df')
-    label(10, 194, battery[1], 12, '#8ac5df')
-    draw.rectangle((0, 211, 239, 239), fill='#16394f')
-    label(10, 217, 'A: Page/WLAN  B: Wake/Off', 13, '#ffffff')
+    draw.rectangle((0, 174, 239, 210), fill=HADARS_CHARCOAL)
+    label(10, 176, battery[0], 14, '#FFBC72' if ' LOW' in battery[0] else '#FFFFFF', bold)
+    label(10, 193, battery[1], 12, '#D5E0EB')
+    draw.rectangle((0, 211, 239, 239), fill=HADARS_ORANGE)
+    label(10, 217, 'A: Page/WLAN  B: Off', 13, HADARS_CHARCOAL, bold)
     return image
 PY
 chmod 644 /usr/local/lib/qft8/qft8_hardware.py
@@ -1565,7 +1582,7 @@ class OledStatus:
         self.lock = threading.Lock()
         self.wake = threading.Event()
         self.brightness = IdleBrightness(
-            int(CONFIG.get('OLED_DIM_AFTER', '60')),
+            int(CONFIG.get('OLED_DIM_AFTER', '0')),
             int(CONFIG.get('OLED_CONTRAST', '96')),
             int(CONFIG.get('OLED_DIM_CONTRAST', '8')), time.monotonic())
         self.frame = (bridge_heading(), ('Starting...', '', '', ''), threading.Event())

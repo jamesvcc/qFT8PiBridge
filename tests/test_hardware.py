@@ -29,3 +29,9 @@ assert rgb565(image) == bytes.fromhex('f80007e0001f')
 frame = colour_frame('qFT8 Bridge v1.0', ['Bridge: running', 'Radio: detected', 'WLAN: AP', '192.168.50.1'])
 assert frame.size == (240, 240) and frame.mode == 'RGB'
 print('PASS: USB candidates, battery reporting, RGB565 and colour layout.')
+
+# Brand palette and high-contrast display regions.
+assert frame.getpixel((0, 0)) == (230, 114, 2)
+assert frame.getpixel((0, 40)) == (213, 224, 235)
+assert frame.getpixel((0, 175)) == (31, 31, 31)
+assert frame.getpixel((0, 239)) == (230, 114, 2)
