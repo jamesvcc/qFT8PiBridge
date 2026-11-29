@@ -20,6 +20,7 @@ def checks(interface='wlan0'):
     results=[
       ('ARM64',command('dpkg','--print-architecture')=='arm64','64-bit ARM Raspberry Pi OS required'),
       ('Trixie', 'VERSION_CODENAME=trixie' in os_release.splitlines(),'Raspberry Pi OS Trixie required'),
+      ('Pi firmware',Path('/boot/firmware/config.txt').is_file() and Path('/proc/device-tree/model').is_file(),'Raspberry Pi firmware configuration required'),
       ('Free storage',free>=1024**3,f'{free//1024**2} MiB available; minimum 1024 MiB'),
       ('NetworkManager',bool(shutil.which('nmcli')),'nmcli required'),
       ('Wireless interface',Path('/sys/class/net',interface).exists(),interface),

@@ -99,8 +99,8 @@ sudo bash install.sh ./config.sh
 
 See [Configuration reference](configuration.md) for all supported values. The fresh installer is not the normal mechanism for updating an installed appliance.
 
-!!! danger "Configuration is executable shell code"
-    The installer sources the selected configuration as administrator. Use only a trusted locally created file. Never commit or share it.
+!!! important "Private configuration"
+    Use documented literal assignments and mode 600. Shell expressions are not executed. Never commit or share the file.
 
 ## 5. Complete installation and reboot
 
@@ -140,4 +140,4 @@ Complete the [commissioning checklist](../BUILD.md) before relying on the applia
 
 ## Post-install validation and stage log
 
-After reboot, from the checkout run `python3 scripts/verify-install.py`. It checks the relevant services, fresh telemetry and the offline manual for up to 60 seconds. It does not test CAT, audio, TX or clock accuracy. The installer records stage and exit status in a private `/var/log/qft8/install-*.log`; it deliberately avoids collecting raw command output that might contain credentials. An interrupted fresh installation is not yet automatically resumable. Inspect the stage log and preserve private configuration before repairing it.
+After reboot, from the checkout run `python3 scripts/verify-install.py`. It checks the relevant services, fresh telemetry and the offline manual for up to 60 seconds. It does not test CAT, audio, TX or clock accuracy. The installer records stage and exit status in a private `/var/log/qft8/install-*.log`; it deliberately avoids collecting raw command output that might contain credentials. An interrupted fresh installation can be retried with `sudo bash install.sh --resume ./config.sh` from the same version checkout, after reviewing the private stage log and correcting the cause. This reruns provisioning; it is not a full transaction or host rollback. Never use resume to upgrade a working appliance.

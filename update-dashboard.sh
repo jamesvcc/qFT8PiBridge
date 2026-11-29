@@ -8,4 +8,6 @@ work="$(mktemp -d)"
 trap 'rm -rf -- "$work"' EXIT
 python3 scripts/build_compat.py "$work"
 python3 "$work/console/appliance.py" enable-recovery
+# Activate recovery before the local updater takes the maintenance lock.
+systemctl start qft8-recovery.service
 python3 "$work/console/appliance.py" local "$work"

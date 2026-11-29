@@ -4,6 +4,7 @@ import json
 import subprocess
 import time
 import urllib.request
+from pathlib import Path
 
 def check():
     units=['qft8-controller','qft8-bridge','qft8-status','qft8-health','qft8-admin']
@@ -11,7 +12,7 @@ def check():
     try:
         with urllib.request.urlopen('http://127.0.0.1:8080/api/status',timeout=3) as response:
             status=json.load(response)
-        fresh=0<=status.get('age_seconds',999)<15
+        fresh=0<=status.get('age_seconds',999)<15 and status.get('appliance_version')==Path('/usr/local/lib/qft8/APPLIANCE_VERSION').read_text().strip()
         with urllib.request.urlopen('http://127.0.0.1:8080/manual/',timeout=3) as response:
             manual=response.status==200 and b'OFFLINE USER MANUAL' in response.read()
     except (OSError,ValueError):

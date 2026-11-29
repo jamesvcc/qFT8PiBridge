@@ -29,7 +29,7 @@ for(const [label,handler] of [['Save settings',()=>{if(confirm('Save settings? A
  const b=make('button',label,'secondary');b.onclick=handler;settingsButtons.append(b);
 }
 const presets=card(settingsPanel,'Portable operating presets');presets.append(make('p','Presets only adjust the form. Review and Save; reboot to apply display timeout. No claimed battery-life improvement until measured.'));
-for(const [label,timeout,auto] of [['Normal',0,true],['Portable',60,false],['Endurance',20,false]]){
+for(const [label,timeout,auto] of [['Normal',0,false],['Portable',60,false],['Endurance',20,false]]){
  const b=make('button',label,'secondary');b.onclick=()=>{if(!loadedSettings)return;inputs.display_timeout.value=timeout;inputs.auto_update.checked=auto;settingsResult.textContent='Preset selected. Review settings and Save.';};presets.append(b);
 }
 const importer=make('input');importer.type='file';importer.accept='.json,application/json';importer.onchange=async()=>{try{const d=JSON.parse(await importer.files[0].text());if(!d||typeof d!=='object'||Array.isArray(d)||Object.keys(d).some(k=>!(k in defaults)))throw Error('Unknown settings');fillSettings(d);settingsResult.textContent='Review imported settings and select Save.';}catch(e){settingsResult.textContent='Invalid settings file';}};const importLabel=make('label','Import configuration (review before saving)');importLabel.append(importer);settingsCard.append(importLabel);for(const b of settingsButtons.children)b.disabled=true;importer.disabled=true;initialiseSettings();

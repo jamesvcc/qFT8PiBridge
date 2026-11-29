@@ -16,6 +16,8 @@ import tempfile
 import time
 import urllib.request
 from qft8_release import select_release
+MAX_ARCHIVE = 256 * 1024 * 1024
+MAX_BINARY = 256 * 1024 * 1024
 ROOT = Path('/opt/qft8')
 STATE = Path('/run/qft8-update')
 API = 'https://api.github.com/repos/lquesada/qFT8/releases/latest'
@@ -121,10 +123,15 @@ def download(url, target, expected, version):
     progress(f'New version: v{version}', 'Downloading: 0%', 'Bridge keeps running')
     with response(url) as stream, target.open('wb') as output:
         total = int(stream.headers.get('Content-Length', '0'))
+        if total < 0 or total > MAX_ARCHIVE:
+            raise ValueError('Upstream archive exceeds download limit')
+        deadline = time.monotonic() + 600
         while True:
             block = stream.read(128 * 1024)
             if not block:
                 break
+            if received + len(block) > MAX_ARCHIVE or time.monotonic() > deadline:
+                raise ValueError('Upstream download size or deadline exceeded')
             output.write(block)
             digest.update(block)
             received += len(block)
@@ -142,8 +149,15 @@ def download(url, target, expected, version):
 # Read only the expected program from the compressed archive; reject links and unexpected contents.
 def extract(archive, target):
     with tarfile.open(archive, 'r:gz') as bundle:
-        matches = [m for m in bundle.getmembers() if m.name == 'qFT8/qFT8']
-        if len(matches) != 1 or not matches[0].isfile() or matches[0].size <= 0:
+        matches = []
+        expanded = 0
+        for count, member in enumerate(bundle, 1):
+            expanded += member.size
+            if count > 10000 or expanded > 512 * 1024 * 1024:
+                raise ValueError('Upstream archive expansion limit exceeded')
+            if member.name == 'qFT8/qFT8':
+                matches.append(member)
+        if len(matches) != 1 or not matches[0].isfile() or not 0 < matches[0].size <= MAX_BINARY:
             raise ValueError('Archive does not contain the expected qFT8 executable')
         # Copy this single regular file; never extract archive paths or links.
         with bundle.extractfile(matches[0]) as source, target.open('wb') as output:

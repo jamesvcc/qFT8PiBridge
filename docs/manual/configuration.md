@@ -4,7 +4,7 @@ Configuration has two layers: installation-time network/hardware/bridge settings
 
 ## Installation-time configuration
 
-The wizard writes the private Bash file `config.sh` in the repository checkout. Review it before running the installer. It is trusted code sourced as root. Keep mode 600 and do not commit or share it. The normal update process preserves installed network profiles and configuration.
+The wizard writes the private Bash file `config.sh` in the repository checkout. Review it before running the installer. The installer parses documented literal assignments without evaluating shell expressions. Keep mode 600 and do not commit or share it. The normal update process preserves installed network profiles and configuration.
 
 | Variable | Default or accepted value | Purpose |
 |---|---|---|
@@ -18,7 +18,7 @@ The wizard writes the private Bash file `config.sh` in the repository checkout. 
 | `HOME_PROFILE` | Existing active infrastructure profile if empty | Saved home network |
 | `BRIDGE_NAME` | Installer `qFT8-Bridge`; wizard uses SSID | qFT8 bridge name |
 | `BRIDGE_PASSWORD` | Required, at least 7 characters | qFT8 connection password |
-| `TX_VOLUME` | 100; non-negative integer | Upstream TX audio volume, not RF power |
+| `TX_VOLUME` | 100; integer 0–100 | Upstream TX audio volume, not RF power |
 | `COUNTRY` | GB; uppercase two letters | Actual wireless regulatory country |
 | `AP_IP` | 192.168.50.1 | Portable portal IP, /24 network |
 | `WIFI_IF` | wlan0 | Wireless interface |
@@ -49,7 +49,7 @@ The server provides an authoritative schema at `/api/settings-schema`. The follo
 | Automatic low-battery shutdown | Off | Boolean; commission first |
 | Hardware watchdog | Off | Boolean; device must be detected; reboot required |
 | Backlight timeout | 0 | 0–99,999 seconds, whole number; 0 always on |
-| Automatic qFT8 updates | On | Request update on home Wi-Fi connection |
+| Automatic qFT8 updates | Off | Request update on home Wi-Fi connection |
 
 ## Change settings safely
 

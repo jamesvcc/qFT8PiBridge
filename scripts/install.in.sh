@@ -3,7 +3,7 @@
 # Created with AI assistance (OpenAI ChatGPT/Codex); see Readme.md.
 # Copy config.example.sh to config.sh, edit it, then run:
 #   sudo bash install.sh ./config.sh
-# The configuration is trusted Bash code, executed as administrator.
+# The configuration is parsed as literal assignments; no shell evaluation.
 # Read Readme.md before installing. Reruns rewrite settings/restart services.
 # Comments explain the purpose of each installation step. Embedded PY/EOF
 # blocks create helper programs and service files; keep end markers unindented.
@@ -46,7 +46,36 @@ QFT8_RELEASE_API='https://api.github.com/repos/lquesada/qFT8/releases/latest'
 # Load the explicitly selected private configuration; never search the current
 # directory automatically when running with administrator privileges.
 [[ $# -eq 1 && -f "$1" ]] || { echo "Usage: sudo bash $0 ./config.sh" >&2; exit 1; }
-source -- "$1"
+config_text="$(python3 - "$1" <<'PY'
+import os, shlex, stat, sys
+from pathlib import Path
+p=Path(sys.argv[1])
+allowed=set('PI_HOSTNAME PREFERRED_RADIO BATTERY_MAH AUTO_UPDATE DEVICE_PROFILE AP_SSID AP_PASSWORD HOME_PROFILE BRIDGE_NAME BRIDGE_PASSWORD TX_VOLUME COUNTRY AP_IP WIFI_IF WIFI_CONNECT_TIMEOUT UPS_PROFILE RTC_ENABLED TFT_ROTATION TFT_Y_OFFSET OLED_DIM_AFTER RADIO_MATCH OLED_I2C_BUS OLED_I2C_ADDRESS OLED_CONTRAST OLED_DIM_CONTRAST'.split())
+try:
+    if p.is_symlink() or not p.is_file() or stat.S_IMODE(p.stat().st_mode)&0o077:
+        raise ValueError('Private config must be a regular file with mode 0600')
+    if p.stat().st_size>32768:
+        raise ValueError('Configuration too large')
+    seen=set()
+    for raw in p.read_text().splitlines():
+        row=raw.strip()
+        if not row or row.startswith('#'):continue
+        key,sep,value=row.partition('=')
+        if not sep or key not in allowed or key in seen:
+            raise ValueError('Unknown or duplicate configuration key')
+        parts=shlex.split(value,comments=True,posix=True)
+        if len(parts)>1 or any(ord(c)<32 or ord(c)==127 for c in (parts[0] if parts else '')):
+            raise ValueError('Use one literal value per configuration line')
+        seen.add(key)
+        print(key+'='+(parts[0] if parts else ''))
+except (OSError,ValueError,UnicodeError):
+    sys.exit('Invalid private configuration: use literal assignments, mode 0600, and documented keys')
+PY
+)"
+while IFS='=' read -r key value; do
+    [[ -n "$key" ]] && printf -v "$key" '%s' "$value"
+done <<< "$config_text"
+unset config_text key value
 PI_HOSTNAME=${PI_HOSTNAME:-$(hostname -s)}
 PREFERRED_RADIO=${PREFERRED_RADIO:-Auto}
 BATTERY_MAH=${BATTERY_MAH:-1000}
@@ -130,6 +159,12 @@ source /etc/os-release
 [[ ${#BRIDGE_PASSWORD} -ge 7 ]] || fail 'Bridge password too short'
 # Require ARM64: a 32-bit operating system cannot run this downloaded program.
 [[ "$(dpkg --print-architecture)" == arm64 ]] || fail '64-bit ARM Raspberry Pi OS required'
+[[ -f /boot/firmware/config.txt && -r /proc/device-tree/model ]] || fail 'Raspberry Pi firmware configuration required'
+[[ "$(tr -d '\\000' < /proc/device-tree/model)" == Raspberry\ Pi* ]] || fail 'Raspberry Pi hardware required'
+command -v nmcli >/dev/null || fail 'NetworkManager is required before installation'
+[[ -d /sys/class/net/$WIFI_IF ]] || fail 'Wireless interface not present'
+[[ -n "$(nmcli -g IP4.ADDRESS device show "$WIFI_IF")" ]] || fail 'Working IPv4 required'
+[[ $(df -Pk / | awk 'NR==2 {print $4}') -ge 1048576 ]] || fail 'At least 1 GiB free storage required'
 # Reject line breaks in settings that must occupy a single line in the saved file.
 for value in "$BRIDGE_NAME" "$BRIDGE_PASSWORD" "$TX_VOLUME"; do
   [[ "$value" != *$'\n'* && "$value" != *$'\r'* ]] || fail 'Bridge settings must be single-line values'
@@ -150,7 +185,7 @@ RUN_USER="$SUDO_USER"
 RUN_UID="$(id -u "$RUN_USER")"
 RUN_GROUP="$(id -gn "$RUN_USER")"
 # Validate the existing home profile before performing installation changes.
-[[ -n "$HOME_PROFILE" ]] || HOME_PROFILE="$(nmcli -g GENERAL.CONNECTION device show "$WIFI_IF")"
+[[ -n "$HOME_PROFILE" ]] || HOME_PROFILE="$(nmcli --escape no -g GENERAL.CONNECTION device show "$WIFI_IF")"
 [[ -n "$HOME_PROFILE" && "$HOME_PROFILE" != -- && "$HOME_PROFILE" != qft8-hotspot && "$HOME_PROFILE" != qft8-maintenance ]] || fail "Connect to your home Wi-Fi first or set HOME_PROFILE to its existing profile name"
 [[ "$HOME_PROFILE" != *$'\n'* && "$HOME_PROFILE" != *$'\r'* ]] || fail "Invalid home profile name"
 [[ "$(nmcli -g connection.type connection show id "$HOME_PROFILE")" == 802-11-wireless ]] || fail "HOME_PROFILE is not an existing Wi-Fi profile"
