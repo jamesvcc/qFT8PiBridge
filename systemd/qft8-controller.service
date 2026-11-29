@@ -1,0 +1,12 @@
+[Unit]
+Description=qFT8 display, buttons and network controller
+Wants=qft8-network.service
+After=NetworkManager.service qft8-network.service
+Requires=NetworkManager.service
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 /usr/local/lib/qft8/controller.py
+Restart=always
+RestartSec=3
+[Install]
+WantedBy=multi-user.target

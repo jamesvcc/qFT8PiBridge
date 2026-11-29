@@ -1,0 +1,294 @@
+#!/usr/bin/python3
+# Root broker for fixed validated maintenance actions; no arbitrary commands.
+"""Root-only fixed-action broker. No shell, arbitrary commands, or HTTP listener."""
+import fcntl
+import grp
+import json
+import os
+from pathlib import Path
+import re
+import socketserver
+import subprocess
+import threading
+import time
+import uuid
+from clock_sync import validate
+import settings
+import appliance
+from datetime import datetime, timezone
+
+RUNTIME=Path('/run/qft8-admin')
+STATE=Path('/var/lib/qft8/maintenance.json')
+LOCK=Path('/run/lock/qft8-maintenance.lock')
+RECOVERY=Path('/boot/firmware/qft8-recovery')
+CLOCK_STATE=Path('/var/lib/qft8/clock-sync.json')
+ACTIONS={'scan','scan-qft8','update-qft8','update-os','update-all','ap','home','reboot','sync-clock','sync-ntp','save-settings','reset-settings','scan-appliance','update-appliance','rollback-appliance','poweroff','restart-bridge','restart-controller','scan-wifi'}
+MUTEX=threading.Lock()
+ENV=dict(os.environ,DEBIAN_FRONTEND='noninteractive',LC_ALL='C',NEEDRESTART_MODE='l')
+state={'phase':'idle','action':None,'message':'Ready','log':[],'packages':[],'latest_qft8':None,'scanned_at':None}
+def now(): return datetime.now(timezone.utc).isoformat(timespec='seconds')
+def publish(**kw):
+    state.update(kw)
+    STATE.parent.mkdir(mode=0o755,parents=True,exist_ok=True)
+    p=STATE.with_suffix('.tmp')
+    p.write_text(json.dumps(state))
+    p.chmod(0o644)
+    os.replace(p,STATE)
+def cfg():
+    return dict(x.split('=',1) for x in Path('/etc/qft8/controller.conf').read_text().splitlines() if '=' in x and not x.lstrip().startswith('#'))
+def short(*args,timeout=10):
+    return subprocess.run(args,env=ENV,text=True,capture_output=True,timeout=timeout,check=True).stdout.strip()
+def active(unit):
+    return subprocess.run(['systemctl','is-active','--quiet',unit],timeout=10).returncode==0
+def maintenance_active(unit):
+    try:
+        return short('systemctl','show','-p','ActiveState','--value',unit) in ('active','activating','deactivating','reloading')
+    except subprocess.SubprocessError:
+        return True
+
+def scan_wifi():
+    interface=cfg().get('WIFI_IF','wlan0')
+    # Cached scan only: do not interrupt the live AP or operating session.
+    if short('nmcli','--escape','no','-g','GENERAL.CONNECTION','device','show',interface)=='qft8-hotspot':
+        raise RuntimeError('Wi-Fi scan unavailable in hotspot mode; use local network setup')
+    output=short('nmcli','--escape','yes','-t','-f','SSID,SIGNAL,SECURITY','device','wifi','list','--rescan','no','ifname',interface)
+    # No BSSIDs, passwords or private network profile configuration.
+    publish(wifi_scan=output.splitlines()[:50],wifi_scan_at=now(),
+            message='Cached Wi-Fi scan retrieved')
+
+def home_required():
+    if Path('/boot/firmware/qft8-safe-mode').exists():raise RuntimeError('Software updates disabled in safe mode')
+    c=cfg()
+    if short('nmcli','--escape','no','-g','GENERAL.CONNECTION','device','show',c.get('WIFI_IF','wlan0'))!=c.get('HOME_PROFILE'):
+        raise RuntimeError('Connect to the home network before checking or installing updates.')
+def redact(line):
+    line=re.sub(r'https?://\S+','[repository URL]',line.strip())
+    line=re.sub(r'(?i)\b(password|passphrase|psk|token|secret)\s*[:=]\s*\S+',r'\1=[redacted]',line)
+    return line[:500]
+def run(*args):
+    # Do not kill a running dpkg transaction on a timer. Report continuously.
+    with subprocess.Popen(args,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,stdin=subprocess.DEVNULL,
+                          text=True,errors='replace',env=ENV) as proc:
+        lines=[]
+        for line in proc.stdout:
+            line=redact(line)
+            if line:
+                lines.append(line)
+                publish(log=(state['log']+[line])[-160:])
+        if proc.wait():
+            raise RuntimeError('Command failed: '+args[0]+' (exit '+str(proc.returncode)+')')
+        return lines
+def release_scan():
+    from qft8_update import response,API,version_key
+    from qft8_release import select_release
+    home_required()
+    with response(API) as stream:
+        version,_,_=select_release(json.load(stream))
+    current=Path('/opt/qft8/VERSION').read_text().strip()
+    publish(latest_qft8=version,qft8_available=version_key(version)>version_key(current))
+def appliance_scan():
+    channel='Release candidates and stable' if '-rc.' in appliance.current() else 'Stable only'
+    publish(appliance_checked_at=now(),appliance_channel=channel,appliance_check='checking',appliance_available=False,appliance_latest=None)
+    try:
+        rel=appliance.release()
+        if rel is None:
+            message='No appliance release published for this channel'
+            publish(appliance_check='unpublished',appliance_check_message=message)
+            return None
+        available=appliance.version(rel['version'])>appliance.version(appliance.current())
+        message='Appliance update available' if available else 'Appliance is already current'
+        publish(appliance_check='available' if available else 'current',appliance_check_message=message,
+                appliance_latest=rel['version'],appliance_available=available)
+        return rel
+    except Exception as exc:
+        publish(appliance_check='error',appliance_check_message=redact(str(exc)))
+        raise
+def apt_scan():
+    publish(message='Refreshing signed APT package indexes')
+    run('apt-get','-o','APT::Update::Error-Mode=any','update')
+    publish(message='Simulating conservative package upgrade')
+    lines=run('apt-get','-s','--no-remove','upgrade')
+    publish(packages=[x for x in lines if x.startswith('Inst ')][:300],scanned_at=now())
+def apt_install():
+    publish(message='Installing Trixie package updates (no removals)')
+    run('apt-get','-y','--no-remove','-o','Dpkg::Options::=--force-confold','upgrade')
+    lines=run('apt-get','-s','--no-remove','upgrade')
+    publish(packages=[x for x in lines if x.startswith('Inst ')][:300],scanned_at=now(),
+            reboot_required=Path('/run/reboot-required').exists())
+def qft8_install():
+    home_required()
+    publish(message='Running checksum-verified qFT8 updater')
+    run('systemctl','start','qft8-update.service')
+    release_scan()
+def switch(target):
+    if RECOVERY.exists() or Path('/boot/firmware/qft8-safe-mode').exists(): raise RuntimeError('Network recovery or safe mode is enabled.')
+    c=cfg(); interface=c.get('WIFI_IF','wlan0')
+    home=c['HOME_PROFILE']; ap='qft8-hotspot'
+    profile=ap if target=='ap' else home
+    timeout=45
+    publish(message='Switching network; browser connection will disconnect')
+    time.sleep(2)
+    try:
+        short('nmcli','--wait',str(timeout),'connection','up','id',profile,'ifname',interface,timeout=timeout+5)
+        if not short('nmcli','-g','IP4.ADDRESS','device','show',interface):
+            raise RuntimeError('No IPv4 address')
+    except Exception:
+        # Recover the previously proven network if the requested switch fails.
+        fallback=home if target=='ap' else ap
+        short('nmcli','--wait','45','connection','up','id',fallback,'ifname',interface,timeout=50)
+        raise RuntimeError('Requested network failed; fallback profile activated')
+def sync_clock(payload):
+    target=validate(payload)
+    before=time.time()
+    time.clock_settime(time.CLOCK_REALTIME,target)
+    measured=time.time()
+    record={'source':payload['source'],'at':now(),'adjustment_ms':round((target-before)*1000,1),
+            'rtt_ms':payload['rtt_ms'],'correction_ms':payload['correction_ms'],
+            'boot_id':Path('/proc/sys/kernel/random/boot_id').read_text().strip(),
+            'monotonic':time.monotonic()}
+    CLOCK_STATE.parent.mkdir(mode=0o755,parents=True,exist_ok=True)
+    p=CLOCK_STATE.with_suffix('.tmp')
+    p.write_text(json.dumps(record)); p.chmod(0o644); os.replace(p,CLOCK_STATE)
+    publish(message='System clock corrected; compare again to verify')
+def sync_ntp():
+    # Enable the OS time service, not a forced manual step. NTP may take time to converge.
+    short('timedatectl','set-ntp','true',timeout=20)
+    if active('systemd-timesyncd.service'):
+        short('systemctl','restart','systemd-timesyncd.service',timeout=30)
+    publish(message='NTP requested; check live synchronisation status')
+def apply_settings(payload):
+    c=settings.validate(payload)
+    if c['watchdog'] and not Path('/dev/watchdog0').exists():raise ValueError('Watchdog device not detected')
+    p=Path('/etc/qft8/controller.conf')
+    lines=[x for x in p.read_text().splitlines() if not x.startswith('OLED_DIM_AFTER=')]
+    t=p.with_suffix('.tmp');t.write_text('\n'.join(lines+['OLED_DIM_AFTER='+str(int(c['display_timeout']))])+'\n')
+    t.chmod(p.stat().st_mode&0o777);os.replace(t,p)
+    wd=Path('/etc/systemd/system.conf.d/qft8-watchdog.conf');wd.parent.mkdir(parents=True,exist_ok=True)
+    if c['watchdog']:wd.write_text('[Manager]\nRuntimeWatchdogSec=30s\n')
+    else:wd.unlink(missing_ok=True)
+    settings.save(c)
+    publish(message='Settings saved; backlight and watchdog apply after reboot')
+def job(action,payload=None):
+    try:
+        if action in ('scan','scan-qft8','update-os','update-all','update-qft8'):
+            home_required()
+        if action in ('scan','scan-qft8','update-os','update-all','ap','home','reboot','poweroff','restart-bridge','restart-controller','scan-wifi','sync-clock','sync-ntp','save-settings','reset-settings','scan-appliance'):
+            # Same lock used by automatic updater; refuse conflicting actions.
+            with LOCK.open('a') as lock:
+                fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+                if action=='scan':
+                    apt_scan(); release_scan()
+                    appliance_scan()
+                elif action=='scan-qft8': release_scan()
+                elif action in ('update-os','update-all'):
+                    apt_scan(); apt_install()
+                elif action in ('ap','home'): switch(action)
+                elif action=='sync-clock': sync_clock(payload)
+                elif action=='sync-ntp': sync_ntp()
+                elif action=='save-settings': apply_settings(payload)
+                elif action=='reset-settings': apply_settings(settings.DEFAULTS)
+                elif action=='scan-appliance':
+                    try:home_required()
+                    except Exception as exc:
+                        publish(appliance_check='error',appliance_check_message=redact(str(exc)),appliance_checked_at=now());raise
+                    appliance_scan();publish(message=state['appliance_check_message'])
+                elif action=='scan-wifi':
+                    scan_wifi()
+                elif action in ('restart-bridge','restart-controller'):
+                    unit={'restart-bridge':'qft8-bridge.service','restart-controller':'qft8-controller.service'}[action]
+                    short('systemctl','restart',unit,timeout=30)
+                    if not active(unit):raise RuntimeError('Service failed to become active')
+                    publish(message='Service restarted; verify radio and network operation')
+                elif action in ('reboot','poweroff'):
+                    publish(phase='succeeded',message='Reboot requested' if action=='reboot' else 'Orderly poweroff requested',finished_at=now())
+                    time.sleep(2)
+                    short('systemctl','--no-block',action)
+                    return
+        if action in ('update-qft8','update-all'):
+            qft8_install()
+            if action=='update-all':
+                rel=appliance_scan()
+                if rel and appliance.version(rel['version'])>appliance.version(appliance.current()):
+                    short('systemctl','--no-block','start','qft8-appliance-update.service')
+        if action in ('update-appliance','rollback-appliance'):
+            if action=='update-appliance':home_required()
+            short('systemctl','--no-block','start','qft8-appliance-'+('update' if action=='update-appliance' else 'rollback')+'.service')
+            publish(message='Independent appliance service requested; see appliance job status')
+        publish(phase='succeeded',message=state['message'] if action in ('sync-clock','sync-ntp','save-settings','reset-settings','update-appliance','rollback-appliance','scan-appliance','restart-bridge','restart-controller','scan-wifi') else 'Completed',finished_at=now())
+    except Exception as exc:
+        publish(phase='failed',message=redact(str(exc)),finished_at=now())
+    finally:
+        MUTEX.release()
+class Handler(socketserver.StreamRequestHandler):
+    def handle(self):
+        self.request.settimeout(4)
+        try:
+            raw=self.rfile.readline(4097)
+            if len(raw)>4096: return
+            req=json.loads(raw)
+            action=req.get('action')
+            if not isinstance(action,str):
+                self.reply({'ok':False,'error':'Invalid request'}); return
+            if action not in ACTIONS:
+                self.reply({'ok':False,'error':'Unknown action'}); return
+            payload=req.get('timing') if action=='sync-clock' else req.get('settings') if action=='save-settings' else None
+            if action=='save-settings':
+                try:settings.validate(payload)
+                except ValueError as exc:
+                    self.reply({'ok':False,'error':str(exc)});return
+            if action=='sync-clock':
+                try: validate(payload)
+                except ValueError as exc:
+                    self.reply({'ok':False,'error':str(exc)}); return
+            if appliance.JOURNAL.exists() or maintenance_active('qft8-appliance-update.service') or maintenance_active('qft8-appliance-rollback.service'):
+                self.reply({'ok':False,'error':'Appliance maintenance is running'});return
+            if not MUTEX.acquire(blocking=False):
+                self.reply({'ok':False,'error':'Another maintenance job is running'}); return
+            try:
+                if maintenance_active('qft8-update.service'):
+                    MUTEX.release()
+                    self.reply({'ok':False,'error':'The qFT8 updater is running; retry when idle'}); return
+                publish(phase='running',action=action,job_id=uuid.uuid4().hex,started_at=now(),finished_at=None,message='Starting',log=[])
+                threading.Thread(target=job,args=(action,payload),daemon=True).start()
+            except Exception:
+                MUTEX.release(); raise
+            self.reply({'ok':True,'job_id':state['job_id']})
+        except (ValueError,AttributeError,OSError,subprocess.SubprocessError):
+            self.reply({'ok':False,'error':'Request could not be processed'})
+    def reply(self,value):
+        try: self.wfile.write(json.dumps(value).encode()+b'\n')
+        except OSError: pass
+def stations():
+    while True:
+        try:
+            c=cfg(); iface=c.get('WIFI_IF','wlan0')
+            mode=short('nmcli','-g','GENERAL.CONNECTION','device','show',iface)
+            count=None
+            if mode=='qft8-hotspot':
+                output=short('iw','dev',iface,'station','dump')
+                count=len(re.findall(r'^Station\s',output,re.M))
+            p=RUNTIME/'stations.tmp'
+            p.write_text(json.dumps({'count':count,'time':time.monotonic()}))
+            p.chmod(0o644); os.replace(p,RUNTIME/'stations.json')
+        except Exception: pass
+        time.sleep(15)
+def main():
+    previous={}
+    try: previous=json.loads(STATE.read_text())
+    except (OSError,ValueError): pass
+    if isinstance(previous,dict):
+        state.update(previous)
+        if state.get('phase')=='running':
+            state.update(phase='interrupted',message='Maintenance service restarted; inspect APT and qFT8 state before retrying')
+    publish()
+    group=grp.getgrnam('qft8-web').gr_gid
+    os.chown(RUNTIME,0,group)
+    os.chmod(RUNTIME,0o750)
+    sock=RUNTIME/'broker.sock'
+    sock.unlink(missing_ok=True)
+    with socketserver.UnixStreamServer(str(sock),Handler) as server:
+        os.chown(sock,0,group)
+        os.chmod(sock,0o660)
+        threading.Thread(target=stations,daemon=True).start()
+        server.serve_forever()
+if __name__=='__main__': main()

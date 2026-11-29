@@ -1,0 +1,14 @@
+name: Feature request
+description: Suggest a practical appliance improvement
+title: "[Feature]: "
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: Operator need and use case
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed behaviour and constraints

@@ -1,0 +1,25 @@
+[Unit]
+Description=qFT8 automatic update on client WLAN
+After=NetworkManager.service
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /usr/local/lib/qft8/qft8_update.py
+# Create this temporary folder under /run for progress messages and the update lock.
+RuntimeDirectory=qft8-update
+# Allow everyone to read/traverse the folder but only its owner to change it.
+RuntimeDirectoryMode=0755
+# Keep the progress folder after this task exits so the OLED can show its final message.
+RuntimeDirectoryPreserve=yes
+# Set a maximum startup/update duration so the job cannot wait forever.
+TimeoutStartSec=15min
+# Allow this much time for a stop request before systemd forcibly terminates the task.
+TimeoutStopSec=90
+# Send the initial stop signal to the main updater so it can try to restore the old executable.
+KillMode=mixed
+# Give this task lower CPU priority than ordinary programs.
+Nice=10
+# Default file permissions: other accounts can read ordinary files but cannot edit them.
+UMask=0022
+NoNewPrivileges=yes
+# Give the service its own view of temporary folders.
+PrivateTmp=yes

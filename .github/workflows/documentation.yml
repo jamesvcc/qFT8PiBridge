@@ -1,0 +1,98 @@
+name: Documentation
+on:
+  push:
+    branches: [main]
+  pull_request:
+    paths:
+      - 'docs/**'
+      - 'mkdocs.yml'
+      - 'requirements-docs.txt'
+      - 'scripts/capture-manual.mjs'
+      - 'scripts/build_compat.py'
+      - 'scripts/build_manual.py'
+      - 'scripts/export_manual.py'
+      - 'scripts/print_manual.mjs'
+      - 'tests/browser/**'
+      - 'src/**'
+      - 'web/**'
+      - 'VERSION'
+      - '.github/workflows/documentation.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: requirements-docs.txt
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install documentation tools
+        run: |
+          python -m pip install -r requirements-docs.txt Pillow
+          npm install --no-save --no-package-lock playwright@1.52.0
+          npx playwright install --with-deps chromium
+      - name: Validate source manual
+        run: mkdocs build --strict
+      - name: Capture console screenshots
+        run: |
+          python tests/browser/serve.py > /tmp/qft8-docs-fixture.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for attempt in {1..30}; do curl -fsS http://127.0.0.1:8765/health && break; sleep 1; done
+          node scripts/capture-manual.mjs
+      - name: Build and validate
+        run: mkdocs build --strict
+      - name: Build printable and e-reader editions
+        run: |
+          sudo apt-get update && sudo apt-get install -y pandoc
+          python scripts/export_manual.py
+          node scripts/print_manual.mjs
+          cd manual-export
+          pandoc manual.html --from=html --to=epub3 --metadata title="qFT8 Pi Bridge User Manual" --metadata lang=en-GB --resource-path=. --toc -o qFT8-Pi-Bridge-manual.epub
+      - uses: actions/upload-artifact@v4
+        with:
+          name: qFT8-Pi-Bridge-print-and-ebook
+          path: |
+            manual-export/qFT8-Pi-Bridge-manual.pdf
+            manual-export/qFT8-Pi-Bridge-manual.epub
+      - name: Package offline manual
+        run: |
+          cd site
+          zip -qr ../qFT8-Pi-Bridge-manual.zip .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: qFT8-Pi-Bridge-manual
+          path: qFT8-Pi-Bridge-manual.zip
+      - name: Build summary
+        run: |
+          echo '## qFT8 Pi Bridge manual' >> "$GITHUB_STEP_SUMMARY"
+          echo 'Strict documentation build and simulated portal gallery complete. Download the static manual ZIP from the workflow artifacts.' >> "$GITHUB_STEP_SUMMARY"
+          echo 'For public hosting, enable Settings → Pages → Source → GitHub Actions, then run Documentation from main.' >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-pages-artifact@v3
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        with:
+          path: site
+  deploy:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && (github.event.repository.has_pages == true || github.event_name == 'workflow_dispatch')
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    concurrency:
+      group: github-pages
+      cancel-in-progress: true
+    steps:
+      - name: Deploy GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

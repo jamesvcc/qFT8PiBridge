@@ -1,0 +1,21 @@
+[Unit]
+Description=qFT8 early OLED boot message
+# Disable normal startup ordering for this early-boot helper; explicit ordering is provided above.
+DefaultDependencies=no
+After=local-fs.target systemd-modules-load.service
+Wants=systemd-modules-load.service
+# Finish this startup job before the listed tasks are started.
+Before=sysinit.target qft8-controller.service shutdown.target
+# Stop this task when the named target is started (here, shutdown).
+Conflicts=shutdown.target
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /usr/local/lib/qft8/oled-boot.py
+RemainAfterExit=yes
+# Set a maximum startup/update duration so the job cannot wait forever.
+TimeoutStartSec=5
+# Allow this much time for a stop request before systemd forcibly terminates the task.
+TimeoutStopSec=1
+NoNewPrivileges=yes
+[Install]
+WantedBy=sysinit.target

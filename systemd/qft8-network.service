@@ -1,0 +1,12 @@
+[Unit]
+Description=qFT8 preferred Wi-Fi selection with hotspot fallback
+Wants=NetworkManager.service
+After=NetworkManager.service
+Before=qft8-bridge.service qft8-controller.service qft8-status.service
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /usr/local/lib/qft8/qft8_network.py
+RemainAfterExit=yes
+TimeoutStartSec=160
+[Install]
+WantedBy=multi-user.target

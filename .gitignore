@@ -1,0 +1,17 @@
+config.sh
+config.*.local.sh
+__pycache__/
+*.pyc
+
+node_modules/
+.coverage*
+__pycache__/
+*.pyc
+
+# Documentation build and generated screenshot assets
+/site/
+/.venv-docs/
+/docs/assets/screenshots/
+/qFT8-Pi-Bridge-manual.zip
+
+/manual-export/

@@ -1,0 +1,84 @@
+site_name: qFT8 Pi Bridge
+site_description: Installation, operation, maintenance and technical reference for qFT8 Pi Bridge
+site_url: https://jamesvcc.github.io/qFT8PiBridge/
+repo_name: jamesvcc/qFT8PiBridge
+repo_url: https://github.com/jamesvcc/qFT8PiBridge
+edit_uri: edit/main/docs/
+docs_dir: docs
+site_dir: site
+strict: true
+exclude_docs: |
+  archive/
+theme:
+  name: material
+  language: en
+  font: false
+  logo: assets/icon.svg
+  favicon: assets/icon.svg
+  palette:
+    - scheme: default
+      primary: custom
+      accent: custom
+      toggle:
+        icon: material/weather-night
+        name: Switch to dark mode
+    - scheme: slate
+      primary: custom
+      accent: custom
+      toggle:
+        icon: material/weather-sunny
+        name: Switch to light mode
+  features:
+    - navigation.tabs
+    - navigation.sections
+    - navigation.indexes
+    - navigation.top
+    - navigation.footer
+    - search.suggest
+    - search.highlight
+    - content.code.copy
+    - content.action.edit
+    - toc.follow
+plugins:
+  - search
+markdown_extensions:
+  - admonition
+  - attr_list
+  - md_in_html
+  - tables
+  - toc:
+      permalink: true
+  - pymdownx.details
+  - pymdownx.highlight:
+      anchor_linenums: true
+  - pymdownx.inlinehilite
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
+extra_css:
+  - assets/manual.css
+nav:
+  - Home: index.md
+  - Getting started:
+      - Hardware and assembly: manual/hardware.md
+      - Installation and first start: manual/installation.md
+      - Build and commissioning: BUILD.md
+  - User guide:
+      - Everyday operation: manual/operation.md
+      - Networking: manual/network.md
+      - Radio integration: manual/radio.md
+      - Management console: manual/console.md
+      - Interface gallery: manual/screenshots.md
+      - Time synchronisation: manual/time.md
+      - Power and battery: manual/power.md
+      - Configuration: manual/configuration.md
+  - Maintenance:
+      - Updates and recovery: UPDATES.md
+      - Troubleshooting: manual/troubleshooting.md
+  - Reference:
+      - Architecture: ARCHITECTURE.md
+      - Local API: API.md
+      - Glossary: manual/glossary.md
+      - Documentation development: manual/documentation.md

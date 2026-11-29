@@ -1,0 +1,16 @@
+name: Hardware test record
+description: Record actual qualification results
+title: "[Hardware]: "
+body:
+  - type: textarea
+    id: setup
+    attributes:
+      label: Date, Pi, OS, versions, radio firmware and interfaces
+    validations:
+      required: true
+  - type: textarea
+    id: tests
+    attributes:
+      label: Commissioning IDs, actual results and limitations
+    validations:
+      required: true
