@@ -28,12 +28,14 @@ assert scope['network_status']() == ('', [])
 # exactly one request for each successful connection, then re-arm after AP mode.
 main = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == 'main')
 transition = next(n for n in ast.walk(main) if isinstance(n, ast.If) and ast.unparse(n.test) == 'wifi_mode != CLIENT')
+from unittest.mock import patch, mock_open
 scope = dict(json=json, CLIENT='qft8-maintenance', last_update_mode=None, request_update=Mock(), recovery_enabled=lambda: False)
 code = compile(ast.Module(body=[transition], type_ignores=[]), 'transition', 'exec')
 for mode, ip in [('qft8-hotspot', ['ap']), ('qft8-maintenance', []),
                  ('qft8-maintenance', ['ip']), ('qft8-maintenance', ['ip']),
                  ('qft8-hotspot', ['ap']), ('qft8-maintenance', ['ip'])]:
     scope.update(wifi_mode=mode, ip=ip)
-    exec(code, scope)
+    with patch('pathlib.Path.read_text', return_value='{"auto_update": true}'):
+        exec(code, scope)
 assert scope['request_update'].call_count == 2
 print('PASS: combined network status and update transition handling.')

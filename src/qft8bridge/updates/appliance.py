@@ -67,7 +67,7 @@ def release():
 def publish(phase,message,**kw):
     STATE.parent.mkdir(mode=0o755,parents=True,exist_ok=True)
     p=STATE.with_suffix('.tmp')
-    p.write_text(json.dumps(dict(phase=phase,message=message,at=time.time(),**kw)));p.chmod(0o644);os.replace(p,STATE)
+    p.write_text(json.dumps(dict(phase=phase,message=message,at=time.time(),boot_id=Path('/proc/sys/kernel/random/boot_id').read_text().strip(),**kw)));p.chmod(0o644);os.replace(p,STATE)
 def run(*args,timeout=120):
     subprocess.run(args,timeout=timeout,check=True)
 def download(rel,p):
@@ -304,6 +304,13 @@ WantedBy=multi-user.target
     temp.write_text(unit)
     temp.chmod(0o644)
     os.replace(temp, RECOVERY_UNIT)
+    # Only runtime units require recovery; leave SSH and NetworkManager available.
+    for service in ('qft8-network','qft8-controller','qft8-status','qft8-admin','qft8-health','qft8-update','qft8-bridge'):
+        directory = UNITROOT / (service + '.service.d')
+        directory.mkdir(parents=True, exist_ok=True)
+        (directory / 'recovery.conf').write_text('[Unit]\nRequires=qft8-recovery.service\nAfter=qft8-recovery.service\n')
+    STATE.parent.mkdir(mode=0o755, parents=True, exist_ok=True)
+    STATE.parent.chmod(0o755)
     run('systemctl', 'daemon-reload')
     run('systemctl', 'enable', 'qft8-recovery.service')
 
@@ -370,7 +377,7 @@ def restart():
                     if response.status!=200 or not response.read(16).startswith(b'OK'):raise RuntimeError('Health response invalid')
                 with urllib.request.urlopen('http://127.0.0.1:8080/api/status',timeout=2) as response:
                     data=json.load(response)
-                    if isinstance(data,dict) and data.get('age_seconds',999)<15 and data.get('services'):
+                    if isinstance(data,dict) and 0 <= data.get('age_seconds',999)<15 and data.get('appliance_version')==current() and data.get('services'):
                         healthy_since=time.monotonic() if healthy_since is None else healthy_since
                         if time.monotonic()-healthy_since>=8:return
                     else:healthy_since=None
@@ -425,14 +432,19 @@ def rollback() -> str:
     current_target = active_target()
     if old == current_target:
         raise ValueError('Previous release is already active')
-    reactivate(old, current_target)
+    # Both releases already exist in the versioned store. Keep a durable
+    # intent exactly as for forward activation, including legacy targets.
+    journal_write({'schema': 1, 'target': old.name, 'old': current_target.name,
+                   'legacy': None, 'previous': old.name})
     try:
+        atomic_link(RELEASES / 'previous', current_target)
+        atomic_link(LIB, old)
         restart()
+        journal_clear()
     except Exception:
-        # The legacy swap returns LIB to a real directory; activate handles
-        # either layout, keeping a complete directory throughout.
-        activate(current_target)
-        restart()
+        if JOURNAL.exists():
+            recover_pending()
+            restart()
         raise
     return current()
 
@@ -450,6 +462,12 @@ def main():
                 install_recovery_service();return
             if mode=='recover':
                 recover_pending()
+                try:
+                    saved=json.loads(STATE.read_text())
+                    if saved.get('phase')=='running':
+                        publish('interrupted','Previous maintenance job interrupted by reboot',version=current())
+                except (OSError, ValueError, AttributeError):
+                    pass
                 if (Path('/opt/qft8')/'update-intent.json').exists():
                     sys.path.insert(0,str(LIB))
                     from qft8_update import recover_binary

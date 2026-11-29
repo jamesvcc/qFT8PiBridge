@@ -90,10 +90,13 @@ def request_update():
         result = run('systemctl', '--no-block', 'start', 'qft8-update.service', timeout=5)
         if result.returncode:
             log.warning('Cannot start update check: %s', result.stderr.strip())
+            return False
         else:
             log.info('Client WLAN connected; automatic update check requested')
+            return True
     except Exception:
         log.exception('Cannot request update check')
+        return False
 
 # Restart after a radio reconnect, unless the updater currently holds the installation lock.
 @contextmanager
@@ -395,8 +398,8 @@ def main():
                     if not recovery_enabled():
                         try:
                             from pathlib import Path
-                            auto=json.loads(Path('/etc/qft8/appliance.json').read_text()).get('auto_update',True)
-                        except (OSError,ValueError):auto=True
+                            auto=json.loads(Path('/etc/qft8/appliance.json').read_text()).get('auto_update',False)
+                        except (OSError,ValueError,AttributeError):auto=False
                         if not auto or request_update() is not False:
                             last_update_mode = CLIENT
                 ip = ip[0].split('/')[0] if ip else 'No IPv4 address'

@@ -58,10 +58,14 @@ def publish(d):
 def main():
     ROOT.mkdir(mode=0o755,exist_ok=True)
     boot=read('/proc/sys/kernel/random/boot_id')
-    db=sqlite3.connect(ROOT/'health.sqlite3')
-    db.execute('create table if not exists samples (id integer primary key, epoch real, boot text, mono real, voltage real, current real, temp real, mah real)')
-    db.commit()
-    row=db.execute('select mono,mah from samples where boot=? order by id desc limit 1',(boot,)).fetchone()
+    try:
+        db=sqlite3.connect(ROOT/'health.sqlite3')
+        db.execute('create table if not exists samples (id integer primary key, epoch real, boot text, mono real, voltage real, current real, temp real, mah real)')
+        db.commit()
+        row=db.execute('select mono,mah from samples where boot=? order by id desc limit 1',(boot,)).fetchone()
+    except sqlite3.Error as exc:
+        print('History unavailable: '+str(exc),flush=True)
+        db=None;row=None
     mah=row[1] if row and 0<=time.monotonic()-row[0]<180 else 0
     prev=None;since=None;last=-60;io=None;history=[];recent=[]
     while True:
@@ -73,9 +77,15 @@ def main():
         try:temp=int(read('/sys/class/thermal/thermal_zone0/temp'))/1000
         except ValueError:temp=None
         if now-last>=60:
-            io=errors();recent=events();db.execute('insert into samples(epoch,boot,mono,voltage,current,temp,mah) values(?,?,?,?,?,?,?)',(time.time(),boot,now,b.get('voltage'),b.get('current'),temp,mah))
-            db.execute('delete from samples where id < (select max(id)-10079 from samples)');db.commit();last=now
-            history=[dict(zip(('time','voltage','current','temp','mah'),x)) for x in reversed(db.execute('select epoch,voltage,current,temp,mah from samples order by id desc limit 1440').fetchall())]
+            io=errors();recent=events();last=now
+            if db is not None:
+                try:
+                    db.execute('insert into samples(epoch,boot,mono,voltage,current,temp,mah) values(?,?,?,?,?,?,?)',(time.time(),boot,now,b.get('voltage'),b.get('current'),temp,mah))
+                    db.execute('delete from samples where id < (select max(id)-10079 from samples)');db.commit()
+                    history=[dict(zip(('time','voltage','current','temp','mah'),x)) for x in reversed(db.execute('select epoch,voltage,current,temp,mah from samples order by id desc limit 1440').fetchall())]
+                except sqlite3.Error as exc:
+                    print('History write unavailable: '+str(exc),flush=True)
+                    db.close();db=None;history=[]
         publish({'monotonic':now,'audio':audio(),'flags':flags(),'storage_errors':io,'mah':round(mah,1),'battery_warning':bool(b and b['state']=='Discharging' and b['voltage']<=c['warning_v']),'shutdown_pending':since is not None,'watchdog_available':Path('/dev/watchdog0').exists(),'history':history[::5]+history[-1:] if history else [],'events':recent})
         if shutdown_due(b,c,since,now) and not Path('/boot/firmware/qft8-safe-mode').exists():
             try:
@@ -83,7 +93,10 @@ def main():
                     fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
                     m=json.loads(read(ROOT/'maintenance.json') or '{}')
                     j=json.loads(read(ROOT/'appliance-job.json') or '{}')
-                    if m.get('phase')!='running' and j.get('phase')!='running':
+                    # The lock is authoritative for appliance workers; a stale
+                    # previous-boot job must not suppress battery protection.
+                    active_job=j.get('phase')=='running' and j.get('boot_id')==boot
+                    if m.get('phase')!='running' and not active_job and not (ROOT/'activation.json').exists():
                         print('Sustained low voltage; orderly poweroff requested',flush=True)
                         subprocess.run(['systemctl','--no-block','poweroff'],timeout=15,check=True);return
             except (OSError,ValueError,subprocess.SubprocessError):pass

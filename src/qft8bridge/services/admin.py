@@ -30,6 +30,7 @@ def now(): return datetime.now(timezone.utc).isoformat(timespec='seconds')
 def publish(**kw):
     state.update(kw)
     STATE.parent.mkdir(mode=0o755,parents=True,exist_ok=True)
+    STATE.parent.chmod(0o755)
     p=STATE.with_suffix('.tmp')
     p.write_text(json.dumps(state))
     p.chmod(0o644)
@@ -125,7 +126,7 @@ def switch(target):
     c=cfg(); interface=c.get('WIFI_IF','wlan0')
     home=c['HOME_PROFILE']; ap='qft8-hotspot'
     profile=ap if target=='ap' else home
-    timeout=45
+    timeout=int(c.get('WIFI_CONNECT_TIMEOUT','45'))
     publish(message='Switching network; browser connection will disconnect')
     time.sleep(2)
     try:
@@ -190,7 +191,7 @@ def job(action,payload=None):
                 elif action=='scan-appliance':
                     try:home_required()
                     except Exception as exc:
-                        publish(appliance_check='error',appliance_check_message=redact(str(exc)),appliance_checked_at=now());raise
+                        publish(appliance_check='error',appliance_available=False,appliance_latest=None,appliance_check_message=redact(str(exc)),appliance_checked_at=now());raise
                     appliance_scan();publish(message=state['appliance_check_message'])
                 elif action=='scan-wifi':
                     scan_wifi()
@@ -248,7 +249,9 @@ class Handler(socketserver.StreamRequestHandler):
                 if maintenance_active('qft8-update.service'):
                     MUTEX.release()
                     self.reply({'ok':False,'error':'The qFT8 updater is running; retry when idle'}); return
-                publish(phase='running',action=action,job_id=uuid.uuid4().hex,started_at=now(),finished_at=None,message='Starting',log=[])
+                with LOCK.open('a') as admission:
+                    fcntl.flock(admission,fcntl.LOCK_EX|fcntl.LOCK_NB)
+                    publish(phase='running',action=action,job_id=uuid.uuid4().hex,started_at=now(),finished_at=None,message='Starting',log=[])
                 threading.Thread(target=job,args=(action,payload),daemon=True).start()
             except Exception:
                 MUTEX.release(); raise
