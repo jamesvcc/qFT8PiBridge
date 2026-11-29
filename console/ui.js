@@ -8,7 +8,6 @@ for(const name of ['Overview','Performance','Network & power','Radio & system','
 panels.Overview.append(cards);panels.Performance.append(sections[0]);panels['Network & power'].append(sections[1]);panels['Radio & system'].append(sections[2]);
 function select(name){for(const [k,p] of Object.entries(panels))p.hidden=k!==name;for(const b of nav.children)b.setAttribute('aria-pressed',String(b.textContent===name));}
 select('Overview');
-const logo=make('img');logo.className='brandmark';logo.alt='HADARS';logo.addEventListener('load',()=>document.querySelector('.mast > div').prepend(logo));logo.src='/logo.png';
 if('FontFace' in window){const font=new FontFace('Signika','url(/signika.woff2)');font.load().then(f=>{document.fonts.add(f);document.documentElement.classList.add('signika');}).catch(()=>{});}
 const toolbar=make('div',undefined,'tools');const dark=make('button','Dark mode','secondary');dark.type='button';toolbar.append(dark);document.querySelector('.headright').append(toolbar);
 try{document.documentElement.dataset.theme=localStorage.getItem('qft8-theme')||'light';}catch(e){}

@@ -20,7 +20,7 @@ with tempfile.TemporaryDirectory() as directory:
         b=status.battery(110)
         assert b['available'] and b['percent']==63 and b['current_ma']==-51
         assert not status.battery(160)['available']
-assert '/api/status' in status.JS and 'HADARS' in status.HTML and '#E67202' in status.CSS
+assert '/api/status' in status.JS and 'HADARS' not in status.HTML and 'qFT8 Station Console' in status.HTML and '#E67202' in status.CSS
 server=ThreadingHTTPServer(('127.0.0.1',0),status.Handler)
 server.sampler=status.Sampler()
 thread=threading.Thread(target=server.serve_forever,daemon=True)

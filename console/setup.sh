@@ -11,8 +11,8 @@ install -d -m 755 /usr/local/lib/qft8/console /etc/systemd/system/qft8-status.se
 install -m 644 admin.py clock_sync.py /usr/local/lib/qft8/console/
 # Root broker needs existing updater helpers on its module search path.
 for f in ui.js theme.css manifest.json icon.svg sw.js; do install -m 644 "$f" /usr/local/lib/qft8/console/; done
-# Optional genuine brand assets, supplied by the club. No external asset requests at runtime.
-for f in logo.png signika.woff2; do
+# Optional local font. No external asset requests at runtime.
+for f in signika.woff2; do
     if [[ -f "$f" ]]; then install -m 644 "$f" /usr/local/lib/qft8/console/; fi
 done
 # Remove legacy dashboard-only credentials from earlier console versions.
