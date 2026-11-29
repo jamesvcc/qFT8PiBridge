@@ -7,6 +7,7 @@ Only the generated distribution contains these; never edit generated output.
 from pathlib import Path
 import argparse
 import json
+import hashlib
 import re
 import shutil
 from build_manual import build_manual
@@ -87,6 +88,11 @@ def build(destination):
         p = ROOT / 'web/assets' / optional
         if p.is_file():
             shutil.copy2(p, destination / 'console' / optional)
+
+    members = ['VERSION', 'LICENSE', 'THIRD_PARTY.md', 'install.sh'] + ['console/'+name for name in CONSOLE]
+    manifest = {'schema': 1, 'version': (destination/'VERSION').read_text().strip(),
+                'files': {name: hashlib.sha256((destination/name).read_bytes()).hexdigest() for name in sorted(members)}}
+    (destination/'MANIFEST.json').write_text(json.dumps(manifest, sort_keys=True, indent=2)+'\n')
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)

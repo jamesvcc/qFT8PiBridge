@@ -9,7 +9,7 @@ jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Install test dependencies
         run: sudo apt-get update && sudo apt-get install -y python3-pil python3-coverage
       - name: Validate shell and JavaScript
@@ -21,12 +21,12 @@ jobs:
           node --check "$RUNNER_TEMP/qft8-bundle/console/ui.js"
       - name: Critical Python static analysis
         run: |
-          pipx run ruff check src scripts tests/browser
+          pipx run --spec ruff==0.11.13 ruff check src scripts tests/browser
       - name: Run helper tests and measure coverage
         run: QFT8_COVERAGE=1 /usr/bin/python3 tests/run.py
       - name: Browser smoke test (simulated hardware)
         run: |
-          npm install --no-save playwright
+          npm install --no-save --no-package-lock playwright@1.52.0
           npx playwright install chromium
           /usr/bin/python3 tests/browser/serve.py &
           server=$!
@@ -41,7 +41,7 @@ jobs:
       matrix:
         browser: [firefox, webkit]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - run: sudo apt-get update && sudo apt-get install -y python3-pil
       - run: npm install --no-save --no-package-lock playwright@1.52.0
       - run: npx playwright install --with-deps ${{ matrix.browser }}

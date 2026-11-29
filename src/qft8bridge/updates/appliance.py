@@ -31,7 +31,7 @@ RECOVERY_UNIT=Path('/etc/systemd/system/qft8-recovery.service')
 SERVICES=('qft8-admin','qft8-health','qft8-controller','qft8-status')
 UNITROOT=Path('/etc/systemd/system')
 UNITFILES=['qft8-admin.service','qft8-health.service','qft8-appliance-update.service','qft8-appliance-rollback.service','qft8-status.service.d','qft8-update.service.d']
-REQUIRED={'LICENSE','THIRD_PARTY.md','VERSION','install.sh','console/setup.sh','console/admin.py','console/clock_sync.py','console/settings.py','console/health.py','console/health.service','console/appliance.py','console/appliance-update.service','console/appliance-rollback.service','console/ui.js','console/theme.css','console/manifest.json','console/icon.svg','console/sw.js'}
+REQUIRED={'MANIFEST.json','LICENSE','THIRD_PARTY.md','VERSION','install.sh','console/setup.sh','console/admin.py','console/clock_sync.py','console/settings.py','console/health.py','console/health.service','console/appliance.py','console/appliance-update.service','console/appliance-rollback.service','console/ui.js','console/theme.css','console/manifest.json','console/icon.svg','console/sw.js'}
 def version(value):
     m=re.fullmatch(r'(\d+)\.(\d+)\.(\d+)(?:-rc\.(\d+))?',value)
     if not m:raise ValueError('Invalid release version')
@@ -90,6 +90,21 @@ def extract(archive,dest):
             seen.add(name);p=dest/name;p.parent.mkdir(parents=True,exist_ok=True)
             with tar.extractfile(member) as source,p.open('wb') as output:shutil.copyfileobj(source,output)
     if seen!=REQUIRED:raise ValueError('Incomplete release bundle')
+    verify_manifest(dest)
+
+def verify_manifest(source):
+    record=json.loads((source/'MANIFEST.json').read_text())
+    if record.get('schema')!=1 or record.get('version')!=(source/'VERSION').read_text().strip():
+        raise ValueError('Invalid package manifest version')
+    files=record.get('files')
+    if not isinstance(files,dict) or set(files)!=REQUIRED-{'MANIFEST.json'}:
+        raise ValueError('Manifest file list mismatch')
+    for name, digest in files.items():
+        if not isinstance(digest,str) or not re.fullmatch(r'[0-9a-f]{64}',digest):
+            raise ValueError('Invalid manifest digest')
+        with (source/name).open('rb') as stream:
+            if hashlib.file_digest(stream,'sha256').hexdigest()!=digest:
+                raise ValueError('Manifest digest mismatch: '+name)
 def sync_directory(path: Path) -> None:
     fd = os.open(path, os.O_RDONLY | os.O_DIRECTORY)
     try:
@@ -333,7 +348,7 @@ def stage(source: Path, ver: str, blocks: dict[str, str]) -> Path:
         old_font = LIB / 'console/signika.woff2'
         if old_font.is_file():
             shutil.copy2(old_font, console / old_font.name)
-        for notice in ('LICENSE', 'THIRD_PARTY.md'):
+        for notice in ('LICENSE', 'THIRD_PARTY.md', 'MANIFEST.json'):
             shutil.copy2(source / notice, target / notice)
         (target / 'APPLIANCE_VERSION').write_text(ver + '\n')
         # Files and directories must reach storage before activation.
@@ -387,6 +402,7 @@ def restart():
         time.sleep(2)
     raise RuntimeError('Appliance services did not become healthy')
 def install(source: Path, expected: str | None = None) -> str:
+    verify_manifest(source)
     ver = (source / 'VERSION').read_text().strip()
     version(ver)
     if expected and ver != expected:

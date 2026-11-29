@@ -15,3 +15,14 @@ __pycache__/
 /qFT8-Pi-Bridge-manual.zip
 
 /manual-export/
+
+# Private backups and local validation/build output
+*.local.json
+*.backup.tar.gz
+.env
+.env.*
+/dist/
+/build/
+/.venv/
+/.pytest_cache/
+/.ruff_cache/

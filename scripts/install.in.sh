@@ -160,7 +160,7 @@ source /etc/os-release
 # Require ARM64: a 32-bit operating system cannot run this downloaded program.
 [[ "$(dpkg --print-architecture)" == arm64 ]] || fail '64-bit ARM Raspberry Pi OS required'
 [[ -f /boot/firmware/config.txt && -r /proc/device-tree/model ]] || fail 'Raspberry Pi firmware configuration required'
-[[ "$(tr -d '\\000' < /proc/device-tree/model)" == Raspberry\ Pi* ]] || fail 'Raspberry Pi hardware required'
+[[ "$(tr -d '\000' < /proc/device-tree/model)" == Raspberry\ Pi* ]] || fail 'Raspberry Pi hardware required'
 command -v nmcli >/dev/null || fail 'NetworkManager is required before installation'
 [[ -d /sys/class/net/$WIFI_IF ]] || fail 'Wireless interface not present'
 [[ -n "$(nmcli -g IP4.ADDRESS device show "$WIFI_IF")" ]] || fail 'Working IPv4 required'

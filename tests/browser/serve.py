@@ -15,7 +15,7 @@ class Fixture:
     def snapshot(self):
         return {
             'hostname':'qft8-fixture','sampled_at':datetime.now(timezone.utc).isoformat(),
-            'age_seconds':0,'version':'1.2.3','appliance_version':'1.0.0-rc.3',
+            'age_seconds':0,'version':'1.2.3','appliance_version':(ROOT/'VERSION').read_text().strip(),
             'services':{k:'active' for k in ['bridge','controller','network','dashboard','health','maintenance']} | {'updater':'inactive'},
             'network':{'mode':'Home network','ipv4':['127.0.0.1'],'ssid':'Fixture','signal':90},
             'battery':{'available':True,'state':'Discharging','voltage':3.8,'current_ma':-200,'percent':67,'low':False,'age':2},

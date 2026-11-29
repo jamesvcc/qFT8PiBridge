@@ -2,29 +2,31 @@ name: Publish appliance bundle
 on:
   push:
     branches: [main]
+    paths: [VERSION]
     tags: ['v*']
   workflow_dispatch:
 permissions:
-  contents: write
-  id-token: write
-  attestations: write
+  contents: read
+concurrency:
+  group: appliance-release
+  cancel-in-progress: false
 jobs:
-  release:
-    runs-on: ubuntu-latest
+  build:
+    runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
       - name: Validate release channel
-        shell: bash
         run: |
           set -euo pipefail
-          version="$(cat VERSION)"
-          tag="v$version"
+          tag="v$(cat VERSION)"
           if [[ "$GITHUB_REF_TYPE" == tag ]]; then
             [[ "$GITHUB_REF_NAME" == "$tag" && "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+            test -s docs/assurance/stable-acceptance.md
           else
-            [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+-rc\.[0-9]+$ ]]
+            [[ "$GITHUB_REF_NAME" == main && "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+-rc\.[0-9]+$ ]]
           fi
-          echo "RELEASE_TAG=$tag" >> "$GITHUB_ENV"
       - name: Validate
         run: |
           sudo apt-get update && sudo apt-get install -y python3-pil
@@ -33,22 +35,48 @@ jobs:
           node --check web/manual/search.js
       - name: Validate portal and manual in browser
         run: |
-          npm install --no-save --no-package-lock playwright
-          npx playwright install chromium
+          npm install --no-save --no-package-lock playwright@1.52.0
+          npx playwright install --with-deps chromium
           /usr/bin/python3 tests/browser/serve.py &
           server=$!
           trap 'kill "$server" 2>/dev/null || true' EXIT
           for attempt in {1..30}; do curl -fsS http://127.0.0.1:8765/health && break; sleep 1; done
           node tests/browser/smoke.mjs
-      - name: Package fixed appliance files
+      - name: Package and verify repeatability
         run: |
-          python3 scripts/build_compat.py "$RUNNER_TEMP/qft8-bundle"
+          python3 scripts/package_release.py "$RUNNER_TEMP/qft8-bundle" qft8-pibridge.tar.gz
+          python3 scripts/package_release.py "$RUNNER_TEMP/qft8-repeat" "$RUNNER_TEMP/repeat.tar.gz"
+          cmp qft8-pibridge.tar.gz "$RUNNER_TEMP/repeat.tar.gz"
           node --check "$RUNNER_TEMP/qft8-bundle/console/ui.js"
-          tar -C "$RUNNER_TEMP/qft8-bundle" -czf qft8-pibridge.tar.gz VERSION LICENSE THIRD_PARTY.md install.sh console/setup.sh console/admin.py console/clock_sync.py console/settings.py console/health.py console/health.service console/appliance.py console/appliance-update.service console/appliance-rollback.service console/ui.js console/theme.css console/manifest.json console/icon.svg console/sw.js
           python3 scripts/release_inventory.py qft8-pibridge.tar.gz qft8-pibridge.cdx.json
           sha256sum qft8-pibridge.tar.gz qft8-pibridge.cdx.json > SHA256SUMS
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: validated-release
+          path: |
+            qft8-pibridge.tar.gz
+            qft8-pibridge.cdx.json
+            SHA256SUMS
+          if-no-files-found: error
+  publish:
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          sparse-checkout: VERSION
+          sparse-checkout-cone-mode: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: validated-release
+      - run: sha256sum --check SHA256SUMS
       - name: Attest release provenance
-        uses: actions/attest-build-provenance@v2
+        uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2
         with:
           subject-path: qft8-pibridge.tar.gz
       - name: Publish
@@ -57,12 +85,14 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+          tag="v$(cat VERSION)"
+          gh attestation verify qft8-pibridge.tar.gz --repo "$GITHUB_REPOSITORY" --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/release.yml" --deny-self-hosted-runners
+          if gh release view "$tag" >/dev/null 2>&1; then
             echo "Release already exists; will not replace it"
             exit 0
           fi
           if [[ "$GITHUB_REF_TYPE" == tag ]]; then
-            gh release create "$RELEASE_TAG" qft8-pibridge.tar.gz SHA256SUMS qft8-pibridge.cdx.json --verify-tag --generate-notes
+            gh release create "$tag" qft8-pibridge.tar.gz SHA256SUMS qft8-pibridge.cdx.json --verify-tag --generate-notes
           else
-            gh release create "$RELEASE_TAG" qft8-pibridge.tar.gz SHA256SUMS qft8-pibridge.cdx.json --target "$GITHUB_SHA" --prerelease --generate-notes
+            gh release create "$tag" qft8-pibridge.tar.gz SHA256SUMS qft8-pibridge.cdx.json --target "$GITHUB_SHA" --prerelease --generate-notes
           fi
