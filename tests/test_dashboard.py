@@ -40,7 +40,10 @@ try:
         if path=='/manual/':
             assert b'Back to console' in body and b'OFFLINE USER MANUAL' in body
         if path=='/manual/search.json':
-            assert len(json.loads(body))==18
+            index = json.loads(body)
+            # Compare the served index to the actual generated manual, not a historical count.
+            assert index == json.loads(status.MANUAL_ASSETS['/manual/search.json'][1])
+            assert len(index) >= 18
         conn.close()
 finally:
     server.shutdown()
