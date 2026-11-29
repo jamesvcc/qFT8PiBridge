@@ -1,0 +1,78 @@
+#!/usr/bin/python3
+"""Independent telemetry; never opens CAT/audio devices."""
+import fcntl,json,os,re,sqlite3,subprocess,time
+from pathlib import Path
+from settings import load
+ROOT=Path('/var/lib/qft8')
+RUN=Path('/run/qft8-health')
+LOCK=Path('/run/lock/qft8-maintenance.lock')
+def read(p):
+    try:return Path(p).read_text().strip()
+    except OSError:return ''
+def cmd(*args):
+    try:
+        p=subprocess.run(args,capture_output=True,text=True,timeout=5)
+        return p.stdout.strip() if not p.returncode else None
+    except (OSError,subprocess.SubprocessError):return None
+def battery(now):
+    try:
+        d=json.loads(read('/run/qft8-telemetry/battery.json'))
+        if not 0<=now-d['monotonic']<=45:return {}
+        v=re.search(r'~(\d+)%\s+([\d.]+)V',d['lines'][0])
+        a=re.search(r'(Charging|Discharging|Idle)\s+([+-]?\d+)mA',d['lines'][1])
+        if v and a:return {'percent':int(v[1]),'voltage':float(v[2]),'current':int(a[2]),'state':a[1]}
+    except (ValueError,KeyError,TypeError,IndexError):pass
+    return {}
+def audio():
+    cards=[]
+    for p in sorted(Path('/sys/class/sound').glob('card[0-9]*')):
+        try:
+            n=int(p.name[4:])
+            if not any(x.name.startswith('usb') for x in p.resolve().parents):continue
+            cards.append({'card':n,'id':read(p/'id'),'capture':bool(list(Path('/dev/snd').glob(f'pcmC{n}D*c'))),'playback':bool(list(Path('/dev/snd').glob(f'pcmC{n}D*p')))})
+        except (OSError,ValueError):pass
+    return cards
+def low(b,c):return b.get('state')=='Discharging' and b.get('voltage',99)<=c['shutdown_v']
+def shutdown_due(b,c,since,now):return c['auto_shutdown'] and low(b,c) and since is not None and now-since>=c['shutdown_seconds']
+def flags():
+    try:return int(cmd('vcgencmd','get_throttled').split('=')[1],16)
+    except (AttributeError,IndexError,ValueError):return None
+def errors():
+    x=cmd('journalctl','-k','-b','-p','warning','--no-pager','-o','cat','-n','250')
+    return None if x is None else sum(bool(re.search(r'I/O error|EXT4-fs error|mmc.*(?:timeout|error)|Buffer I/O',l,re.I)) for l in x.splitlines())
+def publish(d):
+    p=RUN/'status.tmp';p.write_text(json.dumps(d));p.chmod(0o644);os.replace(p,RUN/'status.json')
+def main():
+    ROOT.mkdir(mode=0o755,exist_ok=True)
+    boot=read('/proc/sys/kernel/random/boot_id')
+    db=sqlite3.connect(ROOT/'health.sqlite3')
+    db.execute('create table if not exists samples (id integer primary key, epoch real, boot text, mono real, voltage real, current real, temp real, mah real)')
+    db.commit()
+    row=db.execute('select mono,mah from samples where boot=? order by id desc limit 1',(boot,)).fetchone()
+    mah=row[1] if row and 0<=time.monotonic()-row[0]<180 else 0
+    prev=None;since=None;last=-60;io=None;history=[]
+    while True:
+        now=time.monotonic();c=load();b=battery(now)
+        if low(b,c) and c['auto_shutdown']:since=now if since is None else since
+        else:since=None
+        if prev and b and 0<now-prev[0]<60 and prev[1]<-20 and b['current']<-20:mah+=-(prev[1]+b['current'])/2*(now-prev[0])/3600
+        prev=(now,b['current']) if b else None
+        try:temp=int(read('/sys/class/thermal/thermal_zone0/temp'))/1000
+        except ValueError:temp=None
+        if now-last>=60:
+            io=errors();db.execute('insert into samples(epoch,boot,mono,voltage,current,temp,mah) values(?,?,?,?,?,?,?)',(time.time(),boot,now,b.get('voltage'),b.get('current'),temp,mah))
+            db.execute('delete from samples where id < (select max(id)-10079 from samples)');db.commit();last=now
+            history=[dict(zip(('time','voltage','current','temp','mah'),x)) for x in reversed(db.execute('select epoch,voltage,current,temp,mah from samples order by id desc limit 1440').fetchall())]
+        publish({'monotonic':now,'audio':audio(),'flags':flags(),'storage_errors':io,'mah':round(mah,1),'battery_warning':bool(b and b['state']=='Discharging' and b['voltage']<=c['warning_v']),'shutdown_pending':since is not None,'watchdog_available':Path('/dev/watchdog0').exists(),'history':history})
+        if shutdown_due(b,c,since,now):
+            try:
+                with LOCK.open('a') as lock:
+                    fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+                    m=json.loads(read(ROOT/'maintenance.json') or '{}')
+                    j=json.loads(read(ROOT/'appliance-job.json') or '{}')
+                    if m.get('phase')!='running' and j.get('phase')!='running':
+                        print('Sustained low voltage; orderly poweroff requested',flush=True)
+                        subprocess.run(['systemctl','poweroff'],timeout=15,check=True);return
+            except (OSError,ValueError,subprocess.SubprocessError):pass
+        time.sleep(10)
+if __name__=='__main__':main()

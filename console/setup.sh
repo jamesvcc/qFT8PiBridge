@@ -8,7 +8,9 @@ if ! command -v iw >/dev/null; then
 fi
 getent passwd qft8-web >/dev/null || useradd --system --user-group --no-create-home --shell /usr/sbin/nologin qft8-web
 install -d -m 755 /usr/local/lib/qft8/console /etc/systemd/system/qft8-status.service.d /etc/systemd/system/qft8-update.service.d
-install -m 644 admin.py clock_sync.py /usr/local/lib/qft8/console/
+install -m 644 admin.py clock_sync.py settings.py health.py /usr/local/lib/qft8/console/
+install -m 644 health.service /etc/systemd/system/qft8-health.service
+install -m 644 ../VERSION /usr/local/lib/qft8/APPLIANCE_VERSION
 # Root broker needs existing updater helpers on its module search path.
 for f in ui.js theme.css manifest.json icon.svg sw.js; do install -m 644 "$f" /usr/local/lib/qft8/console/; done
 # Optional local font. No external asset requests at runtime.
@@ -46,6 +48,6 @@ ExecStart=
 ExecStart=/usr/bin/flock -n /run/lock/qft8-maintenance.lock /usr/bin/python3 /usr/local/lib/qft8/qft8_update.py
 EOF
 systemctl daemon-reload
-systemctl enable qft8-admin.service
-if [[ "${1:-}" != --defer ]]; then systemctl restart qft8-admin.service; fi
+systemctl enable qft8-admin.service qft8-health.service
+if [[ "${1:-}" != --defer ]]; then systemctl restart qft8-admin.service qft8-health.service; fi
 echo "Station console: http://$(hostname).local:8080/"

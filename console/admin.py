@@ -12,6 +12,7 @@ import threading
 import time
 import uuid
 from clock_sync import validate
+import settings
 from datetime import datetime, timezone
 
 RUNTIME=Path('/run/qft8-admin')
@@ -19,7 +20,7 @@ STATE=Path('/var/lib/qft8/maintenance.json')
 LOCK=Path('/run/lock/qft8-maintenance.lock')
 RECOVERY=Path('/boot/firmware/qft8-recovery')
 CLOCK_STATE=Path('/var/lib/qft8/clock-sync.json')
-ACTIONS={'scan','scan-qft8','update-qft8','update-os','update-all','ap','home','reboot','sync-clock','sync-ntp'}
+ACTIONS={'scan','scan-qft8','update-qft8','update-os','update-all','ap','home','reboot','sync-clock','sync-ntp','save-settings','reset-settings'}
 MUTEX=threading.Lock()
 ENV=dict(os.environ,DEBIAN_FRONTEND='noninteractive',LC_ALL='C',NEEDRESTART_MODE='l')
 state={'phase':'idle','action':None,'message':'Ready','log':[],'packages':[],'latest_qft8':None,'scanned_at':None}
@@ -117,11 +118,23 @@ def sync_ntp():
     if active('systemd-timesyncd.service'):
         short('systemctl','restart','systemd-timesyncd.service',timeout=30)
     publish(message='NTP requested; check live synchronisation status')
+def apply_settings(payload):
+    c=settings.validate(payload)
+    if c['watchdog'] and not Path('/dev/watchdog0').exists():raise ValueError('Watchdog device not detected')
+    p=Path('/etc/qft8/controller.conf')
+    lines=[x for x in p.read_text().splitlines() if not x.startswith('OLED_DIM_AFTER=')]
+    t=p.with_suffix('.tmp');t.write_text('\n'.join(lines+['OLED_DIM_AFTER='+str(int(c['display_timeout']))])+'\n')
+    t.chmod(p.stat().st_mode&0o777);os.replace(t,p)
+    wd=Path('/etc/systemd/system.conf.d/qft8-watchdog.conf');wd.parent.mkdir(parents=True,exist_ok=True)
+    if c['watchdog']:wd.write_text('[Manager]\nRuntimeWatchdogSec=30s\n')
+    else:wd.unlink(missing_ok=True)
+    settings.save(c)
+    publish(message='Settings saved; backlight and watchdog apply after reboot')
 def job(action,payload=None):
     try:
         if action in ('scan','scan-qft8','update-os','update-all','update-qft8'):
             home_required()
-        if action in ('scan','scan-qft8','update-os','update-all','ap','home','reboot','sync-clock','sync-ntp'):
+        if action in ('scan','scan-qft8','update-os','update-all','ap','home','reboot','sync-clock','sync-ntp','save-settings','reset-settings'):
             # Same lock used by automatic updater; refuse conflicting actions.
             with LOCK.open('a') as lock:
                 fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
@@ -133,6 +146,8 @@ def job(action,payload=None):
                 elif action in ('ap','home'): switch(action)
                 elif action=='sync-clock': sync_clock(payload)
                 elif action=='sync-ntp': sync_ntp()
+                elif action=='save-settings': apply_settings(payload)
+                elif action=='reset-settings': apply_settings(settings.DEFAULTS)
                 elif action=='reboot':
                     publish(phase='succeeded',message='Reboot requested',finished_at=now())
                     time.sleep(2)
@@ -140,7 +155,7 @@ def job(action,payload=None):
                     return
         if action in ('update-qft8','update-all'):
             qft8_install()
-        publish(phase='succeeded',message=state['message'] if action in ('sync-clock','sync-ntp') else 'Completed',finished_at=now())
+        publish(phase='succeeded',message=state['message'] if action in ('sync-clock','sync-ntp','save-settings','reset-settings') else 'Completed',finished_at=now())
     except Exception as exc:
         publish(phase='failed',message=redact(str(exc)),finished_at=now())
     finally:
@@ -157,7 +172,11 @@ class Handler(socketserver.StreamRequestHandler):
                 self.reply({'ok':False,'error':'Invalid request'}); return
             if action not in ACTIONS:
                 self.reply({'ok':False,'error':'Unknown action'}); return
-            payload=req.get('timing') if action=='sync-clock' else None
+            payload=req.get('timing') if action=='sync-clock' else req.get('settings') if action=='save-settings' else None
+            if action=='save-settings':
+                try:settings.validate(payload)
+                except ValueError as exc:
+                    self.reply({'ok':False,'error':str(exc)});return
             if action=='sync-clock':
                 try: validate(payload)
                 except ValueError as exc:

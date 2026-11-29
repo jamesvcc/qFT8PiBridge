@@ -1741,7 +1741,7 @@ def main():
                 if action == 'page':
                     if display.touch():
                         continue  # First short press restores brightness without changing pages.
-                    current_page = (current_page + 1) % 3
+                    current_page = (current_page + 1) % 6
                     # Refresh the newly selected page promptly.
                     last_status = 0
             # More than 50 ms through 1000 ms changes a page on release. A three-second
@@ -1805,7 +1805,11 @@ def main():
                 elif ip and last_update_mode != CLIENT:
                     # One check per connection, including a client connection made outside the button.
                     if not recovery_enabled():
-                        request_update()
+                        try:
+                            from pathlib import Path
+                            auto=json.loads(Path('/etc/qft8/appliance.json').read_text()).get('auto_update',True)
+                        except (OSError,ValueError):auto=True
+                        if auto:request_update()
                         last_update_mode = CLIENT
                 ip = ip[0].split('/')[0] if ip else 'No IPv4 address'
                 radio = 'detected' if last_radio else 'checking' if last_radio is None else 'not detected'
@@ -1813,8 +1817,22 @@ def main():
                 # Show update progress in place of ordinary status until the message expires.
                 if progress_lines:
                     display.show('qFT8 UPDATE', *progress_lines)
-                elif current_page != 0:
+                elif current_page in (1,2):
                     display.show(bridge_heading(), *pages.lines(current_page))
+                elif current_page in (3,4,5):
+                    from pathlib import Path
+                    def load_json(path):
+                        try:return json.loads(Path(path).read_text())
+                        except (OSError,ValueError):return {}
+                    if current_page == 3:
+                        h=load_json('/run/qft8-health/status.json')
+                        display.show('PORTABLE POWER','Used: '+str(h.get('mah','?'))+' mAh this boot','Warning: '+('LOW BATTERY' if h.get('battery_warning') else 'not indicated'),'Auto shutdown: '+('pending' if h.get('shutdown_pending') else 'not pending'),'See battery below')
+                    elif current_page == 4:
+                        import datetime
+                        clock=load_json('/var/lib/qft8/clock-sync.json')
+                        display.show('UTC CLOCK',datetime.datetime.now(datetime.timezone.utc).strftime('%H:%M:%S UTC'),datetime.datetime.now(datetime.timezone.utc).strftime('%d %b %Y'),'Last manual: '+str(clock.get('source','none')),'Verify time in console')
+                    else:
+                        display.show('CONNECT TO STATION','Mode: '+mode,ip,'Portal: port 8080','Use phone or tablet')
                 else:
                     display.show(bridge_heading(),
                         'Bridge: ' + ('running' if bridge_ok else 'STOPPED'),
@@ -1872,7 +1890,7 @@ BATTERY_PATH = Path('/run/qft8-telemetry/battery.json')
 UPDATE_PATH = Path('/var/lib/qft8/last-update.json')
 PROGRESS_PATH = Path('/run/qft8-update/status.json')
 RECOVERY_PATH = Path('/boot/firmware/qft8-recovery')
-SERVICES = {'bridge':'qft8-bridge','controller':'qft8-controller','network':'qft8-network','dashboard':'qft8-status','updater':'qft8-update'}
+SERVICES = {'bridge':'qft8-bridge','controller':'qft8-controller','network':'qft8-network','dashboard':'qft8-status','updater':'qft8-update','health':'qft8-health','maintenance':'qft8-admin'}
 INTERVAL = 5
 CONSOLE = Path('/usr/local/lib/qft8/console')
 MAINTENANCE = Path('/var/lib/qft8/maintenance.json')
@@ -1991,6 +2009,11 @@ def clock_status(now):
     return {'last':record,'same_boot':same_boot,'age_seconds':age,'rtc_detected':rtc,
             'rtc_name':read('/sys/class/rtc/rtc0/name') if rtc else None}
 
+def health_status(now):
+    d=json_file(Path('/run/qft8-health/status.json'))
+    stamp=d.get('monotonic')
+    return d if isinstance(stamp,(int,float)) and 0<=now-stamp<=45 else {}
+
 def collect(previous, history):
     cfg = config()
     now = time.monotonic()
@@ -2020,7 +2043,9 @@ def collect(previous, history):
     if b.get('available') and b.get('state')=='Discharging' and len(currents)>=18 and all(x < -20 for x in currents):
         average=-sum(currents)/len(currents)
         if max(currents)-min(currents) <= average*.5:
-            b['runtime_hours']=round(b['percent']*10/average,1)
+            capacity=json_file(Path('/etc/qft8/appliance.json')).get('battery_mah',1000)
+            if isinstance(capacity,(int,float)) and 100<=capacity<=20000:
+                b['runtime_hours']=round(b['percent']*capacity/100/average,1)
     stations=json_file(Path('/run/qft8-admin/stations.json'))
     stamp=stations.get('time')
     net['stations']=stations.get('count') if isinstance(stamp,(int,float)) and 0<=now-stamp<45 else None
@@ -2040,7 +2065,7 @@ def collect(previous, history):
     data = {'sampled_at':datetime.now(timezone.utc).isoformat(timespec='seconds'),'interval':INTERVAL,
             'hostname':socket.gethostname(),'version':read('/opt/qft8/VERSION') or None,'previous_version':read('/opt/qft8/VERSION.previous') or None,
             'services':services,'network':net,'battery':b,'maintenance':json_file(MAINTENANCE),
-            'clock_sync':clock_status(now),
+            'clock_sync':clock_status(now),'health':health_status(now),'settings':json_file(Path('/etc/qft8/appliance.json')),'appliance_version':read('/usr/local/lib/qft8/APPLIANCE_VERSION') or None,'appliance_job':json_file(Path('/var/lib/qft8/appliance-job.json')),
             'radio':{'detected':bool(ports),'model':model,'ports':[{'name':name,'device':'/dev/'+port} for name,port in ports],
                      'usb':(command('lsusb') or '').splitlines()},
             'system':{'model':read('/proc/device-tree/model').rstrip('\x00') or None,'os':os_release,'kernel':os.uname().release,
@@ -2180,12 +2205,12 @@ class Handler(BaseHTTPRequestHandler):
             self.send_data(403,'application/json',b'{"error":"Invalid request origin"}'); return
         try:
             length=int(self.headers.get('Content-Length','0'))
-            if not 0<length<=512: raise ValueError()
+            if not 0<length<=2048: raise ValueError()
             self.connection.settimeout(5)
             data=json.loads(self.rfile.read(length))
             action=data.get('action')
             if not isinstance(action,str) or len(action)>32: raise ValueError()
-            request=json.dumps({'action':action,'timing':data.get('timing') if action=='sync-clock' else None}).encode()+b'\n'
+            request=json.dumps({'action':action,'timing':data.get('timing') if action=='sync-clock' else None,'settings':data.get('settings') if action=='save-settings' else None}).encode()+b'\n'
             with socket.socket(socket.AF_UNIX,socket.SOCK_STREAM) as sock:
                 sock.settimeout(5); sock.connect(BROKER); sock.sendall(request)
                 with sock.makefile('rb') as stream: result=stream.readline(8192)

@@ -1,0 +1,13 @@
+[Unit]
+Description=qFT8 appliance health monitor
+After=qft8-controller.service
+[Service]
+ExecStart=/usr/bin/python3 /usr/local/lib/qft8/console/health.py
+RuntimeDirectory=qft8-health
+RuntimeDirectoryMode=0755
+Restart=on-failure
+RestartSec=5
+UMask=0022
+Nice=10
+[Install]
+WantedBy=multi-user.target
