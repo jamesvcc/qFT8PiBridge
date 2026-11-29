@@ -18,7 +18,7 @@ jobs:
       - name: Check shell syntax and error-level findings
         run: |
           python3 scripts/build_compat.py "$RUNNER_TEMP/qft8-bundle"
-          shellcheck --severity=error install.sh configure.sh update-*.sh scripts/provision-console.sh "$RUNNER_TEMP/qft8-bundle/install.sh"
+          shellcheck --severity=error install.sh migrate.sh configure.sh update-*.sh scripts/provision-console.sh "$RUNNER_TEMP/qft8-bundle/install.sh"
       - name: Install pinned local source scanners
         run: |
           go install github.com/zricethezav/gitleaks/v8@v8.24.2

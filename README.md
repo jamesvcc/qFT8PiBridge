@@ -2,7 +2,7 @@
 
 A lightweight, portable digital radio appliance for Raspberry Pi OS Trixie (64-bit). It runs the official qFT8 bridge and provides local network management, a web console, hardware telemetry and software maintenance.
 
-**Version: 0.9.0-rc.2 (0.9 RC — pre-1.0 candidate).** The Pi Zero 2 W, Adafruit Mini PiTFT and Waveshare UPS HAT (C) are the reference hardware. Headless Zero 2 W, Pi 4 and Pi 5 profiles are experimental. Do not assume that a passing software test proves radio or UPS compatibility.
+**Version: 0.95.0-rc.1 (0.95 RC — pre-1.0 candidate).** The Pi Zero 2 W, Adafruit Mini PiTFT and Waveshare UPS HAT (C) are the reference hardware. Headless Zero 2 W, Pi 4 and Pi 5 profiles are experimental. Do not assume that a passing software test proves radio or UPS compatibility.
 
 ## Origins and licence
 
@@ -28,7 +28,7 @@ Use Raspberry Pi Imager to install **Raspberry Pi OS Lite (64-bit), Trixie**. Co
 
 ```bash
 sudo apt-get update && sudo apt-get install -y git
-git clone --branch v0.9.0-rc.2 https://github.com/jamesvcc/qFT8PiBridge.git
+git clone --branch v0.95.0-rc.1 https://github.com/jamesvcc/qFT8PiBridge.git
 cd qFT8PiBridge
 bash install.sh
 sudo reboot
@@ -38,14 +38,14 @@ The guided installer asks for hostname, saved home Wi-Fi profile, hotspot and br
 
 ## Existing installations
 
-For all earlier 1.0.0-rc.x development installations, use the one-time local migration below. The new version number sorts below those historical development tags; the old portal will not offer it as an upgrade. The local migration provisions the independent boot recovery service and preserves installed configuration.
+For existing 0.9.0-rc.1 and earlier development installations, use the one-time local migration below. The package format has changed; older portal updaters cannot install it directly. The local migration provisions the independent boot recovery service and preserves installed configuration.
 
 While idle and on external power:
 
 ```bash
-git clone --branch v0.9.0-rc.2 https://github.com/jamesvcc/qFT8PiBridge.git ~/qFT8PiBridge-0.9
-cd ~/qFT8PiBridge-0.9
-sudo bash update-dashboard.sh
+git clone --branch v0.95.0-rc.1 https://github.com/jamesvcc/qFT8PiBridge.git ~/qFT8PiBridge-0.95
+cd ~/qFT8PiBridge-0.95
+sudo bash migrate.sh
 ```
 
 The local migration can atomically exchange the old software directory with a symlink. Existing development checkouts and their private config.sh should be retained locally until migration is verified. The compatibility package preserves existing Wi-Fi, configuration, qFT8 executable and systemd paths. The ordinary software updater does not migrate changed systemd units. If a unit migration is required, it stops and reports the reason. If an older installation lacks the required static units, use its documented intermediate migration or a clean installation after backing up configuration. Read [updates and recovery](docs/UPDATES.md) before upgrading.

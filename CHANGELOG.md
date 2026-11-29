@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.9.0-rc.2 — proposed assurance candidate
+## 0.95.0-rc.1 — assurance candidate (0.95 RC)
 
 - Preserve original MIT licence and third-party notices in generated and installed packages; explain upstream relationships.
 - Add deterministic manifest-verified archive, pinned CI actions and isolated publication privileges.

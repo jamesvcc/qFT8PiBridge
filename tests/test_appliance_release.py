@@ -102,3 +102,7 @@ with tempfile.TemporaryDirectory() as tmp:
         assert appliance.active_target()==new and appliance.previous_target()==old
         assert not appliance.JOURNAL.exists()
 print('PASS: failed explicit rollback restores original release')
+
+# 0.95 RC supersedes the 0.9 train without reviving historical 1.0 RC tags.
+assert select_release([item('v1.0.0-rc.4',True),item('v0.95.0-rc.1',True)],'0.9.0-rc.1')['version']=='0.95.0-rc.1'
+assert select_release([item('v1.0.0-rc.4',True)],'0.95.0-rc.1') is None

@@ -31,6 +31,11 @@ CHAPTERS = (
     ('Reference','API.md','Local API'),
     ('Reference','manual/glossary.md','Glossary'),
     ('Reference','manual/documentation.md','Documentation development'),
+    ('Reference','architecture/decisions/0003-trusted-network.md','Trusted-network decision'),
+    ('Reference','architecture/decisions/0007-release-recovery.md','Release and recovery decision'),
+    ('Reference','assurance/privacy.md','Privacy and data'),
+    ('Reference','assurance/remediation.md','Assurance remediation'),
+    ('Reference','assurance/commissioning-template.md','Commissioning record template'),
 )
 ROUTES = {path: '/manual/' if path=='index.md' else '/manual/'+PurePosixPath(path).stem.lower()+'/'
           for _,path,_ in CHAPTERS}

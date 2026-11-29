@@ -39,9 +39,9 @@ Choose the required control: **Update qFT8**, **Update Trixie** or **Install app
 
 Follow the maintenance log, package list and independent appliance update status. A job accepted message does not mean installation succeeded. During a service restart the portal can disappear briefly; reconnect and inspect the final result. Reboot only if required and while idle. The reboot marker is advisory, not a guarantee that no reboot is needed.
 
-The controller requests an automatic upstream qFT8 update on a new home connection by default. The preference is configurable in Settings. Appliance release upgrades are not automatic merely because a new package is published.
+New installations default to no automatic upstream qFT8 installation. Existing preferences are retained; when enabled, the controller requests an update on a new home connection. The preference is configurable in Settings. Appliance release upgrades are not automatic merely because a new package is published.
 
-## Migrate an earlier development installation to 0.9 RC
+## Migrate an earlier development installation to 0.95 RC
 
 !!! important "Use the new local entry point for this migration"
     The former 1.0.0-rc.x tags belong to the development history. The old updater considers 0.9.0-rc.1 older, so migrate locally from a fresh tagged checkout. Do not run the fresh installer over an existing appliance.
@@ -49,9 +49,9 @@ The controller requests an automatic upstream qFT8 update on a new home connecti
 From your normal SSH account:
 
 ```bash
-git clone --branch v0.9.0-rc.2 https://github.com/jamesvcc/qFT8PiBridge.git ~/qFT8PiBridge-0.9
-cd ~/qFT8PiBridge-0.9
-sudo bash update-dashboard.sh
+git clone --branch v0.95.0-rc.1 https://github.com/jamesvcc/qFT8PiBridge.git ~/qFT8PiBridge-0.95
+cd ~/qFT8PiBridge-0.95
+sudo bash migrate.sh
 ```
 
 If the checkout has local modifications, resolve them deliberately; do not force a reset or overwrite private configuration. The script builds the compatibility distribution from canonical source and installs the appliance software without replacing the saved home profile, configuration, telemetry or upstream executable.
@@ -90,7 +90,7 @@ If the portal is unavailable but SSH works:
 sudo python3 /usr/local/lib/qft8/console/appliance.py rollback
 ```
 
-A rollback to the legacy installation may restore the original real directory. A rollback from the previous software can change which features are available. If no previous release exists or the rollback fails, retain the existing state and inspect the logs before attempting another change. Do not remove the active directory manually.
+A rollback selects the previous complete release; older recovery implementations may restore the original real directory. A rollback from the previous software can change which features are available. If no previous release exists or the rollback fails, retain the existing state and inspect the logs before attempting another change. Do not remove the active directory manually.
 
 ## Recover an unsuccessful update
 
@@ -98,9 +98,9 @@ Use the [troubleshooting guide](manual/troubleshooting.md) for the correct netwo
 
 A candidate package does not become stable simply because it can be installed. Complete the [commissioning checklist](BUILD.md) for the physical appliance.
 
-## Interrupted appliance activation (0.9 RC)
+## Interrupted appliance activation (0.95 RC)
 
-Use the local SSH upgrade path for the first 0.9 RC migration. The new script provisions a root-owned, version-independent recovery helper and enables `qft8-recovery.service`. This service runs at boot before the appliance services. The updater records its intended activation and old version in a durable journal before switching pointers, and removes the journal only after sustained software health checks. If activation is interrupted, the helper attempts to restore the previous code and pointer state at next boot.
+Use the local SSH upgrade path for the first 0.95 RC migration. The new script provisions a root-owned, version-independent recovery helper and enables `qft8-recovery.service`. This service runs at boot before the appliance services. The updater records its intended activation and old version in a durable journal before switching pointers, and removes the journal only after sustained software health checks. If activation is interrupted, the helper attempts to restore the previous code and pointer state at next boot.
 
 Verify the helper after installation:
 
@@ -122,7 +122,7 @@ sudo python3 /usr/local/lib/qft8-recovery.py recover
 sudo reboot
 ```
 
-Do not manually delete activation.json or the active directory. If recovery reports an ambiguous state, retain the storage and obtain local recovery assistance. The appliance activation journal protects code activation. The upstream binary update now separately journals executable and version replacement in /opt/qft8/update-intent.json, and boot recovery can restore the preceding binary and version. Explicit rollback and APT transactions remain outside that guarantee. Do not delete either journal manually. Physical power-loss tests remain outstanding.
+Do not manually delete activation.json or the active directory. If recovery reports an ambiguous state, retain the storage and obtain local recovery assistance. The appliance activation journal protects code activation. The upstream binary update now separately journals executable and version replacement in /opt/qft8/update-intent.json, and boot recovery can restore the preceding binary and version. Explicit rollback also has a transaction journal; APT transactions remain outside that guarantee. Do not delete either journal manually. Physical power-loss tests remain outstanding.
 
 ## Private configuration backup and restore
 
@@ -147,7 +147,7 @@ sudo python3 scripts/manage.py retire --apply
 
 Run only with local access, stable power and TX disabled. The first command is a plan. The second requests service retirement; verify the result. It is not a complete uninstall or factory reset. A full removal procedure needs a verified inventory of changes and is not yet implemented.
 
-## Manifest-format migration (0.9.0-rc.2)
+## Manifest-format migration (0.95.0-rc.1)
 
 The assurance remediation changes the exact archive allowlist to include LICENSE, THIRD_PARTY.md and MANIFEST.json. Older 0.9.0-rc.1 or earlier portal updaters cannot install this format directly. Use a reviewed checkout of the new release and `sudo bash update-dashboard.sh` once, while idle, on external power, after backing up the SD card and private configuration. The local migration refreshes the independent recovery unit and its service drop-ins; verify after reboot. Do not use the fresh installer on an existing appliance. Existing automatic-update preferences are preserved. Subsequent packages use the new manifest validation.
 
