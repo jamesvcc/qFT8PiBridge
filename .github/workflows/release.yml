@@ -129,8 +129,8 @@ jobs:
     steps:
       - name: Preserve 0.95.0-rc.1 portable manuals
         env:
-          GH_TOKEN: {{ github.token }}
-          GH_REPO: {{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         shell: bash
         run: |
           set -euo pipefail
