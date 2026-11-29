@@ -1,6 +1,6 @@
 # qFT8 Pi Bridge user manual
 
-**Edition 1.0 · Applies to appliance software 0.9.0-rc.1**
+**Edition 1.0 · Applies to appliance software 0.9.0-rc.2**
 
 A practical guide to building, commissioning, operating and maintaining the qFT8 Pi Bridge — a portable Raspberry Pi appliance for the official qFT8 radio bridge.
 

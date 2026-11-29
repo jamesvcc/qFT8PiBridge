@@ -1,6 +1,6 @@
 # Assurance remediation record
 
-Baseline: ad67f072d456a212cbdbb79026302be5f7dd85b5 (0.9.0-rc.1). Development branch: engineering/assurance-remediation. No stable release or physical qualification is claimed.
+Baseline: ad67f072d456a212cbdbb79026302be5f7dd85b5 (0.9.0-rc.1). Development branch: engineering/assurance-remediation; proposed version 0.9.0-rc.2 (not yet published). No stable release or physical qualification is claimed.
 
 | Area | Implemented in development | Outstanding assurance |
 |---|---|---|

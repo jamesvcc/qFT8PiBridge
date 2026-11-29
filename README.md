@@ -2,7 +2,7 @@
 
 A lightweight, portable digital radio appliance for Raspberry Pi OS Trixie (64-bit). It runs the official qFT8 bridge and provides local network management, a web console, hardware telemetry and software maintenance.
 
-**Version: 0.9.0-rc.1 (0.9 RC — pre-1.0 candidate).** The Pi Zero 2 W, Adafruit Mini PiTFT and Waveshare UPS HAT (C) are the reference hardware. Headless Zero 2 W, Pi 4 and Pi 5 profiles are experimental. Do not assume that a passing software test proves radio or UPS compatibility.
+**Version: 0.9.0-rc.2 (0.9 RC — pre-1.0 candidate).** The Pi Zero 2 W, Adafruit Mini PiTFT and Waveshare UPS HAT (C) are the reference hardware. Headless Zero 2 W, Pi 4 and Pi 5 profiles are experimental. Do not assume that a passing software test proves radio or UPS compatibility.
 
 ## Origins and licence
 
@@ -28,7 +28,7 @@ Use Raspberry Pi Imager to install **Raspberry Pi OS Lite (64-bit), Trixie**. Co
 
 ```bash
 sudo apt-get update && sudo apt-get install -y git
-git clone --branch v0.9.0-rc.1 https://github.com/jamesvcc/qFT8PiBridge.git
+git clone --branch v0.9.0-rc.2 https://github.com/jamesvcc/qFT8PiBridge.git
 cd qFT8PiBridge
 bash install.sh
 sudo reboot
@@ -43,7 +43,7 @@ For all earlier 1.0.0-rc.x development installations, use the one-time local mig
 While idle and on external power:
 
 ```bash
-git clone --branch v0.9.0-rc.1 https://github.com/jamesvcc/qFT8PiBridge.git ~/qFT8PiBridge-0.9
+git clone --branch v0.9.0-rc.2 https://github.com/jamesvcc/qFT8PiBridge.git ~/qFT8PiBridge-0.9
 cd ~/qFT8PiBridge-0.9
 sudo bash update-dashboard.sh
 ```

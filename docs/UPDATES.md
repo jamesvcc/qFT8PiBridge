@@ -49,7 +49,7 @@ The controller requests an automatic upstream qFT8 update on a new home connecti
 From your normal SSH account:
 
 ```bash
-git clone --branch v0.9.0-rc.1 https://github.com/jamesvcc/qFT8PiBridge.git ~/qFT8PiBridge-0.9
+git clone --branch v0.9.0-rc.2 https://github.com/jamesvcc/qFT8PiBridge.git ~/qFT8PiBridge-0.9
 cd ~/qFT8PiBridge-0.9
 sudo bash update-dashboard.sh
 ```
@@ -147,7 +147,7 @@ sudo python3 scripts/manage.py retire --apply
 
 Run only with local access, stable power and TX disabled. The first command is a plan. The second requests service retirement; verify the result. It is not a complete uninstall or factory reset. A full removal procedure needs a verified inventory of changes and is not yet implemented.
 
-## Manifest-format migration
+## Manifest-format migration (0.9.0-rc.2)
 
 The assurance remediation changes the exact archive allowlist to include LICENSE, THIRD_PARTY.md and MANIFEST.json. Older 0.9.0-rc.1 or earlier portal updaters cannot install this format directly. Use a reviewed checkout of the new release and `sudo bash update-dashboard.sh` once, while idle, on external power, after backing up the SD card and private configuration. The local migration refreshes the independent recovery unit and its service drop-ins; verify after reboot. Do not use the fresh installer on an existing appliance. Existing automatic-update preferences are preserved. Subsequent packages use the new manifest validation.
 

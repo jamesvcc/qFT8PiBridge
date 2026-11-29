@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.9.0-rc.2 — proposed assurance candidate
+
+- Preserve original MIT licence and third-party notices in generated and installed packages; explain upstream relationships.
+- Add deterministic manifest-verified archive, pinned CI actions and isolated publication privileges.
+- Improve installation preflight, literal configuration parsing, resumable provisioning and selected host-file restoration.
+- Journal explicit rollback and strengthen recovery ordering, maintenance state, version checks and failure handling.
+- Correct undervoltage flags, clock validation, diagnostic export and new-install automatic-update defaults.
+- Add package, broker integration, rollback and host-configuration regressions, source and dependency checks, local inventory and privacy documentation.
+- Keep the management portal intentionally unauthenticated on HTTP 8080; see ADR-003.
+
+Local migration is required from the previous archive format. Hardware commissioning, device-side publisher trust, comprehensive lifecycle recovery and integration remain outstanding. This candidate is not a stable release.
+
 ## 0.9.0-rc.1 — consolidated release candidate
 
 This is the pre-1.0 product baseline. It supersedes the earlier internal 1.0.0-rc.x development versions, which require a one-time local migration. It preserves upstream licence notices.
