@@ -6,3 +6,5 @@
 .signika body{font-family:Signika,system-ui,-apple-system,sans-serif}.extra .secondary{margin-top:12px}.tab:focus-visible,.action:focus-visible,.danger:focus-visible,.secondary:focus-visible,input:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
 
 #rf-correction{display:block;width:100%;max-width:260px;padding:12px;margin:10px 0;border:1px solid var(--line);border-radius:8px;background:var(--panel,#fff);color:var(--ink);font:inherit}label[for=rf-correction]{display:block;margin-top:12px;font-weight:650}.panel .service strong{text-align:right;overflow-wrap:anywhere;max-width:65%}
+
+.setting-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}.setting-row input:not([type=checkbox]),.setting-row select{min-width:0;width:45%;max-width:220px;padding:8px;border:1px solid var(--line);border-radius:7px;background:var(--panel,#fff);color:var(--ink);font:inherit}.setting-row input[type=checkbox]{width:20px;height:20px;accent-color:var(--orange)}
