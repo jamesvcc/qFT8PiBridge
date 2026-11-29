@@ -22,6 +22,9 @@ RELEASES=Path('/usr/local/lib/qft8-releases')
 BACKUP=Path('/var/backups/qft8-appliance')
 STATE=Path('/var/lib/qft8/appliance-job.json')
 LOCK=Path('/run/lock/qft8-maintenance.lock')
+JOURNAL=Path('/var/lib/qft8/activation.json')
+RECOVERY_HELPER=Path('/usr/local/lib/qft8-recovery.py')
+RECOVERY_UNIT=Path('/etc/systemd/system/qft8-recovery.service')
 SERVICES=('qft8-admin','qft8-health','qft8-controller','qft8-status')
 UNITROOT=Path('/etc/systemd/system')
 UNITFILES=['qft8-admin.service','qft8-health.service','qft8-appliance-update.service','qft8-appliance-rollback.service','qft8-status.service.d','qft8-update.service.d']
@@ -143,7 +146,7 @@ def previous_target() -> Path:
     return target
 
 
-def activate(target: Path) -> Path:
+def activate(target: Path, legacy_path: Path | None = None) -> Path:
     """Commit a complete staged tree; return the formerly active directory."""
     target = target.resolve(strict=True)
     if target.parent != RELEASES.resolve() or not target.is_dir():
@@ -151,7 +154,7 @@ def activate(target: Path) -> Path:
     old = active_target()
     if old == LIB:
         # The legacy directory becomes the old release in the same atomic syscall.
-        legacy = RELEASES / ('legacy-' + uuid.uuid4().hex)
+        legacy = legacy_path or RELEASES / ('legacy-' + uuid.uuid4().hex)
         legacy.symlink_to(target)
         # Write recovery pointer before exchange. It resolves to the staged
         # version until exchange; after exchange it points at the complete old tree.
@@ -180,6 +183,125 @@ def reactivate(old: Path, failed: Path) -> None:
     else:
         atomic_link(LIB, old)
         atomic_link(RELEASES / 'previous', failed)
+
+
+def journal_write(record: dict) -> None:
+    """Persist a pre-activation intent before modifying either pointer."""
+    JOURNAL.parent.mkdir(mode=0o755, parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile(mode='w', dir=JOURNAL.parent, delete=False) as output:
+        temp = Path(output.name)
+        json.dump(record, output)
+        output.flush()
+        os.fsync(output.fileno())
+    try:
+        os.replace(temp, JOURNAL)
+        sync_directory(JOURNAL.parent)
+    finally:
+        temp.unlink(missing_ok=True)
+
+
+def journal_clear() -> None:
+    JOURNAL.unlink(missing_ok=True)
+    sync_directory(JOURNAL.parent)
+
+
+def release_path(name: str) -> Path:
+    if not isinstance(name, str) or not re.fullmatch(r'(?:legacy-[0-9a-f]{32}|\d+\.\d+\.\d+(?:-rc\.\d+)?-[0-9a-f]{12})', name):
+        raise ValueError('Invalid journal release identifier')
+    path = RELEASES / name
+    if path.is_symlink():
+        raise ValueError('Unexpected symlink in release store')
+    return path
+
+
+def recover_pending() -> bool:
+    """Undo an uncommitted activation before the appliance services start."""
+    if not JOURNAL.exists():
+        return False
+    record = json.loads(JOURNAL.read_text())
+    if record.get('schema') != 1:
+        raise ValueError('Unsupported activation journal')
+    target = release_path(record['target'])
+    old_name = record['old']
+    if old_name == 'legacy-directory':
+        # Before exchange LIB remains a real directory; afterwards the
+        # reserved legacy name contains that directory, not a symlink.
+        legacy_name = record['legacy']
+        if not re.fullmatch(r'legacy-[0-9a-f]{32}', legacy_name):
+            raise ValueError('Invalid legacy journal identifier')
+        legacy = RELEASES / legacy_name
+        if LIB.is_symlink():
+            if active_target() != target or not legacy.is_dir() or legacy.is_symlink():
+                raise ValueError('Ambiguous legacy activation; local recovery required')
+            reactivate(legacy, target)
+        else:
+            if not LIB.is_dir():
+                raise ValueError('Legacy application missing')
+            if legacy.is_symlink():
+                if legacy.resolve() != target:
+                    raise ValueError('Unexpected legacy link')
+                legacy.unlink()
+                (RELEASES / 'previous').unlink(missing_ok=True)
+    else:
+        old = release_path(old_name)
+        if not old.is_dir() or not target.is_dir():
+            raise ValueError('Release directory missing; local recovery required')
+        active = active_target()
+        if active == target:
+            atomic_link(LIB, old)
+        elif active != old:
+            raise ValueError('Unexpected active version; local recovery required')
+        previous = record.get('previous')
+        if previous:
+            prior = release_path(previous)
+            if not prior.is_dir():
+                raise ValueError('Previous release missing')
+            atomic_link(RELEASES / 'previous', prior)
+        else:
+            (RELEASES / 'previous').unlink(missing_ok=True)
+    journal_clear()
+    publish('interrupted', 'Interrupted activation recovered; previous software restored', version=current())
+    return True
+
+
+def begin_activation(target: Path) -> Path:
+    old = active_target()
+    legacy = RELEASES / ('legacy-' + uuid.uuid4().hex) if old == LIB else None
+    try:
+        previous = previous_target().name
+    except (OSError, ValueError):
+        previous = None
+    journal_write({'schema': 1, 'target': target.name,
+                   'old': 'legacy-directory' if legacy else old.name,
+                   'legacy': legacy.name if legacy else None, 'previous': previous})
+    return activate(target, legacy)
+
+
+def install_recovery_service() -> None:
+    """Install a version-independent recovery helper, explicitly from local provisioning."""
+    source = Path(__file__).resolve()
+    temp = RECOVERY_HELPER.with_suffix('.new')
+    shutil.copyfile(source, temp)
+    temp.chmod(0o644)
+    os.replace(temp, RECOVERY_HELPER)
+    sync_directory(RECOVERY_HELPER.parent)
+    unit = """[Unit]
+Description=qFT8 interrupted activation recovery
+After=local-fs.target
+Before=qft8-network.service qft8-controller.service qft8-status.service qft8-admin.service qft8-health.service qft8-update.service qft8-bridge.service qft8-oled-boot.service
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /usr/local/lib/qft8-recovery.py recover
+RemainAfterExit=yes
+[Install]
+WantedBy=multi-user.target
+"""
+    temp = RECOVERY_UNIT.with_suffix('.new')
+    temp.write_text(unit)
+    temp.chmod(0o644)
+    os.replace(temp, RECOVERY_UNIT)
+    run('systemctl', 'daemon-reload')
+    run('systemctl', 'enable', 'qft8-recovery.service')
 
 
 def stage(source: Path, ver: str, blocks: dict[str, str]) -> Path:
@@ -274,12 +396,16 @@ def install(source: Path, expected: str | None = None) -> str:
         if not unit.is_file() or unit.read_bytes() != (source / 'console' / name).read_bytes():
             raise ValueError('Unit migration required: ' + name + '; use the documented installer migration')
     target = stage(source, ver, blocks)
-    old = activate(target)
+    if JOURNAL.exists():
+        raise RuntimeError('Pending activation journal; recover before upgrading')
     try:
+        begin_activation(target)
         restart()
+        journal_clear()
     except Exception:
-        reactivate(old, target)
-        restart()
+        if JOURNAL.exists():
+            recover_pending()
+            restart()
         raise
     try:
         prune()
@@ -308,12 +434,17 @@ def rollback() -> str:
 def main():
     if os.geteuid()!=0:raise SystemExit('Run as root')
     mode=sys.argv[1] if len(sys.argv)>1 else ''
-    if mode not in ('update','rollback','local'):raise SystemExit('Usage: appliance.py update|rollback|local [source directory]')
+    if mode not in ('update','rollback','local','recover','enable-recovery'):raise SystemExit('Usage: appliance.py update|rollback|local [source directory]|recover|enable-recovery')
     with LOCK.open('a') as lock:
         try:
             fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
         except BlockingIOError:raise SystemExit('Another maintenance operation is running; retry when idle')
         try:
+            if mode=='enable-recovery':
+                install_recovery_service();return
+            if mode=='recover':
+                recover_pending();return
+            if JOURNAL.exists():raise RuntimeError('Interrupted activation requires recovery before maintenance')
             if mode=='rollback':
                 publish('running','Switching to previous appliance release');result=rollback()
             elif mode=='local':

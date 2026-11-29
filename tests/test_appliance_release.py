@@ -58,3 +58,26 @@ with tempfile.TemporaryDirectory() as tmp:
         assert lib.is_dir() and not lib.is_symlink()
         assert appliance.current()=='1.0.0-rc.2'
 print('PASS: atomic activation, successive release switches and legacy rollback')
+
+# Simulate interruption before and after an atomic activation, including migration.
+with tempfile.TemporaryDirectory() as tmp:
+    root=Path(tmp);lib=root/'qft8';store=root/'qft8-releases';store.mkdir();lib.mkdir()
+    (lib/'APPLIANCE_VERSION').write_text('1.0.0-rc.4')
+    candidate=store/'1.0.0-rc.5-123456789abc';candidate.mkdir()
+    (candidate/'APPLIANCE_VERSION').write_text('1.0.0-rc.5')
+    with patch.object(appliance,'LIB',lib),patch.object(appliance,'RELEASES',store),patch.object(appliance,'JOURNAL',root/'activation.json'),patch.object(appliance,'STATE',root/'job.json'):
+        appliance.begin_activation(candidate)
+        assert appliance.current()=='1.0.0-rc.5'
+        assert appliance.recover_pending()
+        assert appliance.current()=='1.0.0-rc.4' and not lib.is_symlink()
+        assert not appliance.recover_pending()
+        appliance.begin_activation(candidate)
+        appliance.journal_clear()
+        newer=store/'1.0.0-rc.6-123456789abc';newer.mkdir()
+        (newer/'APPLIANCE_VERSION').write_text('1.0.0-rc.6')
+        appliance.begin_activation(newer)
+        assert appliance.current()=='1.0.0-rc.6'
+        assert appliance.recover_pending()
+        assert appliance.current()=='1.0.0-rc.5'
+        assert appliance.previous_target().name.startswith('legacy-')
+print('PASS: persistent activation journal and interrupted legacy/versioned recovery')
