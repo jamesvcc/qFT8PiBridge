@@ -27,7 +27,7 @@ jobs:
         run: |
           sudo apt-get update && sudo apt-get install -y python3-pil
           /usr/bin/python3 tests/run.py
-          node --check console/ui.js
+          node --check web/js/ui.js
       - name: Package fixed appliance files
         run: |
           python3 scripts/build_compat.py "$RUNNER_TEMP/qft8-bundle"

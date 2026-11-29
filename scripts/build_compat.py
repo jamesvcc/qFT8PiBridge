@@ -23,9 +23,22 @@ HELPERS = {
     'status.py': 'web',
 }
 WEB = {'HTML': 'web/index.html', 'CSS': 'web/css/base.css', 'JS': 'web/js/app.js'}
-CONSOLE = ('setup.sh', 'admin.py', 'clock_sync.py', 'settings.py', 'health.py', 'health.service',
-           'appliance.py', 'appliance-update.service', 'appliance-rollback.service',
-           'ui.js', 'theme.css', 'manifest.json', 'icon.svg', 'sw.js')
+CONSOLE = {
+    "setup.sh": "scripts/provision-console.sh",
+    "admin.py": "src/qft8bridge/services/admin.py",
+    "clock_sync.py": "src/qft8bridge/core/clock_sync.py",
+    "settings.py": "src/qft8bridge/core/settings.py",
+    "health.py": "src/qft8bridge/services/health.py",
+    "health.service": "systemd/qft8-health.service",
+    "appliance.py": "src/qft8bridge/updates/appliance.py",
+    "appliance-update.service": "systemd/qft8-appliance-update.service",
+    "appliance-rollback.service": "systemd/qft8-appliance-rollback.service",
+    "ui.js": "web/js/ui.js",
+    "theme.css": "web/css/theme.css",
+    "manifest.json": "web/manifest.json",
+    "icon.svg": "web/assets/icon.svg",
+    "sw.js": "web/js/sw.js"
+}
 
 def helper(name):
     code = (SOURCE / HELPERS[name] / name).read_text(encoding='utf-8')
@@ -57,10 +70,10 @@ def build(destination):
     (destination / 'install.sh').chmod(0o755)
     shutil.copy2(ROOT / 'VERSION', destination / 'VERSION')
     (destination / 'console').mkdir(exist_ok=True)
-    for name in CONSOLE:
-        shutil.copy2(ROOT / 'console' / name, destination / 'console' / name)
+    for name, path in CONSOLE.items():
+        shutil.copy2(ROOT / path, destination / 'console' / name)
     for optional in ('signika.woff2',):
-        p = ROOT / 'console' / optional
+        p = ROOT / 'web/assets' / optional
         if p.is_file():
             shutil.copy2(p, destination / 'console' / optional)
 

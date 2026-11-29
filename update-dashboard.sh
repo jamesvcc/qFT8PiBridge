@@ -7,4 +7,4 @@ cd "$(dirname -- "$0")"
 work="$(mktemp -d)"
 trap 'rm -rf -- "$work"' EXIT
 python3 scripts/build_compat.py "$work"
-python3 console/appliance.py local "$work"
+python3 "$work/console/appliance.py" local "$work"

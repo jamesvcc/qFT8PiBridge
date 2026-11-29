@@ -14,8 +14,8 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y python3-pil
       - name: Validate shell and JavaScript
         run: |
-          bash -n install.sh update-dashboard.sh console/setup.sh
-          node --check console/ui.js
+          bash -n install.sh update-dashboard.sh scripts/provision-console.sh
+          node --check web/js/ui.js
           node --check web/js/app.js
           python3 scripts/build_compat.py "$RUNNER_TEMP/qft8-bundle"
           bash -n "$RUNNER_TEMP/qft8-bundle/install.sh"

@@ -1,0 +1,1 @@
+The runtime `console/` layout is generated for compatibility by `scripts/build_compat.py`. Canonical sources: `src/`, `web/`, `systemd/`, `scripts/`. To roll back on an appliance: `sudo python3 /usr/local/lib/qft8/console/appliance.py rollback`.
