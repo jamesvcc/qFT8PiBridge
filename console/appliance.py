@@ -1,10 +1,24 @@
 #!/usr/bin/python3
 """Root-owned release updater. Fixed source, digest verification, local snapshot/rollback."""
-import fcntl, hashlib, json, os, re, shutil, subprocess, sys, tarfile, tempfile, time, urllib.request
+import ctypes
+import fcntl
+import hashlib
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tarfile
+import tempfile
+import time
+import urllib.request
+import uuid
 from pathlib import Path
 API='https://api.github.com/repos/jamesvcc/qFT8PiBridge/releases?per_page=100'
 ASSET='qft8-pibridge.tar.gz'
 LIB=Path('/usr/local/lib/qft8')
+RELEASES=Path('/usr/local/lib/qft8-releases')
 BACKUP=Path('/var/backups/qft8-appliance')
 STATE=Path('/var/lib/qft8/appliance-job.json')
 LOCK=Path('/run/lock/qft8-maintenance.lock')
@@ -69,19 +83,158 @@ def extract(archive,dest):
             seen.add(name);p=dest/name;p.parent.mkdir(parents=True,exist_ok=True)
             with tar.extractfile(member) as source,p.open('wb') as output:shutil.copyfileobj(source,output)
     if seen!=REQUIRED:raise ValueError('Incomplete release bundle')
-def snapshot(dest):
-    dest.mkdir(mode=0o700)
-    shutil.copytree(LIB,dest/'lib',symlinks=True)
-    (dest/'units').mkdir()
-    for name in UNITFILES:
-        p=UNITROOT/name
-        if p.is_dir():shutil.copytree(p,dest/'units'/name,symlinks=True)
-        elif p.exists():shutil.copy2(p,dest/'units'/name,follow_symlinks=False)
+def sync_directory(path: Path) -> None:
+    fd = os.open(path, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+
+def atomic_link(path: Path, target: Path) -> None:
+    """Replace a symlink without an absent-current interval."""
+    temporary = path.parent / ('.link-' + uuid.uuid4().hex)
+    temporary.symlink_to(target)
+    try:
+        os.replace(temporary, path)
+        sync_directory(path.parent)
+    finally:
+        temporary.unlink(missing_ok=True)
+
+
+def exchange(left: Path, right: Path) -> None:
+    """Linux renameat2 RENAME_EXCHANGE, including directory/symlink exchange.
+
+    Fail closed if the filesystem does not support the operation. Never
+    emulate with a sequence that briefly removes the installed application.
+    """
+    libc = ctypes.CDLL(None, use_errno=True)
+    renameat2 = getattr(libc, 'renameat2', None)
+    if renameat2 is None:
+        raise OSError('Atomic legacy migration requires renameat2')
+    renameat2.argtypes = [ctypes.c_int, ctypes.c_char_p, ctypes.c_int, ctypes.c_char_p, ctypes.c_uint]
+    renameat2.restype = ctypes.c_int
+    if renameat2(-100, os.fsencode(left), -100, os.fsencode(right), 2):
+        err = ctypes.get_errno()
+        raise OSError(err, os.strerror(err))
+    sync_directory(left.parent)
+    if left.parent != right.parent:
+        sync_directory(right.parent)
+
+
+def active_target() -> Path:
+    if LIB.is_symlink():
+        target = LIB.resolve(strict=True)
+        if target.parent != RELEASES.resolve() or not target.is_dir():
+            raise ValueError('Active release points outside the release store')
+        return target
+    if not LIB.is_dir():
+        raise ValueError('Installed appliance directory missing')
+    return LIB
+
+
+def previous_target() -> Path:
+    p = RELEASES / 'previous'
+    if not p.is_symlink():
+        raise ValueError('No previous version available')
+    target = p.resolve(strict=True)
+    if target.parent != RELEASES.resolve() or not target.is_dir():
+        raise ValueError('Previous release points outside the release store')
+    return target
+
+
+def activate(target: Path) -> Path:
+    """Commit a complete staged tree; return the formerly active directory."""
+    target = target.resolve(strict=True)
+    if target.parent != RELEASES.resolve() or not target.is_dir():
+        raise ValueError('Invalid staged release directory')
+    old = active_target()
+    if old == LIB:
+        # The legacy directory becomes the old release in the same atomic syscall.
+        legacy = RELEASES / ('legacy-' + uuid.uuid4().hex)
+        legacy.symlink_to(target)
+        # Write recovery pointer before exchange. It resolves to the staged
+        # version until exchange; after exchange it points at the complete old tree.
+        atomic_link(RELEASES / 'previous', legacy)
+        try:
+            exchange(LIB, legacy)
+        except Exception:
+            legacy.unlink(missing_ok=True)
+            (RELEASES / 'previous').unlink(missing_ok=True)
+            raise
+        return legacy
+    # Previous pointer is durable before changing the current pointer.
+    atomic_link(RELEASES / 'previous', old)
+    atomic_link(LIB, target)
+    return old
+
+
+def reactivate(old: Path, failed: Path) -> None:
+    """Restore the old pointer. Legacy rollback restores a real directory."""
+    if old.name.startswith('legacy-'):
+        # Exchange back so old rc.2 updater can still operate on a real directory.
+        exchange(LIB, old)
+        old.unlink(missing_ok=True)
+        (RELEASES / 'previous').unlink(missing_ok=True)
+        sync_directory(RELEASES)
+    else:
+        atomic_link(LIB, old)
+        atomic_link(RELEASES / 'previous', failed)
+
+
+def stage(source: Path, ver: str, blocks: dict[str, str]) -> Path:
+    RELEASES.mkdir(mode=0o755, parents=True, exist_ok=True)
+    target = RELEASES / (ver + '-' + uuid.uuid4().hex[:12])
+    target.mkdir(mode=0o755)
+    try:
+        for name, body in blocks.items():
+            p = target / name
+            p.write_text(body + '\n', encoding='utf-8')
+            p.chmod(0o755 if name in ('qft8_update.py', 'controller.py', 'oled-boot.py') else 0o644)
+        console = target / 'console'
+        console.mkdir(mode=0o755)
+        for name in REQUIRED:
+            if not name.startswith('console/') or name.endswith('.service') or name.endswith('/setup.sh'):
+                continue
+            shutil.copy2(source / name, target / name)
+        old_font = LIB / 'console/signika.woff2'
+        if old_font.is_file():
+            shutil.copy2(old_font, console / old_font.name)
+        (target / 'APPLIANCE_VERSION').write_text(ver + '\n')
+        # Files and directories must reach storage before activation.
+        for p in target.rglob('*'):
+            if p.is_file():
+                with p.open('rb') as f:
+                    os.fsync(f.fileno())
+        sync_directory(console)
+        sync_directory(target)
+        sync_directory(RELEASES)
+        return target
+    except Exception:
+        shutil.rmtree(target)
+        raise
+
+
+def prune() -> None:
+    """Retain current and previous; keep any legacy tree for recovery."""
+    keep = {active_target()}
+    try:
+        keep.add(previous_target())
+    except (OSError, ValueError):
+        pass
+    for p in RELEASES.iterdir():
+        if p in keep or p.is_symlink() or not p.is_dir() or p.name.startswith('legacy-'):
+            continue
+        if re.fullmatch(r'\d+\.\d+\.\d+(?:-rc\.\d+)?-[0-9a-f]{12}', p.name):
+            shutil.rmtree(p)
+
+
 def restart():
     run('systemctl','daemon-reload')
     available=[s for s in SERVICES if subprocess.run(['systemctl','cat',s+'.service'],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL).returncode==0]
     run('systemctl','restart',*[s+'.service' for s in available])
-    deadline=time.monotonic()+45
+    deadline=time.monotonic()+60
+    healthy_since=None
     while time.monotonic()<deadline:
         try:
             if all(subprocess.run(['systemctl','is-active','--quiet',s+'.service']).returncode==0 for s in available):
@@ -89,48 +242,64 @@ def restart():
                     if response.status!=200 or not response.read(16).startswith(b'OK'):raise RuntimeError('Health response invalid')
                 with urllib.request.urlopen('http://127.0.0.1:8080/api/status',timeout=2) as response:
                     data=json.load(response)
-                    if isinstance(data,dict) and data.get('services'):return
-        except (OSError,ValueError,RuntimeError):pass
+                    if isinstance(data,dict) and data.get('age_seconds',999)<15 and data.get('services'):
+                        healthy_since=time.monotonic() if healthy_since is None else healthy_since
+                        if time.monotonic()-healthy_since>=8:return
+                    else:healthy_since=None
+        except (OSError,ValueError,RuntimeError):healthy_since=None
         time.sleep(2)
     raise RuntimeError('Appliance services did not become healthy')
-def restore(source):
-    if not (source/'lib').is_dir():raise ValueError('No previous snapshot available')
-    for service in SERVICES:subprocess.run(['systemctl','stop',service+'.service'],timeout=30)
-    for service in ('qft8-health','qft8-admin'):
-        if not (source/'units'/(service+'.service')).exists():subprocess.run(['systemctl','disable',service+'.service'])
-    shutil.rmtree(LIB)
-    shutil.copytree(source/'lib',LIB,symlinks=True)
-    for name in UNITFILES:
-        p=UNITROOT/name;q=source/'units'/name
-        if p.is_dir() and not p.is_symlink():shutil.rmtree(p)
-        else:p.unlink(missing_ok=True)
-        if q.is_dir():shutil.copytree(q,p,symlinks=True)
-        elif q.exists():shutil.copy2(q,p,follow_symlinks=False)
-    restart()
-def install(source,expected=None):
-    ver=(source/'VERSION').read_text().strip();version(ver)
-    if expected and ver!=expected:raise ValueError('Release tag/version mismatch')
-    code=(source/'install.sh').read_text()
-    blocks=dict(re.findall(r"cat > /usr/local/lib/qft8/([^ ]+) <<'PY'\n(.*?)\nPY",code,re.S))
-    expected_helpers={'qft8_release.py','qft8_network.py','qft8_hardware.py','qft8_update.py','oled-boot.py','qft8_pages.py','controller.py','status.py'}
-    if set(blocks)!=expected_helpers:raise ValueError('Unexpected embedded helper set')
-    for name,body in blocks.items():compile(body,name,'exec')
-    for p in (source/'console').glob('*.py'):compile(p.read_text(),str(p),'exec')
-    run('bash','-n',str(source/'console/setup.sh'))
-    BACKUP.mkdir(mode=0o700,parents=True,exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix='transaction-',dir=BACKUP) as tmp:
-        snap=Path(tmp)/'snapshot';snapshot(snap)
-        try:
-            for name,body in blocks.items():
-                p=LIB/name;t=p.with_suffix('.new');t.write_text(body+'\n');t.chmod(0o755 if name=='qft8_update.py' else 0o644);os.replace(t,p)
-            run('bash',str(source/'console/setup.sh'),'--defer')
-            restart()
-        except Exception:
-            restore(snap);raise
-        prev=BACKUP/'previous'
-        if prev.exists():shutil.rmtree(prev)
-        os.replace(snap,prev)
+def install(source: Path, expected: str | None = None) -> str:
+    ver = (source / 'VERSION').read_text().strip()
+    version(ver)
+    if expected and ver != expected:
+        raise ValueError('Release tag/version mismatch')
+    code = (source / 'install.sh').read_text()
+    blocks = dict(re.findall(r"cat > /usr/local/lib/qft8/([^ ]+) <<'PY'\n(.*?)\nPY", code, re.S))
+    expected_helpers = {'qft8_release.py', 'qft8_network.py', 'qft8_hardware.py', 'qft8_update.py',
+                        'oled-boot.py', 'qft8_pages.py', 'controller.py', 'status.py'}
+    if set(blocks) != expected_helpers:
+        raise ValueError('Unexpected embedded helper set')
+    for name, body in blocks.items():
+        compile(body, name, 'exec')
+    for p in (source / 'console').glob('*.py'):
+        compile(p.read_text(), str(p), 'exec')
+    run('bash', '-n', str(source / 'console/setup.sh'))
+    # Unit paths remain stable for this compatibility channel. Changes to
+    # service provisioning require a separately tested installer migration.
+    for name in ('health.service', 'appliance-update.service', 'appliance-rollback.service'):
+        unit = UNITROOT / ('qft8-' + name)
+        if not unit.is_file() or unit.read_bytes() != (source / 'console' / name).read_bytes():
+            raise ValueError('Unit migration required: ' + name + '; use the documented installer migration')
+    target = stage(source, ver, blocks)
+    old = activate(target)
+    try:
+        restart()
+    except Exception:
+        reactivate(old, target)
+        restart()
+        raise
+    prune()
     return ver
+
+
+def rollback() -> str:
+    old = previous_target()
+    current_target = active_target()
+    if old == current_target:
+        raise ValueError('Previous release is already active')
+    reactivate(old, current_target)
+    try:
+        restart()
+    except Exception:
+        # The legacy swap returns LIB to a real directory; activate handles
+        # either layout, keeping a complete directory throughout.
+        activate(current_target)
+        restart()
+        raise
+    return current()
+
+
 def main():
     if os.geteuid()!=0:raise SystemExit('Run as root')
     mode=sys.argv[1] if len(sys.argv)>1 else ''
@@ -141,11 +310,7 @@ def main():
         except BlockingIOError:raise SystemExit('Another maintenance operation is running; retry when idle')
         try:
             if mode=='rollback':
-                publish('running','Restoring previous appliance snapshot')
-                with tempfile.TemporaryDirectory(prefix='rollback-',dir=BACKUP) as tmp:
-                    snap=Path(tmp)/'snapshot';snapshot(snap)
-                    try:restore(BACKUP/'previous');result=current()
-                    except Exception:restore(snap);raise
+                publish('running','Switching to previous appliance release');result=rollback()
             elif mode=='local':
                 publish('running','Installing local checkout');result=install(Path(sys.argv[2]).resolve())
             else:

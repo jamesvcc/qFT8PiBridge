@@ -1,8 +1,10 @@
 #!/usr/bin/python3
 """Independent telemetry; never opens CAT/audio devices."""
-import fcntl,json,os,re,sqlite3,subprocess,time
+import fcntl,json,os,re,sqlite3,subprocess,time,sys
 from pathlib import Path
 from settings import load
+# Installed console is a subdirectory of the stable helper path.
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from qft8_hardware import battery_snapshot
 ROOT=Path('/var/lib/qft8')
 RUN=Path('/run/qft8-health')
