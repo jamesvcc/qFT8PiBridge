@@ -1,7 +1,7 @@
 #!/usr/bin/python3
 # Own GPIO, display, WLAN and USB recovery; respect maintenance locks.
 """GPIO buttons, NM mode switching, SH1106 status, and radio USB recovery."""
-import fcntl, json, logging, os, subprocess, threading, time
+import fcntl, json, logging, os, subprocess, threading, time, socket, select
 from contextlib import contextmanager
 import gpiod
 from qft8_pages import ButtonMonitor, SystemPages, IdleBrightness
@@ -302,12 +302,29 @@ def button_source():
                            wait_edges if edge_mode else None) as buttons:
             yield buttons
 
+def device_events(notify, stop):
+    """Optional kernel notifications; periodic recovery remains authoritative."""
+    try:
+        with socket.socket(socket.AF_NETLINK, socket.SOCK_DGRAM, 15) as sock:
+            sock.bind((0, 1))
+            while not stop.is_set():
+                if not select.select([sock], [], [], 1)[0]:
+                    continue
+                fields = sock.recv(8192).split(b'\0')
+                if any(x in fields for x in (b'SUBSYSTEM=tty',b'SUBSYSTEM=usb',b'SUBSYSTEM=sound',b'SUBSYSTEM=net')):
+                    notify()
+    except OSError:
+        log.warning('Device notifications unavailable; retaining periodic recovery')
+
 def main():
     display = NullStatus() if HEADLESS else OledStatus()
     pages = SystemPages(IF, CLIENT) if not HEADLESS else None
     # Page 1 at startup; brief presses cycle through all three.
     current_page = 0
     with button_source() as buttons:
+        event_pending = threading.Event()
+        if CONFIG.get('DEVICE_EVENTS','0') == '1':
+            threading.Thread(target=device_events,args=(event_pending.set,threading.Event()),daemon=True).start()
         last_update_mode = None
         radio_restart_pending = False
         switching = False
@@ -373,7 +390,8 @@ def main():
                         switching = False
                         last_network_check = float('-inf')
             # Every eight seconds, check radio presence and recover a lost client connection.
-            if now - last_poll > 8:
+            if event_pending.is_set() or now - last_poll > 8:
+                event_pending.clear()
                 last_poll = now
                 present = usb_radio()
                 if last_radio is not None and present != last_radio:
