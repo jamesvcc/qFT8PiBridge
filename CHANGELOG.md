@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.0-rc.4
+
+- Guided first installer: hostname, home profile, hotspot and bridge credentials, hardware and operational settings; private confirmed configuration.
+- Built-in searchable offline user manual at `/manual/`, packaged and rolled back with appliance software.
+- Document the installer and add browser and HTTP tests for local documentation. Existing installs retain network credentials and hostname.
+
 ## 1.0.0-rc.3 — engineering refactor
 
 - Extract canonical Python source, HTML/CSS/JS sections and static units; generate compatibility bundle for rc.2 clients.

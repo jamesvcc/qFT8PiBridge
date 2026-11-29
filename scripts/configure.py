@@ -80,6 +80,14 @@ def pick(label, choices, default):
 
 def home_profile(interface):
     active = nm('-g', 'GENERAL.CONNECTION', 'device', 'show', interface)
+    # Only a local terminal may deliberately establish a new connection.
+    # NetworkManager handles the password prompt; do not store home credentials.
+    if not os.environ.get('SSH_CONNECTION') and not os.environ.get('SSH_CLIENT') and not os.environ.get('SSH_TTY'):
+        if yes('Connect to a new home Wi-Fi SSID now using NetworkManager', False):
+            ssid = ask('Home Wi-Fi SSID', '', lambda x: line(x) and len(x.encode())<=32)
+            print('NetworkManager may disconnect the current WLAN. Enter its password when requested.')
+            subprocess.run(['sudo','nmcli','--ask','device','wifi','connect',ssid,'ifname',interface],check=True)
+            active = nm('-g', 'GENERAL.CONNECTION', 'device', 'show', interface)
     choices = []
     for entry in nm('-t', '-f', 'NAME,TYPE', 'connection', 'show').splitlines():
         name, sep, kind = entry.rpartition(':')
@@ -139,7 +147,7 @@ def main():
     ups = tft and yes('Waveshare UPS HAT (C) fitted', True)
     rtc = yes('DS3231 real-time clock fitted', False)
     radio = pick('Preferred radio label', RADIOS, 'Auto')
-    tx_volume = number('qFT8 transmit audio volume (not RF watts)', 100, 0, 100000)
+    tx_volume = number('qFT8 transmit audio volume (not RF watts)', 100, 0, 100)
     capacity = number('Nominal UPS battery capacity (mAh)', 1000, 100, 20000) if ups else 1000
     timeout = number('Backlight timeout in seconds (0 = always on)', 0, 0, 99999) if tft else 0
     auto = yes('Automatically update upstream qFT8 on home Wi-Fi', True)

@@ -4,7 +4,7 @@ The local web console is available on HTTP port 8080. It is responsive and has s
 
 Open `http://qFT8.local:8080/` on home Wi-Fi, or `http://192.168.50.1:8080/` on the default portable hotspot. Substitute the actual hostname or IP. The **Dark mode** control changes the appearance for that browser; it does not alter the physical TFT.
 
-See the [interface gallery](screenshots.md) for views generated using simulated data from the actual console.
+Select **User manual** in the header or footer to open the locally bundled, searchable manual. It remains available in portable hotspot mode without Internet, and is updated and rolled back with appliance software. Use **Back to console** to return. See the [interface gallery](screenshots.md) for views generated using simulated data from the actual console.
 
 ## Overview
 

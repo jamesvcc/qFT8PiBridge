@@ -51,46 +51,68 @@ git clone https://github.com/jamesvcc/qFT8PiBridge.git
 cd qFT8PiBridge
 ```
 
-The default branch contains release-candidate development. Review the repository's [releases](https://github.com/jamesvcc/qFT8PiBridge/releases) and `VERSION` before installing. Use the corresponding tagged checkout when you need a reproducible version. For this edition, the intended appliance version is rc.3.
+The default branch contains release-candidate development. Review the repository's [releases](https://github.com/jamesvcc/qFT8PiBridge/releases) and `VERSION` before installing. Use the corresponding tagged checkout when you need a reproducible version. For this edition, the intended appliance version is rc.4.
 
-## 4. Create the private configuration
+## 4. Guided installation
 
-Run the configuration wizard as your normal user, not with sudo:
+Run the installer as your normal user:
+
+```bash
+bash install.sh
+```
+
+The wizard guides you through the following settings and shows a non-secret review before it writes a private configuration and starts the privileged installation:
+
+| Question | Purpose |
+|---|---|
+| Hostname | The Pi's actual OS hostname; no .local suffix |
+| Wi-Fi country and interface | Regulatory country and wireless device |
+| Home Wi-Fi | Select an existing infrastructure profile; the wizard displays each saved profile's actual SSID |
+| Portable hotspot | SSID and WPA password (8–63 characters, entered twice) |
+| qFT8 bridge | Independent bridge name and password (at least seven characters, entered twice) |
+| Hardware | Reference TFT profile or experimental headless profile; UPS and optional DS3231 |
+| Radio | Preferred radio label and upstream TX audio volume, not RF watts |
+| Power/display | Nominal battery capacity and backlight timeout where relevant |
+| Automatic updates | Whether to request upstream qFT8 updates on home Wi-Fi |
+| Advanced settings | Private hotspot IP, connection timeout, TFT geometry and optional serial-device filter |
+
+The wizard leaves existing home Wi-Fi passwords in NetworkManager. On a local terminal you can choose to connect to a new home SSID using NetworkManager's interactive password prompt; this can switch the current network. Over SSH the wizard only selects a saved profile, avoiding an unexpected connection loss. First ensure the Pi has a working infrastructure WLAN with IPv4 and Internet. A selected inactive profile is tried after reboot, not immediately.
+
+Automatic low-battery shutdown and the hardware watchdog remain disabled until commissioned. Passwords are not echoed or included in the review. The wizard refuses to overwrite an existing configuration.
+
+### Review before installing (optional)
+
+If you prefer to separate configuration from installation, run:
 
 ```bash
 bash configure.sh
-```
-
-The wizard reads the active `wlan0` profile, asks for a hotspot SSID (default `qFT8`), a hotspot WPA password (8–63 characters) and a separate qFT8 bridge password (at least 7 characters). Password input is not echoed. The bridge name is initially the same as the hotspot SSID. The wizard creates `config.sh` with private permissions and refuses to overwrite an existing file.
-
-If you use a headless profile or a different country, edit the file locally before proceeding:
-
-```bash
 nano config.sh
 chmod 600 config.sh
+sudo bash install.sh ./config.sh
 ```
 
-For the reference hardware, the defaults are suitable starting points. For a headless Zero 2 W, add `DEVICE_PROFILE=zero2-headless`; for an experimental Pi 4 or Pi 5, use `pi4-headless` or `pi5-headless`. Set your actual `COUNTRY`. See [Configuration reference](configuration.md) for every supported setting.
+See [Configuration reference](configuration.md) for all supported values. The fresh installer is not the normal mechanism for updating an installed appliance.
 
 !!! danger "Configuration is executable shell code"
-    The installer sources the selected configuration as administrator. Use a locally created, trusted file only. Never paste passwords into an issue, commit the file, or execute a configuration downloaded from an untrusted source.
+    The installer sources the selected configuration as administrator. Use only a trusted locally created file. Never commit or share it.
 
-## 5. Install and reboot
+## 5. Complete installation and reboot
 
-Ensure home Wi-Fi has Internet access and the Pi has stable external power. The installer installs required Linux packages, obtains and verifies the official ARM64 qFT8 release, configures the bridge and audio access, creates the hotspot, installs systemd services and provisions the management console. It changes the local system and is not a dry run.
+Ensure home Wi-Fi has Internet access and the Pi has stable external power. Installation obtains the official verified ARM64 qFT8 release, installs Linux packages, configures the bridge and hotspot, provisions services and bundles the local manual. It applies the chosen hostname near the end; reconnect using the new name or current IPv4 address if needed.
+
+When installation completes successfully:
 
 ```bash
-sudo bash install.sh ./config.sh
 sudo reboot
 ```
 
-Run the installer through sudo from a normal account, not a direct root login. If installation fails, read the diagnostic and investigate before retrying. A fresh installation is not the normal mechanism for updating a working appliance.
+If installation fails, inspect the diagnostic before retrying. The installer refuses an already provisioned appliance to prevent overwriting an existing installation; use the documented recovery or update path instead. 
 
 ## 6. Verify the first boot
 
 When the Pi returns, open `http://qFT8.local:8080/` in a browser on the same trusted network. The default portable address is `http://192.168.50.1:8080/` when connected to the appliance hotspot.
 
-The **Overview** tab should load and show fresh telemetry. The upstream bridge and hardware controller should report running. For a reference display build, the TFT should show the bridge heading and WLAN information. A missing radio is expected at this stage.
+Select **User manual** in the header to verify the built-in manual opens at `/manual/` without Internet. The **Overview** tab should load and show fresh telemetry. The upstream bridge and hardware controller should report running. For a reference display build, the TFT should show the bridge heading and WLAN information. A missing radio is expected at this stage.
 
 From SSH, inspect the service states without changing them:
 

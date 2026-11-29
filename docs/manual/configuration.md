@@ -8,6 +8,10 @@ The wizard writes the private Bash file `config.sh` in the repository checkout. 
 
 | Variable | Default or accepted value | Purpose |
 |---|---|---|
+| `PI_HOSTNAME` | Existing OS hostname unless specified | Actual hostname, single DNS label |
+| `PREFERRED_RADIO` | Auto | Initial radio label |
+| `BATTERY_MAH` | 1000 | Initial nominal capacity, 100–20,000 |
+| `AUTO_UPDATE` | 1 or 0 | Initial upstream qFT8 automatic-update preference |
 | `DEVICE_PROFILE` | `zero2-tft-ups`; headless alternatives | Select hardware profile |
 | `AP_SSID` | Installer `qFT8-Bridge`; wizard default `qFT8` | Portable hotspot name |
 | `AP_PASSWORD` | Required, 8–63 characters | WPA password |
@@ -32,7 +36,7 @@ Installed files include `/etc/qft8/controller.conf` (non-secret controller setti
 
 ## Everyday portal settings
 
-The server provides an authoritative schema at `/api/settings-schema`. The following values describe rc.3:
+The server provides an authoritative schema at `/api/settings-schema`. The following values describe rc.4:
 
 | Setting | Default | Allowed range or meaning |
 |---|---|---|

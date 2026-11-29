@@ -30,7 +30,7 @@ If the saved home profile cannot obtain IPv4, the appliance attempts its own hot
 4. Check the network mode, radio inventory and battery. Establish UTC using your device or another suitable source.
 5. Connect qFT8 to the local bridge.
 
-Internet is not required for local bridge operation or browser clock transfer. Software downloads, Internet NTP and remote services require a suitable upstream connection.
+Internet is not required for local bridge operation, browser clock transfer or the bundled manual. Open **User manual** in the console (default portable URL `http://192.168.50.1:8080/manual/`). Software downloads, Internet NTP and remote services require a suitable upstream connection.
 
 ## The physical display
 

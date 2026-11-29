@@ -35,6 +35,10 @@ python3 tests/browser/serve.py
 
 In a second terminal, run `node scripts/capture-manual.mjs`, then build the site. The capture script updates the gallery Markdown and writes generated assets under `docs/assets/screenshots/`. Do not commit the generated assets or gallery changes; the checked-in gallery explains how to obtain them.
 
+## Built-in offline manual
+
+The compatibility builder renders every canonical chapter into a lightweight, searchable local reader using only the Python standard library. The generated status helper contains a fixed route-to-content map for the chapters, diagrams, stylesheet and search index. No MkDocs or Node runtime is installed on the Pi. The local edition omits the generated browser screenshots, which remain in the hosted edition. Manual changes are included in the next appliance bundle, and rollback restores matching documentation. The local manual reflects the installed release rather than silently fetching newer instructions during operation.
+
 ## Publish the website
 
 The repository's documentation workflow builds and checks the site on changes and pull requests. It uploads a static-site artifact and deploys from the default branch when GitHub Pages is configured.

@@ -1,6 +1,6 @@
 # qFT8 Pi Bridge user manual
 
-**Edition 1.0 · Applies to appliance software 1.0.0-rc.3**
+**Edition 1.0 · Applies to appliance software 1.0.0-rc.4**
 
 A practical guide to building, commissioning, operating and maintaining the qFT8 Pi Bridge — a portable Raspberry Pi appliance for the official qFT8 radio bridge.
 
@@ -9,7 +9,7 @@ A practical guide to building, commissioning, operating and maintaining the qFT8
 The bridge makes a radio available to a qFT8 client across a local network. The management console is a separate interface for the appliance itself: it reports system health, manages networking and time, and provides software maintenance. It is not an FT8 decoder, a logging application or a substitute for the qFT8 operating client.
 
 !!! warning "Release candidate"
-    This edition describes rc.3. Automated software and simulated browser tests have passed. The reference hardware, radio combinations, live migration, battery protection and power-loss recovery still require physical commissioning. Headless profiles are experimental. Do not treat the manual as evidence of hardware qualification.
+    This edition describes rc.4. Automated software and simulated browser tests have passed. The reference hardware, radio combinations, live migration, battery protection and power-loss recovery still require physical commissioning. Headless profiles are experimental. Do not treat the manual as evidence of hardware qualification.
 
 ## Choose your starting point
 
@@ -65,6 +65,6 @@ The bridge makes a radio available to a qFT8 client across a local network. The 
 
 Commands shown in Bash blocks are intended for an SSH session on the Pi unless explicitly marked otherwise. Run commands using your normal account, adding `sudo` only where shown. Replace examples such as `qFT8.local` with the hostname or IP of your appliance. UI labels appear in **bold**; file names, services and settings appear in monospace.
 
-Use the search box to find a feature, symptom or setting. The hosted site and downloadable static build are derived from the same Markdown sources. The site is documentation only; it never connects to or controls your appliance.
+Use the search box to find a feature, symptom or setting. The hosted site, downloadable static build and the built-in appliance manual are derived from the same Markdown sources. Open **User manual** in the local management console, or use `/manual/` at the same address, including when the hotspot has no Internet. The bundled edition matches the installed appliance release; the hosted edition may be newer. The built-in lightweight reader includes searchable text and technical diagrams but omits the hosted screenshot gallery. The site is documentation only; it never connects to or controls your appliance.
 
 For FT8 operating techniques, radio-specific qFT8 configuration and application-level functions, consult the [upstream qFT8 project](https://github.com/lquesada/qFT8) and its [manual](https://qft8.com/manual/). This manual covers the appliance and its integration with that application.

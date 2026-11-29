@@ -115,7 +115,7 @@ def network(cfg):
                         pass
                 break
     return {'mode':mode,'profile':profile if profile!='--' else None,'ssid':ssid,'interface':interface,
-            'ipv4':addresses.splitlines() if addresses else [],'gateway':gateway,'signal':signal,'channel':channel,'link_rate':rate,
+            'ipv4':addresses.splitlines() if addresses else [],'ap_ip':cfg.get('AP_IP','192.168.50.1'),'gateway':gateway,'signal':signal,'channel':channel,'link_rate':rate,
             'rx_bytes':integer('/sys/class/net/'+interface+'/statistics/rx_bytes'),
             'tx_bytes':integer('/sys/class/net/'+interface+'/statistics/tx_bytes')}
 
