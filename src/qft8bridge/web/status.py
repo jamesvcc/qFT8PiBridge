@@ -16,6 +16,8 @@ import time
 from urllib.parse import urlsplit
 from qft8_hardware import radio_ports, battery_snapshot
 from qft8_pages import cpu_counters
+import sys
+sys.path.insert(0,str(Path(__file__).resolve().parent/'console'))
 
 log = logging.getLogger('qft8-status')
 CONFIG_PATH = Path('/etc/qft8/controller.conf')
@@ -195,7 +197,8 @@ def collect(previous, history):
                       'uptime':uptime,'cpu':cpu,'cores':cores,'temperature':temp,'frequency_mhz':round(freq/1000) if freq else None,
                       'memory':mem,'disk':{'total':disk.total,'used':disk.used,'free':disk.free},
                       'clock_sync':command('timedatectl','show','-p','NTPSynchronized','--value'),
-                      'rtc':cfg.get('RTC_ENABLED','0')=='1','display_timeout':cfg.get('OLED_DIM_AFTER','0')},
+                      'rtc':cfg.get('RTC_ENABLED','0')=='1','display_timeout':cfg.get('OLED_DIM_AFTER','0'),
+                      'hardware_profile':cfg.get('DEVICE_PROFILE','zero2-tft-ups')},
             'update':{'last_result':update.get('lines',[]),'last_at':timestamp(update.get('recorded_at')),'progress':current_update},
             'history':list(history)}
     return data,counters
@@ -249,6 +252,13 @@ class Handler(BaseHTTPRequestHandler):
             mono=time.monotonic_ns()/1e6
             epoch=time.time_ns()/1e6
             self.send_data(200,'application/json',json.dumps({'epoch_ms':epoch,'mono_ms':mono}).encode())
+        elif path == '/api/settings-schema':
+            try:
+                from settings import SCHEMA,load
+                data={'fields':SCHEMA,'values':load()}
+                self.send_data(200,'application/json',json.dumps(data).encode())
+            except ImportError:
+                self.send_data(503,'application/json',b'{"error":"Settings schema unavailable"}')
         elif path == '/health':
             self.send_data(200,'text/plain; charset=utf-8',b'OK\n')
         elif path == '/api/status':

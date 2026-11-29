@@ -35,6 +35,7 @@ IF = CONFIG.get('WIFI_IF', 'wlan0')
 BUTTON_WIFI = int(CONFIG.get('BUTTON_WIFI', '17'))
 BUTTON_SHUT = int(CONFIG.get('BUTTON_SHUT', '27'))
 TFT = CONFIG.get('HARDWARE_PROFILE', 'tft') == 'tft'
+HEADLESS = CONFIG.get('HARDWARE_PROFILE') == 'headless'
 WIFI_CONNECT_TIMEOUT = int(CONFIG.get('WIFI_CONNECT_TIMEOUT', '45'))
 
 # Run a system command and return its result to this helper program.
@@ -243,20 +244,38 @@ class OledStatus:
                 retry_at = time.monotonic() + 30
 
 # Watch the two buttons, recover Wi-Fi/radio connections, request updates, and refresh OLED status.
-def main():
-    display = OledStatus()
-    pages = SystemPages(IF, CLIENT)
-    # Page 1 at startup; brief presses cycle through all three.
-    current_page = 0
+class NullStatus:
+    """Display-free appliance: controller logic remains active."""
+    def touch(self):
+        return False
+
+    def show(self, *args, **kwargs):
+        pass
+
+class NullButtons:
+    def pending(self):
+        return []
+
+@contextmanager
+def button_source():
+    if HEADLESS:
+        yield NullButtons()
+        return
     with gpiod.request_lines(CHIP,
         consumer='qft8-controller',
         config={BUTTON_WIFI: gpiod.LineSettings(direction=Direction.INPUT,
-        bias=Bias.PULL_UP,
-        active_low=True),
+        bias=Bias.PULL_UP, active_low=True),
         BUTTON_SHUT: gpiod.LineSettings(direction=Direction.INPUT,
-        bias=Bias.PULL_UP,
-        active_low=True)}) as io, ButtonMonitor(lambda: io.get_value(BUTTON_WIFI) == Value.ACTIVE,
+        bias=Bias.PULL_UP, active_low=True)}) as io, ButtonMonitor(lambda: io.get_value(BUTTON_WIFI) == Value.ACTIVE,
         lambda: io.get_value(BUTTON_SHUT) == Value.ACTIVE) as buttons:
+        yield buttons
+
+def main():
+    display = NullStatus() if HEADLESS else OledStatus()
+    pages = SystemPages(IF, CLIENT) if not HEADLESS else None
+    # Page 1 at startup; brief presses cycle through all three.
+    current_page = 0
+    with button_source() as buttons:
         last_update_mode = None
         radio_restart_pending = False
         switching = False
@@ -303,7 +322,7 @@ def main():
                     display.show('WLAN SWITCH', 'Changing network...', 'Please wait')
                     try:
                         log.info('Maintenance WLAN requested')
-                        if TFT and active() == CLIENT:
+                        if active() == CLIENT:
                             nm('connection', 'up', 'id', AP, 'ifname', IF, timeout=40)
                             continue
                         nm('connection', 'up', 'id', CLIENT, 'ifname', IF, timeout=WIFI_CONNECT_TIMEOUT)

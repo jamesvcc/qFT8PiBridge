@@ -48,8 +48,13 @@ QFT8_RELEASE_API='https://api.github.com/repos/lquesada/qFT8/releases/latest'
 [[ $# -eq 1 && -f "$1" ]] || { echo "Usage: sudo bash $0 ./config.sh" >&2; exit 1; }
 source -- "$1"
 
-# The standard appliance uses the colour TFT; the legacy OLED code remains internal.
-HARDWARE_PROFILE=tft
+#+ Named profiles; the reference stack is the default.
+DEVICE_PROFILE=${DEVICE_PROFILE:-zero2-tft-ups}
+case "$DEVICE_PROFILE" in
+  zero2-tft-ups) HARDWARE_PROFILE=tft; UPS_PROFILE=${UPS_PROFILE:-waveshare-c} ;;
+  zero2-headless|pi4-headless|pi5-headless) HARDWARE_PROFILE=headless; UPS_PROFILE=${UPS_PROFILE:-none} ;;
+  *) echo 'Unknown DEVICE_PROFILE' >&2; exit 1 ;;
+esac
 BUTTON_WIFI=23
 BUTTON_SHUT=24
 RTC_ENABLED=${RTC_ENABLED:-0}
@@ -369,6 +374,7 @@ HOME_PROFILE=$HOME_PROFILE
 # Linux device representing the GPIO pins read by the button controller.
 GPIO_CHIP=/dev/gpiochip0
 HARDWARE_PROFILE=$HARDWARE_PROFILE
+DEVICE_PROFILE=$DEVICE_PROFILE
 BUTTON_WIFI=$BUTTON_WIFI
 BUTTON_SHUT=$BUTTON_SHUT
 RTC_ENABLED=$RTC_ENABLED
@@ -482,7 +488,7 @@ fi
 if [[ "$HARDWARE_PROFILE" == tft ]]; then
   echo 'TFT ST7789 on SPI; reboot to apply SPI boot configuration.'
 else
-  echo 'OLED: SH1106 128x64 on I2C; reboot to apply I2C boot configuration.'
+  echo 'Headless profile: use the web portal; no physical display or buttons.'
 fi
 echo 'Automatic qFT8 updates: checked on each home WLAN connection; progress shown on the display.'
 echo 'Button A: short press = wake/next page; hold 3 seconds = switch network.'

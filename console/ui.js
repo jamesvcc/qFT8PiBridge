@@ -112,24 +112,35 @@ rfButton.onclick=()=>{
 ntp.onclick=()=>clockAction(async()=>{if(!confirm('Ensure TX is OFF. Request Internet NTP synchronisation?'))return;message.textContent=await submitClock('sync-ntp');});
 const settingsPanel=panels.Settings,settingsCard=card(settingsPanel,'Appliance settings');
 settingsCard.append(make('p','Non-secret settings only. Test battery protection and watchdog before enabling. Wi-Fi credentials remain in the local operating system.'));
-const defaults={name:'qFT8',battery_mah:1000,warning_v:3.4,shutdown_v:3.25,shutdown_seconds:90,auto_shutdown:false,watchdog:false,radio:'Auto',display_timeout:0,auto_update:true};
-const inputs={};
-for(const [k,label,kind] of [['name','Display name','text'],['radio','Preferred radio (manual label)','select'],['battery_mah','Nominal battery capacity (mAh)','number'],['warning_v','Warning voltage (V)','number'],['shutdown_v','Shutdown voltage (V)','number'],['shutdown_seconds','Sustained low-voltage period (seconds)','number'],['auto_shutdown','Enable automatic low battery shutdown','checkbox'],['watchdog','Enable hardware watchdog after reboot','checkbox'],['display_timeout','Backlight timeout (seconds; 0 = always on)','number'],['auto_update','Check and install qFT8 updates on home Wi-Fi','checkbox']]){
- const row=make('label',undefined,'setting-row');row.append(make('span',label));let el=make(kind==='select'?'select':'input');
- if(kind==='select'){for(const x of ['Auto','QMX','QMX+','QDX','IC-7300 Mk II','G90 / DE-19','PebbleHF','Other']){const o=make('option',x);o.value=x;el.append(o);}}
- else{el.type=kind;if(kind==='number')el.step=k.endsWith('_v')?'0.01':'1';}
- inputs[k]=el;row.append(el);settingsCard.append(row);
+const defaults={},inputs={};
+async function initialiseSettings(){
+  try{
+    const res=await fetch('/api/settings-schema',{cache:'no-store'});
+    if(!res.ok)throw Error('Settings schema unavailable');
+    const data=await res.json();
+    for(const [k,field] of Object.entries(data.fields)){
+      defaults[k]=field.default;
+      const row=make('label',undefined,'setting-row');row.append(make('span',field.label));
+      const el=make(field.kind==='select'?'select':'input');
+      if(field.kind==='select'){for(const x of field.options){const o=make('option',x);o.value=x;el.append(o);}}
+      else{el.type=field.kind;if(field.kind==='number'){el.min=field.min;el.max=field.max;el.step=field.step;}}
+      inputs[k]=el;row.append(el);settingsCard.insertBefore(row,settingsButtons);
+    }
+    fillSettings(data.values);loadedSettings=true;
+    for(const b of settingsButtons.children)b.disabled=false;
+    importer.disabled=false;
+  }catch(e){settingsResult.textContent=e.message;for(const b of settingsButtons.children)b.disabled=true;importer.disabled=true;}
 }
 function fillSettings(c){for(const [k,el] of Object.entries(inputs)){const v=c[k]??defaults[k];if(el.type==='checkbox')el.checked=v;else el.value=v;}}
 function getSettings(){const c={};for(const [k,el] of Object.entries(inputs))c[k]=el.type==='checkbox'?el.checked:el.type==='number'?Number(el.value):el.value;return c;}
-fillSettings(defaults);let loadedSettings=false;
+let loadedSettings=false;
 const settingsResult=make('p','');settingsResult.setAttribute('role','status');
 const settingsButtons=make('div',undefined,'actiongrid');settingsCard.append(settingsButtons,settingsResult);
 async function saveSettings(action,value){try{const res=await fetch('/api/action',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,settings:value})});const d=await res.json();settingsResult.textContent=d.ok?'Settings job accepted; see Maintenance for result. Backlight and watchdog require reboot.':d.error||'Failed';}catch(e){settingsResult.textContent='Request failed';}}
 for(const [label,handler] of [['Save settings',()=>{if(confirm('Save settings? Automatic shutdown and watchdog may interrupt operation if enabled.'))saveSettings('save-settings',getSettings());}],['Reset settings',()=>{if(confirm('Reset non-secret settings to defaults?')){fillSettings(defaults);saveSettings('reset-settings',defaults);}}],['Export configuration',()=>{const blob=new Blob([JSON.stringify(getSettings(),null,2)],{type:'application/json'}),a=make('a');a.href=URL.createObjectURL(blob);a.download='qft8-settings.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);}]]){
  const b=make('button',label,'secondary');b.onclick=handler;settingsButtons.append(b);
 }
-const importer=make('input');importer.type='file';importer.accept='.json,application/json';importer.onchange=async()=>{try{const d=JSON.parse(await importer.files[0].text());if(!d||typeof d!=='object'||Array.isArray(d)||Object.keys(d).some(k=>!(k in defaults)))throw Error('Unknown settings');fillSettings(d);settingsResult.textContent='Review imported settings and select Save.';}catch(e){settingsResult.textContent='Invalid settings file';}};const importLabel=make('label','Import configuration (review before saving)');importLabel.append(importer);settingsCard.append(importLabel);
+const importer=make('input');importer.type='file';importer.accept='.json,application/json';importer.onchange=async()=>{try{const d=JSON.parse(await importer.files[0].text());if(!d||typeof d!=='object'||Array.isArray(d)||Object.keys(d).some(k=>!(k in defaults)))throw Error('Unknown settings');fillSettings(d);settingsResult.textContent='Review imported settings and select Save.';}catch(e){settingsResult.textContent='Invalid settings file';}};const importLabel=make('label','Import configuration (review before saving)');importLabel.append(importer);settingsCard.append(importLabel);for(const b of settingsButtons.children)b.disabled=true;importer.disabled=true;initialiseSettings();
 const readiness=card(panels.Overview,'Pre-flight checks');
 for(const [id,label] of [['pre-bridge','Bridge process'],['pre-usb','USB serial'],['pre-audio','USB audio inventory'],['pre-cat','CAT / PTT / SWR'],['pre-clock','UTC confidence'],['pre-power','Power and throttling'],['pre-storage','Kernel storage warnings'],['pre-version','Appliance version'],['pre-radio','Configured radio']])value(readiness,id,label);
 const longPower=card(panels['Network & power'],'Battery endurance & history');
@@ -137,12 +148,12 @@ value(longPower,'long-mah','Estimated discharge this boot');value(longPower,'lon
 const hardware=card(panels['Radio & system'],'USB audio and hardware health');value(hardware,'audio-inventory','USB audio capture / playback');value(hardware,'hardware-flags','Firmware flags');value(hardware,'hardware-watchdog','Hardware watchdog device');value(hardware,'hardware-errors','Recent kernel storage warnings');value(hardware,'audio-rates','Advertised USB sample rates');const eventsCard=card(panels['Radio & system'],'Recent service warnings');const eventLog=make('pre','No events recorded');eventsCard.append(eventLog);value(hardware,'health-service','Health monitor');value(hardware,'broker-service','Maintenance broker');
 function renderAppliance(d){
  const h=d.health||{},c={...defaults,...(d.settings||{})},ss=d.services;
- if(!loadedSettings){fillSettings(c);loadedSettings=true;}
- set('hostname',c.name==='qFT8'?d.hostname:c.name);
+ // Settings are initialized from the authoritative schema endpoint.
+ set('hostname',!c.name||c.name==='qFT8'?d.hostname:c.name);
  set('pre-bridge',ss.bridge==='active'?'Running':'Check bridge');set('pre-usb',d.radio.detected?'Candidates detected':'Not detected');
  const audio=h.audio||[];const capture=audio.some(x=>x.capture),playback=audio.some(x=>x.playback);
  set('pre-audio',!h.monotonic?'Unavailable':capture&&playback?'Capture & playback detected':'Check USB audio');set('pre-cat','Unverified — bridge owns radio');set('pre-clock',d.system.clock_sync==='yes'?'OS reports synchronised':'Verify UTC in Time & sync');
- set('pre-power',h.flags==null?'Unavailable':h.flags&15?'Active firmware warning':h.flags?'Historical firmware warning':'No firmware flags');set('pre-storage',h.storage_errors==null?'Unavailable':h.storage_errors+' matching warnings (not a media test)');set('pre-version',d.appliance_version||'Unknown');set('app-installed',d.appliance_version||'Unknown');set('app-latest',d.maintenance?.appliance_latest|| (d.maintenance?.appliance_check==='unpublished'?'No release published':'Not checked'));set('app-channel',d.maintenance?.appliance_channel||(d.appliance_version?.includes('-rc.')?'Release candidates and stable':'Stable only'));set('app-check',d.maintenance?.appliance_check_message||'Not checked');set('app-checked',d.maintenance?.appliance_checked_at||'—');set('app-job',d.appliance_job?.message||'Idle');set('pre-radio',c.radio);
+ set('pre-power',h.flags==null?'Unavailable':h.flags&15?'Active firmware warning':h.flags?'Historical firmware warning':'No firmware flags');set('pre-storage',h.storage_errors==null?'Unavailable':h.storage_errors+' matching warnings (not a media test)');set('pre-version',d.appliance_version||'Unknown');set('app-installed',d.appliance_version||'Unknown');set('app-latest',d.maintenance?.appliance_latest|| (d.maintenance?.appliance_check==='unpublished'?'No release published':'Not checked'));set('app-channel',d.maintenance?.appliance_channel||(d.appliance_version?.includes('-rc.')?'Release candidates and stable':'Stable only'));set('app-check',d.maintenance?.appliance_check_message||'Not checked');set('app-checked',d.maintenance?.appliance_checked_at||'—');set('app-job',d.appliance_job?.message||'Idle');set('pre-radio',c.radio||'Auto');
  set('long-mah',h.mah==null?'Unavailable':h.mah+' mAh');set('long-warning',!h.monotonic?'Unavailable':h.battery_warning?'LOW BATTERY':'Not indicated');set('long-cutoff',h.shutdown_pending?'Low voltage countdown':c.auto_shutdown?'Enabled':'Disabled');
  set('audio-inventory',audio.length?audio.map(x=>x.id+' ('+(x.capture?'RX ':'')+(x.playback?'TX':'')+')').join(', '):'No USB audio detected');set('hardware-flags',h.flags==null?'Unavailable':'0x'+h.flags.toString(16));set('hardware-watchdog',h.watchdog_available?'Detected; '+(c.watchdog?'requested':'disabled by default'):'Not detected');set('hardware-errors',h.storage_errors??'Unavailable');set('audio-rates',audio.flatMap(x=>x.advertised_rates||[]).join('; ')||'Not exposed');eventLog.textContent=(h.events||[]).map(x=>new Date(x.epoch*1000).toISOString()+' · '+x.unit+' · priority '+x.priority).join('\n')||'No recent warning events reported';set('health-service',ss.health);set('broker-service',ss.maintenance);
  const canvas=$('long-battery'),ctx=canvas.getContext('2d'),w=canvas.width,ht=canvas.height;ctx.clearRect(0,0,w,ht);ctx.strokeStyle='#E67202';ctx.lineWidth=2;const data=h.history||[];ctx.beginPath();let started=false;data.forEach((x,i)=>{if(!Number.isFinite(x.voltage)){started=false;return;}const px=12+(w-24)*i/Math.max(1,data.length-1),py=ht-12-(ht-24)*Math.max(0,Math.min(1,(x.voltage-3)/1.3));if(started)ctx.lineTo(px,py);else ctx.moveTo(px,py);started=true;});ctx.stroke();ctx.fillStyle='#8494a2';ctx.font='14px sans-serif';ctx.fillText('4.3 V',12,15);ctx.fillText('3.0 V',12,ht-3);
