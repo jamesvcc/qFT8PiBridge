@@ -10,3 +10,5 @@
 .setting-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}.setting-row input:not([type=checkbox]),.setting-row select{min-width:0;width:45%;max-width:220px;padding:8px;border:1px solid var(--line);border-radius:7px;background:var(--panel,#fff);color:var(--ink);font:inherit}.setting-row input[type=checkbox]{width:20px;height:20px;accent-color:var(--orange)}
 
 .manual-link{display:inline-block;padding:6px 10px;border:1px solid currentColor;border-radius:6px;font-weight:650;text-decoration:none;color:inherit;font-size:.85rem}.manual-link:hover{text-decoration:underline}
+
+.section-help{display:block;text-align:right;margin:0 0 10px;font-size:.85rem;color:inherit;text-decoration:underline}.section-help:hover{color:var(--orange)}

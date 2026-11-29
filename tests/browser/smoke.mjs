@@ -14,6 +14,9 @@ try {
     assert.equal(await page.getByRole('button',{name:tab,exact:true}).getAttribute('aria-pressed'),'true');
   }
   await page.getByText('Nominal battery capacity (mAh)',{exact:true}).waitFor();
+  await page.getByRole('button',{name:'Portable',exact:true}).click();
+  assert.equal(await page.getByLabel('Backlight timeout (seconds; 0 = always on)').inputValue(),'60');
+  assert.equal(await page.getByLabel('Check and install qFT8 updates on home Wi-Fi').isChecked(),false);
   const capacity=page.getByLabel('Nominal battery capacity (mAh)');
   await capacity.fill('1200');
   const saved=page.waitForRequest(req=>req.url().endsWith('/api/action')&&req.method()==='POST');

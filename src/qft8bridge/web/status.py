@@ -200,6 +200,7 @@ def collect(previous, history):
                       'clock_sync':command('timedatectl','show','-p','NTPSynchronized','--value'),
                       'rtc':cfg.get('RTC_ENABLED','0')=='1','display_timeout':cfg.get('OLED_DIM_AFTER','0'),
                       'hardware_profile':cfg.get('DEVICE_PROFILE','zero2-tft-ups'),
+                      'capabilities':{'tft':cfg.get('HARDWARE_PROFILE','tft')=='tft','ups':cfg.get('UPS_PROFILE')=='waveshare-c','rtc_configured':cfg.get('RTC_ENABLED')=='1'},
                       'safe_mode':Path('/boot/firmware/qft8-safe-mode').exists(),
                       'recovery_service':Path('/usr/local/lib/qft8-recovery.py').is_file(),
                       'low_storage':disk.free<256*1024*1024},
