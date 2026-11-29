@@ -1,4 +1,5 @@
 #!/usr/bin/python3
+# Root broker for fixed validated maintenance actions; no arbitrary commands.
 """Root-only fixed-action broker. No shell, arbitrary commands, or HTTP listener."""
 import fcntl
 import grp

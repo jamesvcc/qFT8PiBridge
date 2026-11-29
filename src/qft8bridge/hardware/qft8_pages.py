@@ -1,3 +1,4 @@
+# Display page content and button timing independent of the console.
 """Button timing and five-second hardware statistics for the three OLED pages."""
 from collections import deque
 import json

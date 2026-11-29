@@ -1,3 +1,4 @@
+# Authoritative non-secret schema shared by browser and broker.
 """Single authority for non-secret configuration and UI metadata."""
 from pathlib import Path
 from typing import Any

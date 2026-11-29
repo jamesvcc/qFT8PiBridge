@@ -1,3 +1,4 @@
+# Hardware interfaces, passive radio discovery and shared UPS measurement validation.
 """TFT ST7789 backend and hardware-independent USB/power probes."""
 from pathlib import Path
 import time

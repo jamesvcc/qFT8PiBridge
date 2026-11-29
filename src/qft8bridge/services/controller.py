@@ -1,4 +1,5 @@
 #!/usr/bin/python3
+# Own GPIO, display, WLAN and USB recovery; respect maintenance locks.
 """GPIO buttons, NM mode switching, SH1106 status, and radio USB recovery."""
 import fcntl, json, logging, os, subprocess, threading, time
 from contextlib import contextmanager

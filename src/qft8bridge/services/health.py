@@ -1,4 +1,5 @@
 #!/usr/bin/python3
+# Bounded health history and optional low-voltage shutdown.
 """Independent telemetry; never opens CAT/audio devices."""
 import fcntl,json,os,re,sqlite3,subprocess,time,sys
 from pathlib import Path

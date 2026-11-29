@@ -1,4 +1,5 @@
 #!/usr/bin/python3
+# Checksum-verified binary replacement and interruption recovery.
 """On-demand client-WLAN update. Only the controller writes to the OLED."""
 import fcntl
 import hashlib

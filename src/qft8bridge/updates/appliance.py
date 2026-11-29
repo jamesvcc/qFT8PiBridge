@@ -1,4 +1,5 @@
 #!/usr/bin/python3
+# Verify, stage, activate and recover versioned appliance releases.
 """Root-owned release updater. Fixed source, digest verification, local snapshot/rollback."""
 import ctypes
 import fcntl

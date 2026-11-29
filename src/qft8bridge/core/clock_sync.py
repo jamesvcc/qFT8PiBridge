@@ -1,3 +1,4 @@
+# Validate timing payloads before privileged clock changes.
 """Bounded local clock correction, shared by the broker and offline tests."""
 import math
 import time

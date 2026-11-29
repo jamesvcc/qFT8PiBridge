@@ -1,3 +1,4 @@
+# Validate official upstream release metadata and ARM64 asset.
 import json
 import re
 import sys

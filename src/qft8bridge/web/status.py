@@ -1,4 +1,5 @@
 #!/usr/bin/python3
+# Unprivileged HTTP interface, telemetry and fixed broker forwarding.
 """Local qFT8 dashboard; cache hardware queries independently of HTTP."""
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path

@@ -1,3 +1,4 @@
+# Select saved home WLAN or portable hotspot.
 """Explicit boot network selection and bounded recovery, independent of GPIO."""
 import logging
 import subprocess
