@@ -7,3 +7,7 @@ Changes to GPIO, network transitions, time stepping or updates require fault tes
 ## Documentation
 
 Update the user manual with any user-facing change. See [documentation development](docs/manual/documentation.md). The website is built with MkDocs Material; validate with `mkdocs build --strict`.
+
+## Assurance changes
+
+Use isolated branches and incremental commits. Run the source, dependency, package and browser checks; never expose secret scanner matches in a public report. The package build includes the original MIT notice and a versioned digest manifest. No stable release without the real commissioning record in docs/assurance/stable-acceptance.md. See docs/assurance/commissioning-template.md. For a full rollback of repository changes, revert the reviewed commits; never rewrite public history. Local appliance rollback is a software rollback, not a restoration of host provisioning or settings.

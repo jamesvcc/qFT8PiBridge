@@ -15,3 +15,5 @@ No security certification or service-level commitment is claimed. Security fixes
 ## Accepted design decision
 
 The maintainer explicitly retains the unauthenticated, unencrypted HTTP management console, including all existing administrative actions. This is not a security control or a claim of safe exposure to untrusted clients. The residual access-control, confidentiality and availability risks remain accepted only within the intended trusted-network operating model. Never expose the portal to an untrusted LAN or the Internet.
+
+The release pipeline separates read-only build from publication and verifies the generated provenance before publishing. Local package installation checks a manifest of every archive member. Independent workstation verification is available through scripts/verify-release.sh. Device-side cryptographic publisher verification remains an open assurance item; checksums and manifest validation are integrity checks, not authentication of the publisher.

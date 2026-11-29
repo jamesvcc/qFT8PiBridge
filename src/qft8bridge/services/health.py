@@ -92,7 +92,6 @@ def main():
                 with LOCK.open('a') as lock:
                     fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
                     m=json.loads(read(ROOT/'maintenance.json') or '{}')
-                    j=json.loads(read(ROOT/'appliance-job.json') or '{}')
                     # The lock is authoritative for appliance workers; a stale
                     # previous-boot job must not suppress battery protection.
                     states=cmd('systemctl','show','-p','ActiveState','--value','qft8-update.service','qft8-appliance-update.service','qft8-appliance-rollback.service')

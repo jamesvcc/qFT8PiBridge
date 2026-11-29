@@ -324,8 +324,20 @@ WantedBy=multi-user.target
         directory = UNITROOT / (service + '.service.d')
         directory.mkdir(parents=True, exist_ok=True)
         (directory / 'recovery.conf').write_text('[Unit]\nRequires=qft8-recovery.service\nAfter=qft8-recovery.service\n')
+    # Local provisioning adds tested-by-configuration restrictions without changing
+    # the static unit bytes expected by existing appliance package migrations.
+    hardening={
+        'qft8-controller': '[Service]\nNoNewPrivileges=yes\nPrivateTmp=yes\nProtectHome=yes\n',
+        'qft8-health': '[Service]\nNoNewPrivileges=yes\nPrivateTmp=yes\nProtectHome=yes\nProtectSystem=strict\nReadWritePaths=/var/lib/qft8 /run/qft8-health /run/lock\n',
+        'qft8-admin': '[Service]\nNoNewPrivileges=yes\nPrivateTmp=yes\n',
+        'qft8-network': '[Service]\nNoNewPrivileges=yes\nPrivateTmp=yes\nProtectHome=yes\n',
+    }
     STATE.parent.mkdir(mode=0o755, parents=True, exist_ok=True)
     STATE.parent.chmod(0o755)
+    for name, content in hardening.items():
+        directory=UNITROOT/(name+'.service.d')
+        directory.mkdir(parents=True,exist_ok=True)
+        (directory/'hardening.conf').write_text(content)
     run('systemctl', 'daemon-reload')
     run('systemctl', 'enable', 'qft8-recovery.service')
 

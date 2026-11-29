@@ -16,7 +16,7 @@ def inventory(path):
             components.append({'type':'file','name':member.name,'hashes':[{'alg':'SHA-256','content':digest}]})
     return {'bomFormat':'CycloneDX','specVersion':'1.5','serialNumber':'urn:uuid:'+str(uuid.uuid4()),
             'version':1,'metadata':{'component':{'type':'application','name':'qFT8 Pi Bridge',
-            'description':'Appliance compatibility release bundle; excludes upstream qFT8 binary and OS packages'}},
+            'licenses':[{'license':{'id':'MIT'}}], 'description':'Appliance compatibility release bundle; excludes upstream qFT8 binary and OS packages'}},
             'components':components}
 if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__)
