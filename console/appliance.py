@@ -70,7 +70,7 @@ def restart():
     deadline=time.monotonic()+45
     while time.monotonic()<deadline:
         try:
-            if subprocess.run(['systemctl','is-active','--quiet',*[s+'.service' for s in available]]).returncode==0:
+            if all(subprocess.run(['systemctl','is-active','--quiet',s+'.service']).returncode==0 for s in available):
                 with urllib.request.urlopen('http://127.0.0.1:8080/health',timeout=2) as response:
                     if response.status==200 and response.read(16).startswith(b'OK'):return
         except OSError:pass
@@ -121,10 +121,14 @@ def main():
     with LOCK.open('a') as lock:
         try:
             fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
-        except BlockingIOError:raise SystemExit('Another maintenance operation is running')
+        except BlockingIOError:raise SystemExit('Another maintenance operation is running; retry when idle')
         try:
             if mode=='rollback':
-                publish('running','Restoring previous appliance snapshot');restore(BACKUP/'previous');result=current()
+                publish('running','Restoring previous appliance snapshot')
+                with tempfile.TemporaryDirectory(prefix='rollback-',dir=BACKUP) as tmp:
+                    snap=Path(tmp)/'snapshot';snapshot(snap)
+                    try:restore(BACKUP/'previous');result=current()
+                    except Exception:restore(snap);raise
             elif mode=='local':
                 publish('running','Installing local checkout');result=install(Path(sys.argv[2]).resolve())
             else:

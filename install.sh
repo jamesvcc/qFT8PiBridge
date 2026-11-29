@@ -742,6 +742,19 @@ def colour_frame(heading, lines, battery=('Battery: unavailable', '')):
         draw.text((x, y), value, font=font, fill=colour)
     draw.rectangle((0, 0, 239, 38), fill=HADARS_ORANGE)
     label(10, 10, heading, 17, HADARS_CHARCOAL, bold)
+    # Optional QR library: encode the portal URL only, never credentials.
+    if heading == 'CONNECT TO STATION' and len(lines)>1:
+        try:
+            import ipaddress, qrcode
+            address=str(ipaddress.IPv4Address(lines[1]))
+            qr=qrcode.QRCode(box_size=4,border=4)
+            qr.add_data('http://'+address+':8080/');qr.make(fit=True)
+            code=qr.make_image(fill_color='black',back_color='white').convert('RGB')
+            if code.width<=200 and code.height<=164:
+                image.paste(code,((240-code.width)//2,40))
+                label(10,217,address+':8080',13,HADARS_CHARCOAL,bold)
+                return image
+        except (ImportError,ValueError):pass
     for i, line in enumerate(lines[:4]):
         y = 46 + 33 * i
         value = str(line)

@@ -29,7 +29,9 @@ def audio():
         try:
             n=int(p.name[4:])
             if not any(x.name.startswith('usb') for x in p.resolve().parents):continue
-            cards.append({'card':n,'id':read(p/'id'),'capture':bool(list(Path('/dev/snd').glob(f'pcmC{n}D*c'))),'playback':bool(list(Path('/dev/snd').glob(f'pcmC{n}D*p')))})
+            streams='\n'.join(read(x) for x in Path(f'/proc/asound/card{n}').glob('stream*'))
+            rates=sorted(set(x.strip()[:100] for x in re.findall(r'Rates:\s*([^\n]+)',streams)))
+            cards.append({'card':n,'id':read(p/'id'),'capture':bool(list(Path('/dev/snd').glob(f'pcmC{n}D*c'))),'playback':bool(list(Path('/dev/snd').glob(f'pcmC{n}D*p'))),'advertised_rates':rates})
         except (OSError,ValueError):pass
     return cards
 def low(b,c):return b.get('state')=='Discharging' and b.get('voltage',99)<=c['shutdown_v']
@@ -40,6 +42,16 @@ def flags():
 def errors():
     x=cmd('journalctl','-k','-b','-p','warning','--no-pager','-o','cat','-n','250')
     return None if x is None else sum(bool(re.search(r'I/O error|EXT4-fs error|mmc.*(?:timeout|error)|Buffer I/O',l,re.I)) for l in x.splitlines())
+def events():
+    # Metadata only: never expose raw service messages or credentials.
+    text=cmd('journalctl','-b','-p','warning','-u','qft8-bridge','-u','qft8-controller','-u','qft8-network','-u','qft8-update','-u','qft8-admin','-u','qft8-health','-o','json','--no-pager','-n','40')
+    result=[]
+    for line in (text or '').splitlines():
+        try:
+            row=json.loads(line)
+            result.append({'unit':row.get('_SYSTEMD_UNIT') or 'systemd','priority':row.get('PRIORITY'),'epoch':int(row['__REALTIME_TIMESTAMP'])/1e6})
+        except (ValueError,KeyError,TypeError):pass
+    return result
 def publish(d):
     p=RUN/'status.tmp';p.write_text(json.dumps(d));p.chmod(0o644);os.replace(p,RUN/'status.json')
 def main():
@@ -50,7 +62,7 @@ def main():
     db.commit()
     row=db.execute('select mono,mah from samples where boot=? order by id desc limit 1',(boot,)).fetchone()
     mah=row[1] if row and 0<=time.monotonic()-row[0]<180 else 0
-    prev=None;since=None;last=-60;io=None;history=[]
+    prev=None;since=None;last=-60;io=None;history=[];recent=[]
     while True:
         now=time.monotonic();c=load();b=battery(now)
         if low(b,c) and c['auto_shutdown']:since=now if since is None else since
@@ -60,10 +72,10 @@ def main():
         try:temp=int(read('/sys/class/thermal/thermal_zone0/temp'))/1000
         except ValueError:temp=None
         if now-last>=60:
-            io=errors();db.execute('insert into samples(epoch,boot,mono,voltage,current,temp,mah) values(?,?,?,?,?,?,?)',(time.time(),boot,now,b.get('voltage'),b.get('current'),temp,mah))
+            io=errors();recent=events();db.execute('insert into samples(epoch,boot,mono,voltage,current,temp,mah) values(?,?,?,?,?,?,?)',(time.time(),boot,now,b.get('voltage'),b.get('current'),temp,mah))
             db.execute('delete from samples where id < (select max(id)-10079 from samples)');db.commit();last=now
             history=[dict(zip(('time','voltage','current','temp','mah'),x)) for x in reversed(db.execute('select epoch,voltage,current,temp,mah from samples order by id desc limit 1440').fetchall())]
-        publish({'monotonic':now,'audio':audio(),'flags':flags(),'storage_errors':io,'mah':round(mah,1),'battery_warning':bool(b and b['state']=='Discharging' and b['voltage']<=c['warning_v']),'shutdown_pending':since is not None,'watchdog_available':Path('/dev/watchdog0').exists(),'history':history})
+        publish({'monotonic':now,'audio':audio(),'flags':flags(),'storage_errors':io,'mah':round(mah,1),'battery_warning':bool(b and b['state']=='Discharging' and b['voltage']<=c['warning_v']),'shutdown_pending':since is not None,'watchdog_available':Path('/dev/watchdog0').exists(),'history':history[::5]+history[-1:] if history else [],'events':recent})
         if shutdown_due(b,c,since,now):
             try:
                 with LOCK.open('a') as lock:
