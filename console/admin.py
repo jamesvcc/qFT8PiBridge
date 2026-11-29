@@ -1,7 +1,6 @@
 #!/usr/bin/python3
 """Root-only fixed-action broker. No shell, arbitrary commands, or HTTP listener."""
 import fcntl
-import hmac
 import grp
 import json
 import os
@@ -16,12 +15,10 @@ from datetime import datetime, timezone
 
 RUNTIME=Path('/run/qft8-admin')
 STATE=Path('/var/lib/qft8/maintenance.json')
-TOKEN=Path('/etc/qft8/admin.token')
 LOCK=Path('/run/lock/qft8-maintenance.lock')
 RECOVERY=Path('/boot/firmware/qft8-recovery')
 ACTIONS={'scan','scan-qft8','update-qft8','update-os','update-all','ap','home','reboot'}
 MUTEX=threading.Lock()
-FAILS=[]
 ENV=dict(os.environ,DEBIAN_FRONTEND='noninteractive',LC_ALL='C',NEEDRESTART_MODE='l')
 state={'phase':'idle','action':None,'message':'Ready','log':[],'packages':[],'latest_qft8':None,'scanned_at':None}
 def now(): return datetime.now(timezone.utc).isoformat(timespec='seconds')
@@ -132,17 +129,9 @@ class Handler(socketserver.StreamRequestHandler):
             raw=self.rfile.readline(4097)
             if len(raw)>4096: return
             req=json.loads(raw)
-            supplied=req.get('token')
             action=req.get('action')
-            if not isinstance(supplied,str) or not isinstance(action,str):
+            if not isinstance(action,str):
                 self.reply({'ok':False,'error':'Invalid request'}); return
-            cutoff=time.monotonic()-60
-            FAILS[:]=[x for x in FAILS if x>cutoff]
-            if len(FAILS)>=8:
-                self.reply({'ok':False,'error':'Too many failed attempts; retry after one minute'}); return
-            if not hmac.compare_digest(supplied.encode('utf-8'),TOKEN.read_text().strip().encode('utf-8')):
-                FAILS.append(time.monotonic())
-                self.reply({'ok':False,'error':'Authentication failed'}); return
             if action not in ACTIONS:
                 self.reply({'ok':False,'error':'Unknown action'}); return
             if not MUTEX.acquire(blocking=False):

@@ -4,6 +4,7 @@ set -euo pipefail
 [[ $EUID == 0 ]] || { echo 'Run with sudo'; exit 1; }
 cd "$(dirname -- "$0")"
 [[ -f /etc/qft8/controller.conf && -f /usr/local/lib/qft8/status.py ]] || { echo 'Install the appliance first'; exit 1; }
+if systemctl is-active --quiet qft8-admin.service && /usr/bin/python3 -c 'import json; from pathlib import Path; p=Path("/var/lib/qft8/maintenance.json"); exit(0 if p.exists() and json.loads(p.read_text()).get("phase")=="running" else 1)'; then echo 'Maintenance is running; retry after it finishes'; exit 1; fi
 if systemctl is-active --quiet qft8-update.service; then echo 'An update is running; retry after it finishes'; exit 1; fi
 work="$(mktemp -d)"
 trap 'rm -rf -- "$work"' EXIT
@@ -31,4 +32,4 @@ if ! systemctl restart qft8-status.service qft8-controller.service; then
     exit 1
 fi
 echo "Dashboard updated. Backup: $backup"
-echo 'Allow up to 20 seconds for initial battery data. Open http://qFT8.local:8080/ or https://qFT8.local:8443/'
+echo 'Allow up to 20 seconds for initial battery data. Open http://qFT8.local:8080/'

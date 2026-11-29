@@ -1859,7 +1859,6 @@ import os
 import re
 import shutil
 import socket
-import ssl
 import subprocess
 import threading
 import time
@@ -2158,20 +2157,19 @@ class Handler(BaseHTTPRequestHandler):
         else:
             self.send_data(404,'text/plain; charset=utf-8',b'Not found\n')
     def do_POST(self):
-        if self.path!='/api/action' or not getattr(self.server,'secure',False):
-            self.send_data(403,'application/json',b'{"error":"Use HTTPS management console"}'); return
+        if self.path!='/api/action':
+            self.send_data(404,'application/json',b'{"error":"Unknown endpoint"}'); return
         origin=self.headers.get('Origin','')
-        if origin.lower()!='https://'+self.headers.get('Host','').lower() or self.headers.get('Content-Type')!='application/json':
+        if origin.lower()!='http://'+self.headers.get('Host','').lower() or self.headers.get('Content-Type')!='application/json':
             self.send_data(403,'application/json',b'{"error":"Invalid request origin"}'); return
-        auth=self.headers.get('Authorization','')
         try:
             length=int(self.headers.get('Content-Length','0'))
-            if not 0<length<=512 or not auth.startswith('Bearer ') or len(auth)>160: raise ValueError()
+            if not 0<length<=512: raise ValueError()
             self.connection.settimeout(5)
             data=json.loads(self.rfile.read(length))
             action=data.get('action')
             if not isinstance(action,str) or len(action)>32: raise ValueError()
-            request=json.dumps({'action':action,'token':auth[7:]}).encode()+b'\n'
+            request=json.dumps({'action':action}).encode()+b'\n'
             with socket.socket(socket.AF_UNIX,socket.SOCK_STREAM) as sock:
                 sock.settimeout(5); sock.connect(BROKER); sock.sendall(request)
                 with sock.makefile('rb') as stream: result=stream.readline(8192)
@@ -2187,24 +2185,6 @@ def main():
     threading.Thread(target=sampler.loop,daemon=True).start()
     server=ThreadingHTTPServer(('0.0.0.0',8080),Handler)
     server.sampler=sampler
-    server.secure=False
-    try:
-        context=ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
-        context.minimum_version=ssl.TLSVersion.TLSv1_2
-        context.load_cert_chain('/etc/qft8/console/cert.pem','/etc/qft8/console/key.pem')
-        class SecureServer(ThreadingHTTPServer):
-            def get_request(self):
-                connection,address=super().get_request()
-                connection.settimeout(8)
-                try:
-                    return context.wrap_socket(connection,server_side=True,do_handshake_on_connect=False),address
-                except OSError:
-                    connection.close(); raise
-        secure=SecureServer(('0.0.0.0',8443),Handler)
-        secure.sampler=sampler; secure.secure=True
-        threading.Thread(target=secure.serve_forever,daemon=True).start()
-    except OSError:
-        log.warning('HTTPS console unavailable; monitoring remains on 8080')
     server.serve_forever()
 
 if __name__ == '__main__':
