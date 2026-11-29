@@ -25,9 +25,9 @@ main = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name ==
 actions = next(n for n in ast.walk(main) if isinstance(n, ast.For) and ast.unparse(n.target) == 'action')
 module = ast.Module(body=[actions], type_ignores=[])
 display = Mock()
-display.touch.side_effect = [True, False, False, False]
+display.touch.side_effect = [True] + [False] * 6
 scope = dict(display=display, current_page=0, last_status=10)
-for expected in [0, 1, 2, 0]:
+for expected in [0, 1, 2, 3, 4, 5, 0]:
     scope['actions'] = ['page']
     exec(compile(module, 'page-actions', 'exec'), scope)
     assert scope['current_page'] == expected
@@ -40,4 +40,4 @@ exec(compile(ast.Module(body=[touch], type_ignores=[]), 'touch', 'exec'), scope)
 obj = types.SimpleNamespace(lock=threading.Lock(), brightness=IdleBrightness(60,96,8,0), wake=threading.Event())
 assert scope['touch'](obj) is True
 assert obj.wake.is_set() and obj.brightness.level(100) == 96
-print('PASS: uptime formatting, 60-second dimming, disabled dimming, wake-only first press, three-page cycling and OLED wake notification.')
+print('PASS: uptime formatting, 60-second dimming, disabled dimming, wake-only first press, six-page cycling and OLED wake notification.')

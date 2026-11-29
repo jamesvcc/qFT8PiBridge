@@ -1,4 +1,5 @@
 import ast
+import json
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock
@@ -27,7 +28,7 @@ assert scope['network_status']() == ('', [])
 # exactly one request for each successful connection, then re-arm after AP mode.
 main = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == 'main')
 transition = next(n for n in ast.walk(main) if isinstance(n, ast.If) and ast.unparse(n.test) == 'wifi_mode != CLIENT')
-scope = dict(CLIENT='qft8-maintenance', last_update_mode=None, request_update=Mock(), recovery_enabled=lambda: False)
+scope = dict(json=json, CLIENT='qft8-maintenance', last_update_mode=None, request_update=Mock(), recovery_enabled=lambda: False)
 code = compile(ast.Module(body=[transition], type_ignores=[]), 'transition', 'exec')
 for mode, ip in [('qft8-hotspot', ['ap']), ('qft8-maintenance', []),
                  ('qft8-maintenance', ['ip']), ('qft8-maintenance', ['ip']),
