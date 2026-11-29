@@ -306,7 +306,8 @@ def main():
         last_status = 0
         last_bridge_check = float("-inf")
         bridge_ok = False
-        wifi_mode = ''
+        wifi_mode, ip = '', []
+        last_network_check = float('-inf')
         while True:
             actions = buttons.pending(timeout=1.0)
             now = time.monotonic()
@@ -360,6 +361,7 @@ def main():
                             log.exception('AP restore failed')
                     finally:
                         switching = False
+                        last_network_check = float('-inf')
             # Every eight seconds, check radio presence and recover a lost client connection.
             if now - last_poll > 8:
                 last_poll = now
@@ -372,7 +374,9 @@ def main():
                 if radio_restart_pending and present and not SAFE_MODE:
                     if restart_radio_bridge():
                         radio_restart_pending = False
-                if not recovery_enabled() and needs_hotspot(network_status()):
+                wifi_mode, ip = network_status()
+                last_network_check = time.monotonic()
+                if not recovery_enabled() and needs_hotspot((wifi_mode, ip)):
                     with maintenance_guard() as acquired:
                         if not acquired:
                             continue
@@ -391,7 +395,9 @@ def main():
                 if now - last_bridge_check >= 5:
                     last_bridge_check = now
                     bridge_ok = run('systemctl', 'is-active', 'qft8-bridge.service').returncode == 0
-                wifi_mode, ip = network_status()
+                if now - last_network_check >= 5:
+                    wifi_mode, ip = network_status()
+                    last_network_check = now
                 mode = ('RECOVERY MODE' if recovery_enabled() else 'HOME NETWORK' if wifi_mode == CLIENT and ip
                         else 'PORTABLE HOTSPOT' if wifi_mode == AP and ip else 'LAN' if ip else 'OFFLINE')
                 # Remember Wi-Fi transitions; check for updates once per client connection with an IP address.
@@ -406,7 +412,7 @@ def main():
                         except (OSError,ValueError,AttributeError):auto=False
                         if not auto or request_update() is not False:
                             last_update_mode = CLIENT
-                ip = ip[0].split('/')[0] if ip else 'No IPv4 address'
+                display_ip = ip[0].split('/')[0] if ip else 'No IPv4 address'
                 radio = 'detected' if last_radio else 'checking' if last_radio is None else 'not detected'
                 if HEADLESS:
                     continue
@@ -429,12 +435,12 @@ def main():
                         clock=load_json('/var/lib/qft8/clock-sync.json')
                         display.show('UTC CLOCK',datetime.datetime.now(datetime.timezone.utc).strftime('%H:%M:%S UTC'),datetime.datetime.now(datetime.timezone.utc).strftime('%d %b %Y'),'Last manual: '+str(clock.get('source','none')),'Verify time in console')
                     else:
-                        display.show('CONNECT TO STATION','Mode: '+mode,ip,'Portal: port 8080','Use phone or tablet')
+                        display.show('CONNECT TO STATION','Mode: '+mode,display_ip,'Portal: port 8080','Use phone or tablet')
                 else:
                     display.show(bridge_heading(),
                         'Bridge: ' + ('running' if bridge_ok else 'STOPPED'),
                         'Radio: ' + radio,
                         'WLAN: ' + mode,
-                        ip)
+                        display_ip)
 if __name__ == '__main__':
     main()

@@ -29,6 +29,8 @@ PROGRESS_PATH = Path('/run/qft8-update/status.json')
 RECOVERY_PATH = Path('/boot/firmware/qft8-recovery')
 SERVICES = {'bridge':'qft8-bridge','controller':'qft8-controller','network':'qft8-network','dashboard':'qft8-status','updater':'qft8-update','health':'qft8-health','maintenance':'qft8-admin'}
 INTERVAL = 5
+IDLE_INTERVAL = 60
+VIEWER_LEASE = 20
 CONSOLE = Path('/usr/local/lib/qft8/console')
 MANUAL_ASSETS = {}  # Generated from canonical Markdown at packaging time.
 MANUAL_DOWNLOADS = {}  # Fixed, version-matched PDF/EPUB assets; decoded only when requested.
@@ -216,19 +218,32 @@ class Sampler:
         self.lock = threading.Lock()
         self.latest = None
         self.history = deque(maxlen=120)
+        self.wake = threading.Event()
+        self.viewer_until = 0
+    def interval(self, now):
+        return INTERVAL if now < self.viewer_until else IDLE_INTERVAL
     def loop(self):
         previous = None
         while True:
+            self.wake.clear()
             start = time.monotonic()
+            with self.lock:
+                interval = self.interval(start)
             try:
                 data,previous = collect(previous,self.history)
+                data['interval'] = interval
                 with self.lock:
                     self.latest = (time.monotonic(), data)
             except Exception:
                 log.exception('Telemetry sample failed')
-            time.sleep(max(1,INTERVAL-(time.monotonic()-start)))
+            self.wake.wait(max(1,interval-(time.monotonic()-start)))
     def snapshot(self):
         with self.lock:
+            now = time.monotonic()
+            was_idle = self.interval(now) == IDLE_INTERVAL
+            self.viewer_until = now + VIEWER_LEASE
+            if was_idle:
+                self.wake.set()
             if self.latest is None:
                 return None
             stamp,data = self.latest

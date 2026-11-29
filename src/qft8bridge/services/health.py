@@ -67,7 +67,7 @@ def main():
         print('History unavailable: '+str(exc),flush=True)
         db=None;row=None
     mah=row[1] if row and 0<=time.monotonic()-row[0]<180 else 0
-    prev=None;since=None;last=-60;io=None;history=[];recent=[];audio_cache=[];flag_cache=None
+    prev=None;since=None;last=-60;io=None;history=[];recent=[];audio_cache=[]
     while True:
         now=time.monotonic();c=load();b=battery(now)
         if low(b,c) and c['auto_shutdown']:since=now if since is None else since
@@ -77,7 +77,7 @@ def main():
         try:temp=int(read('/sys/class/thermal/thermal_zone0/temp'))/1000
         except ValueError:temp=None
         if now-last>=60:
-            io=errors();recent=events();audio_cache=audio();flag_cache=flags();last=now
+            io=errors();recent=events();audio_cache=audio();last=now
             if db is not None:
                 try:
                     db.execute('insert into samples(epoch,boot,mono,voltage,current,temp,mah) values(?,?,?,?,?,?,?)',(time.time(),boot,now,b.get('voltage'),b.get('current'),temp,mah))
@@ -86,7 +86,7 @@ def main():
                 except sqlite3.Error as exc:
                     print('History write unavailable: '+str(exc),flush=True)
                     db.close();db=None;history=[]
-        publish({'monotonic':now,'audio':audio_cache,'flags':flag_cache,'storage_errors':io,'mah':round(mah,1),'battery_warning':bool(b and b['state']=='Discharging' and b['voltage']<=c['warning_v']),'shutdown_pending':since is not None,'watchdog_available':Path('/dev/watchdog0').exists(),'history':history[::5]+history[-1:] if history else [],'events':recent})
+        publish({'monotonic':now,'audio':audio_cache,'flags':flags(),'storage_errors':io,'mah':round(mah,1),'battery_warning':bool(b and b['state']=='Discharging' and b['voltage']<=c['warning_v']),'shutdown_pending':since is not None,'watchdog_available':Path('/dev/watchdog0').exists(),'history':history[::5]+history[-1:] if history else [],'events':recent})
         if shutdown_due(b,c,since,now) and not Path('/boot/firmware/qft8-safe-mode').exists():
             try:
                 with LOCK.open('a') as lock:
