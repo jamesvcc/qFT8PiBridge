@@ -274,7 +274,8 @@ class NullStatus:
         pass
 
 class NullButtons:
-    def pending(self):
+    def pending(self, timeout=0):
+        time.sleep(timeout)
         return []
 
 @contextmanager
@@ -307,8 +308,8 @@ def main():
         bridge_ok = False
         wifi_mode = ''
         while True:
+            actions = buttons.pending(timeout=1.0)
             now = time.monotonic()
-            actions = buttons.pending()
             if 'input-error' in actions:
                 raise RuntimeError('Button reader stopped; restarting controller')
             # A shutdown request takes priority over pending page/WLAN actions.
@@ -407,6 +408,8 @@ def main():
                             last_update_mode = CLIENT
                 ip = ip[0].split('/')[0] if ip else 'No IPv4 address'
                 radio = 'detected' if last_radio else 'checking' if last_radio is None else 'not detected'
+                if HEADLESS:
+                    continue
                 progress_lines = update_progress()
                 # Show update progress in place of ordinary status until the message expires.
                 if progress_lines:
@@ -433,6 +436,5 @@ def main():
                         'Radio: ' + radio,
                         'WLAN: ' + mode,
                         ip)
-            time.sleep(0.01)
 if __name__ == '__main__':
     main()

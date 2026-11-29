@@ -104,8 +104,13 @@ class ButtonMonitor:
             self.stop.wait(0.01)
 
     # Return button actions captured since the controller last checked.
-    def pending(self):
+    def pending(self, timeout=0):
         result = []
+        if timeout > 0:
+            try:
+                result.append(self.events.get(timeout=timeout))
+            except queue.Empty:
+                return result
         while True:
             try:
                 result.append(self.events.get_nowait())
