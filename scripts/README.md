@@ -1,0 +1,1 @@
+Canonical provisioning template and compatibility bundle generator. The generated heredocs exist only to support upgrades from rc.2; source belongs under src/, web/ and systemd/. Do not edit generated bundles.

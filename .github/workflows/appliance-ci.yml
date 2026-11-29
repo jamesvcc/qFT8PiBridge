@@ -16,5 +16,8 @@ jobs:
         run: |
           bash -n install.sh update-dashboard.sh console/setup.sh
           node --check console/ui.js
+          node --check web/js/app.js
+          python3 scripts/build_compat.py "$RUNNER_TEMP/qft8-bundle"
+          bash -n "$RUNNER_TEMP/qft8-bundle/install.sh"
       - name: Run embedded helper tests
         run: /usr/bin/python3 tests/run.py

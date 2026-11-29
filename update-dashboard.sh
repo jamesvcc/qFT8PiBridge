@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
-# Install current local checkout transactionally. No OS image, Wi-Fi rewrite or radio reinstall.
+# Preserve the public upgrade entry point for existing users.
 set -euo pipefail
 [[ $EUID == 0 ]] || { echo 'Run with sudo'; exit 1; }
 cd "$(dirname -- "$0")"
-if [[ -f /usr/local/lib/qft8/status.py ]]; then
-    exec /usr/bin/python3 console/appliance.py local "$PWD"
-fi
-echo 'Run the initial installer first' >&2; exit 1
+[[ -f /usr/local/lib/qft8/status.py ]] || { echo 'Install appliance first'; exit 1; }
+work="$(mktemp -d)"
+trap 'rm -rf -- "$work"' EXIT
+python3 scripts/build_compat.py "$work"
+python3 console/appliance.py local "$work"

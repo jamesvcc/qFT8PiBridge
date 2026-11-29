@@ -7,8 +7,9 @@ import sys
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
-script = (ROOT / 'install.sh').read_text(encoding='utf-8')
-blocks = re.findall(r"cat > /usr/local/lib/qft8/([^ ]+) <<'PY'\n(.*?)\nPY", script, re.S)
+sys.path.insert(0, str(ROOT / 'scripts'))
+from build_compat import HELPERS, helper
+blocks = [(name, helper(name)) for name in HELPERS]
 assert len(blocks) == 8, 'Expected all eight Python helpers'
 with tempfile.TemporaryDirectory(prefix='qft8-tests-') as directory:
     for name, code in blocks:
