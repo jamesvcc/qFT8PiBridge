@@ -1,3 +1,4 @@
+// Render the generated manual into a print-ready PDF.
 import { chromium } from 'playwright';
 import { pathToFileURL } from 'node:url';
 import { resolve } from 'node:path';

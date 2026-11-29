@@ -1,3 +1,4 @@
+// Schema-driven non-secret settings form and portable presets.
 const settingsPanel=panels.Settings,settingsCard=card(settingsPanel,'Appliance settings');
 settingsCard.append(make('p','Non-secret settings only. Test battery protection and watchdog before enabling. Wi-Fi credentials remain in the local operating system.'));
 const defaults={},inputs={};

@@ -1,3 +1,4 @@
+// Poll and render the live station telemetry; no direct hardware access.
 
 'use strict';
 const $ = id => document.getElementById(id);

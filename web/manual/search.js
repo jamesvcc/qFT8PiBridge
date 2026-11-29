@@ -1,3 +1,4 @@
+// Client-side search over the bundled local documentation index.
 'use strict';
 const input=document.getElementById('search'),results=document.getElementById('results');
 let chapters;

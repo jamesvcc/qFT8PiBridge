@@ -1,3 +1,4 @@
+// Health telemetry presentation and bounded history graphs.
 const readiness=card(panels.Overview,'Pre-flight checks');
 for(const [id,label] of [['pre-bridge','Bridge process'],['pre-usb','USB serial'],['pre-audio','USB audio inventory'],['pre-cat','CAT / PTT / SWR'],['pre-clock','UTC confidence'],['pre-power','Power and throttling'],['pre-storage','Kernel storage warnings'],['pre-version','Appliance version'],['pre-radio','Configured radio']])value(readiness,id,label);
 const longPower=card(panels['Network & power'],'Battery endurance & history');

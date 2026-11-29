@@ -1,3 +1,4 @@
+// Shared console DOM utilities and section navigation.
 'use strict';
 (()=>{
 const $=id=>document.getElementById(id), make=(tag,text,cls)=>{const x=document.createElement(tag);if(text!==undefined)x.textContent=text;if(cls)x.className=cls;return x;};

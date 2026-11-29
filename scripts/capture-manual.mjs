@@ -1,3 +1,4 @@
+// Capture console screens against simulated data for documentation.
 // Capture the actual portal against the unprivileged simulated appliance fixture.
 import { chromium } from 'playwright';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';

@@ -1,3 +1,4 @@
+// Bounded browser clock measurements and explicit operator correction.
 const timePanel=panels['Time & sync'];
 const timeIntro=card(timePanel,'UTC time & synchronisation');
 timeIntro.append(make('p','FT8 requires accurate UTC. Measure against this device or request Internet NTP. No clock is changed automatically.'));

@@ -1,3 +1,4 @@
+// Parametric reference enclosure concept; confirm actual hardware dimensions before printing.
 // qFT8 Pi Bridge — adjustable enclosure concept, not a fit-tested STL.
 // Measure your actual stacked hardware and connector openings before printing.
 // Units: mm. Pi Zero outline reference 65 x 30, hole pitch 58 x 23.
