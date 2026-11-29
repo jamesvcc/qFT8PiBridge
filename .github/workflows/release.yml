@@ -27,10 +27,10 @@ jobs:
         run: |
           sudo apt-get update && sudo apt-get install -y python3-pil
           /usr/bin/python3 tests/run.py
-          node --check web/js/ui.js
       - name: Package fixed appliance files
         run: |
           python3 scripts/build_compat.py "$RUNNER_TEMP/qft8-bundle"
+          node --check "$RUNNER_TEMP/qft8-bundle/console/ui.js"
           tar -C "$RUNNER_TEMP/qft8-bundle" -czf qft8-pibridge.tar.gz VERSION install.sh console/setup.sh console/admin.py console/clock_sync.py console/settings.py console/health.py console/health.service console/appliance.py console/appliance-update.service console/appliance-rollback.service console/ui.js console/theme.css console/manifest.json console/icon.svg console/sw.js
           sha256sum qft8-pibridge.tar.gz > SHA256SUMS
       - name: Publish

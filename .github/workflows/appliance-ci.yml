@@ -15,10 +15,10 @@ jobs:
       - name: Validate shell and JavaScript
         run: |
           bash -n install.sh update-dashboard.sh scripts/provision-console.sh
-          node --check web/js/ui.js
           node --check web/js/app.js
           python3 scripts/build_compat.py "$RUNNER_TEMP/qft8-bundle"
           bash -n "$RUNNER_TEMP/qft8-bundle/install.sh"
+          node --check "$RUNNER_TEMP/qft8-bundle/console/ui.js"
       - name: Run helper tests and measure coverage
         run: QFT8_COVERAGE=1 /usr/bin/python3 tests/run.py
       - name: Browser smoke test (simulated hardware)

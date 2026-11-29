@@ -1,0 +1,31 @@
+const settingsPanel=panels.Settings,settingsCard=card(settingsPanel,'Appliance settings');
+settingsCard.append(make('p','Non-secret settings only. Test battery protection and watchdog before enabling. Wi-Fi credentials remain in the local operating system.'));
+const defaults={},inputs={};
+async function initialiseSettings(){
+  try{
+    const res=await fetch('/api/settings-schema',{cache:'no-store'});
+    if(!res.ok)throw Error('Settings schema unavailable');
+    const data=await res.json();
+    for(const [k,field] of Object.entries(data.fields)){
+      defaults[k]=field.default;
+      const row=make('label',undefined,'setting-row');row.append(make('span',field.label));
+      const el=make(field.kind==='select'?'select':'input');
+      if(field.kind==='select'){for(const x of field.options){const o=make('option',x);o.value=x;el.append(o);}}
+      else{el.type=field.kind;if(field.kind==='number'){el.min=field.min;el.max=field.max;el.step=field.step;}}
+      inputs[k]=el;row.append(el);settingsCard.insertBefore(row,settingsButtons);
+    }
+    fillSettings(data.values);loadedSettings=true;
+    for(const b of settingsButtons.children)b.disabled=false;
+    importer.disabled=false;
+  }catch(e){settingsResult.textContent=e.message;for(const b of settingsButtons.children)b.disabled=true;importer.disabled=true;}
+}
+function fillSettings(c){for(const [k,el] of Object.entries(inputs)){const v=c[k]??defaults[k];if(el.type==='checkbox')el.checked=v;else el.value=v;}}
+function getSettings(){const c={};for(const [k,el] of Object.entries(inputs))c[k]=el.type==='checkbox'?el.checked:el.type==='number'?Number(el.value):el.value;return c;}
+let loadedSettings=false;
+const settingsResult=make('p','');settingsResult.setAttribute('role','status');
+const settingsButtons=make('div',undefined,'actiongrid');settingsCard.append(settingsButtons,settingsResult);
+async function saveSettings(action,value){try{const res=await fetch('/api/action',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,settings:value})});const d=await res.json();settingsResult.textContent=d.ok?'Settings job accepted; see Maintenance for result. Backlight and watchdog require reboot.':d.error||'Failed';}catch(e){settingsResult.textContent='Request failed';}}
+for(const [label,handler] of [['Save settings',()=>{if(confirm('Save settings? Automatic shutdown and watchdog may interrupt operation if enabled.'))saveSettings('save-settings',getSettings());}],['Reset settings',()=>{if(confirm('Reset non-secret settings to defaults?')){fillSettings(defaults);saveSettings('reset-settings',defaults);}}],['Export configuration',()=>{const blob=new Blob([JSON.stringify(getSettings(),null,2)],{type:'application/json'}),a=make('a');a.href=URL.createObjectURL(blob);a.download='qft8-settings.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);}]]){
+ const b=make('button',label,'secondary');b.onclick=handler;settingsButtons.append(b);
+}
+const importer=make('input');importer.type='file';importer.accept='.json,application/json';importer.onchange=async()=>{try{const d=JSON.parse(await importer.files[0].text());if(!d||typeof d!=='object'||Array.isArray(d)||Object.keys(d).some(k=>!(k in defaults)))throw Error('Unknown settings');fillSettings(d);settingsResult.textContent='Review imported settings and select Save.';}catch(e){settingsResult.textContent='Invalid settings file';}};const importLabel=make('label','Import configuration (review before saving)');importLabel.append(importer);settingsCard.append(importLabel);for(const b of settingsButtons.children)b.disabled=true;importer.disabled=true;initialiseSettings();

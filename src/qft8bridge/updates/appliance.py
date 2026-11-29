@@ -246,6 +246,8 @@ def restart():
                         healthy_since=time.monotonic() if healthy_since is None else healthy_since
                         if time.monotonic()-healthy_since>=8:return
                     else:healthy_since=None
+            else:
+                healthy_since=None
         except (OSError,ValueError,RuntimeError):healthy_since=None
         time.sleep(2)
     raise RuntimeError('Appliance services did not become healthy')
@@ -279,7 +281,10 @@ def install(source: Path, expected: str | None = None) -> str:
         reactivate(old, target)
         restart()
         raise
-    prune()
+    try:
+        prune()
+    except OSError as exc:
+        print('Release cleanup deferred:', exc, file=sys.stderr)
     return ver
 
 

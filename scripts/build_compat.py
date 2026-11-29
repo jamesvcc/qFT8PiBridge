@@ -33,7 +33,7 @@ CONSOLE = {
     "appliance.py": "src/qft8bridge/updates/appliance.py",
     "appliance-update.service": "systemd/qft8-appliance-update.service",
     "appliance-rollback.service": "systemd/qft8-appliance-rollback.service",
-    "ui.js": "web/js/ui.js",
+    "ui.js": "web/js/sections",
     "theme.css": "web/css/theme.css",
     "manifest.json": "web/manifest.json",
     "icon.svg": "web/assets/icon.svg",
@@ -71,7 +71,12 @@ def build(destination):
     shutil.copy2(ROOT / 'VERSION', destination / 'VERSION')
     (destination / 'console').mkdir(exist_ok=True)
     for name, path in CONSOLE.items():
-        shutil.copy2(ROOT / path, destination / 'console' / name)
+        if name == 'ui.js':
+            sections = ('common', 'time-sync', 'settings', 'health', 'maintenance', 'render')
+            source = ''.join((ROOT / path / (section + '.js')).read_text(encoding='utf-8') for section in sections)
+            (destination / 'console' / name).write_text(source, encoding='utf-8')
+        else:
+            shutil.copy2(ROOT / path, destination / 'console' / name)
     for optional in ('signika.woff2',):
         p = ROOT / 'web/assets' / optional
         if p.is_file():

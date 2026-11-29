@@ -84,7 +84,7 @@ def main():
                     j=json.loads(read(ROOT/'appliance-job.json') or '{}')
                     if m.get('phase')!='running' and j.get('phase')!='running':
                         print('Sustained low voltage; orderly poweroff requested',flush=True)
-                        subprocess.run(['systemctl','poweroff'],timeout=15,check=True);return
+                        subprocess.run(['systemctl','--no-block','poweroff'],timeout=15,check=True);return
             except (OSError,ValueError,subprocess.SubprocessError):pass
         time.sleep(10)
 if __name__=='__main__':main()
