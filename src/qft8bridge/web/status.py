@@ -34,6 +34,9 @@ VIEWER_LEASE = 20
 CONSOLE = Path('/usr/local/lib/qft8/console')
 MANUAL_ASSETS = {}  # Generated from canonical Markdown at packaging time.
 MANUAL_DOWNLOADS = {}  # Fixed, version-matched PDF/EPUB assets; decoded only when requested.
+# Generated metadata overrides this empty map without loading binary payloads.
+if 'MANUAL_STREAMS' not in globals():
+    MANUAL_STREAMS = {}
 MAINTENANCE = Path('/var/lib/qft8/maintenance.json')
 BROKER = '/run/qft8-admin/broker.sock'
 
@@ -270,11 +273,52 @@ class Handler(BaseHTTPRequestHandler):
             self.wfile.write(data)
         except (BrokenPipeError,ConnectionResetError):
             pass
+    def stream_manual(self, path):
+        mime, encoded_length = MANUAL_STREAMS[path]
+        # Read fixed, verified release source; no client-controlled filesystem path.
+        with Path(__file__).open('rb') as source:
+            marker = ('# manual-begin '+path+'\n').encode()
+            for line in source:
+                if line == marker:
+                    break
+            else:
+                self.send_data(404,'text/plain',b'Manual unavailable')
+                return
+            first = source.readline()
+            if not first.startswith(b'# manual-data '):
+                self.send_data(404,'text/plain',b'Manual unavailable')
+                return
+            # Determine exact binary length from final base64 chunk without retaining payload.
+            start = source.tell()-len(first)
+            last = first
+            for line in source:
+                if not line.startswith(b'# manual-data '):
+                    break
+                last = line
+            padding = len(last.strip())-len(last.strip().rstrip(b'='))
+            length = encoded_length//4*3-padding
+            source.seek(start)
+            self.send_response(200)
+            self.send_header('Content-Type',mime)
+            self.send_header('Content-Length',str(length))
+            self.send_header('Content-Disposition','attachment; filename="'+path.rsplit('/',1)[-1]+'"')
+            self.send_header('Cache-Control','no-store')
+            self.send_header('X-Content-Type-Options','nosniff')
+            self.end_headers()
+            try:
+                for line in source:
+                    if not line.startswith(b'# manual-data '):
+                        break
+                    self.wfile.write(base64.b64decode(line[14:].strip(),validate=True))
+            except (BrokenPipeError,ConnectionResetError):
+                pass
     def do_GET(self):
         path = urlsplit(self.path).path
         if path in MANUAL_DOWNLOADS:
             mime,encoded = MANUAL_DOWNLOADS[path]
             self.send_data(200,mime,base64.b64decode(encoded),filename=path.rsplit('/',1)[-1])
+        elif path in MANUAL_STREAMS:
+            self.stream_manual(path)
         elif path in MANUAL_ASSETS:
             mime,body = MANUAL_ASSETS[path]
             self.send_data(200,mime,body.encode('utf-8'))

@@ -75,7 +75,7 @@ def main():
     except sqlite3.Error as exc:
         print('History unavailable: '+str(exc),flush=True)
         db=None;row=None
-    mah=row[1] if row and 0<=time.monotonic()-row[0]<180 else 0
+    mah=row[1] if row and 0<=time.monotonic()-row[0]<360 else 0
     prev=None;since=None;last=-60;io=None;recent=[];audio_cache=[]
     history=deque(maxlen=1440);pending=[];stopping=False
     def stop(*_):

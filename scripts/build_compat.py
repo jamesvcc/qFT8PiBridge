@@ -60,7 +60,14 @@ def helper(name, documents=None):
         marker = 'MANUAL_DOWNLOADS = {}'
         if code.count(marker) != 1:
             raise ValueError('Missing portable manual marker')
-        code = code.replace(marker, 'MANUAL_DOWNLOADS = ' + repr(encode_documents(documents) if documents is not None else {}))
+        # Store payloads as comments, not resident Python string constants.
+        downloads = encode_documents(documents) if documents is not None else {}
+        metadata = {route: (mime, len(encoded)) for route,(mime,encoded) in downloads.items()}
+        code = code.replace(marker, 'MANUAL_DOWNLOADS = {}\nMANUAL_STREAMS = ' + repr(metadata))
+        for route,(_,encoded) in downloads.items():
+            code += '\n# manual-begin ' + route + '\n'
+            code += ''.join('# manual-data ' + encoded[i:i+4096] + '\n' for i in range(0,len(encoded),4096))
+            code += '# manual-end\n'
     compile(code, name, 'exec')
     return code.rstrip('\n')
 
