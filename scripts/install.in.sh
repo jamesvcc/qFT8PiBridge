@@ -47,6 +47,10 @@ QFT8_RELEASE_API='https://api.github.com/repos/lquesada/qFT8/releases/latest'
 # directory automatically when running with administrator privileges.
 [[ $# -eq 1 && -f "$1" ]] || { echo "Usage: sudo bash $0 ./config.sh" >&2; exit 1; }
 source -- "$1"
+PI_HOSTNAME=${PI_HOSTNAME:-$(hostname -s)}
+PREFERRED_RADIO=${PREFERRED_RADIO:-Auto}
+BATTERY_MAH=${BATTERY_MAH:-1000}
+AUTO_UPDATE=${AUTO_UPDATE:-1}
 
 #+ Named profiles; the reference stack is the default.
 DEVICE_PROFILE=${DEVICE_PROFILE:-zero2-tft-ups}
@@ -98,6 +102,19 @@ done
 [[ "$WIFI_IF" =~ ^[a-zA-Z0-9_.-]+$ ]] || fail 'Invalid wireless interface name'
 [[ "$COUNTRY" =~ ^[A-Z]{2}$ ]] || fail 'COUNTRY must be two uppercase letters'
 [[ "$TX_VOLUME" =~ ^[0-9]+$ ]] || fail 'TX_VOLUME must be a non-negative integer'
+[[ "$PI_HOSTNAME" =~ ^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?$ ]] || fail 'Invalid hostname (one DNS label)'
+[[ "$AUTO_UPDATE" =~ ^[01]$ && "$BATTERY_MAH" =~ ^[0-9]{1,5}$ ]] || fail 'Invalid appliance preference'
+python3 - "$AP_IP" "$AP_SSID" <<'PY'
+import ipaddress, sys
+ip=ipaddress.IPv4Address(sys.argv[1])
+assert any(ip in ipaddress.IPv4Network(n) for n in ('10.0.0.0/8','172.16.0.0/12','192.168.0.0/16')) and int(str(ip).split('.')[-1]) not in (0,255), 'Invalid private hotspot address'
+assert 1 <= len(sys.argv[2].encode()) <= 32, 'Invalid SSID length'
+PY
+PYTHONPATH="$(dirname -- "$0")/console" python3 - "$PREFERRED_RADIO" "$BATTERY_MAH" "$OLED_DIM_AFTER" "$AUTO_UPDATE" <<'PY'
+import sys
+from settings import validate
+validate({'radio':sys.argv[1], 'battery_mah':int(sys.argv[2]), 'display_timeout':int(sys.argv[3]), 'auto_update':sys.argv[4]=='1'})
+PY
 
 # Require administrator permission, supplied by sudo.
 [[ $EUID -eq 0 ]] || fail 'Run with sudo'
@@ -474,6 +491,34 @@ systemctl disable qft8-oled-boot.service 2>/dev/null || true
 # Enable services for the next boot. Do not change the active installation network mid-install.
 systemctl enable qft8-network.service qft8-bridge.service qft8-controller.service qft8-status.service
 bash "$(dirname -- "$0")/console/setup.sh" --defer
+# Initial non-secret preferences. Never enable protective controls before commissioning.
+if [[ ! -e /etc/qft8/appliance.json ]]; then
+  PYTHONPATH=/usr/local/lib/qft8/console python3 - "$PREFERRED_RADIO" "$BATTERY_MAH" "$OLED_DIM_AFTER" "$AUTO_UPDATE" <<'PY'
+import sys
+from settings import save
+save({'radio':sys.argv[1], 'battery_mah':int(sys.argv[2]), 'display_timeout':int(sys.argv[3]), 'auto_update':sys.argv[4]=='1'})
+PY
+fi
+# Apply hostname only after provisioning; existing NetworkManager credentials are untouched.
+if [[ "$(hostname -s)" != "$PI_HOSTNAME" ]]; then
+  old_hostname="$(hostname -s)"
+  hostnamectl set-hostname "$PI_HOSTNAME"
+  python3 - "$old_hostname" "$PI_HOSTNAME" <<'PY'
+from pathlib import Path
+import os, sys, tempfile
+p=Path('/etc/hosts')
+lines=p.read_text().splitlines(keepends=True)
+for index,line in enumerate(lines):
+    body,sep,comment=line.partition('#')
+    fields=body.split()
+    if fields and fields[0]=='127.0.1.1' and sys.argv[1] in fields[1:]:
+        fields=[sys.argv[2] if x==sys.argv[1] else x for x in fields]
+        lines[index]='\t'.join(fields)+(' #'+comment.rstrip('\n') if sep else '')+'\n'
+with tempfile.NamedTemporaryFile(mode='w',dir=p.parent,delete=False) as f:
+    f.writelines(lines); tmp=Path(f.name)
+tmp.chmod(p.stat().st_mode & 0o777); os.replace(tmp,p)
+PY
+fi
 # The messages below do not switch Wi-Fi. Profile changes above may already have interrupted a wireless connection.
 
 # =============================================================================
@@ -481,6 +526,8 @@ bash "$(dirname -- "$0")/console/setup.sh" --defer
 # These final messages explain how to use the completed installation. This script does not reboot the Pi itself.
 # =============================================================================
 echo 'Installation complete. Reboot to select home Wi-Fi first, then hotspot if unavailable.'
+echo "Home portal: http://$PI_HOSTNAME.local:8080/"
+echo "Offline manual: http://$PI_HOSTNAME.local:8080/manual/"
 echo "Status URL after AP start: http://$AP_IP:8080"
 if [[ "$RTC_ENABLED" == 1 ]]; then
   echo 'After RTC is initialized and system clock is correct: sudo hwclock --systohc --utc'
@@ -490,6 +537,6 @@ if [[ "$HARDWARE_PROFILE" == tft ]]; then
 else
   echo 'Headless profile: use the web portal; no physical display or buttons.'
 fi
-echo 'Automatic qFT8 updates: checked on each home WLAN connection; progress shown on the display.'
+echo "Automatic upstream qFT8 updates on home WLAN: $AUTO_UPDATE"
 echo 'Button A: short press = wake/next page; hold 3 seconds = switch network.'
 echo 'Shutdown button: hold 5 seconds. Hardware statistics refresh every 5 seconds.'

@@ -1,3 +1,8 @@
+# First-install defaults (optional hostname keeps the existing OS name).
+# PI_HOSTNAME=qFT8
+PREFERRED_RADIO=Auto
+BATTERY_MAH=1000
+AUTO_UPDATE=1
 # Copy to config.sh and edit locally. Never commit your passwords.
 RTC_ENABLED=0
 # Reference: zero2-tft-ups. Experimental: zero2-headless, pi4-headless, pi5-headless.
