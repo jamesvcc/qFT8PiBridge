@@ -2,3 +2,8 @@ config.sh
 config.*.local.sh
 __pycache__/
 *.pyc
+
+node_modules/
+.coverage*
+__pycache__/
+*.pyc

@@ -11,7 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Install test dependencies
-        run: sudo apt-get update && sudo apt-get install -y python3-pil
+        run: sudo apt-get update && sudo apt-get install -y python3-pil python3-coverage
       - name: Validate shell and JavaScript
         run: |
           bash -n install.sh update-dashboard.sh scripts/provision-console.sh
@@ -19,5 +19,14 @@ jobs:
           node --check web/js/app.js
           python3 scripts/build_compat.py "$RUNNER_TEMP/qft8-bundle"
           bash -n "$RUNNER_TEMP/qft8-bundle/install.sh"
-      - name: Run embedded helper tests
-        run: /usr/bin/python3 tests/run.py
+      - name: Run helper tests and measure coverage
+        run: QFT8_COVERAGE=1 /usr/bin/python3 tests/run.py
+      - name: Browser smoke test (simulated hardware)
+        run: |
+          npm install --no-save playwright
+          npx playwright install chromium
+          /usr/bin/python3 tests/browser/serve.py &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for attempt in {1..30}; do curl -fsS http://127.0.0.1:8765/health && break; sleep 1; done
+          node tests/browser/smoke.mjs
