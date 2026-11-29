@@ -73,3 +73,7 @@ The portal is intentionally unauthenticated. Use only a trusted local network; n
 This project is separate from the upstream qFT8 application. See [licence](LICENSE) and [upstream qFT8](https://github.com/lquesada/qFT8).
 
 Created with AI assistance. Test results and physical acceptance criteria are documented; no stable hardware qualification is claimed.
+
+## Assurance development
+
+See [the remediation record](docs/assurance/remediation.md) for implemented changes, residual risks and outstanding acceptance evidence. The HTTP portal remains intentionally unauthenticated; this is a deployment constraint, not a security claim.

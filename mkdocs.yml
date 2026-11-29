@@ -86,3 +86,4 @@ nav:
       - Release and recovery decision: architecture/decisions/0007-release-recovery.md
       - Privacy and data: assurance/privacy.md
       - Commissioning record template: assurance/commissioning-template.md
+      - Assurance remediation: assurance/remediation.md

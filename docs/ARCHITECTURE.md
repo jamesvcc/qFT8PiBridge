@@ -30,7 +30,7 @@ flowchart LR
 - hardware: enclosure and reference hardware notes.
 - tests: offline assertions, browser fixture and integration tests.
 
-The distribution currently retains the legacy flat module names and embedded assets in a **generated** installer, because rc.2 requires that exact archive format. Canonical sources are not embedded in Bash. The compatibility builder is the sole transformation. A later distribution-format transition can remove the generator after supported legacy clients have migrated.
+The distribution currently retains the legacy flat module names and embedded assets in a **generated** installer, to support a controlled migration from earlier installations. Canonical sources are not embedded in Bash. The compatibility builder is the sole transformation. A later distribution-format transition can remove the generator after supported legacy clients have migrated.
 
 ## Persistent state and locks
 

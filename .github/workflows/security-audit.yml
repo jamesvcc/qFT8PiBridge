@@ -21,7 +21,7 @@ jobs:
           shellcheck --severity=error install.sh configure.sh update-*.sh scripts/provision-console.sh "$RUNNER_TEMP/qft8-bundle/install.sh"
       - name: Install pinned local source scanners
         run: |
-          go install github.com/gitleaks/gitleaks/v8@v8.24.2
+          go install github.com/zricethezav/gitleaks/v8@v8.24.2
           go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.7
       - name: Scan accessible history (redacted)
         run: |

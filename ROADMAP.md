@@ -20,3 +20,7 @@ Persistent activation journal, boot recovery helper, safe-mode marker, more fixe
 - [ ] Verified documentation, photographs and demo of actual hardware.
 
 No custom SD-card image is planned. Optional Debian packaging and further hardware profiles follow qualification, not before.
+
+## Assurance remediation
+
+See [the assurance record](docs/assurance/remediation.md) for the implementation and unresolved qualification items. The unauthenticated local portal is an explicit maintainer decision, not a pending authentication feature.
