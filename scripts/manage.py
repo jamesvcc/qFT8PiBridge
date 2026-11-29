@@ -5,6 +5,7 @@ Backups contain secrets. Never share them or put them in the repository.
 NetworkManager profiles and OS configuration are deliberately not overwritten.
 """
 import argparse
+import re
 import fcntl
 import json
 import os
@@ -78,12 +79,49 @@ def retire(apply):
     print('Service retirement requested. Inspect systemctl status; no OS packages or files deleted.')
     print('Remove retained files and hardware overlays only after reviewing the original installation changes.')
 
+def network_info():
+    """Show non-secret saved infrastructure profiles without scanning or switching."""
+    subprocess.run(['nmcli','-f','NAME,TYPE,AUTOCONNECT,AUTOCONNECT-PRIORITY','connection','show'],check=True,timeout=15)
+
+
+def rename_host(name,apply):
+    """Set the OS hostname only with explicit local confirmation."""
+    if not re.fullmatch(r'[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?',name):
+        raise ValueError('Invalid hostname; use one DNS label without .local')
+    name=name.lower()
+    print('Hostname plan: '+name+'; reconnect using the new name or current IPv4.')
+    if not apply:return
+    old=subprocess.check_output(['hostname','-s'],text=True,timeout=5).strip()
+    if old==name:return
+    p=Path('/etc/hosts')
+    original=p.read_text()
+    lines=[]
+    for line in original.splitlines(keepends=True):
+        body,sep,comment=line.partition('#')
+        fields=body.split()
+        if fields and fields[0]=='127.0.1.1' and old in fields[1:]:
+            fields=[name if x==old else x for x in fields]
+            line='\t'.join(fields)+(' #'+comment.rstrip('\n') if sep else '')+'\n'
+        lines.append(line)
+    subprocess.run(['hostnamectl','set-hostname',name],check=True,timeout=20)
+    try:
+        with tempfile.NamedTemporaryFile(mode='w',dir=p.parent,delete=False) as output:
+            tmp=Path(output.name);output.writelines(lines);output.flush();os.fsync(output.fileno())
+        tmp.chmod(p.stat().st_mode&0o777);os.replace(tmp,p)
+    except Exception:
+        subprocess.run(['hostnamectl','set-hostname',old],check=False,timeout=20)
+        raise
+    print('Hostname changed. Verify local name resolution after reboot.')
+
+
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     sub=p.add_subparsers(dest='action',required=True)
     b=sub.add_parser('backup');b.add_argument('path',type=Path)
     r=sub.add_parser('restore');r.add_argument('path',type=Path);r.add_argument('--apply',action='store_true')
     x=sub.add_parser('retire');x.add_argument('--apply',action='store_true')
+    sub.add_parser('networks')
+    host=sub.add_parser('hostname');host.add_argument('name');host.add_argument('--apply',action='store_true')
     args=p.parse_args()
     if os.geteuid()!=0:raise SystemExit('Run locally with sudo; never through the web portal')
     with LOCK.open('a') as lock:
@@ -92,5 +130,7 @@ def main():
             raise SystemExit('Recover the pending activation first')
         if args.action=='backup':backup(args.path)
         elif args.action=='restore':restore(args.path,args.apply)
-        else:retire(args.apply)
+        elif args.action=='retire':retire(args.apply)
+        elif args.action=='networks':network_info()
+        elif args.action=='hostname':rename_host(args.name,args.apply)
 if __name__=='__main__':main()

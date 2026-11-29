@@ -20,7 +20,7 @@ In **Maintenance**:
 - **Check appliance release** queries the release channel applicable to the installed appliance.
 - **Scan all updates** refreshes signed APT indexes, checks package upgrades and queries both release channels; it does not install software.
 
-The appliance channel is selected by the installed version: a release candidate can discover eligible candidates and stable versions, whereas a stable installation considers stable releases only. The updater does not install an older version as an ordinary upgrade.
+The 0.9 release train ignores the historical v1.0.0-rc.1 through v1.0.0-rc.5 development tags. The appliance channel is selected by the installed version: a release candidate can discover eligible candidates and stable versions, whereas a stable installation considers stable releases only. The updater does not install an older version as an ordinary upgrade.
 
 | Release-check outcome | Meaning |
 |---|---|
@@ -41,17 +41,16 @@ Follow the maintenance log, package list and independent appliance update status
 
 The controller requests an automatic upstream qFT8 update on a new home connection by default. The preference is configurable in Settings. Appliance release upgrades are not automatic merely because a new package is published.
 
-## Migrate from rc.2 to rc.3
+## Migrate an earlier development installation to 0.9 RC
 
 !!! important "Use the new local entry point for this migration"
-    A portal update initiated by rc.2 runs the old updater for that first transition. To gain atomic version-directory migration immediately, use the new local update entry point while on stable power. Do not run the fresh installer over an existing appliance.
+    The former 1.0.0-rc.x tags belong to the development history. The old updater considers 0.9.0-rc.1 older, so migrate locally from a fresh tagged checkout. Do not run the fresh installer over an existing appliance.
 
 From your normal SSH account:
 
 ```bash
-cd ~/qFT8PiBridge
-git status --short
-git pull --ff-only
+git clone --branch v0.9.0-rc.1 https://github.com/jamesvcc/qFT8PiBridge.git ~/qFT8PiBridge-0.9
+cd ~/qFT8PiBridge-0.9
 sudo bash update-dashboard.sh
 ```
 
@@ -99,9 +98,9 @@ Use the [troubleshooting guide](manual/troubleshooting.md) for the correct netwo
 
 A candidate package does not become stable simply because it can be installed. Complete the [commissioning checklist](BUILD.md) for the physical appliance.
 
-## Interrupted appliance activation (rc.5)
+## Interrupted appliance activation (0.9 RC)
 
-Use the local SSH upgrade path for the first rc.5 migration. The new script provisions a root-owned, version-independent recovery helper and enables `qft8-recovery.service`. This service runs at boot before the appliance services. The updater records its intended activation and old version in a durable journal before switching pointers, and removes the journal only after sustained software health checks. If activation is interrupted, the helper attempts to restore the previous code and pointer state at next boot.
+Use the local SSH upgrade path for the first 0.9 RC migration. The new script provisions a root-owned, version-independent recovery helper and enables `qft8-recovery.service`. This service runs at boot before the appliance services. The updater records its intended activation and old version in a durable journal before switching pointers, and removes the journal only after sustained software health checks. If activation is interrupted, the helper attempts to restore the previous code and pointer state at next boot.
 
 Verify the helper after installation:
 
@@ -110,7 +109,7 @@ systemctl is-enabled qft8-recovery.service
 journalctl -u qft8-recovery -b --no-pager
 ```
 
-A portal-only first transition from rc.4 does not install the independent service. After that transition, while idle, install it locally:
+If the independent service is missing, install it locally while idle:
 
 ```bash
 sudo python3 /usr/local/lib/qft8/console/appliance.py enable-recovery
@@ -123,7 +122,7 @@ sudo python3 /usr/local/lib/qft8-recovery.py recover
 sudo reboot
 ```
 
-Do not manually delete activation.json or the active directory. If recovery reports an ambiguous state, retain the storage and obtain local recovery assistance. The journal protects activation of appliance code; it does not provide an equivalent guarantee for explicit rollback, APT transactions, upstream qFT8 executable updates or every possible power-loss/storage failure. Physical power-loss tests remain outstanding.
+Do not manually delete activation.json or the active directory. If recovery reports an ambiguous state, retain the storage and obtain local recovery assistance. The appliance activation journal protects code activation. The upstream binary update now separately journals executable and version replacement in /opt/qft8/update-intent.json, and boot recovery can restore the preceding binary and version. Explicit rollback and APT transactions remain outside that guarantee. Do not delete either journal manually. Physical power-loss tests remain outstanding.
 
 ## Private configuration backup and restore
 

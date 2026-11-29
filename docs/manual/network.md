@@ -49,3 +49,7 @@ Use the **profile name**, not necessarily the SSID. This script changes the save
 If the custom switching mechanism prevents access, use the `qft8-recovery` marker. It disables the appliance's automatic network selection/recovery; Raspberry Pi OS then manages its existing profiles. It does **not** create a new working profile or guarantee SSH access.
 
 Follow the full procedure in [Troubleshooting](troubleshooting.md). Remove the marker after repairing the configuration so normal portable operation resumes.
+
+## Local administration
+
+From the release checkout, `sudo python3 scripts/manage.py networks` lists saved profiles and their autoconnect priorities without exposing passwords. To change the Pi hostname, preview with `sudo python3 scripts/manage.py hostname qft8-new`, then repeat with `--apply` while idle. Reconnect using the new hostname or actual IPv4. Use NetworkManager locally to add or change credentials, and the commissioning script to adopt an existing home profile. The appliance still selects one designated home profile; OS profile priorities are not a multi-home appliance failover algorithm.

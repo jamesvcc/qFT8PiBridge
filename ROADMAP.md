@@ -1,6 +1,6 @@
 # Product readiness roadmap
 
-## Candidate 5 — recovery and supportability
+## 0.9 RC — recovery and supportability
 
 Persistent activation journal, boot recovery helper, safe-mode marker, more fixed management actions, local private backup/restore planning, service retirement, installer checks, contextual manual help, release inventory and provenance, compatibility and support records.
 
@@ -9,7 +9,8 @@ Persistent activation journal, boot recovery helper, safe-mode marker, more fixe
 - [ ] Physical reference-stack commissioning and radio compatibility records.
 - [ ] Interrupted upgrade and explicit rollback power-loss qualification.
 - [ ] Unified atomic admission across broker and systemd handoffs.
-- [ ] Upstream qFT8 binary/metadata transaction recovery.
+- [x] Upstream qFT8 binary/metadata recovery journal; simulated tests added.
+- [ ] Physical qualification of upstream recovery.
 - [ ] Full clean-install, partial-install recovery and migration testing on ARM64.
 - [ ] Credential-safe network management and verified configuration restore.
 - [ ] Hardware capability abstraction and optional device qualification.
