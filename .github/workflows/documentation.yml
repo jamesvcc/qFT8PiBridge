@@ -65,12 +65,17 @@ jobs:
         with:
           name: qFT8-Pi-Bridge-manual
           path: qFT8-Pi-Bridge-manual.zip
+      - name: Build summary
+        run: |
+          echo '## qFT8 Pi Bridge manual' >> "$GITHUB_STEP_SUMMARY"
+          echo 'Strict documentation build and simulated portal gallery complete. Download the static manual ZIP from the workflow artifacts.' >> "$GITHUB_STEP_SUMMARY"
+          echo 'For public hosting, enable Settings → Pages → Source → GitHub Actions, then run Documentation from main.' >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-pages-artifact@v3
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         with:
           path: site
   deploy:
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && (github.event.repository.has_pages == true || github.event_name == 'workflow_dispatch')
     needs: build
     runs-on: ubuntu-24.04
     permissions:
