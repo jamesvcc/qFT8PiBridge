@@ -1629,6 +1629,17 @@ class OledStatus:
                     if time.monotonic() >= next_battery:
                         battery = ups_lines(CONFIG)
                         next_battery = time.monotonic() + 15
+                        # Share existing measurements, not I2C access, with the unprivileged web service.
+                        try:
+                            from pathlib import Path
+                            directory = Path('/run/qft8-telemetry')
+                            directory.mkdir(mode=0o755, exist_ok=True)
+                            temporary = directory / 'battery.tmp'
+                            temporary.write_text(json.dumps({'lines': battery, 'monotonic': time.monotonic()}))
+                            temporary.chmod(0o644)
+                            os.replace(temporary, directory / 'battery.json')
+                        except OSError:
+                            log.warning('Could not publish battery telemetry', exc_info=True)
                     if contrast != last_contrast:
                         device.contrast(contrast)
                         last_contrast = contrast
@@ -1837,78 +1848,299 @@ EOF
 # =============================================================================
 cat > /usr/local/lib/qft8/status.py <<'PY'
 #!/usr/bin/python3
-"""Read-only status page on local networks, no remote actions or sensitive values."""
+"""Local, read-only HADARS dashboard; cache hardware queries independently of HTTP."""
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-import html
-import subprocess
-import os
-import datetime
 from pathlib import Path
+from collections import deque
+from datetime import datetime, timezone
+import json
+import logging
+import os
+import re
+import shutil
+import socket
+import subprocess
+import threading
+import time
+from urllib.parse import urlsplit
+from qft8_hardware import radio_ports
+from qft8_pages import cpu_counters
 
-# Use the same adapter as the controller, including non-default interface names.
-CONFIG = dict(line.split('=', 1) for line in Path('/etc/qft8/controller.conf').read_text().splitlines()
-              if '=' in line and not line.lstrip().startswith('#'))
-WIFI_IF = CONFIG.get('WIFI_IF', 'wlan0')
+log = logging.getLogger('qft8-status')
+CONFIG_PATH = Path('/etc/qft8/controller.conf')
+BATTERY_PATH = Path('/run/qft8-telemetry/battery.json')
+UPDATE_PATH = Path('/var/lib/qft8/last-update.json')
+PROGRESS_PATH = Path('/run/qft8-update/status.json')
+RECOVERY_PATH = Path('/boot/firmware/qft8-recovery')
+SERVICES = {'bridge':'qft8-bridge','controller':'qft8-controller','network':'qft8-network','dashboard':'qft8-status','updater':'qft8-update'}
+INTERVAL = 5
 
-# Run a system command and return its result to this helper program.
-def run(*args):
+def read(path, fallback=''):
     try:
-        result = subprocess.run(args, capture_output=True, text=True, timeout=2)
-        return result.stdout.strip() if result.returncode == 0 else 'Unavailable'
-    except Exception:
-        return '?'
+        return Path(path).read_text().strip()
+    except OSError:
+        return fallback
 
-# Rules used to serve the read-only status web page.
+def config():
+    return dict(line.split('=', 1) for line in read(CONFIG_PATH).splitlines()
+                if '=' in line and not line.lstrip().startswith('#'))
+
+def command(*args):
+    try:
+        result = subprocess.run(args, capture_output=True, text=True, timeout=3)
+        return result.stdout.strip() if result.returncode == 0 else None
+    except (OSError, subprocess.SubprocessError):
+        return None
+
+def integer(path):
+    try:
+        return int(read(path))
+    except ValueError:
+        return None
+
+def cpu_percent(previous, current):
+    if previous is None:
+        return {}
+    values = {}
+    for core, (total, idle) in current.items():
+        if core not in previous:
+            continue
+        dt, di = total - previous[core][0], idle - previous[core][1]
+        if dt > 0 and 0 <= di <= dt:
+            values[str(core)] = round(100 * (dt-di) / dt, 1)
+    return values
+
+def memory(text):
+    try:
+        values = {line.split(':', 1)[0]: int(line.split()[1]) * 1024
+                  for line in text.splitlines() if ':' in line}
+        total = values['MemTotal']
+        return {'total': total, 'used': max(0, total-values['MemAvailable'])}
+    except (KeyError, ValueError, IndexError):
+        return {}
+
+def json_file(path):
+    try:
+        value = json.loads(read(path))
+        return value if isinstance(value, dict) else {}
+    except (ValueError, TypeError):
+        return {}
+
+def battery(now):
+    value = json_file(BATTERY_PATH)
+    timestamp = value.get('monotonic')
+    lines = value.get('lines')
+    if not isinstance(timestamp, (int,float)) or not 0 <= now-timestamp <= 45 or not isinstance(lines,list) or not lines or not all(isinstance(x,str) for x in lines):
+        return {'available':False, 'state':'Telemetry unavailable or stale'}
+    match = re.search(r'~(\d+)%\s+([\d.]+)V', lines[0])
+    current = re.search(r'(Charging|Discharging|Idle)\s+([+-]?\d+)mA', lines[1] if len(lines)>1 else '')
+    if not match or not current:
+        return {'available':False, 'state':lines[0][:100]}
+    return {'available':True, 'percent':int(match[1]), 'voltage':float(match[2]), 'state':current[1],
+            'current_ma':int(current[2]), 'low':' LOW' in lines[0], 'age':round(now-timestamp)}
+
+def service_states():
+    output = command('systemctl','show','--property=Id,ActiveState',*[v+'.service' for v in SERVICES.values()])
+    states = {}
+    for block in (output or '').split('\n\n'):
+        fields = dict(x.split('=',1) for x in block.splitlines() if '=' in x)
+        states[fields.get('Id')] = fields.get('ActiveState')
+    return {k:states.get(v+'.service') or 'unknown' for k,v in SERVICES.items()}
+
+def network(cfg):
+    interface = cfg.get('WIFI_IF','wlan0')
+    profile = command('nmcli','--escape','no','-g','GENERAL.CONNECTION','device','show',interface)
+    addresses = command('nmcli','--escape','no','-g','IP4.ADDRESS','device','show',interface)
+    gateway = command('nmcli','--escape','no','-g','IP4.GATEWAY','device','show',interface)
+    mode = 'Recovery' if RECOVERY_PATH.exists() else 'Portable hotspot' if profile == 'qft8-hotspot' else 'Home network' if profile == cfg.get('HOME_PROFILE','qft8-maintenance') and addresses else 'Other network' if addresses else 'Offline'
+    signal = channel = rate = ssid = None
+    if profile and profile != '--':
+        ssid = command('nmcli','--escape','no','-g','802-11-wireless.ssid','connection','show','id',profile)
+    if mode not in ('Portable hotspot','Offline'):
+        listing = command('nmcli','-t','-f','IN-USE,SIGNAL,CHAN,RATE','device','wifi','list','ifname',interface,'--rescan','no')
+        for line in (listing or '').splitlines():
+            if line.startswith('*:'):
+                fields = line.split(':',3)
+                if len(fields)==4:
+                    try:
+                        signal,channel,rate = int(fields[1]),int(fields[2]),fields[3]
+                    except ValueError:
+                        pass
+                break
+    return {'mode':mode,'profile':profile if profile!='--' else None,'ssid':ssid,'interface':interface,
+            'ipv4':addresses.splitlines() if addresses else [],'gateway':gateway,'signal':signal,'channel':channel,'link_rate':rate,
+            'rx_bytes':integer('/sys/class/net/'+interface+'/statistics/rx_bytes'),
+            'tx_bytes':integer('/sys/class/net/'+interface+'/statistics/tx_bytes')}
+
+def timestamp(value):
+    try:
+        return datetime.fromtimestamp(value, timezone.utc).isoformat(timespec='seconds')
+    except (TypeError, ValueError, OverflowError, OSError):
+        return None
+
+def collect(previous, history):
+    cfg = config()
+    now = time.monotonic()
+    try:
+        counters = cpu_counters(read('/proc/stat'))
+    except (ValueError, IndexError):
+        counters = {}
+    cores = cpu_percent(previous, counters)
+    cpu = round(sum(cores.values())/len(cores),1) if cores else None
+    temp = integer('/sys/class/thermal/thermal_zone0/temp')
+    temp = round(temp/1000,1) if temp is not None else None
+    mem = memory(read('/proc/meminfo'))
+    disk = shutil.disk_usage('/')
+    history.append({'time':int(time.time()),'cpu':cpu,'temp':temp,
+                    'ram':round(100*mem['used']/mem['total'],1) if mem.get('total') else None})
+    services = service_states()
+    net = network(cfg)
+    update = json_file(UPDATE_PATH)
+    progress = json_file(PROGRESS_PATH)
+    stamp = progress.get('time')
+    current_update = progress.get('lines') if isinstance(stamp,(int,float)) and 0<=now-stamp<180 and not progress.get('done') else None
+    try:
+        uptime = int(float(read('/proc/uptime').split()[0]))
+    except (ValueError, IndexError):
+        uptime = None
+    ports = radio_ports(match=cfg.get('RADIO_MATCH',''))
+    os_release = next((x.split('=',1)[1].strip('"') for x in read('/etc/os-release').splitlines() if x.startswith('PRETTY_NAME=')),None)
+    freq = integer('/sys/devices/system/cpu/cpu0/cpufreq/scaling_cur_freq')
+    data = {'sampled_at':datetime.now(timezone.utc).isoformat(timespec='seconds'),'interval':INTERVAL,
+            'hostname':socket.gethostname(),'version':read('/opt/qft8/VERSION') or None,'previous_version':None,
+            'services':services,'network':net,'battery':battery(now),
+            'radio':{'detected':bool(ports),'ports':[{'name':name,'device':'/dev/'+port} for name,port in ports],
+                     'usb':(command('lsusb') or '').splitlines()},
+            'system':{'model':read('/proc/device-tree/model').rstrip('\x00') or None,'os':os_release,'kernel':os.uname().release,
+                      'uptime':uptime,'cpu':cpu,'cores':cores,'temperature':temp,'frequency_mhz':round(freq/1000) if freq else None,
+                      'memory':mem,'disk':{'total':disk.total,'used':disk.used,'free':disk.free},
+                      'clock_sync':command('timedatectl','show','-p','NTPSynchronized','--value'),
+                      'rtc':cfg.get('RTC_ENABLED','0')=='1','display_timeout':cfg.get('OLED_DIM_AFTER','0')},
+            'update':{'last_result':update.get('lines',[]),'last_at':timestamp(update.get('recorded_at')),'progress':current_update},
+            'history':list(history)}
+    return data,counters
+
+class Sampler:
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.latest = None
+        self.history = deque(maxlen=120)
+    def loop(self):
+        previous = None
+        while True:
+            start = time.monotonic()
+            try:
+                data,previous = collect(previous,self.history)
+                with self.lock:
+                    self.latest = (time.monotonic(), data)
+            except Exception:
+                log.exception('Telemetry sample failed')
+            time.sleep(max(1,INTERVAL-(time.monotonic()-start)))
+    def snapshot(self):
+        with self.lock:
+            if self.latest is None:
+                return None
+            stamp,data = self.latest
+            return dict(data, age_seconds=round(time.monotonic()-stamp,1))
+
+HTML = """<!doctype html><html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light"><title>qFT8 | HADARS dashboard</title><link rel="stylesheet" href="/style.css"><script src="/app.js" defer></script></head>
+<body><header><div class="wrap mast"><div><div class="eyebrow">HADARS · AMATEUR RADIO</div><h1>qFT8 <span>Pi Bridge</span></h1><p>Portable station dashboard</p></div><div class="headright"><span id="live" class="tag neutral">Connecting</span><span id="stamp">Waiting for telemetry</span></div></div></header>
+<main class="wrap"><section class="intro"><div><div class="eyebrow">STATION OVERVIEW</div><h2 id="hostname">qFT8</h2><p id="identity">Raspberry Pi appliance</p></div><div class="clock"><strong id="clock">--:--:--</strong><small>UTC · <span id="sync">Checking time</span></small></div></section>
+<div id="notice" role="status" hidden></div>
+<section class="cards" aria-label="Station overview">
+<article class="card"><div class="label">Bridge service</div><div class="value" id="bridge">—</div><p id="version">qFT8 version —</p></article>
+<article class="card"><div class="label">Radio interface</div><div class="value" id="radio">—</div><p id="radio-sub">USB serial candidates</p></article>
+<article class="card"><div class="label">Network</div><div class="value small" id="mode">—</div><p id="ip">IPv4 —</p></article>
+<article class="card"><div class="label">UPS battery · estimate</div><div class="value" id="battery">—</div><progress id="battery-bar" max="100" value="0" aria-label="Estimated battery charge"></progress><p id="battery-state">Waiting for measurement</p></article>
+</section>
+<section class="section"><div class="sectionhead"><h2>System performance</h2><span>Rolling 10-minute history · no cloud services</span></div><div class="split">
+<article class="card"><div class="label">CPU utilisation</div><div class="metric"><strong id="cpu">—</strong><span id="frequency">—</span></div><canvas id="cpu-chart" width="640" height="160" role="img" aria-label="CPU utilisation history"></canvas><div id="cores" class="cores"></div></article>
+<article class="card"><div class="label">CPU temperature</div><div class="metric"><strong id="temp">—</strong><span>Processor sensor</span></div><canvas id="temp-chart" width="640" height="160" role="img" aria-label="CPU temperature history"></canvas><p>Temperature history in degrees Celsius</p></article></div>
+<div class="split storage"><article class="card"><div class="label">Memory</div><div class="metric"><strong id="ram">—</strong><span id="ram-detail">—</span></div><progress id="ram-bar" max="100" value="0" aria-label="Memory used"></progress></article><article class="card"><div class="label">SD card / root filesystem</div><div class="metric"><strong id="disk">—</strong><span id="disk-detail">—</span></div><progress id="disk-bar" max="100" value="0" aria-label="Storage used"></progress></article></div></section>
+<section class="section"><div class="sectionhead"><h2>Connectivity &amp; power</h2><span>Live station diagnostics</span></div><div class="split"><article class="card"><h3>Wireless network</h3><dl id="network-details"></dl><progress id="signal-bar" max="100" value="0" aria-label="Wi-Fi signal strength"></progress><p>Signal is NetworkManager's cached reading, not a background scan.</p></article><article class="card"><h3>Waveshare UPS HAT (C)</h3><dl id="power-details"></dl><p class="note">Charge percentage is an estimate from battery voltage, not a calibrated fuel gauge. Current sign and state are as reported by the UPS driver.</p></article></div></section>
+<section class="section"><div class="sectionhead"><h2>Appliance &amp; software</h2><span>Service health and maintenance</span></div><div class="split"><article class="card"><h3>Service health</h3><div id="services"></div><h3 class="spaced">Last qFT8 update</h3><p id="update-result">—</p><small id="update-at">—</small></article><article class="card"><h3>System information</h3><dl id="system-details"></dl><h3 class="spaced">Radio interfaces</h3><div id="ports"></div><details><summary>USB device inventory</summary><pre id="usb">—</pre></details><p class="note">USB detection is not proof of CAT, PTT or audio operation.</p></article></div></section>
+</main><footer><div class="wrap foot"><strong>HADARS · qFT8 Pi Bridge</strong><span>Read-only local dashboard · <a href="/api/status">JSON API</a> · <a href="/health">Health</a></span></div></footer></body></html>"""
+CSS = """
+:root{--orange:#E67202;--blue:#005BB8;--ink:#1f1f1f;--muted:#536373;--bg:#edf2f7;--line:#d5e0eb;--ok:#126333;--warn:#a32b13}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}header{background:#1f1f1f;color:white;border-bottom:7px solid var(--orange)}.wrap{max-width:1220px;margin:auto;padding:0 26px}.mast{display:flex;justify-content:space-between;align-items:center;gap:18px;padding-top:24px;padding-bottom:24px}.eyebrow{font-size:11px;font-weight:800;letter-spacing:1.5px;text-transform:uppercase;color:var(--muted)}header .eyebrow{color:#ffb46d}h1,h2,h3,p{margin:0}h1{font-size:34px;line-height:1.2;letter-spacing:-1px}h1 span{font-weight:400}header p{color:#d5e0eb;margin-top:5px}.headright,.clock{display:flex;flex-direction:column;align-items:flex-end;gap:5px}.headright #stamp{font-size:12px;color:#d5e0eb}.tag{font-size:12px;font-weight:750;padding:5px 10px;border-radius:20px;background:#e3eaf1;color:#334155;white-space:nowrap}.tag.ok{background:#dbf2e3;color:var(--ok)}.tag.warn{background:#fbe4da;color:var(--warn)}main{padding-top:24px!important;padding-bottom:36px!important}.intro{display:flex;justify-content:space-between;gap:15px;align-items:center;margin:0 0 22px}.intro h2{font-size:30px;letter-spacing:-.7px}.intro p,.sectionhead span{color:var(--muted);font-size:13px}.clock strong{font-size:24px;font-variant-numeric:tabular-nums}.clock small,small{color:var(--muted)}.cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}.card{background:white;border:1px solid var(--line);border-radius:12px;padding:19px;min-width:0;box-shadow:0 2px 5px #1f1f1f08}.cards .card{border-top:4px solid var(--orange)}.label{font-size:12px;color:var(--muted);font-weight:750;text-transform:uppercase;letter-spacing:.6px}.value{font-size:27px;font-weight:760;margin:8px 0;line-height:1.15;overflow-wrap:anywhere}.value.small{font-size:23px}.good{color:var(--ok)}.bad{color:var(--warn)}.blue{color:var(--blue)}.card p{font-size:13px;color:var(--muted);margin-top:8px;overflow-wrap:anywhere}.section{margin-top:26px}.sectionhead{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:12px}.sectionhead h2{font-size:21px;letter-spacing:-.35px}.split{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.storage{margin-top:14px}.metric{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:6px;margin:8px 0 12px}.metric strong{font-size:29px;font-variant-numeric:tabular-nums;line-height:1.2}.metric span{font-size:12px;color:var(--muted)}canvas{display:block;width:100%;height:120px}.cores{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px}.core{font-size:11px;color:var(--muted);min-width:0}.core strong{display:block;font-size:14px;color:var(--ink)}progress{width:100%;height:9px;border:0;border-radius:10px;overflow:hidden;background:var(--line);accent-color:var(--orange)}progress::-webkit-progress-bar{background:var(--line)}progress::-webkit-progress-value{background:var(--orange);border-radius:10px}progress::-moz-progress-bar{background:var(--orange)}h3{font-size:16px}.spaced{margin-top:19px}dl{display:grid;grid-template-columns:minmax(110px,1fr) minmax(0,1.5fr);gap:0;margin:12px 0}dt,dd{padding:8px 0;border-bottom:1px solid #edf2f7;margin:0;overflow-wrap:anywhere}dt{color:var(--muted);font-size:13px}dd{text-align:right;font-weight:550;font-size:13px}.service{display:flex;justify-content:space-between;align-items:center;gap:10px;border-bottom:1px solid #edf2f7;padding:7px 0;font-size:14px}.port{padding:8px 0;font-size:13px;overflow-wrap:anywhere}.note{background:#edf2f7;padding:10px;border-radius:6px}details{margin-top:10px;font-size:13px}summary{cursor:pointer;color:var(--blue)}pre{white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.4 ui-monospace,monospace;background:var(--bg);padding:10px}#notice{margin-bottom:14px;background:#fff1dc;color:#743700;padding:12px;border-left:4px solid var(--orange);border-radius:6px}footer{background:#d5e0eb;border-top:1px solid #c0cdd9;color:#344251;font-size:12px}.foot{display:flex;justify-content:space-between;gap:10px;padding-top:18px;padding-bottom:18px}a{color:var(--blue)}@media(max-width:850px){.cards{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:570px){.wrap{padding-left:14px;padding-right:14px}.mast{align-items:flex-start}.headright #stamp{display:none}h1{font-size:25px}.intro h2{font-size:25px}.clock strong{font-size:19px}.split{grid-template-columns:1fr}.sectionhead{align-items:flex-start;flex-direction:column;gap:0}.card{padding:14px}.value{font-size:21px}.value.small{font-size:18px}.foot{flex-direction:column}.cards{gap:9px}.metric strong{font-size:25px}}
+"""
+JS = """
+'use strict';
+const $ = id => document.getElementById(id);
+const set = (id,v) => { $(id).textContent = v === null || v === undefined || v === '' ? '—' : String(v); };
+const numeric = v => typeof v === 'number' && Number.isFinite(v);
+const pct = v => numeric(v) ? v.toFixed(0)+'%' : '—';
+const unit = (v,u) => numeric(v) ? v.toFixed(1)+u : '—';
+const size = v => numeric(v) ? (v>=1073741824 ? (v/1073741824).toFixed(1)+' GiB' : (v/1048576).toFixed(0)+' MiB') : '—';
+const title = s => String(s||'Unknown').replace(/^./,x=>x.toUpperCase());
+function color(id,state){ $(id).classList.remove('good','bad','blue'); if(state) $(id).classList.add(state); }
+function bar(id,v){ $(id).value=numeric(v)?Math.min(100,Math.max(0,v)):0; }
+function rows(id,items){const parent=$(id);parent.replaceChildren();for(const [k,v] of items){const dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=k;dd.textContent=v??'—';parent.append(dt,dd);}}
+function duration(s){if(!numeric(s))return '—';return Math.floor(s/86400)+'d '+Math.floor(s%86400/3600)+'h '+Math.floor(s%3600/60)+'m';}
+function plot(id,history,key,max,stroke,suffix){const c=$(id),ctx=c.getContext('2d'),w=c.width,h=c.height;ctx.clearRect(0,0,w,h);ctx.font='14px system-ui';ctx.fillStyle='#536373';ctx.strokeStyle='#d5e0eb';for(const f of [0,.5,1]){const y=12+(1-f)*(h-34);ctx.beginPath();ctx.moveTo(43,y);ctx.lineTo(w-7,y);ctx.stroke();ctx.fillText(Math.round(f*max)+suffix,1,y+4);}ctx.strokeStyle=stroke;ctx.lineWidth=3;ctx.beginPath();let open=false;const values=history.slice(-120);values.forEach((sample,i)=>{if(!numeric(sample[key])){open=false;return;}const x=43+(w-50)*(120-values.length+i)/119,y=12+(1-Math.min(1,Math.max(0,sample[key]/max)))*(h-34);if(open)ctx.lineTo(x,y);else{ctx.moveTo(x,y);open=true;}});ctx.stroke();ctx.fillStyle='#536373';ctx.fillText('10 min ago',43,h-3);ctx.fillText('Now',w-38,h-3);}
+function render(d){
+const n=d.network,b=d.battery,s=d.system,services=d.services,r=d.radio,u=d.update;
+set('hostname',d.hostname);set('identity',(s.model||'Raspberry Pi')+' · '+(s.os||'Linux'));
+set('clock',new Date(d.sampled_at).toISOString().slice(11,19));set('sync',s.clock_sync==='yes'?'NTP synchronised':s.clock_sync==='no'?'NTP not synchronised':'NTP status unknown');
+set('bridge',services.bridge==='active'?'Running':title(services.bridge));color('bridge',services.bridge==='active'?'good':'bad');set('version','qFT8 '+(d.version?'v'+d.version:'version unavailable'));
+set('radio',r.detected?'Detected':'Not detected');color('radio',r.detected?'good':'bad');set('radio-sub',r.ports.length+' USB serial candidate'+(r.ports.length===1?'':'s'));
+set('mode',n.mode);color('mode',n.mode==='Offline'?'bad':'blue');set('ip',n.ipv4.join(', ')||'No IPv4 address');
+set('battery',b.available?'~'+pct(b.percent):'Unavailable');color('battery',b.low?'bad':'');bar('battery-bar',b.percent);set('battery-state',b.available?b.state+' · '+b.voltage.toFixed(2)+' V · '+b.current_ma+' mA':b.state);
+set('cpu',pct(s.cpu));set('frequency',numeric(s.frequency_mhz)?s.frequency_mhz+' MHz':'Frequency unavailable');set('temp',unit(s.temperature,' °C'));
+const tempmax=Math.max(100,...d.history.filter(x=>numeric(x.temp)).map(x=>Math.ceil(x.temp/20)*20));
+plot('cpu-chart',d.history,'cpu',100,'#E67202','%');plot('temp-chart',d.history,'temp',tempmax,'#005BB8','°');
+const cores=$('cores');cores.replaceChildren();for(const [core,v] of Object.entries(s.cores)){const el=document.createElement('div');el.className='core';const strong=document.createElement('strong');strong.textContent=pct(v);el.append('Core '+core,strong);cores.append(el);}
+const ram=s.memory.total?s.memory.used/s.memory.total*100:null,disk=s.disk.total?s.disk.used/s.disk.total*100:null;set('ram',pct(ram));set('ram-detail',size(s.memory.used)+' / '+size(s.memory.total));bar('ram-bar',ram);set('disk',pct(disk));set('disk-detail',size(s.disk.free)+' free of '+size(s.disk.total));bar('disk-bar',disk);
+rows('network-details',[['Mode',n.mode],['SSID',n.ssid],['Interface',n.interface],['IPv4',n.ipv4.join(', ')||null],['Gateway',n.gateway],['Signal',numeric(n.signal)?pct(n.signal):null],['Channel',n.channel],['Advertised link rate',n.link_rate],['Received / sent',size(n.rx_bytes)+' / '+size(n.tx_bytes)]]);bar('signal-bar',n.signal);
+rows('power-details',[['State',b.state],['Estimated charge',b.available?'~'+pct(b.percent):null],['Battery voltage',b.available?b.voltage.toFixed(2)+' V':null],['Signed current',b.available?b.current_ma+' mA':null],['Low voltage warning',b.available?(b.low?'LOW':'Not indicated'):null],['Sample age',b.available?b.age+' s':null],['Display backlight',s.display_timeout==='0'?'Always on':s.display_timeout+' s timeout']]);
+const list=$('services');list.replaceChildren();for(const [key,label] of Object.entries({bridge:'Radio bridge',controller:'Hardware controller',network:'Network boot selector',dashboard:'Web dashboard',updater:'Automatic updater'})){const row=document.createElement('div'),tag=document.createElement('span');row.className='service';const state=services[key];tag.className='tag '+(state==='active'?'ok':state==='inactive'&&key==='updater'?'neutral':'warn');tag.textContent=key==='updater'&&state==='inactive'?'Idle':title(state);row.append(label,tag);list.append(row);}
+set('update-result',(u.progress||u.last_result||[]).join(' · ')||'No update recorded');set('update-at',u.last_at?new Date(u.last_at).toLocaleString():'—');
+rows('system-details',[['Model',s.model],['Operating system',s.os],['Kernel',s.kernel],['Uptime',duration(s.uptime)],['Clock synchronised',s.clock_sync],['RTC configured',s.rtc?'Yes':'No']]);
+const ports=$('ports');ports.replaceChildren();for(const p of r.ports){const el=document.createElement('div');el.className='port';el.textContent=p.name+' · '+p.device;ports.append(el);}if(!r.ports.length)ports.textContent='No matching USB serial device';set('usb',r.usb.join('\\n')||'USB inventory unavailable');
+const stale=d.age_seconds>20;const status=$('live');status.textContent=stale?'Stale data':'Live';status.className='tag '+(stale?'warn':'ok');set('stamp','Sample '+new Date(d.sampled_at).toLocaleTimeString()+' · '+d.age_seconds+' s ago');const warnings=[];if(stale)warnings.push('Telemetry is stale.');if(services.bridge!=='active')warnings.push('Bridge service is not running.');if(b.low)warnings.push('Low battery voltage reported.');if(s.clock_sync==='no')warnings.push('NTP is not synchronised; verify UTC before operating.');$('notice').hidden=!warnings.length;set('notice',warnings.join(' '));
+}
+async function poll(){try{const r=await fetch('/api/status',{cache:'no-store',signal:AbortSignal.timeout(8000)});if(!r.ok)throw Error('Telemetry unavailable');render(await r.json());}catch(e){$('live').textContent='Connection lost';$('live').className='tag warn';$('notice').hidden=false;set('notice','Telemetry unavailable; retrying. Values shown may be out of date.');}finally{setTimeout(poll,5000);}}poll();
+"""
+
 class Handler(BaseHTTPRequestHandler):
-
-    # Answer a web request with the local status page, a health reply, or a not-found response.
-    def do_GET(self):
-        if self.path not in ('/', '/health'):
-            self.send_error(404)
-            return
-        if self.path == '/health':
-            self.send_response(200)
-            self.end_headers()
-            self.wfile.write(b'OK\n')
-            return
-        info = {'UTC': datetime.datetime.now(datetime.timezone.utc).isoformat(timespec='seconds'),
-            'WLAN connection': run('nmcli',
-            '-g',
-            'GENERAL.CONNECTION',
-            'device',
-            'show',
-            WIFI_IF),
-            'WLAN IPv4': run('nmcli',
-            '-g',
-            'IP4.ADDRESS',
-            'device',
-            'show',
-            WIFI_IF),
-            'qFT8 bridge': run('systemctl',
-            'is-active',
-            'qft8-bridge'),
-            'Controller': run('systemctl',
-            'is-active',
-            'qft8-controller'),
-            'RTC': run('hwclock', '--show') if CONFIG.get('RTC_ENABLED', '1') == '1' else 'Not configured',
-            'Radio serial': ', '.join((x for x in os.listdir('/dev') if x.startswith(('ttyUSB',
-            'ttyACM')))) or 'Not detected',
-            'USB devices': run('lsusb'),
-            'Uptime': run('uptime',
-            '-p')}
-        page = '<html><head><meta name="viewport" content="width=device-width"><meta http-equiv="refresh" content="10"><title>qFT8 status</title></head><body><h2>qFT8 Bridge Status</h2><dl>' + ''.join((f'<dt><b>{html.escape(k)}</b></dt><dd><pre>{html.escape(v)}</pre></dd>' for k,
-            v in info.items())) + '</dl></body></html>'
-        data = page.encode()
-        self.send_response(200)
-        self.send_header('Content-Type', 'text/html; charset=utf-8')
-        self.send_header('Content-Length', str(len(data)))
+    def send_data(self, status, mime, data):
+        self.send_response(status)
+        self.send_header('Content-Type',mime)
+        self.send_header('Content-Length',str(len(data)))
+        self.send_header('Cache-Control','no-store')
+        self.send_header('X-Content-Type-Options','nosniff')
+        self.send_header('X-Frame-Options','DENY')
+        self.send_header('Referrer-Policy','no-referrer')
+        self.send_header('Content-Security-Policy',"default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'")
         self.end_headers()
-        self.wfile.write(data)
-
-    # Suppress routine web-access messages so they do not fill the journal.
+        try:
+            self.wfile.write(data)
+        except (BrokenPipeError,ConnectionResetError):
+            pass
+    def do_GET(self):
+        path = urlsplit(self.path).path
+        if path == '/health':
+            self.send_data(200,'text/plain; charset=utf-8',b'OK\n')
+        elif path == '/api/status':
+            data = self.server.sampler.snapshot()
+            self.send_data(200 if data else 503,'application/json; charset=utf-8',json.dumps(data or {'error':'Sampling'}).encode())
+        elif path in ('/','/style.css','/app.js'):
+            mime,body = {'/':('text/html',HTML),'/style.css':('text/css',CSS),'/app.js':('text/javascript',JS)}[path]
+            self.send_data(200,mime+'; charset=utf-8',body.encode())
+        else:
+            self.send_data(404,'text/plain; charset=utf-8',b'Not found\n')
     def log_message(self, format, *args):
         pass
-ThreadingHTTPServer(('0.0.0.0', 8080), Handler).serve_forever()
+
+def main():
+    logging.basicConfig(level=logging.INFO)
+    sampler=Sampler()
+    threading.Thread(target=sampler.loop,daemon=True).start()
+    server=ThreadingHTTPServer(('0.0.0.0',8080),Handler)
+    server.sampler=sampler
+    server.serve_forever()
+
+if __name__ == '__main__':
+    main()
 PY
 
 cat > /etc/systemd/system/qft8-status.service <<'EOF'

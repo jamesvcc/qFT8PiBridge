@@ -229,7 +229,7 @@ Back up the SD card and private configuration first. A rerun is a full reconfigu
 
 ## Troubleshooting
 
-The read-only status page is available at http://192.168.50.1:8080/ in hotspot mode, or the assigned home IP on port 8080. /health only checks HTTP availability. Battery information is on the TFT, not the web page.
+The HADARS-branded read-only dashboard is available at http://192.168.50.1:8080/ in hotspot mode, or the assigned home IP/hostname on port 8080. It is responsive and self-contained (no CDN or cloud requests), with live station, radio, network, UPS, service and software update information. A background sampler aims to refresh every five seconds and keeps up to 120 samples in RAM for CPU and temperature graphs. UPS values come from the controller's existing 15-second measurements; stale readings are not reported as current. `/api/status` returns cached JSON and `/health` only checks HTTP availability, not radio or system health. The web service remains unprivileged and does not access I2C or change system settings. Do not expose it outside a trusted LAN.
 
 | Service | Purpose |
 | --- | --- |
@@ -333,3 +333,7 @@ For an existing installation, run `git pull --ff-only` followed by `sudo bash up
 ### Emergency Wi-Fi recovery
 
 If neither Wi-Fi mode is accessible, shut down safely, remove the SD card and create an empty file named `qft8-recovery` (no extension) on the FAT boot partition using your Mac or PC. Reinsert and boot. The custom boot selector and controller Wi-Fi switching/recovery are bypassed; Raspberry Pi OS manages Wi-Fi with its existing profiles. This cannot fix invalid credentials or hardware failure. Remove the marker and reboot to resume normal appliance networking. Keep the original working profile and its credentials intact.
+
+### Dashboard-only update
+
+For an existing installation, run `git pull --ff-only` and `sudo bash update-dashboard.sh` while not operating. The script backs up and replaces the dashboard and controller helpers, restarts those two services, and does not change Wi-Fi profiles, display settings or the qFT8 executable. A controller restart can request the usual automatic qFT8 update on a connected home network. No reboot is required. Visit `http://qFT8.local:8080/` (or the actual hostname). Battery telemetry may take up to 20 seconds to appear. History resets when the status service restarts. The dashboard is unauthenticated and intended only for trusted local networks.
