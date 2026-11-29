@@ -13,7 +13,7 @@ def connected(profile, state):
 
 def recovery_enabled():
     """A marker on the Mac-readable boot partition disables custom Wi-Fi management."""
-    return Path('/boot/firmware/qft8-recovery').exists()
+    return Path('/boot/firmware/qft8-recovery').exists() or Path('/boot/firmware/qft8-safe-mode').exists()
 
 def needs_hotspot(state):
     """Never replace a usable active profile, including OS recovery connections."""

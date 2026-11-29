@@ -34,8 +34,9 @@ CLIENT = CONFIG.get('HOME_PROFILE', 'qft8-maintenance')
 IF = CONFIG.get('WIFI_IF', 'wlan0')
 BUTTON_WIFI = int(CONFIG.get('BUTTON_WIFI', '17'))
 BUTTON_SHUT = int(CONFIG.get('BUTTON_SHUT', '27'))
-TFT = CONFIG.get('HARDWARE_PROFILE', 'tft') == 'tft'
-HEADLESS = CONFIG.get('HARDWARE_PROFILE') == 'headless'
+TFT = CONFIG.get('HARDWARE_PROFILE', 'tft') == 'tft' and not os.path.exists('/boot/firmware/qft8-safe-mode')
+SAFE_MODE = os.path.exists('/boot/firmware/qft8-safe-mode')
+HEADLESS = CONFIG.get('HARDWARE_PROFILE') == 'headless' or SAFE_MODE
 WIFI_CONNECT_TIMEOUT = int(CONFIG.get('WIFI_CONNECT_TIMEOUT', '45'))
 
 # Run a system command and return its result to this helper program.
@@ -347,7 +348,7 @@ def main():
                     if present:
                         radio_restart_pending = True
                 last_radio = present
-                if radio_restart_pending and present:
+                if radio_restart_pending and present and not SAFE_MODE:
                     if restart_radio_bridge():
                         radio_restart_pending = False
                 if not recovery_enabled() and needs_hotspot(network_status()):
@@ -382,7 +383,11 @@ def main():
                             from pathlib import Path
                             auto=json.loads(Path('/etc/qft8/appliance.json').read_text()).get('auto_update',True)
                         except (OSError,ValueError):auto=True
-                        if auto:request_update()
+                        if auto:
+                            with maintenance_guard() as acquired:
+                                if not acquired:
+                                    continue
+                            request_update()
                         last_update_mode = CLIENT
                 ip = ip[0].split('/')[0] if ip else 'No IPv4 address'
                 radio = 'detected' if last_radio else 'checking' if last_radio is None else 'not detected'

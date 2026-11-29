@@ -76,7 +76,7 @@ def main():
             db.execute('delete from samples where id < (select max(id)-10079 from samples)');db.commit();last=now
             history=[dict(zip(('time','voltage','current','temp','mah'),x)) for x in reversed(db.execute('select epoch,voltage,current,temp,mah from samples order by id desc limit 1440').fetchall())]
         publish({'monotonic':now,'audio':audio(),'flags':flags(),'storage_errors':io,'mah':round(mah,1),'battery_warning':bool(b and b['state']=='Discharging' and b['voltage']<=c['warning_v']),'shutdown_pending':since is not None,'watchdog_available':Path('/dev/watchdog0').exists(),'history':history[::5]+history[-1:] if history else [],'events':recent})
-        if shutdown_due(b,c,since,now):
+        if shutdown_due(b,c,since,now) and not Path('/boot/firmware/qft8-safe-mode').exists():
             try:
                 with LOCK.open('a') as lock:
                     fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)

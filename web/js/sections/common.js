@@ -7,6 +7,8 @@ const panels={};
 for(const name of ['Overview','Performance','Network & power','Radio & system','Time & sync','Maintenance','Settings']){const p=make('section',undefined,'panel');p.id='panel-'+Object.keys(panels).length;panels[name]=p;main.append(p);const b=make('button',name,'tab');b.type='button';b.setAttribute('aria-controls',p.id);nav.append(b);b.addEventListener('click',()=>select(name));}
 panels.Overview.append(cards);panels.Performance.append(sections[0]);panels['Network & power'].append(sections[1]);panels['Radio & system'].append(sections[2]);
 function select(name){for(const [k,p] of Object.entries(panels))p.hidden=k!==name;for(const b of nav.children)b.setAttribute('aria-pressed',String(b.textContent===name));}
+const helpRoutes={'Overview':'operation','Performance':'power','Network & power':'network','Radio & system':'radio','Time & sync':'time','Maintenance':'updates','Settings':'configuration'};
+for(const [name,panel] of Object.entries(panels)){const link=make('a','Help for '+name,'section-help');link.href='/manual/'+helpRoutes[name]+'/';panel.prepend(link);}
 select('Overview');
 if('FontFace' in window){const font=new FontFace('Signika','url(/signika.woff2)');font.load().then(f=>{document.fonts.add(f);document.documentElement.classList.add('signika');}).catch(()=>{});}
 const toolbar=make('div',undefined,'tools');const dark=make('button','Dark mode','secondary');dark.type='button';toolbar.append(dark);document.querySelector('.headright').append(toolbar);

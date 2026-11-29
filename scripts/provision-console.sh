@@ -51,6 +51,5 @@ ExecStart=/usr/bin/flock -n /run/lock/qft8-maintenance.lock /usr/bin/python3 /us
 EOF
 systemctl daemon-reload
 systemctl enable qft8-admin.service qft8-health.service
-python3 /usr/local/lib/qft8/console/appliance.py enable-recovery
 if [[ "${1:-}" != --defer ]]; then systemctl restart qft8-admin.service qft8-health.service; fi
 echo "Station console: http://$(hostname).local:8080/"

@@ -18,3 +18,4 @@ work="$(mktemp -d)"
 trap 'rm -rf -- "$work"' EXIT
 python3 "$root/scripts/build_compat.py" "$work"
 bash "$work/install.sh" "$config"
+python3 /usr/local/lib/qft8/console/appliance.py enable-recovery
