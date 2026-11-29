@@ -116,3 +116,39 @@ jobs:
           else
             gh release create "$tag" qft8-pibridge.tar.gz SHA256SUMS qft8-pibridge.cdx.json qFT8-Pi-Bridge-manual.pdf qFT8-Pi-Bridge-manual.epub --target "$GITHUB_SHA" --prerelease --generate-notes
           fi
+
+  backfill-rc1-manuals:
+    # Historical edition: preserve the original rc.1 package and attach only its
+    # two already-built documents, from the verified rc.1 documentation run.
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: publish
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - name: Preserve 0.95.0-rc.1 portable manuals
+        env:
+          GH_TOKEN: {{ github.token }}
+          GH_REPO: {{ github.repository }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag=v0.95.0-rc.1
+          run=46304950669
+          expected=8716c40cc496981c083845e43b12c5836397977f
+          names=$(gh release view "$tag" --json assets --jq '.assets[].name')
+          if grep -Fxq qFT8-Pi-Bridge-manual.pdf <<< "$names" && grep -Fxq qFT8-Pi-Bridge-manual.epub <<< "$names"; then
+            echo 'Historical manuals already present'
+            exit 0
+          fi
+          test "$(gh api "repos/$GH_REPO/commits/$tag" --jq .sha)" = "$expected"
+          test "$(gh api "repos/$GH_REPO/actions/runs/$run" --jq .head_sha)" = "$expected"
+          test "$(gh api "repos/$GH_REPO/actions/runs/$run" --jq .conclusion)" = success
+          gh run download "$run" --name qFT8-Pi-Bridge-print-and-ebook --dir historical-manuals
+          for name in qFT8-Pi-Bridge-manual.pdf qFT8-Pi-Bridge-manual.epub; do
+            test -s "historical-manuals/$name"
+            if ! grep -Fxq "$name" <<< "$names"; then
+              gh release upload "$tag" "historical-manuals/$name"
+            fi
+          done
