@@ -1,0 +1,27 @@
+name: Appliance fault
+description: Report a reproducible qFT8 Pi Bridge problem
+title: "[Bug]: "
+body:
+  - type: input
+    id: version
+    attributes:
+      label: Appliance and upstream qFT8 versions
+    validations:
+      required: true
+  - type: textarea
+    id: hardware
+    attributes:
+      label: Pi, OS, hardware profile and radio/interface
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps, expected and actual behaviour
+    validations:
+      required: true
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Redacted diagnostics
+      description: Never include passwords, private backup archives or raw credential files.

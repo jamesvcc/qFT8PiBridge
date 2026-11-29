@@ -33,3 +33,24 @@ jobs:
           trap 'kill "$server" 2>/dev/null || true' EXIT
           for attempt in {1..30}; do curl -fsS http://127.0.0.1:8765/health && break; sleep 1; done
           node tests/browser/smoke.mjs
+
+  browser-matrix:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [firefox, webkit]
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y python3-pil
+      - run: npm install --no-save --no-package-lock playwright@1.52.0
+      - run: npx playwright install --with-deps ${{ matrix.browser }}
+      - name: Browser validation
+        env:
+          QFT8_BROWSER: ${{ matrix.browser }}
+        run: |
+          /usr/bin/python3 tests/browser/serve.py &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for attempt in {1..30}; do curl -fsS http://127.0.0.1:8765/health && break; sleep 1; done
+          node tests/browser/smoke.mjs

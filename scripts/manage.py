@@ -16,7 +16,7 @@ import tempfile
 CONFIG=Path('/etc/qft8')
 LOCK=Path('/run/lock/qft8-maintenance.lock')
 FILES={'controller.conf','bridge.env','appliance.json'}
-SERVICES=('qft8-bridge','qft8-controller','qft8-status','qft8-admin','qft8-health',
+SERVICES=('qft8-controller','qft8-bridge','qft8-status','qft8-admin','qft8-health',
           'qft8-update','qft8-network','qft8-oled-boot','qft8-appliance-update',
           'qft8-appliance-rollback','qft8-recovery')
 LIMIT=1024*1024

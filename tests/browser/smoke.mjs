@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
-import { chromium } from 'playwright';
-const browser = await chromium.launch({headless:true});
+import { chromium, firefox, webkit } from 'playwright';
+const engines={chromium,firefox,webkit};
+const browser = await engines[process.env.QFT8_BROWSER||'chromium'].launch({headless:true});
 try {
   const page = await browser.newPage({viewport:{width:390,height:844}});
   const errors=[];

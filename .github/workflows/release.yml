@@ -6,6 +6,8 @@ on:
     tags: ['v*']
 permissions:
   contents: write
+  id-token: write
+  attestations: write
 jobs:
   release:
     runs-on: ubuntu-latest
@@ -43,7 +45,12 @@ jobs:
           python3 scripts/build_compat.py "$RUNNER_TEMP/qft8-bundle"
           node --check "$RUNNER_TEMP/qft8-bundle/console/ui.js"
           tar -C "$RUNNER_TEMP/qft8-bundle" -czf qft8-pibridge.tar.gz VERSION install.sh console/setup.sh console/admin.py console/clock_sync.py console/settings.py console/health.py console/health.service console/appliance.py console/appliance-update.service console/appliance-rollback.service console/ui.js console/theme.css console/manifest.json console/icon.svg console/sw.js
-          sha256sum qft8-pibridge.tar.gz > SHA256SUMS
+          python3 scripts/release_inventory.py qft8-pibridge.tar.gz qft8-pibridge.cdx.json
+          sha256sum qft8-pibridge.tar.gz qft8-pibridge.cdx.json > SHA256SUMS
+      - name: Attest release provenance
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: qft8-pibridge.tar.gz
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
@@ -55,7 +62,7 @@ jobs:
             exit 0
           fi
           if [[ "$GITHUB_REF_TYPE" == tag ]]; then
-            gh release create "$RELEASE_TAG" qft8-pibridge.tar.gz SHA256SUMS --verify-tag --generate-notes
+            gh release create "$RELEASE_TAG" qft8-pibridge.tar.gz SHA256SUMS qft8-pibridge.cdx.json --verify-tag --generate-notes
           else
-            gh release create "$RELEASE_TAG" qft8-pibridge.tar.gz SHA256SUMS --target "$GITHUB_SHA" --prerelease --generate-notes
+            gh release create "$RELEASE_TAG" qft8-pibridge.tar.gz SHA256SUMS qft8-pibridge.cdx.json --target "$GITHUB_SHA" --prerelease --generate-notes
           fi
