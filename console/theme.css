@@ -4,3 +4,5 @@
 @media(max-width:570px){.tabnav{gap:5px}.tab{font-size:13px;padding:9px 11px;flex-shrink:0}.actiongrid{grid-template-columns:1fr 1fr}.action,.danger{font-size:13px;padding:10px}.tools button{font-size:11px}}
 
 .signika body{font-family:Signika,system-ui,-apple-system,sans-serif}.extra .secondary{margin-top:12px}.tab:focus-visible,.action:focus-visible,.danger:focus-visible,.secondary:focus-visible,input:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+
+#rf-correction{display:block;width:100%;max-width:260px;padding:12px;margin:10px 0;border:1px solid var(--line);border-radius:8px;background:var(--panel,#fff);color:var(--ink);font:inherit}label[for=rf-correction]{display:block;margin-top:12px;font-weight:650}.panel .service strong{text-align:right;overflow-wrap:anywhere;max-width:65%}

@@ -1981,6 +1981,16 @@ def timestamp(value):
     except (TypeError, ValueError, OverflowError, OSError):
         return None
 
+def clock_status(now):
+    record=json_file(Path('/var/lib/qft8/clock-sync.json'))
+    boot=read('/proc/sys/kernel/random/boot_id')
+    stamp=record.get('monotonic')
+    same_boot=bool(boot and record.get('boot_id')==boot)
+    age=round(now-stamp) if same_boot and isinstance(stamp,(int,float)) and 0<=now-stamp else None
+    rtc=Path('/sys/class/rtc/rtc0').exists()
+    return {'last':record,'same_boot':same_boot,'age_seconds':age,'rtc_detected':rtc,
+            'rtc_name':read('/sys/class/rtc/rtc0/name') if rtc else None}
+
 def collect(previous, history):
     cfg = config()
     now = time.monotonic()
@@ -2030,6 +2040,7 @@ def collect(previous, history):
     data = {'sampled_at':datetime.now(timezone.utc).isoformat(timespec='seconds'),'interval':INTERVAL,
             'hostname':socket.gethostname(),'version':read('/opt/qft8/VERSION') or None,'previous_version':read('/opt/qft8/VERSION.previous') or None,
             'services':services,'network':net,'battery':b,'maintenance':json_file(MAINTENANCE),
+            'clock_sync':clock_status(now),
             'radio':{'detected':bool(ports),'model':model,'ports':[{'name':name,'device':'/dev/'+port} for name,port in ports],
                      'usb':(command('lsusb') or '').splitlines()},
             'system':{'model':read('/proc/device-tree/model').rstrip('\x00') or None,'os':os_release,'kernel':os.uname().release,
@@ -2139,7 +2150,12 @@ class Handler(BaseHTTPRequestHandler):
             pass
     def do_GET(self):
         path = urlsplit(self.path).path
-        if path == '/health':
+        if path == '/api/time':
+            # Pair wall and monotonic clocks near response creation; no sampler delay.
+            mono=time.monotonic_ns()/1e6
+            epoch=time.time_ns()/1e6
+            self.send_data(200,'application/json',json.dumps({'epoch_ms':epoch,'mono_ms':mono}).encode())
+        elif path == '/health':
             self.send_data(200,'text/plain; charset=utf-8',b'OK\n')
         elif path == '/api/status':
             data = self.server.sampler.snapshot()
@@ -2169,7 +2185,7 @@ class Handler(BaseHTTPRequestHandler):
             data=json.loads(self.rfile.read(length))
             action=data.get('action')
             if not isinstance(action,str) or len(action)>32: raise ValueError()
-            request=json.dumps({'action':action}).encode()+b'\n'
+            request=json.dumps({'action':action,'timing':data.get('timing') if action=='sync-clock' else None}).encode()+b'\n'
             with socket.socket(socket.AF_UNIX,socket.SOCK_STREAM) as sock:
                 sock.settimeout(5); sock.connect(BROKER); sock.sendall(request)
                 with sock.makefile('rb') as stream: result=stream.readline(8192)

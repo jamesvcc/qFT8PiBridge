@@ -8,7 +8,7 @@ if ! command -v iw >/dev/null; then
 fi
 getent passwd qft8-web >/dev/null || useradd --system --user-group --no-create-home --shell /usr/sbin/nologin qft8-web
 install -d -m 755 /usr/local/lib/qft8/console /etc/systemd/system/qft8-status.service.d /etc/systemd/system/qft8-update.service.d
-install -m 644 admin.py /usr/local/lib/qft8/console/admin.py
+install -m 644 admin.py clock_sync.py /usr/local/lib/qft8/console/
 # Root broker needs existing updater helpers on its module search path.
 for f in ui.js theme.css manifest.json icon.svg sw.js; do install -m 644 "$f" /usr/local/lib/qft8/console/; done
 # Optional genuine brand assets, supplied by the club. No external asset requests at runtime.

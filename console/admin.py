@@ -11,13 +11,15 @@ import subprocess
 import threading
 import time
 import uuid
+from clock_sync import validate
 from datetime import datetime, timezone
 
 RUNTIME=Path('/run/qft8-admin')
 STATE=Path('/var/lib/qft8/maintenance.json')
 LOCK=Path('/run/lock/qft8-maintenance.lock')
 RECOVERY=Path('/boot/firmware/qft8-recovery')
-ACTIONS={'scan','scan-qft8','update-qft8','update-os','update-all','ap','home','reboot'}
+CLOCK_STATE=Path('/var/lib/qft8/clock-sync.json')
+ACTIONS={'scan','scan-qft8','update-qft8','update-os','update-all','ap','home','reboot','sync-clock','sync-ntp'}
 MUTEX=threading.Lock()
 ENV=dict(os.environ,DEBIAN_FRONTEND='noninteractive',LC_ALL='C',NEEDRESTART_MODE='l')
 state={'phase':'idle','action':None,'message':'Ready','log':[],'packages':[],'latest_qft8':None,'scanned_at':None}
@@ -96,11 +98,30 @@ def switch(target):
         fallback=home if target=='ap' else ap
         short('nmcli','--wait','45','connection','up','id',fallback,'ifname',interface,timeout=50)
         raise RuntimeError('Requested network failed; fallback profile activated')
-def job(action):
+def sync_clock(payload):
+    target=validate(payload)
+    before=time.time()
+    time.clock_settime(time.CLOCK_REALTIME,target)
+    measured=time.time()
+    record={'source':payload['source'],'at':now(),'adjustment_ms':round((target-before)*1000,1),
+            'rtt_ms':payload['rtt_ms'],'correction_ms':payload['correction_ms'],
+            'boot_id':Path('/proc/sys/kernel/random/boot_id').read_text().strip(),
+            'monotonic':time.monotonic()}
+    CLOCK_STATE.parent.mkdir(mode=0o755,parents=True,exist_ok=True)
+    p=CLOCK_STATE.with_suffix('.tmp')
+    p.write_text(json.dumps(record)); p.chmod(0o644); os.replace(p,CLOCK_STATE)
+    publish(message='System clock corrected; compare again to verify')
+def sync_ntp():
+    # Enable the OS time service, not a forced manual step. NTP may take time to converge.
+    short('timedatectl','set-ntp','true',timeout=20)
+    if active('systemd-timesyncd.service'):
+        short('systemctl','restart','systemd-timesyncd.service',timeout=30)
+    publish(message='NTP requested; check live synchronisation status')
+def job(action,payload=None):
     try:
         if action in ('scan','scan-qft8','update-os','update-all','update-qft8'):
             home_required()
-        if action in ('scan','scan-qft8','update-os','update-all','ap','home','reboot'):
+        if action in ('scan','scan-qft8','update-os','update-all','ap','home','reboot','sync-clock','sync-ntp'):
             # Same lock used by automatic updater; refuse conflicting actions.
             with LOCK.open('a') as lock:
                 fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
@@ -110,6 +131,8 @@ def job(action):
                 elif action in ('update-os','update-all'):
                     apt_scan(); apt_install()
                 elif action in ('ap','home'): switch(action)
+                elif action=='sync-clock': sync_clock(payload)
+                elif action=='sync-ntp': sync_ntp()
                 elif action=='reboot':
                     publish(phase='succeeded',message='Reboot requested',finished_at=now())
                     time.sleep(2)
@@ -117,7 +140,7 @@ def job(action):
                     return
         if action in ('update-qft8','update-all'):
             qft8_install()
-        publish(phase='succeeded',message='Completed',finished_at=now())
+        publish(phase='succeeded',message=state['message'] if action in ('sync-clock','sync-ntp') else 'Completed',finished_at=now())
     except Exception as exc:
         publish(phase='failed',message=redact(str(exc)),finished_at=now())
     finally:
@@ -134,6 +157,11 @@ class Handler(socketserver.StreamRequestHandler):
                 self.reply({'ok':False,'error':'Invalid request'}); return
             if action not in ACTIONS:
                 self.reply({'ok':False,'error':'Unknown action'}); return
+            payload=req.get('timing') if action=='sync-clock' else None
+            if action=='sync-clock':
+                try: validate(payload)
+                except ValueError as exc:
+                    self.reply({'ok':False,'error':str(exc)}); return
             if not MUTEX.acquire(blocking=False):
                 self.reply({'ok':False,'error':'Another maintenance job is running'}); return
             try:
@@ -141,7 +169,7 @@ class Handler(socketserver.StreamRequestHandler):
                     MUTEX.release()
                     self.reply({'ok':False,'error':'The qFT8 updater is running; retry when idle'}); return
                 publish(phase='running',action=action,job_id=uuid.uuid4().hex,started_at=now(),finished_at=None,message='Starting',log=[])
-                threading.Thread(target=job,args=(action,),daemon=True).start()
+                threading.Thread(target=job,args=(action,payload),daemon=True).start()
             except Exception:
                 MUTEX.release(); raise
             self.reply({'ok':True,'job_id':state['job_id']})
