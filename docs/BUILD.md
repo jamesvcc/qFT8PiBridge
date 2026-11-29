@@ -55,8 +55,12 @@ Settings: nominal cell capacity, voltage thresholds, delay, low-battery shutdown
 
 SSH to current home IP or hostname. If networking fails, power down safely, create empty qft8-recovery at the root of the SD boot partition, and reboot. This bypasses custom network switching; the OS must still have a working home profile. Remove marker after repair.
 
-To inspect: `systemctl status qft8-bridge qft8-controller qft8-status qft8-admin qft8-health`; use `journalctl -u UNIT -b`. For appliance rollback from SSH: `sudo python3 ~/qFT8PiBridge/console/appliance.py rollback`. Software snapshots do not roll back OS packages or qFT8 upstream application updates. Keep the original SD and configuration backed up. If watchdog causes a boot loop, remove its system.conf.d drop-in from the root filesystem using another Linux system.
+To inspect: `systemctl status qft8-bridge qft8-controller qft8-status qft8-admin qft8-health`; use `journalctl -u UNIT -b`. For appliance rollback from SSH: `sudo python3 /usr/local/lib/qft8/console/appliance.py rollback`. Software snapshots do not roll back OS packages or qFT8 upstream application updates. Keep the original SD and configuration backed up. If watchdog causes a boot loop, remove its system.conf.d drop-in from the root filesystem using another Linux system.
 
 ## Enclosure
 
-Open enclosure/qft8-case.scad in OpenSCAD. Measure your actual UPS/TFT stack, display centre, button positions, cable ports, standoff height and battery clearance. Adjust parameters, add button openings and export base/lid individually. This is a design starting point, not a validated fit. Print in PETG or other suitable nonconductive material; use insulating standoffs, ventilation and strain relief. Do not cover display or UPS power switch.
+Open hardware/enclosure/qft8-case.scad in OpenSCAD. Measure your actual UPS/TFT stack, display centre, button positions, cable ports, standoff height and battery clearance. Adjust parameters, add button openings and export base/lid individually. This is a design starting point, not a validated fit. Print in PETG or other suitable nonconductive material; use insulating standoffs, ventilation and strain relief. Do not cover display or UPS power switch.
+
+### Hardware profiles
+
+The default `DEVICE_PROFILE=zero2-tft-ups` matches the reference stack. `zero2-headless`, `pi4-headless`, and `pi5-headless` are experimental installation profiles without GPIO buttons or a TFT. Set `UPS_PROFILE=none` for headless use. All require ARM64 Trixie and a supported network interface. Headless profiles are software-tested, not hardware-qualified. Use the portal for network/reboot operations. Changing a profile on an installed appliance requires a controlled local configuration migration; ordinary updates preserve the existing profile.

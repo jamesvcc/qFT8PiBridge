@@ -1,0 +1,18 @@
+[Unit]
+Description=qFT8 read-only local status dashboard
+After=NetworkManager.service qft8-network.service
+[Service]
+User=nobody
+Group=nogroup
+ExecStart=/usr/bin/python3 /usr/local/lib/qft8/status.py
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+# Make system folders read-only for this status-page service.
+ProtectSystem=strict
+# Prevent this service from accessing users' home folders.
+ProtectHome=true
+# Give the service its own view of temporary folders.
+PrivateTmp=true
+[Install]
+WantedBy=multi-user.target

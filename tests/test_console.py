@@ -1,11 +1,12 @@
 """Regression checks for the console's fixed action boundary (no root operations)."""
 from pathlib import Path
 import ast
+import os
 import re
 from unittest.mock import patch
 import status
 
-source=(Path(__file__).resolve().parents[1]/'console'/'admin.py').read_text()
+source=(Path(os.environ['QFT8_TEST_CONSOLE'])/'admin.py').read_text()
 tree=ast.parse(source)
 actions=next(n for n in tree.body if isinstance(n,ast.Assign) and isinstance(n.targets[0],ast.Name) and n.targets[0].id=='ACTIONS')
 assert ast.literal_eval(actions.value)=={'scan','scan-qft8','update-qft8','update-os','update-all','ap','home','reboot','sync-clock','sync-ntp','save-settings','reset-settings','scan-appliance','update-appliance','rollback-appliance'}

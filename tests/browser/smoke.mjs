@@ -1,0 +1,34 @@
+import assert from 'node:assert/strict';
+import { chromium } from 'playwright';
+const browser = await chromium.launch({headless:true});
+try {
+  const page = await browser.newPage({viewport:{width:390,height:844}});
+  const errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  page.on('dialog',d=>d.accept());
+  await page.goto('http://127.0.0.1:8765/');
+  await page.waitForFunction(()=>document.querySelector('#live')?.textContent==='Live');
+  for (const tab of ['Overview','Performance','Network & power','Radio & system','Time & sync','Maintenance','Settings']) {
+    await page.getByRole('button',{name:tab,exact:true}).click();
+    assert.equal(await page.getByRole('button',{name:tab,exact:true}).getAttribute('aria-pressed'),'true');
+  }
+  await page.getByText('Nominal battery capacity (mAh)',{exact:true}).waitFor();
+  const capacity=page.getByLabel('Nominal battery capacity (mAh)');
+  await capacity.fill('1200');
+  const saved=page.waitForRequest(req=>req.url().endsWith('/api/action')&&req.method()==='POST');
+  await page.getByRole('button',{name:'Save settings',exact:true}).click();
+  assert.equal((await saved).postDataJSON().settings.battery_mah,1200);
+  await page.getByRole('button',{name:'Maintenance',exact:true}).click();
+  const check=page.waitForRequest(req=>req.url().endsWith('/api/action')&&req.method()==='POST');
+  await page.getByRole('button',{name:'Check appliance release',exact:true}).click();
+  assert.equal((await check).postDataJSON().action,'scan-appliance');
+  await page.getByRole('button',{name:'Time & sync',exact:true}).click();
+  await page.getByRole('button',{name:'Measure clock difference',exact:true}).click();
+  await page.waitForFunction(()=>document.body.textContent.includes('Comparison complete.'),{timeout:15000});
+  await page.getByRole('button',{name:'Dark mode',exact:true}).click();
+  assert.equal(await page.locator('html').getAttribute('data-theme'),'dark');
+  assert.deepEqual(errors,[]);
+  console.log('PASS: mobile browser, seven tabs, schema-driven settings, maintenance request, clock comparison, theme');
+} finally {
+  await browser.close();
+}

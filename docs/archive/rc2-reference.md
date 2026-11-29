@@ -1,3 +1,5 @@
+# Historical rc.2 reference — not current installation instructions
+
 # qFT8 Pi Bridge
 
 **A battery-powered, portable Wi-Fi radio bridge for qFT8.**
