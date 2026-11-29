@@ -21,6 +21,8 @@ def collect(clock, throttle):
     collector.interface = 'wlan0'
     collector.cpu = pages.CpuAverage()
     collector.lock = threading.Lock()
+    collector.visible_until = 0
+    collector.wake = threading.Event()
     def output(*args):
         if args == ('vcgencmd', 'measure_clock', 'arm'):
             return clock

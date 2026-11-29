@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.96.0-rc.1 — energy efficiency candidate
+
+- Blocking controller waits, demand-driven telemetry and display statistics, visibility-aware browser polling and retry backoff.
+- Batched historical telemetry and streamed offline manuals; preserve archive compatibility.
+- Experimental opt-in GPIO and kernel device notifications; retain periodic recovery.
+- Read-only benchmark utilities and commissioning criteria. Physical power and radio reliability remain unverified.
+
 ## 0.95.0-rc.2 — portable manual editions
 
 - Publish permanent version-matched A4 PDF and EPUB assets with every appliance release; include in SHA-256 and build provenance.

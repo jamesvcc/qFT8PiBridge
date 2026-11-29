@@ -1,7 +1,8 @@
 #!/usr/bin/python3
 # Bounded health history and optional low-voltage shutdown.
 """Independent telemetry; never opens CAT/audio devices."""
-import fcntl,json,os,re,sqlite3,subprocess,time,sys
+import fcntl,json,os,re,sqlite3,subprocess,time,sys,signal
+from collections import deque
 from pathlib import Path
 from settings import load
 # Installed console is a subdirectory of the stable helper path.
@@ -55,6 +56,14 @@ def events():
     return result
 def publish(d):
     p=RUN/'status.tmp';p.write_text(json.dumps(d));p.chmod(0o644);os.replace(p,RUN/'status.json')
+def flush_history(db, pending):
+    if db is None or not pending:
+        return
+    with db:
+        db.executemany('insert into samples(epoch,boot,mono,voltage,current,temp,mah) values(?,?,?,?,?,?,?)', pending)
+        db.execute('delete from samples where id < (select max(id)-10079 from samples)')
+    pending.clear()
+
 def main():
     ROOT.mkdir(mode=0o755,exist_ok=True)
     boot=read('/proc/sys/kernel/random/boot_id')
@@ -66,9 +75,17 @@ def main():
     except sqlite3.Error as exc:
         print('History unavailable: '+str(exc),flush=True)
         db=None;row=None
-    mah=row[1] if row and 0<=time.monotonic()-row[0]<180 else 0
-    prev=None;since=None;last=-60;io=None;history=[];recent=[]
-    while True:
+    mah=row[1] if row and 0<=time.monotonic()-row[0]<360 else 0
+    prev=None;since=None;last=-60;io=None;recent=[];audio_cache=[]
+    history=deque(maxlen=1440);pending=[];stopping=False
+    def stop(*_):
+        nonlocal stopping
+        stopping=True
+    signal.signal(signal.SIGTERM,stop)
+    signal.signal(signal.SIGINT,stop)
+    if db is not None:
+        history.extend(dict(zip(('time','voltage','current','temp','mah'),x)) for x in reversed(db.execute('select epoch,voltage,current,temp,mah from samples order by id desc limit 1440').fetchall()))
+    while not stopping:
         now=time.monotonic();c=load();b=battery(now)
         if low(b,c) and c['auto_shutdown']:since=now if since is None else since
         else:since=None
@@ -77,16 +94,18 @@ def main():
         try:temp=int(read('/sys/class/thermal/thermal_zone0/temp'))/1000
         except ValueError:temp=None
         if now-last>=60:
-            io=errors();recent=events();last=now
+            io=errors();recent=events();audio_cache=audio();last=now
             if db is not None:
                 try:
-                    db.execute('insert into samples(epoch,boot,mono,voltage,current,temp,mah) values(?,?,?,?,?,?,?)',(time.time(),boot,now,b.get('voltage'),b.get('current'),temp,mah))
-                    db.execute('delete from samples where id < (select max(id)-10079 from samples)');db.commit()
-                    history=[dict(zip(('time','voltage','current','temp','mah'),x)) for x in reversed(db.execute('select epoch,voltage,current,temp,mah from samples order by id desc limit 1440').fetchall())]
+                    sample=(time.time(),boot,now,b.get('voltage'),b.get('current'),temp,mah)
+                    pending.append(sample)
+                    history.append(dict(zip(('time','voltage','current','temp','mah'),(sample[0],*sample[3:]))))
+                    if len(pending)>=5:
+                        flush_history(db,pending)
                 except sqlite3.Error as exc:
                     print('History write unavailable: '+str(exc),flush=True)
-                    db.close();db=None;history=[]
-        publish({'monotonic':now,'audio':audio(),'flags':flags(),'storage_errors':io,'mah':round(mah,1),'battery_warning':bool(b and b['state']=='Discharging' and b['voltage']<=c['warning_v']),'shutdown_pending':since is not None,'watchdog_available':Path('/dev/watchdog0').exists(),'history':history[::5]+history[-1:] if history else [],'events':recent})
+                    db.close();db=None;pending.clear()
+        publish({'monotonic':now,'audio':audio_cache,'flags':flags(),'storage_errors':io,'mah':round(mah,1),'battery_warning':bool(b and b['state']=='Discharging' and b['voltage']<=c['warning_v']),'shutdown_pending':since is not None,'watchdog_available':Path('/dev/watchdog0').exists(),'history':list(history)[::5]+list(history)[-1:] if history else [],'events':recent})
         if shutdown_due(b,c,since,now) and not Path('/boot/firmware/qft8-safe-mode').exists():
             try:
                 with LOCK.open('a') as lock:
@@ -98,7 +117,15 @@ def main():
                     active_job=states is None or any(x.strip() in ('active','activating','deactivating','reloading') for x in states.splitlines())
                     if m.get('phase')!='running' and not active_job and not (ROOT/'activation.json').exists():
                         print('Sustained low voltage; orderly poweroff requested',flush=True)
-                        subprocess.run(['systemctl','--no-block','poweroff'],timeout=15,check=True);return
+                        try:
+                            flush_history(db,pending)
+                        except sqlite3.Error:
+                            print('History flush failed; proceeding with battery protection',flush=True)
+                        subprocess.run(['systemctl','--no-block','poweroff'],timeout=15,check=True);break
             except (OSError,ValueError,subprocess.SubprocessError):pass
-        time.sleep(10)
+        if not stopping:
+            time.sleep(10)
+    if db is not None:
+        try:flush_history(db,pending)
+        finally:db.close()
 if __name__=='__main__':main()

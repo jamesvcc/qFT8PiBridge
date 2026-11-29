@@ -13,7 +13,7 @@ import appliance
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'scripts'))
 from manual_files import FILES, encode_documents
-from build_compat import build
+from build_compat import build, helper
 from package_release import package
 from check_manual_bundle import verify
 from build_manual import build_manual

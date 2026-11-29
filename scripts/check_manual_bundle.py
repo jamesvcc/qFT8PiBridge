@@ -19,6 +19,10 @@ def verify(archive, documents):
                  if isinstance(node, ast.Assign) and isinstance(node.targets[0], ast.Name)
                  and node.targets[0].id in ('MANUAL_DOWNLOADS','MANUAL_ASSETS')}
     downloads=assignments['MANUAL_DOWNLOADS']
+    if not downloads:
+        for route, payload in re.findall(r'^# manual-begin (.+)\n((?:# manual-data [A-Za-z0-9+/=]+\n)+)# manual-end$',match[1],re.M):
+            name=route.rsplit('/',1)[-1]
+            downloads[route]=(FILES[name],''.join(line[14:] for line in payload.splitlines()))
     if set(downloads) != {'/manual/'+name for name in FILES}:
         raise ValueError('Missing or unexpected portable manual')
     for name,mime in FILES.items():

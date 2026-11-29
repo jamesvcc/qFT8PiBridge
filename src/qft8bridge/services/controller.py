@@ -1,13 +1,14 @@
 #!/usr/bin/python3
 # Own GPIO, display, WLAN and USB recovery; respect maintenance locks.
 """GPIO buttons, NM mode switching, SH1106 status, and radio USB recovery."""
-import fcntl, json, logging, os, subprocess, threading, time
+import fcntl, json, logging, os, subprocess, threading, time, socket, select
 from contextlib import contextmanager
 import gpiod
 from qft8_pages import ButtonMonitor, SystemPages, IdleBrightness
 from qft8_hardware import TftDisplay, colour_frame, radio_ports, ups_sample
 from qft8_network import needs_hotspot, recovery_enabled
-from gpiod.line import Direction, Bias, Value
+from gpiod.line import Direction, Bias, Value, Edge
+from datetime import timedelta
 logging.basicConfig(level=logging.INFO, format='%(asctime)s %(levelname)s %(message)s')
 log = logging.getLogger('qft8-controller')
 
@@ -274,7 +275,8 @@ class NullStatus:
         pass
 
 class NullButtons:
-    def pending(self):
+    def pending(self, timeout=0):
+        time.sleep(timeout)
         return []
 
 @contextmanager
@@ -282,14 +284,40 @@ def button_source():
     if HEADLESS:
         yield NullButtons()
         return
+    # Edge mode is opt-in until physical gesture tests pass on supported boards.
+    edge_mode = CONFIG.get('BUTTON_EDGE_EVENTS', '0') == '1'
+    def settings():
+        options = dict(direction=Direction.INPUT, bias=Bias.PULL_UP, active_low=True)
+        if edge_mode:
+            options.update(edge_detection=Edge.BOTH, debounce_period=timedelta(milliseconds=10))
+        return gpiod.LineSettings(**options)
     with gpiod.request_lines(CHIP,
         consumer='qft8-controller',
-        config={BUTTON_WIFI: gpiod.LineSettings(direction=Direction.INPUT,
-        bias=Bias.PULL_UP, active_low=True),
-        BUTTON_SHUT: gpiod.LineSettings(direction=Direction.INPUT,
-        bias=Bias.PULL_UP, active_low=True)}) as io, ButtonMonitor(lambda: io.get_value(BUTTON_WIFI) == Value.ACTIVE,
-        lambda: io.get_value(BUTTON_SHUT) == Value.ACTIVE) as buttons:
-        yield buttons
+        config={BUTTON_WIFI: settings(), BUTTON_SHUT: settings()}) as io:
+        def wait_edges(seconds):
+            if io.wait_edge_events(timedelta(seconds=seconds)):
+                io.read_edge_events()
+        with ButtonMonitor(lambda: io.get_value(BUTTON_WIFI) == Value.ACTIVE,
+                           lambda: io.get_value(BUTTON_SHUT) == Value.ACTIVE,
+                           wait_edges if edge_mode else None) as buttons:
+            yield buttons
+
+def device_events(notify, stop):
+    """Optional kernel notifications; periodic recovery remains authoritative."""
+    try:
+        with socket.socket(socket.AF_NETLINK, socket.SOCK_DGRAM, 15) as sock:
+            sock.bind((0, 1))
+            while not stop.is_set():
+                if not select.select([sock], [], [], 1)[0]:
+                    continue
+                message, sender = sock.recvfrom(8192)
+                if sender[0] != 0:
+                    continue
+                fields = message.split(b'\0')
+                if any(x in fields for x in (b'SUBSYSTEM=tty',b'SUBSYSTEM=usb',b'SUBSYSTEM=sound',b'SUBSYSTEM=net')):
+                    notify()
+    except OSError:
+        log.warning('Device notifications unavailable; retaining periodic recovery')
 
 def main():
     display = NullStatus() if HEADLESS else OledStatus()
@@ -297,6 +325,9 @@ def main():
     # Page 1 at startup; brief presses cycle through all three.
     current_page = 0
     with button_source() as buttons:
+        event_pending = threading.Event()
+        if CONFIG.get('DEVICE_EVENTS','0') == '1':
+            threading.Thread(target=device_events,args=(event_pending.set,threading.Event()),daemon=True).start()
         last_update_mode = None
         radio_restart_pending = False
         switching = False
@@ -305,10 +336,11 @@ def main():
         last_status = 0
         last_bridge_check = float("-inf")
         bridge_ok = False
-        wifi_mode = ''
+        wifi_mode, ip = '', []
+        last_network_check = float('-inf')
         while True:
+            actions = buttons.pending(timeout=1.0)
             now = time.monotonic()
-            actions = buttons.pending()
             if 'input-error' in actions:
                 raise RuntimeError('Button reader stopped; restarting controller')
             # A shutdown request takes priority over pending page/WLAN actions.
@@ -359,8 +391,10 @@ def main():
                             log.exception('AP restore failed')
                     finally:
                         switching = False
+                        last_network_check = float('-inf')
             # Every eight seconds, check radio presence and recover a lost client connection.
-            if now - last_poll > 8:
+            if event_pending.is_set() or now - last_poll > 8:
+                event_pending.clear()
                 last_poll = now
                 present = usb_radio()
                 if last_radio is not None and present != last_radio:
@@ -371,7 +405,9 @@ def main():
                 if radio_restart_pending and present and not SAFE_MODE:
                     if restart_radio_bridge():
                         radio_restart_pending = False
-                if not recovery_enabled() and needs_hotspot(network_status()):
+                wifi_mode, ip = network_status()
+                last_network_check = time.monotonic()
+                if not recovery_enabled() and needs_hotspot((wifi_mode, ip)):
                     with maintenance_guard() as acquired:
                         if not acquired:
                             continue
@@ -384,13 +420,15 @@ def main():
                         except Exception:
                             log.exception('AP recovery failed')
             # About once per second, refresh service/network status and the OLED.
-            if now - last_status > 1:
+            if now - last_status >= 1:
                 last_status = now
                 # Service state needs less frequent polling than OLED update progress.
-                if now - last_bridge_check >= 5:
+                if not HEADLESS and now - last_bridge_check >= 5:
                     last_bridge_check = now
                     bridge_ok = run('systemctl', 'is-active', 'qft8-bridge.service').returncode == 0
-                wifi_mode, ip = network_status()
+                if now - last_network_check >= 5:
+                    wifi_mode, ip = network_status()
+                    last_network_check = now
                 mode = ('RECOVERY MODE' if recovery_enabled() else 'HOME NETWORK' if wifi_mode == CLIENT and ip
                         else 'PORTABLE HOTSPOT' if wifi_mode == AP and ip else 'LAN' if ip else 'OFFLINE')
                 # Remember Wi-Fi transitions; check for updates once per client connection with an IP address.
@@ -405,8 +443,10 @@ def main():
                         except (OSError,ValueError,AttributeError):auto=False
                         if not auto or request_update() is not False:
                             last_update_mode = CLIENT
-                ip = ip[0].split('/')[0] if ip else 'No IPv4 address'
+                display_ip = ip[0].split('/')[0] if ip else 'No IPv4 address'
                 radio = 'detected' if last_radio else 'checking' if last_radio is None else 'not detected'
+                if HEADLESS:
+                    continue
                 progress_lines = update_progress()
                 # Show update progress in place of ordinary status until the message expires.
                 if progress_lines:
@@ -426,13 +466,12 @@ def main():
                         clock=load_json('/var/lib/qft8/clock-sync.json')
                         display.show('UTC CLOCK',datetime.datetime.now(datetime.timezone.utc).strftime('%H:%M:%S UTC'),datetime.datetime.now(datetime.timezone.utc).strftime('%d %b %Y'),'Last manual: '+str(clock.get('source','none')),'Verify time in console')
                     else:
-                        display.show('CONNECT TO STATION','Mode: '+mode,ip,'Portal: port 8080','Use phone or tablet')
+                        display.show('CONNECT TO STATION','Mode: '+mode,display_ip,'Portal: port 8080','Use phone or tablet')
                 else:
                     display.show(bridge_heading(),
                         'Bridge: ' + ('running' if bridge_ok else 'STOPPED'),
                         'Radio: ' + radio,
                         'WLAN: ' + mode,
-                        ip)
-            time.sleep(0.01)
+                        display_ip)
 if __name__ == '__main__':
     main()

@@ -29,9 +29,14 @@ PROGRESS_PATH = Path('/run/qft8-update/status.json')
 RECOVERY_PATH = Path('/boot/firmware/qft8-recovery')
 SERVICES = {'bridge':'qft8-bridge','controller':'qft8-controller','network':'qft8-network','dashboard':'qft8-status','updater':'qft8-update','health':'qft8-health','maintenance':'qft8-admin'}
 INTERVAL = 5
+IDLE_INTERVAL = 60
+VIEWER_LEASE = 20
 CONSOLE = Path('/usr/local/lib/qft8/console')
 MANUAL_ASSETS = {}  # Generated from canonical Markdown at packaging time.
 MANUAL_DOWNLOADS = {}  # Fixed, version-matched PDF/EPUB assets; decoded only when requested.
+# Generated metadata overrides this empty map without loading binary payloads.
+if 'MANUAL_STREAMS' not in globals():
+    MANUAL_STREAMS = {}
 MAINTENANCE = Path('/var/lib/qft8/maintenance.json')
 BROKER = '/run/qft8-admin/broker.sock'
 
@@ -216,19 +221,32 @@ class Sampler:
         self.lock = threading.Lock()
         self.latest = None
         self.history = deque(maxlen=120)
+        self.wake = threading.Event()
+        self.viewer_until = 0
+    def interval(self, now):
+        return INTERVAL if now < self.viewer_until else IDLE_INTERVAL
     def loop(self):
         previous = None
         while True:
+            self.wake.clear()
             start = time.monotonic()
+            with self.lock:
+                interval = self.interval(start)
             try:
                 data,previous = collect(previous,self.history)
+                data['interval'] = interval
                 with self.lock:
                     self.latest = (time.monotonic(), data)
             except Exception:
                 log.exception('Telemetry sample failed')
-            time.sleep(max(1,INTERVAL-(time.monotonic()-start)))
+            self.wake.wait(max(1,interval-(time.monotonic()-start)))
     def snapshot(self):
         with self.lock:
+            now = time.monotonic()
+            was_idle = self.interval(now) == IDLE_INTERVAL
+            self.viewer_until = now + VIEWER_LEASE
+            if was_idle:
+                self.wake.set()
             if self.latest is None:
                 return None
             stamp,data = self.latest
@@ -255,11 +273,55 @@ class Handler(BaseHTTPRequestHandler):
             self.wfile.write(data)
         except (BrokenPipeError,ConnectionResetError):
             pass
+    def stream_manual(self, path):
+        mime, encoded_length = MANUAL_STREAMS[path]
+        # Read fixed, verified release source; no client-controlled filesystem path.
+        with Path(__file__).open('rb') as source:
+            marker = ('# manual-begin '+path+'\n').encode()
+            for line in source:
+                if line == marker:
+                    break
+            else:
+                self.send_data(404,'text/plain',b'Manual unavailable')
+                return
+            first = source.readline()
+            if not first.startswith(b'# manual-data '):
+                self.send_data(404,'text/plain',b'Manual unavailable')
+                return
+            # Determine exact binary length from final base64 chunk without retaining payload.
+            start = source.tell()-len(first)
+            last = first
+            for line in source:
+                if not line.startswith(b'# manual-data '):
+                    break
+                last = line
+            padding = len(last.strip())-len(last.strip().rstrip(b'='))
+            length = encoded_length//4*3-padding
+            source.seek(start)
+            self.send_response(200)
+            self.send_header('Content-Type',mime)
+            self.send_header('Content-Length',str(length))
+            self.send_header('Content-Disposition','attachment; filename="'+path.rsplit('/',1)[-1]+'"')
+            self.send_header('Cache-Control','no-store')
+            self.send_header('X-Content-Type-Options','nosniff')
+            self.send_header('X-Frame-Options','DENY')
+            self.send_header('Referrer-Policy','no-referrer')
+            self.send_header('Content-Security-Policy',"default-src 'none'; frame-ancestors 'none'; base-uri 'none'")
+            self.end_headers()
+            try:
+                for line in source:
+                    if not line.startswith(b'# manual-data '):
+                        break
+                    self.wfile.write(base64.b64decode(line[14:].strip(),validate=True))
+            except (BrokenPipeError,ConnectionResetError):
+                pass
     def do_GET(self):
         path = urlsplit(self.path).path
         if path in MANUAL_DOWNLOADS:
             mime,encoded = MANUAL_DOWNLOADS[path]
             self.send_data(200,mime,base64.b64decode(encoded),filename=path.rsplit('/',1)[-1])
+        elif path in MANUAL_STREAMS:
+            self.stream_manual(path)
         elif path in MANUAL_ASSETS:
             mime,body = MANUAL_ASSETS[path]
             self.send_data(200,mime,body.encode('utf-8'))

@@ -2,7 +2,7 @@
 
 'use strict';
 const $ = id => document.getElementById(id);
-const set = (id,v) => { $(id).textContent = v === null || v === undefined || v === '' ? '—' : String(v); };
+const set = (id,v) => { const el=$(id), next=v === null || v === undefined || v === '' ? '—' : String(v); if(el.textContent!==next)el.textContent=next; };
 const numeric = v => typeof v === 'number' && Number.isFinite(v);
 const pct = v => numeric(v) ? v.toFixed(0)+'%' : '—';
 const unit = (v,u) => numeric(v) ? v.toFixed(1)+u : '—';
@@ -12,7 +12,7 @@ function color(id,state){ $(id).classList.remove('good','bad','blue'); if(state)
 function bar(id,v){ $(id).value=numeric(v)?Math.min(100,Math.max(0,v)):0; }
 function rows(id,items){const parent=$(id);parent.replaceChildren();for(const [k,v] of items){const dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=k;dd.textContent=v??'—';parent.append(dt,dd);}}
 function duration(s){if(!numeric(s))return '—';return Math.floor(s/86400)+'d '+Math.floor(s%86400/3600)+'h '+Math.floor(s%3600/60)+'m';}
-function plot(id,history,key,max,stroke,suffix){const c=$(id),ctx=c.getContext('2d'),w=c.width,h=c.height;ctx.clearRect(0,0,w,h);ctx.font='14px system-ui';ctx.fillStyle='#536373';ctx.strokeStyle='#d5e0eb';for(const f of [0,.5,1]){const y=12+(1-f)*(h-34);ctx.beginPath();ctx.moveTo(43,y);ctx.lineTo(w-7,y);ctx.stroke();ctx.fillText(Math.round(f*max)+suffix,1,y+4);}ctx.strokeStyle=stroke;ctx.lineWidth=3;ctx.beginPath();let open=false;const values=history.slice(-120);values.forEach((sample,i)=>{if(!numeric(sample[key])){open=false;return;}const x=43+(w-50)*(120-values.length+i)/119,y=12+(1-Math.min(1,Math.max(0,sample[key]/max)))*(h-34);if(open)ctx.lineTo(x,y);else{ctx.moveTo(x,y);open=true;}});ctx.stroke();ctx.fillStyle='#536373';ctx.fillText('10 min ago',43,h-3);ctx.fillText('Now',w-38,h-3);}
+function plot(id,history,key,max,stroke,suffix){const c=$(id);if(!c.getClientRects().length)return;const ctx=c.getContext('2d'),w=c.width,h=c.height;ctx.clearRect(0,0,w,h);ctx.font='14px system-ui';ctx.fillStyle='#536373';ctx.strokeStyle='#d5e0eb';for(const f of [0,.5,1]){const y=12+(1-f)*(h-34);ctx.beginPath();ctx.moveTo(43,y);ctx.lineTo(w-7,y);ctx.stroke();ctx.fillText(Math.round(f*max)+suffix,1,y+4);}ctx.strokeStyle=stroke;ctx.lineWidth=3;ctx.beginPath();let open=false;const end=history.at(-1)?.time;const values=history.filter(x=>Number.isFinite(x.time)&&x.time>=end-600);values.forEach((sample,i)=>{if(!numeric(sample[key])){open=false;return;}const x=43+(w-50)*Math.max(0,Math.min(1,(sample.time-end+600)/600)),y=12+(1-Math.min(1,Math.max(0,sample[key]/max)))*(h-34);if(open)ctx.lineTo(x,y);else{ctx.moveTo(x,y);open=true;}});ctx.stroke();ctx.fillStyle='#536373';ctx.fillText('10 min ago',43,h-3);ctx.fillText('Now',w-38,h-3);}
 function render(d){
 const n=d.network,b=d.battery,s=d.system,services=d.services,r=d.radio,u=d.update;
 set('hostname',d.hostname);set('identity',(s.model||'Raspberry Pi')+' · '+(s.os||'Linux'));
@@ -34,4 +34,21 @@ rows('system-details',[['Model',s.model],['Operating system',s.os],['Kernel',s.k
 const ports=$('ports');ports.replaceChildren();for(const p of r.ports){const el=document.createElement('div');el.className='port';el.textContent=p.name+' · '+p.device;ports.append(el);}if(!r.ports.length)ports.textContent='No matching USB serial device';set('usb',r.usb.join('\n')||'USB inventory unavailable');
 const stale=d.age_seconds>20;const status=$('live');status.textContent=stale?'Stale data':'Live';status.className='tag '+(stale?'warn':'ok');set('stamp','Sample '+new Date(d.sampled_at).toLocaleTimeString()+' · '+d.age_seconds+' s ago');const warnings=[];if(stale)warnings.push('Telemetry is stale.');if(services.bridge!=='active')warnings.push('Bridge service is not running.');if(b.low)warnings.push('Low battery voltage reported.');if(s.clock_sync==='no')warnings.push('NTP is not synchronised; verify UTC before operating.');$('notice').hidden=!warnings.length;set('notice',warnings.join(' '));
 }
-async function poll(){try{const r=await fetch('/api/status',{cache:'no-store',signal:AbortSignal.timeout(8000)});if(!r.ok)throw Error('Telemetry unavailable');const data=await r.json();render(data);if(window.qft8Extras)window.qft8Extras(data);}catch(e){$('live').textContent='Connection lost';$('live').className='tag warn';$('notice').hidden=false;set('notice','Telemetry unavailable; retrying. Values shown may be out of date.');}finally{setTimeout(poll,5000);}}poll();
+let pollTimer, polling=false, failures=0;
+function schedulePoll(delay){clearTimeout(pollTimer);if(!document.hidden)pollTimer=setTimeout(poll,delay);}
+async function poll(){
+  if(document.hidden||polling)return;
+  polling=true;
+  try{
+    const r=await fetch('/api/status',{cache:'no-store',signal:AbortSignal.timeout(8000)});
+    if(!r.ok)throw Error('Telemetry unavailable');
+    const data=await r.json();failures=0;
+    if(!document.hidden){render(data);if(window.qft8Extras)window.qft8Extras(data);}
+  }catch(e){
+    failures=Math.min(failures+1,4);
+    $('live').textContent='Connection lost';$('live').className='tag warn';$('notice').hidden=false;
+    set('notice','Telemetry unavailable; retrying. Values shown may be out of date.');
+  }finally{polling=false;schedulePoll(Math.min(60000,5000*2**failures));}
+}
+document.addEventListener('visibilitychange',()=>{clearTimeout(pollTimer);if(!document.hidden){failures=0;poll();}});
+poll();
