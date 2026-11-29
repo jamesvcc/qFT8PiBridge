@@ -2192,9 +2192,16 @@ def main():
         context=ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
         context.minimum_version=ssl.TLSVersion.TLSv1_2
         context.load_cert_chain('/etc/qft8/console/cert.pem','/etc/qft8/console/key.pem')
-        secure=ThreadingHTTPServer(('0.0.0.0',8443),Handler)
+        class SecureServer(ThreadingHTTPServer):
+            def get_request(self):
+                connection,address=super().get_request()
+                connection.settimeout(8)
+                try:
+                    return context.wrap_socket(connection,server_side=True,do_handshake_on_connect=False),address
+                except OSError:
+                    connection.close(); raise
+        secure=SecureServer(('0.0.0.0',8443),Handler)
         secure.sampler=sampler; secure.secure=True
-        secure.socket=context.wrap_socket(secure.socket,server_side=True)
         threading.Thread(target=secure.serve_forever,daemon=True).start()
     except OSError:
         log.warning('HTTPS console unavailable; monitoring remains on 8080')

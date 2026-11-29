@@ -2,6 +2,7 @@
 """Root-only fixed-action broker. No shell, arbitrary commands, or HTTP listener."""
 import fcntl
 import hmac
+import grp
 import json
 import os
 from pathlib import Path
@@ -139,17 +140,17 @@ class Handler(socketserver.StreamRequestHandler):
             FAILS[:]=[x for x in FAILS if x>cutoff]
             if len(FAILS)>=8:
                 self.reply({'ok':False,'error':'Too many failed attempts; retry after one minute'}); return
-            if not hmac.compare_digest(supplied,TOKEN.read_text().strip()):
+            if not hmac.compare_digest(supplied.encode('utf-8'),TOKEN.read_text().strip().encode('utf-8')):
                 FAILS.append(time.monotonic())
                 self.reply({'ok':False,'error':'Authentication failed'}); return
             if action not in ACTIONS:
                 self.reply({'ok':False,'error':'Unknown action'}); return
             if not MUTEX.acquire(blocking=False):
                 self.reply({'ok':False,'error':'Another maintenance job is running'}); return
-            if active('qft8-update.service') and action!='update-qft8':
-                MUTEX.release()
-                self.reply({'ok':False,'error':'The qFT8 updater is running; retry when idle'}); return
             try:
+                if active('qft8-update.service') and action!='update-qft8':
+                    MUTEX.release()
+                    self.reply({'ok':False,'error':'The qFT8 updater is running; retry when idle'}); return
                 publish(phase='running',action=action,job_id=uuid.uuid4().hex,started_at=now(),finished_at=None,message='Starting',log=[])
                 threading.Thread(target=job,args=(action,),daemon=True).start()
             except Exception:
@@ -183,9 +184,13 @@ def main():
         if state.get('phase')=='running':
             state.update(phase='interrupted',message='Maintenance service restarted; inspect APT and qFT8 state before retrying')
     publish()
+    group=grp.getgrnam('qft8-web').gr_gid
+    os.chown(RUNTIME,0,group)
+    os.chmod(RUNTIME,0o750)
     sock=RUNTIME/'broker.sock'
     sock.unlink(missing_ok=True)
     with socketserver.UnixStreamServer(str(sock),Handler) as server:
+        os.chown(sock,0,group)
         os.chmod(sock,0o660)
         threading.Thread(target=stations,daemon=True).start()
         server.serve_forever()

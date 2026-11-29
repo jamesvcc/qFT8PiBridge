@@ -38,7 +38,7 @@ After=NetworkManager.service
 [Service]
 Type=simple
 User=root
-Group=qft8-web
+Group=root
 RuntimeDirectory=qft8-admin
 RuntimeDirectoryMode=0750
 Environment=PYTHONPATH=/usr/local/lib/qft8
