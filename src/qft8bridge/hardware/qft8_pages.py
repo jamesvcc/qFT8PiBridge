@@ -174,13 +174,15 @@ def cpu_frequency_line(mhz, flags):
     frequency = '?' if mhz is None else f'{mhz:.0f}'
     if flags is None:
         state = 'STATUS?'
+    elif flags & 1:
+        state = 'UNDERVOLTAGE!'
     elif flags & 4:
         state = 'THROTTLED!'
     elif flags & 8:
         state = 'TEMP LIMIT!'
     elif flags & 2:
         state = 'CAPPED!'
-    elif flags & 0xE0000:
+    elif flags & 0xF0000:
         state = 'PAST LIMIT'
     else:
         state = 'OK'

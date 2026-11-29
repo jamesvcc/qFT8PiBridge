@@ -150,7 +150,7 @@ def main():
     tx_volume = number('qFT8 transmit audio volume (not RF watts)', 100, 0, 100)
     capacity = number('Nominal UPS battery capacity (mAh)', 1000, 100, 20000) if ups else 1000
     timeout = number('Backlight timeout in seconds (0 = always on)', 0, 0, 99999) if tft else 0
-    auto = yes('Automatically update upstream qFT8 on home Wi-Fi', True)
+    auto = yes('Automatically install upstream qFT8 updates on home Wi-Fi (may interrupt radio use)', False)
     address, wait, rotation, offset, match = '192.168.50.1', 45, 180, 80, ''
     if yes('Configure advanced networking and hardware settings', False):
         address = ask('Hotspot IPv4 address (/24, private range)', address, ap_address)

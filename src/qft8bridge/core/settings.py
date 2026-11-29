@@ -18,7 +18,7 @@ SCHEMA = {
     'auto_shutdown': {'default': False, 'label': 'Enable automatic low battery shutdown', 'kind': 'checkbox'},
     'watchdog': {'default': False, 'label': 'Enable hardware watchdog after reboot', 'kind': 'checkbox'},
     'display_timeout': {'default': 0, 'label': 'Backlight timeout (seconds; 0 = always on)', 'kind': 'number', 'min': 0, 'max': 99999, 'step': 1},
-    'auto_update': {'default': True, 'label': 'Check and install qFT8 updates on home Wi-Fi', 'kind': 'checkbox'},
+    'auto_update': {'default': False, 'label': 'Check and install qFT8 updates on home Wi-Fi', 'kind': 'checkbox'},
 }
 DEFAULTS = {key: field['default'] for key, field in SCHEMA.items()}
 
@@ -33,8 +33,8 @@ def validate(value: dict[str, Any]) -> dict[str, Any]:
         if field['kind'] == 'checkbox' and type(setting) is not bool:
             raise ValueError('Invalid ' + key)
         if field['kind'] == 'number':
-            if (type(setting) not in (int, float) or not math.isfinite(setting)
-                    or not field['min'] <= setting <= field['max']):
+            if (type(setting) not in (int, float) or not field['min'] <= setting <= field['max']
+                    or not math.isfinite(setting)):
                 raise ValueError('Invalid ' + key)
             if field['step'] == 1 and int(setting) != setting:
                 raise ValueError('Integer required: ' + key)

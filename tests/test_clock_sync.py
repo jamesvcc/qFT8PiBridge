@@ -10,3 +10,8 @@ for bad in [dict(base,rtt_ms=251),dict(base,epoch_ms=0),dict(base,server_mono_ms
     except ValueError: pass
     else: raise AssertionError(bad)
 print('PASS: clock anchors, sign, source and numeric bounds')
+
+for invalid in (dict(base, source=[]), dict(base, epoch_ms=10**400), dict(base, rtt_ms=float('nan'))):
+    try: validate(invalid,101)
+    except ValueError: pass
+    else: raise AssertionError('Malformed timing accepted')

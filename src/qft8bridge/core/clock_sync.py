@@ -6,10 +6,10 @@ import time
 SOURCES={'browser','qft8-rf'}
 def validate(payload, mono=None):
     mono=time.monotonic() if mono is None else mono
-    if not isinstance(payload,dict) or payload.get('source') not in SOURCES:
+    if not isinstance(payload,dict) or not isinstance(payload.get('source'), str) or payload['source'] not in SOURCES:
         raise ValueError('Invalid time source')
     for field in ('epoch_ms','server_mono_ms','rtt_ms','correction_ms'):
-        if type(payload.get(field)) not in (int,float) or not math.isfinite(payload[field]):
+        if type(payload.get(field)) not in (int,float) or not -10**15 <= payload[field] <= 10**15 or not math.isfinite(payload[field]):
             raise ValueError('Invalid timing measurement')
     epoch=payload['epoch_ms']
     anchor=payload['server_mono_ms']/1000

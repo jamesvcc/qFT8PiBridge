@@ -73,7 +73,8 @@ def build(destination):
     template = re.sub(r'^# @unit ([\w.-]+)$', unit, template, flags=re.M)
     (destination / 'install.sh').write_text(template, encoding='utf-8')
     (destination / 'install.sh').chmod(0o755)
-    shutil.copy2(ROOT / 'VERSION', destination / 'VERSION')
+    for name in ('VERSION', 'LICENSE', 'THIRD_PARTY.md'):
+        shutil.copy2(ROOT / name, destination / name)
     (destination / 'console').mkdir(exist_ok=True)
     for name, path in CONSOLE.items():
         if name == 'ui.js':

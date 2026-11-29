@@ -36,3 +36,6 @@ assert collect('error', 'throttled=0x4') == 'CPU: ?MHz THROTTLED!'
 assert collect('frequency(48)=1000000000', 'error') == 'CPU: 1000MHz STATUS?'
 assert collect('frequency(48)=0', 'throttled=0x0') == 'CPU: ?MHz OK'
 print('PASS: 8 display states and 5 collector cases, including low-frequency power saving and unavailable readings.')
+
+assert pages.cpu_frequency_line(600, 1) == 'CPU: 600MHz UNDERVOLTAGE!'
+assert pages.cpu_frequency_line(600, 0x10000) == 'CPU: 600MHz PAST LIMIT'

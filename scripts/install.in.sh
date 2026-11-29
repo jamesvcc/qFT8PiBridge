@@ -50,7 +50,7 @@ source -- "$1"
 PI_HOSTNAME=${PI_HOSTNAME:-$(hostname -s)}
 PREFERRED_RADIO=${PREFERRED_RADIO:-Auto}
 BATTERY_MAH=${BATTERY_MAH:-1000}
-AUTO_UPDATE=${AUTO_UPDATE:-1}
+AUTO_UPDATE=${AUTO_UPDATE:-0}
 
 #+ Named profiles; the reference stack is the default.
 DEVICE_PROFILE=${DEVICE_PROFILE:-zero2-tft-ups}
@@ -101,7 +101,7 @@ for value in "$AP_SSID" "$HOME_PROFILE" "$AP_PASSWORD" "$AP_IP" "$WIFI_IF"; do
 done
 [[ "$WIFI_IF" =~ ^[a-zA-Z0-9_.-]+$ ]] || fail 'Invalid wireless interface name'
 [[ "$COUNTRY" =~ ^[A-Z]{2}$ ]] || fail 'COUNTRY must be two uppercase letters'
-[[ "$TX_VOLUME" =~ ^[0-9]+$ ]] || fail 'TX_VOLUME must be a non-negative integer'
+[[ "$TX_VOLUME" =~ ^([0-9]|[1-9][0-9]|100)$ ]] || fail 'TX_VOLUME must be 0–100'
 [[ "$PI_HOSTNAME" =~ ^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?$ ]] || fail 'Invalid hostname (one DNS label)'
 [[ "$AUTO_UPDATE" =~ ^[01]$ && "$BATTERY_MAH" =~ ^[0-9]{1,5}$ ]] || fail 'Invalid appliance preference'
 python3 - "$AP_IP" "$AP_SSID" <<'PY'
@@ -162,10 +162,10 @@ echo "Using existing home Wi-Fi profile: $HOME_PROFILE"
 # STEP 3: INSTALL REQUIRED LINUX SOFTWARE
 # Refresh the package list, then install the networking, audio, Python, OLED and GPIO tools this setup needs.
 # =============================================================================
-apt-get update
+apt-get -o APT::Update::Error-Mode=any update
 # Install packages without interactive questions. Existing listed packages may also be upgraded.
 DEBIAN_FRONTEND=noninteractive apt-get install -y \
-    network-manager dnsmasq-base openssh-server python3 python3-libgpiod python3-luma.oled \
+    network-manager dnsmasq-base openssh-server avahi-daemon systemd-timesyncd python3 python3-libgpiod python3-luma.oled \
     python3-pil fonts-dejavu-core raspi-utils gpiod i2c-tools \
     curl ca-certificates tar gzip alsa-utils \
     usbutils pipewire pipewire-pulse wireplumber dbus-user-session
@@ -175,7 +175,7 @@ fi
 if [[ "$UPS_PROFILE" == waveshare-c ]]; then
   DEBIAN_FRONTEND=noninteractive apt-get install -y python3-smbus
 fi
-install -d -m 755 /opt/qft8 /etc/qft8 /usr/local/lib/qft8
+install -d -m 755 /opt/qft8 /etc/qft8 /usr/local/lib/qft8 /var/lib/qft8
 # Shared release resolver used by the installer and WLAN updater.
 
 # =============================================================================
@@ -208,7 +208,7 @@ QFT8_URL=${QFT8_SELECTION[1]}
 QFT8_SHA256=${QFT8_SELECTION[2]}
 echo "Downloading official qFT8 v$QFT8_VERSION (Linux ARM64)"
 # Download over HTTPS; fail on server errors and retry transient failures up to three times.
-curl --proto '=https' --proto-redir '=https' -fL --retry 3 "$QFT8_URL" -o "$QFT8_TMP/archive.tar.gz"
+curl --proto '=https' --proto-redir '=https' -fL --retry 3 --connect-timeout 15 --max-time 600 --max-filesize 268435456 "$QFT8_URL" -o "$QFT8_TMP/archive.tar.gz"
 # Compare the downloaded file against its published SHA-256; stop on any mismatch.
 printf '%s  %s\n' "$QFT8_SHA256" "$QFT8_TMP/archive.tar.gz" | sha256sum --check --status || fail 'qFT8 checksum mismatch'
 # Official archive: qFT8/qFT8 is a self-extracting ARM64 executable.
@@ -240,7 +240,7 @@ usermod -aG dialout,audio "$RUN_USER"
 # Keep your user's background services available even when you are not logged in.
 loginctl enable-linger "$RUN_USER"
 # Enable Wi-Fi management and SSH remote access at boot, and start them now.
-systemctl enable --now NetworkManager ssh
+systemctl enable --now NetworkManager ssh avahi-daemon systemd-timesyncd
 # Start the normal user's service manager, which owns the audio session.
 systemctl start "user@${RUN_UID}.service"
 # Start PipeWire audio services as the normal user, using that user's session addresses.

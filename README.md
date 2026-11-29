@@ -4,6 +4,10 @@ A lightweight, portable digital radio appliance for Raspberry Pi OS Trixie (64-b
 
 **Version: 0.9.0-rc.1 (0.9 RC — pre-1.0 candidate).** The Pi Zero 2 W, Adafruit Mini PiTFT and Waveshare UPS HAT (C) are the reference hardware. Headless Zero 2 W, Pi 4 and Pi 5 profiles are experimental. Do not assume that a passing software test proves radio or UPS compatibility.
 
+## Origins and licence
+
+This project is an independently maintained derivative of [OomJan/qFT8PiBridge](https://github.com/OomJan/qFT8PiBridge), originally by Kevin Gardthausen (2026). The original MIT copyright and permission notice are preserved in LICENSE. The appliance adds network management, TFT/UPS support, recovery, maintenance and documentation. The separately downloaded [qFT8 application](https://github.com/lquesada/qFT8/blob/main/LICENSE) has its own terms; the appliance MIT licence does not grant rights to that executable.
+
 ## What it does
 
 - Home Wi-Fi first, portable hotspot fallback, local operation without Internet.
@@ -23,6 +27,7 @@ Use **User manual** in the appliance console, or open `/manual/` on the same loc
 Use Raspberry Pi Imager to install **Raspberry Pi OS Lite (64-bit), Trixie**. Configure SSH, a user and home Wi-Fi. On the Pi:
 
 ```bash
+sudo apt-get update && sudo apt-get install -y git
 git clone --branch v0.9.0-rc.1 https://github.com/jamesvcc/qFT8PiBridge.git
 cd qFT8PiBridge
 bash install.sh

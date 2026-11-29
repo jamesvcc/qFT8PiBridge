@@ -31,7 +31,7 @@ RECOVERY_UNIT=Path('/etc/systemd/system/qft8-recovery.service')
 SERVICES=('qft8-admin','qft8-health','qft8-controller','qft8-status')
 UNITROOT=Path('/etc/systemd/system')
 UNITFILES=['qft8-admin.service','qft8-health.service','qft8-appliance-update.service','qft8-appliance-rollback.service','qft8-status.service.d','qft8-update.service.d']
-REQUIRED={'VERSION','install.sh','console/setup.sh','console/admin.py','console/clock_sync.py','console/settings.py','console/health.py','console/health.service','console/appliance.py','console/appliance-update.service','console/appliance-rollback.service','console/ui.js','console/theme.css','console/manifest.json','console/icon.svg','console/sw.js'}
+REQUIRED={'LICENSE','THIRD_PARTY.md','VERSION','install.sh','console/setup.sh','console/admin.py','console/clock_sync.py','console/settings.py','console/health.py','console/health.service','console/appliance.py','console/appliance-update.service','console/appliance-rollback.service','console/ui.js','console/theme.css','console/manifest.json','console/icon.svg','console/sw.js'}
 def version(value):
     m=re.fullmatch(r'(\d+)\.(\d+)\.(\d+)(?:-rc\.(\d+))?',value)
     if not m:raise ValueError('Invalid release version')
@@ -326,6 +326,8 @@ def stage(source: Path, ver: str, blocks: dict[str, str]) -> Path:
         old_font = LIB / 'console/signika.woff2'
         if old_font.is_file():
             shutil.copy2(old_font, console / old_font.name)
+        for notice in ('LICENSE', 'THIRD_PARTY.md'):
+            shutil.copy2(source / notice, target / notice)
         (target / 'APPLIANCE_VERSION').write_text(ver + '\n')
         # Files and directories must reach storage before activation.
         for p in target.rglob('*'):
