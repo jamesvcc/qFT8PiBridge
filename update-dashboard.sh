@@ -23,6 +23,7 @@ chmod 700 "$backup"
 cp -p /usr/local/lib/qft8/{status.py,controller.py} "$backup/"
 install -m 644 "$work/status.py" /usr/local/lib/qft8/status.py
 install -m 644 "$work/controller.py" /usr/local/lib/qft8/controller.py
+bash console/setup.sh
 if ! systemctl restart qft8-status.service qft8-controller.service; then
     cp -p "$backup/"{status.py,controller.py} /usr/local/lib/qft8/
     systemctl restart qft8-status.service qft8-controller.service || true
@@ -30,4 +31,4 @@ if ! systemctl restart qft8-status.service qft8-controller.service; then
     exit 1
 fi
 echo "Dashboard updated. Backup: $backup"
-echo 'Allow up to 20 seconds for initial battery data. Open http://qFT8.local:8080/'
+echo 'Allow up to 20 seconds for initial battery data. Open http://qFT8.local:8080/ or https://qFT8.local:8443/'

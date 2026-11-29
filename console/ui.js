@@ -1,0 +1,42 @@
+'use strict';
+(()=>{
+const $=id=>document.getElementById(id), make=(tag,text,cls)=>{const x=document.createElement(tag);if(text!==undefined)x.textContent=text;if(cls)x.className=cls;return x;};
+const main=document.querySelector('main'), sections=[...main.querySelectorAll(':scope > .section')], cards=main.querySelector('.cards');
+const nav=make('nav',undefined,'tabnav');nav.setAttribute('aria-label','Dashboard sections');main.insertBefore(nav,cards);
+const panels={};
+for(const name of ['Overview','Performance','Network & power','Radio & system','Maintenance']){const p=make('section',undefined,'panel');p.id='panel-'+Object.keys(panels).length;panels[name]=p;main.append(p);const b=make('button',name,'tab');b.type='button';b.setAttribute('aria-controls',p.id);nav.append(b);b.addEventListener('click',()=>select(name));}
+panels.Overview.append(cards);panels.Performance.append(sections[0]);panels['Network & power'].append(sections[1]);panels['Radio & system'].append(sections[2]);
+function select(name){for(const [k,p] of Object.entries(panels))p.hidden=k!==name;for(const b of nav.children)b.setAttribute('aria-pressed',String(b.textContent===name));}
+select('Overview');
+const toolbar=make('div',undefined,'tools');const dark=make('button','Dark mode','secondary');dark.type='button';toolbar.append(dark);document.querySelector('.headright').append(toolbar);
+try{document.documentElement.dataset.theme=localStorage.getItem('qft8-theme')||'light';}catch(e){}
+dark.textContent=document.documentElement.dataset.theme==='dark'?'Light mode':'Dark mode';
+dark.onclick=()=>{const next=document.documentElement.dataset.theme==='dark'?'light':'dark';document.documentElement.dataset.theme=next;dark.textContent=next==='dark'?'Light mode':'Dark mode';try{localStorage.setItem('qft8-theme',next);}catch(e){}};
+function card(parent,title){const el=make('article',undefined,'card extra');el.append(make('h3',title));parent.append(el);return el;}
+function value(parent,id,label){const row=make('div',undefined,'service');row.append(make('span',label));const v=make('strong','—');v.id=id;row.append(v);parent.append(row);}
+function graph(parent,id,label){const c=card(parent,label),canvas=make('canvas');canvas.id=id;canvas.width=640;canvas.height=160;canvas.setAttribute('role','img');canvas.setAttribute('aria-label',label);c.append(canvas);return c;}
+const quick=card(panels.Overview,'Station readiness');quick.append(make('p','Live service, radio, clock and power state. Use the other tabs for detailed measurements and maintenance.'));
+value(quick,'readiness','Readiness');value(quick,'radio-model','Radio identification');value(quick,'remaining','Estimated battery runtime');
+const extras=make('div',undefined,'split extra');panels['Network & power'].append(extras);
+graph(extras,'battery-chart','Battery voltage history');graph(extras,'traffic-chart','Wi-Fi throughput history (KiB/s)');
+const clientcard=card(panels['Network & power'],'Portable hotspot');value(clientcard,'station-count','Associated stations');clientcard.append(make('p','Association count from the wireless driver; client identities are not exposed.'));
+const maintenance=panels.Maintenance;
+const manage=card(maintenance,'Administration');manage.append(make('p','Updates, network changes and reboot can interrupt a QSO. Finish operating before starting a maintenance job.'));
+const secure=location.protocol==='https:'&&location.port==='8443';
+const open=make('a','Open secure management console','action');const url=new URL(location.href);url.protocol='https:';url.port='8443';url.pathname='/';open.href=url.href;if(!secure)manage.append(open);
+const token=make('input');token.type='password';token.autocomplete='off';token.placeholder='Administrator token';token.setAttribute('aria-label','Administrator token');token.hidden=!secure;manage.append(token);
+const buttons=make('div',undefined,'actiongrid');manage.append(buttons);
+const definitions=[['scan','Scan all updates','Refresh signed Trixie package indexes and check qFT8. No software will be installed.'],['scan-qft8','Check qFT8','Check the official stable qFT8 release only.'],['update-qft8','Update qFT8','Install the latest verified qFT8 release. Bridge may restart.'],['update-os','Update Trixie','Install ordinary package upgrades without removals. Services may restart.'],['update-all','Update everything','Update Trixie packages and qFT8. This may take several minutes.'],['ap','Force hotspot','Switch to the portable hotspot. Reconnect to the hotspot and 192.168.50.1.'],['home','Join home Wi-Fi','Switch to the saved home network. Your connection will drop.'],['reboot','Reboot appliance','Restart the Pi. All radio operation will stop.']];
+const result=make('p','');result.id='action-result';result.setAttribute('role','status');manage.append(result);
+let busy=false;
+for(const [action,label,description] of definitions){const b=make('button',label,action==='reboot'?'danger':'action');b.disabled=!secure;b.title=description;buttons.append(b);b.onclick=async()=>{if(!token.value){result.textContent='Enter your administrator token first.';return;}if(!confirm(description+' Continue?'))return;busy=true;refreshButtons();try{const res=await fetch('/api/action',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token.value},body:JSON.stringify({action})});const data=await res.json();result.textContent=data.ok?'Job accepted. Follow progress below.':data.error||'Action failed';}catch(e){result.textContent='Connection interrupted or unavailable. Reconnect and check maintenance status.';}finally{busy=false;refreshButtons();}};}
+let jobRunning=false;
+function refreshButtons(){for(const b of buttons.children)b.disabled=!secure||busy||jobRunning;}
+const updates=card(maintenance,'Update centre');value(updates,'job-phase','Job status');value(updates,'job-message','Current operation');value(updates,'latest','Latest qFT8 release');value(updates,'scan-time','Last package scan');value(updates,'package-count','Available package upgrades');value(updates,'reboot-required','Reboot marker');const list=make('pre','No scan yet.','package-list');updates.append(list);
+const log=card(maintenance,'Maintenance activity');const out=make('pre','No maintenance activity yet.','joblog');out.setAttribute('aria-live','off');log.append(out);
+const diagnostics=card(maintenance,'Diagnostics');const download=make('button','Download sanitised report','secondary');diagnostics.append(download);let last=null;
+download.onclick=()=>{if(!last)return;const d=last;const sanitized={sampled_at:d.sampled_at,version:d.version,services:d.services,system:d.system,battery:d.battery,radio:{detected:d.radio.detected,candidates:d.radio.ports.length,model:d.radio.model},network:{mode:d.network.mode,signal:d.network.signal,channel:d.network.channel},update:{phase:d.maintenance?.phase}};const blob=new Blob([JSON.stringify(sanitized,null,2)],{type:'application/json'}),a=make('a');a.href=URL.createObjectURL(blob);a.download='qft8-diagnostics.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);};
+function renderExtras(d){last=d;const b=d.battery,m=d.maintenance||{};const ready=d.services.bridge==='active'&&d.radio.detected&&d.system.clock_sync==='yes';set('readiness',ready?'Service, radio and UTC ready':'Check station status');set('radio-model',d.radio.model||'Unidentified USB interface');set('remaining',b.runtime_hours!=null?'~'+b.runtime_hours.toFixed(1)+' hours (rough estimate)':'Not enough stable discharge data');set('station-count',d.network.stations??'Not available / not in AP mode');const history=d.history||[];plot('battery-chart',history,'voltage',5,'#E67202','V');const max=Math.max(10,...history.map(x=>x.throughput||0));plot('traffic-chart',history,'throughput',max,'#005BB8','');set('job-phase',m.phase||'Idle');set('job-message',m.message||'Ready');set('latest',m.latest_qft8?m.latest_qft8+(m.qft8_available?' · update available':' · current or newer'):'Not checked');set('scan-time',m.scanned_at||'Not scanned');set('package-count',m.scanned_at?m.packages?.length??0:'Not scanned');set('reboot-required',m.reboot_required?'Reboot indicated':'Not indicated (not a guarantee)');list.textContent=(m.packages||[]).join('\n')||'No package list available';out.textContent=(m.log||[]).join('\n')||'No maintenance activity yet.';jobRunning=m.phase==='running';refreshButtons();}
+window.qft8Extras=renderExtras;
+if('serviceWorker' in navigator&&secure)navigator.serviceWorker.register('/sw.js').catch(()=>{});
+})();

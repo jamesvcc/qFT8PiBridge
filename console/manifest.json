@@ -1,0 +1,17 @@
+{
+  "name": "HADARS qFT8 Station Console",
+  "short_name": "qFT8",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#edf2f7",
+  "theme_color": "#E67202",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

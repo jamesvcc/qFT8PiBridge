@@ -1859,6 +1859,7 @@ import os
 import re
 import shutil
 import socket
+import ssl
 import subprocess
 import threading
 import time
@@ -1874,6 +1875,9 @@ PROGRESS_PATH = Path('/run/qft8-update/status.json')
 RECOVERY_PATH = Path('/boot/firmware/qft8-recovery')
 SERVICES = {'bridge':'qft8-bridge','controller':'qft8-controller','network':'qft8-network','dashboard':'qft8-status','updater':'qft8-update'}
 INTERVAL = 5
+CONSOLE = Path('/usr/local/lib/qft8/console')
+MAINTENANCE = Path('/var/lib/qft8/maintenance.json')
+BROKER = '/run/qft8-admin/broker.sock'
 
 def read(path, fallback=''):
     try:
@@ -1991,10 +1995,26 @@ def collect(previous, history):
     temp = round(temp/1000,1) if temp is not None else None
     mem = memory(read('/proc/meminfo'))
     disk = shutil.disk_usage('/')
-    history.append({'time':int(time.time()),'cpu':cpu,'temp':temp,
-                    'ram':round(100*mem['used']/mem['total'],1) if mem.get('total') else None})
     services = service_states()
     net = network(cfg)
+    b = battery(now)
+    rx,tx = net['rx_bytes'],net['tx_bytes']
+    traffic = rx+tx if isinstance(rx,int) and isinstance(tx,int) else None
+    prev = history[-1] if history else {}
+    elapsed = now-prev.get('monotonic',now)
+    throughput = round((traffic-prev['traffic'])/elapsed/1024,1) if traffic is not None and isinstance(prev.get('traffic'),int) and traffic>=prev['traffic'] and elapsed>0 else None
+    history.append({'time':int(time.time()),'monotonic':now,'cpu':cpu,'temp':temp,
+                    'ram':round(100*mem['used']/mem['total'],1) if mem.get('total') else None,
+                    'voltage':b.get('voltage'),'current':b.get('current_ma'),'traffic':traffic,'throughput':throughput})
+    # Runtime estimate requires at least two minutes of reasonably stable discharge.
+    currents=[x['current'] for x in history if isinstance(x.get('current'),int) and now-x['monotonic']<=120]
+    if b.get('available') and b.get('state')=='Discharging' and len(currents)>=18 and all(x < -20 for x in currents):
+        average=-sum(currents)/len(currents)
+        if max(currents)-min(currents) <= average*.5:
+            b['runtime_hours']=round(b['percent']*10/average,1)
+    stations=json_file(Path('/run/qft8-admin/stations.json'))
+    stamp=stations.get('time')
+    net['stations']=stations.get('count') if isinstance(stamp,(int,float)) and 0<=now-stamp<45 else None
     update = json_file(UPDATE_PATH)
     progress = json_file(PROGRESS_PATH)
     stamp = progress.get('time')
@@ -2004,12 +2024,14 @@ def collect(previous, history):
     except (ValueError, IndexError):
         uptime = None
     ports = radio_ports(match=cfg.get('RADIO_MATCH',''))
+    identity=' '.join(x[0] for x in ports).casefold()
+    model=next((name for pattern,name in [('qmx+','QRP Labs QMX+'),('qmx','QRP Labs QMX family'),('qdx','QRP Labs QDX'),('ic-7300','Icom IC-7300 family'),('de-19','Xiegu DE-19 interface'),('pebble','PebbleHF interface')] if pattern in identity),None)
     os_release = next((x.split('=',1)[1].strip('"') for x in read('/etc/os-release').splitlines() if x.startswith('PRETTY_NAME=')),None)
     freq = integer('/sys/devices/system/cpu/cpu0/cpufreq/scaling_cur_freq')
     data = {'sampled_at':datetime.now(timezone.utc).isoformat(timespec='seconds'),'interval':INTERVAL,
-            'hostname':socket.gethostname(),'version':read('/opt/qft8/VERSION') or None,'previous_version':None,
-            'services':services,'network':net,'battery':battery(now),
-            'radio':{'detected':bool(ports),'ports':[{'name':name,'device':'/dev/'+port} for name,port in ports],
+            'hostname':socket.gethostname(),'version':read('/opt/qft8/VERSION') or None,'previous_version':read('/opt/qft8/VERSION.previous') or None,
+            'services':services,'network':net,'battery':b,'maintenance':json_file(MAINTENANCE),
+            'radio':{'detected':bool(ports),'model':model,'ports':[{'name':name,'device':'/dev/'+port} for name,port in ports],
                      'usb':(command('lsusb') or '').splitlines()},
             'system':{'model':read('/proc/device-tree/model').rstrip('\x00') or None,'os':os_release,'kernel':os.uname().release,
                       'uptime':uptime,'cpu':cpu,'cores':cores,'temperature':temp,'frequency_mhz':round(freq/1000) if freq else None,
@@ -2043,7 +2065,7 @@ class Sampler:
             stamp,data = self.latest
             return dict(data, age_seconds=round(time.monotonic()-stamp,1))
 
-HTML = """<!doctype html><html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light"><title>qFT8 | HADARS dashboard</title><link rel="stylesheet" href="/style.css"><script src="/app.js" defer></script></head>
+HTML = """<!doctype html><html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light"><title>qFT8 | HADARS dashboard</title><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/theme.css"><link rel="manifest" href="/manifest.json"><link rel="icon" href="/icon.svg"><meta name="theme-color" content="#E67202"><script src="/app.js" defer></script><script src="/ui.js" defer></script></head>
 <body><header><div class="wrap mast"><div><div class="eyebrow">HADARS · AMATEUR RADIO</div><h1>qFT8 <span>Pi Bridge</span></h1><p>Portable station dashboard</p></div><div class="headright"><span id="live" class="tag neutral">Connecting</span><span id="stamp">Waiting for telemetry</span></div></div></header>
 <main class="wrap"><section class="intro"><div><div class="eyebrow">STATION OVERVIEW</div><h2 id="hostname">qFT8</h2><p id="identity">Raspberry Pi appliance</p></div><div class="clock"><strong id="clock">--:--:--</strong><small>UTC · <span id="sync">Checking time</span></small></div></section>
 <div id="notice" role="status" hidden></div>
@@ -2098,7 +2120,7 @@ rows('system-details',[['Model',s.model],['Operating system',s.os],['Kernel',s.k
 const ports=$('ports');ports.replaceChildren();for(const p of r.ports){const el=document.createElement('div');el.className='port';el.textContent=p.name+' · '+p.device;ports.append(el);}if(!r.ports.length)ports.textContent='No matching USB serial device';set('usb',r.usb.join('\\n')||'USB inventory unavailable');
 const stale=d.age_seconds>20;const status=$('live');status.textContent=stale?'Stale data':'Live';status.className='tag '+(stale?'warn':'ok');set('stamp','Sample '+new Date(d.sampled_at).toLocaleTimeString()+' · '+d.age_seconds+' s ago');const warnings=[];if(stale)warnings.push('Telemetry is stale.');if(services.bridge!=='active')warnings.push('Bridge service is not running.');if(b.low)warnings.push('Low battery voltage reported.');if(s.clock_sync==='no')warnings.push('NTP is not synchronised; verify UTC before operating.');$('notice').hidden=!warnings.length;set('notice',warnings.join(' '));
 }
-async function poll(){try{const r=await fetch('/api/status',{cache:'no-store',signal:AbortSignal.timeout(8000)});if(!r.ok)throw Error('Telemetry unavailable');render(await r.json());}catch(e){$('live').textContent='Connection lost';$('live').className='tag warn';$('notice').hidden=false;set('notice','Telemetry unavailable; retrying. Values shown may be out of date.');}finally{setTimeout(poll,5000);}}poll();
+async function poll(){try{const r=await fetch('/api/status',{cache:'no-store',signal:AbortSignal.timeout(8000)});if(!r.ok)throw Error('Telemetry unavailable');const data=await r.json();render(data);if(window.qft8Extras)window.qft8Extras(data);}catch(e){$('live').textContent='Connection lost';$('live').className='tag warn';$('notice').hidden=false;set('notice','Telemetry unavailable; retrying. Values shown may be out of date.');}finally{setTimeout(poll,5000);}}poll();
 """
 
 class Handler(BaseHTTPRequestHandler):
@@ -2110,7 +2132,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header('X-Content-Type-Options','nosniff')
         self.send_header('X-Frame-Options','DENY')
         self.send_header('Referrer-Policy','no-referrer')
-        self.send_header('Content-Security-Policy',"default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'")
+        self.send_header('Content-Security-Policy',"default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; font-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'")
         self.end_headers()
         try:
             self.wfile.write(data)
@@ -2126,8 +2148,36 @@ class Handler(BaseHTTPRequestHandler):
         elif path in ('/','/style.css','/app.js'):
             mime,body = {'/':('text/html',HTML),'/style.css':('text/css',CSS),'/app.js':('text/javascript',JS)}[path]
             self.send_data(200,mime+'; charset=utf-8',body.encode())
+        elif path in ('/theme.css','/ui.js','/manifest.json','/icon.svg','/sw.js','/logo.png','/signika.woff2'):
+            types={'/theme.css':'text/css','/ui.js':'text/javascript','/manifest.json':'application/manifest+json','/icon.svg':'image/svg+xml','/sw.js':'text/javascript','/logo.png':'image/png','/signika.woff2':'font/woff2'}
+            try:
+                data=(CONSOLE/path[1:]).read_bytes()
+                self.send_data(200,types[path],data)
+            except OSError:
+                self.send_data(404,'text/plain',b'Not found')
         else:
             self.send_data(404,'text/plain; charset=utf-8',b'Not found\n')
+    def do_POST(self):
+        if self.path!='/api/action' or not getattr(self.server,'secure',False):
+            self.send_data(403,'application/json',b'{"error":"Use HTTPS management console"}'); return
+        origin=self.headers.get('Origin','')
+        if origin.lower()!='https://'+self.headers.get('Host','').lower() or self.headers.get('Content-Type')!='application/json':
+            self.send_data(403,'application/json',b'{"error":"Invalid request origin"}'); return
+        auth=self.headers.get('Authorization','')
+        try:
+            length=int(self.headers.get('Content-Length','0'))
+            if not 0<length<=512 or not auth.startswith('Bearer ') or len(auth)>160: raise ValueError()
+            self.connection.settimeout(5)
+            data=json.loads(self.rfile.read(length))
+            action=data.get('action')
+            if not isinstance(action,str) or len(action)>32: raise ValueError()
+            request=json.dumps({'action':action,'token':auth[7:]}).encode()+b'\n'
+            with socket.socket(socket.AF_UNIX,socket.SOCK_STREAM) as sock:
+                sock.settimeout(5); sock.connect(BROKER); sock.sendall(request)
+                with sock.makefile('rb') as stream: result=stream.readline(8192)
+            self.send_data(200,'application/json',result)
+        except (ValueError,AttributeError,OSError):
+            self.send_data(400,'application/json',b'{"error":"Invalid request or maintenance broker unavailable"}')
     def log_message(self, format, *args):
         pass
 
@@ -2137,6 +2187,17 @@ def main():
     threading.Thread(target=sampler.loop,daemon=True).start()
     server=ThreadingHTTPServer(('0.0.0.0',8080),Handler)
     server.sampler=sampler
+    server.secure=False
+    try:
+        context=ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        context.minimum_version=ssl.TLSVersion.TLSv1_2
+        context.load_cert_chain('/etc/qft8/console/cert.pem','/etc/qft8/console/key.pem')
+        secure=ThreadingHTTPServer(('0.0.0.0',8443),Handler)
+        secure.sampler=sampler; secure.secure=True
+        secure.socket=context.wrap_socket(secure.socket,server_side=True)
+        threading.Thread(target=secure.serve_forever,daemon=True).start()
+    except OSError:
+        log.warning('HTTPS console unavailable; monitoring remains on 8080')
     server.serve_forever()
 
 if __name__ == '__main__':
@@ -2194,6 +2255,7 @@ systemctl stop qft8-controller.service 2>/dev/null || true
 systemctl disable qft8-oled-boot.service 2>/dev/null || true
 # Enable services for the next boot. Do not change the active installation network mid-install.
 systemctl enable qft8-network.service qft8-bridge.service qft8-controller.service qft8-status.service
+bash "$(dirname -- "$0")/console/setup.sh" --defer
 # The messages below do not switch Wi-Fi. Profile changes above may already have interrupted a wireless connection.
 
 # =============================================================================
