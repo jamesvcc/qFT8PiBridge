@@ -2,7 +2,7 @@
 """Root-owned release updater. Fixed source, digest verification, local snapshot/rollback."""
 import fcntl, hashlib, json, os, re, shutil, subprocess, sys, tarfile, tempfile, time, urllib.request
 from pathlib import Path
-API='https://api.github.com/repos/jamesvcc/qFT8PiBridge/releases/latest'
+API='https://api.github.com/repos/jamesvcc/qFT8PiBridge/releases?per_page=100'
 ASSET='qft8-pibridge.tar.gz'
 LIB=Path('/usr/local/lib/qft8')
 BACKUP=Path('/var/backups/qft8-appliance')
@@ -19,16 +19,30 @@ def version(value):
 def current():
     try:return (LIB/'APPLIANCE_VERSION').read_text().strip()
     except OSError:return '0.0.0'
-def release():
-    req=urllib.request.Request(API,headers={'User-Agent':'qFT8PiBridge','Accept':'application/vnd.github+json'})
-    with urllib.request.urlopen(req,timeout=15) as res:data=json.load(res)
-    tag=data.get('tag_name','')
-    if not re.fullmatch(r'v\d+\.\d+\.\d+',tag) or data.get('draft') or data.get('prerelease'):raise ValueError('No stable release')
-    for asset in data.get('assets',[]):
+def select_release(data,installed):
+    """An empty eligible channel is a normal outcome."""
+    if not isinstance(data,list):raise ValueError('Invalid GitHub release list')
+    candidate_channel='-rc.' in installed
+    eligible=[]
+    for item in data:
+        if not isinstance(item,dict):raise ValueError('Invalid GitHub release entry')
+        tag=item.get('tag_name','')
+        if item.get('draft') or not isinstance(tag,str) or not re.fullmatch(r'v\d+\.\d+\.\d+(?:-rc\.\d+)?',tag):continue
+        rc='-rc.' in tag
+        if bool(item.get('prerelease'))!=rc or (rc and not candidate_channel):continue
+        eligible.append((version(tag[1:]),item))
+    if not eligible:return None
+    _,item=max(eligible,key=lambda x:x[0])
+    tag=item['tag_name']
+    for asset in item.get('assets',[]):
         digest=asset.get('digest') or '';url=asset.get('browser_download_url','')
         if asset.get('name')==ASSET and re.fullmatch(r'sha256:[0-9a-f]{64}',digest) and url==f'https://github.com/jamesvcc/qFT8PiBridge/releases/download/{tag}/{ASSET}':
-            return {'version':tag[1:],'url':url,'sha256':digest[7:]}
-    raise ValueError('No stable release with SHA-256 asset digest')
+            return {'version':tag[1:],'url':url,'sha256':digest[7:],'prerelease':bool(item.get('prerelease'))}
+    raise ValueError('Published release '+tag+' is missing its verified appliance bundle')
+def release():
+    req=urllib.request.Request(API,headers={'User-Agent':'qFT8PiBridge','Accept':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'})
+    with urllib.request.urlopen(req,timeout=15) as res:data=json.load(res)
+    return select_release(data,current())
 def publish(phase,message,**kw):
     STATE.parent.mkdir(mode=0o755,parents=True,exist_ok=True)
     p=STATE.with_suffix('.tmp')
@@ -135,7 +149,9 @@ def main():
             elif mode=='local':
                 publish('running','Installing local checkout');result=install(Path(sys.argv[2]).resolve())
             else:
-                publish('running','Checking stable appliance release');rel=release()
+                publish('running','Checking appliance release channel');rel=release()
+                if rel is None:
+                    publish('succeeded','No eligible appliance release has been published',version=current());return
                 if version(rel['version'])<=version(current()):
                     publish('succeeded','Appliance already current',version=current());return
                 with tempfile.TemporaryDirectory(prefix='qft8-release-') as tmp:

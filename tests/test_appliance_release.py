@@ -1,7 +1,7 @@
 import sys, tarfile, tempfile, io
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'console'))
-from appliance import version,extract
+from appliance import version,extract,select_release,ASSET
 assert version('1.0.0-rc.1')<version('1.0.0')
 assert version('1.0.1')>version('1.0.0')
 with tempfile.TemporaryDirectory() as tmp:
@@ -18,3 +18,19 @@ with tempfile.TemporaryDirectory() as tmp:
     except ValueError:pass
     else:raise AssertionError('Symlink accepted')
 print('PASS: stable version ordering and unsafe archive rejection')
+
+def item(tag,rc=False,draft=False,verified=True):
+    return {'tag_name':tag,'prerelease':rc,'draft':draft,'assets':[{'name':ASSET,'digest':'sha256:'+'a'*64 if verified else None,'browser_download_url':f'https://github.com/jamesvcc/qFT8PiBridge/releases/download/{tag}/{ASSET}'}]}
+assert select_release([],'1.0.0-rc.1') is None
+assert select_release([item('v1.0.0-rc.2',True)],'1.0.0') is None
+assert select_release([item('v1.0.0-rc.2',True)],'1.0.0-rc.1')['version']=='1.0.0-rc.2'
+assert select_release([item('v1.0.0-rc.2',True),item('v1.0.0')],'1.0.0-rc.1')['version']=='1.0.0'
+assert select_release([item('v1.0.1-rc.1',True),item('v1.0.0')],'1.0.0')['version']=='1.0.0'
+assert select_release([item('v1.0.1',draft=True)],'1.0.0') is None
+try:select_release([item('v1.0.0',verified=False)],'1.0.0-rc.1')
+except ValueError:pass
+else:raise AssertionError('Unverified bundle accepted')
+try:select_release({'message':'API error'},'1.0.0-rc.1')
+except ValueError:pass
+else:raise AssertionError('Invalid API response accepted')
+print('PASS: empty release channel, candidate/stable separation, and digest requirement')

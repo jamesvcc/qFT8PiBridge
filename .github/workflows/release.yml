@@ -1,6 +1,8 @@
-name: Publish stable appliance bundle
+name: Publish appliance bundle
 on:
   push:
+    branches: [main]
+    paths: [VERSION]
     tags: ['v*']
 permissions:
   contents: write
@@ -9,10 +11,18 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Check stable tag
+      - name: Validate release channel
+        shell: bash
         run: |
-          test "v$(cat VERSION)" = "${GITHUB_REF_NAME}"
-          [[ "${GITHUB_REF_NAME}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          set -euo pipefail
+          version="$(cat VERSION)"
+          tag="v$version"
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            [[ "$GITHUB_REF_NAME" == "$tag" && "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          else
+            [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+-rc\.[0-9]+$ ]]
+          fi
+          echo "RELEASE_TAG=$tag" >> "$GITHUB_ENV"
       - name: Validate
         run: |
           sudo apt-get update && sudo apt-get install -y python3-pil
@@ -25,4 +35,15 @@ jobs:
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "${GITHUB_REF_NAME}" qft8-pibridge.tar.gz SHA256SUMS --verify-tag --generate-notes
+        shell: bash
+        run: |
+          set -euo pipefail
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            echo "Release already exists; will not replace it"
+            exit 0
+          fi
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            gh release create "$RELEASE_TAG" qft8-pibridge.tar.gz SHA256SUMS --verify-tag --generate-notes
+          else
+            gh release create "$RELEASE_TAG" qft8-pibridge.tar.gz SHA256SUMS --target "$GITHUB_SHA" --prerelease --generate-notes
+          fi

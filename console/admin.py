@@ -66,6 +66,23 @@ def release_scan():
         version,_,_=select_release(json.load(stream))
     current=Path('/opt/qft8/VERSION').read_text().strip()
     publish(latest_qft8=version,qft8_available=version_key(version)>version_key(current))
+def appliance_scan():
+    channel='Release candidates and stable' if '-rc.' in appliance.current() else 'Stable only'
+    publish(appliance_checked_at=now(),appliance_channel=channel,appliance_check='checking',appliance_available=False,appliance_latest=None)
+    try:
+        rel=appliance.release()
+        if rel is None:
+            message='No appliance release published for this channel'
+            publish(appliance_check='unpublished',appliance_check_message=message)
+            return None
+        available=appliance.version(rel['version'])>appliance.version(appliance.current())
+        message='Appliance update available' if available else 'Appliance is already current'
+        publish(appliance_check='available' if available else 'current',appliance_check_message=message,
+                appliance_latest=rel['version'],appliance_available=available)
+        return rel
+    except Exception as exc:
+        publish(appliance_check='error',appliance_check_message=redact(str(exc)))
+        raise
 def apt_scan():
     publish(message='Refreshing signed APT package indexes')
     run('apt-get','-o','APT::Update::Error-Mode=any','update')
@@ -141,9 +158,7 @@ def job(action,payload=None):
                 fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
                 if action=='scan':
                     apt_scan(); release_scan()
-                    try:
-                        rel=appliance.release();publish(appliance_latest=rel['version'],appliance_available=appliance.version(rel['version'])>appliance.version(appliance.current()))
-                    except (OSError,ValueError):publish(appliance_latest=None,appliance_available=False)
+                    appliance_scan()
                 elif action=='scan-qft8': release_scan()
                 elif action in ('update-os','update-all'):
                     apt_scan(); apt_install()
@@ -153,7 +168,10 @@ def job(action,payload=None):
                 elif action=='save-settings': apply_settings(payload)
                 elif action=='reset-settings': apply_settings(settings.DEFAULTS)
                 elif action=='scan-appliance':
-                    home_required(); rel=appliance.release(); publish(appliance_latest=rel['version'],appliance_available=appliance.version(rel['version'])>appliance.version(appliance.current()))
+                    try:home_required()
+                    except Exception as exc:
+                        publish(appliance_check='error',appliance_check_message=redact(str(exc)),appliance_checked_at=now());raise
+                    appliance_scan();publish(message=state['appliance_check_message'])
                 elif action=='reboot':
                     publish(phase='succeeded',message='Reboot requested',finished_at=now())
                     time.sleep(2)
@@ -162,15 +180,14 @@ def job(action,payload=None):
         if action in ('update-qft8','update-all'):
             qft8_install()
             if action=='update-all':
-                try:rel=appliance.release()
-                except (OSError,ValueError):rel=None
+                rel=appliance_scan()
                 if rel and appliance.version(rel['version'])>appliance.version(appliance.current()):
                     short('systemctl','--no-block','start','qft8-appliance-update.service')
         if action in ('update-appliance','rollback-appliance'):
             if action=='update-appliance':home_required()
             short('systemctl','--no-block','start','qft8-appliance-'+('update' if action=='update-appliance' else 'rollback')+'.service')
             publish(message='Independent appliance service requested; see appliance job status')
-        publish(phase='succeeded',message=state['message'] if action in ('sync-clock','sync-ntp','save-settings','reset-settings','update-appliance','rollback-appliance') else 'Completed',finished_at=now())
+        publish(phase='succeeded',message=state['message'] if action in ('sync-clock','sync-ntp','save-settings','reset-settings','update-appliance','rollback-appliance','scan-appliance') else 'Completed',finished_at=now())
     except Exception as exc:
         publish(phase='failed',message=redact(str(exc)),finished_at=now())
     finally:

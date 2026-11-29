@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.0-rc.2
+
+- Correctly handle an empty release channel, report actual lookup failures, and display last check time.
+- Discover candidate packages on candidate installations; stable installations remain stable-only.
+- Publish tested candidate bundles automatically when VERSION changes on main.
+
 ## 1.0.0-rc.1 — release candidate
 
 - Passive USB serial/audio inventory, station readiness and firmware undervoltage/throttling flags.
