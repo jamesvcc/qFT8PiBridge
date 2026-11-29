@@ -1,0 +1,20 @@
+name: Appliance validation
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install test dependencies
+        run: sudo apt-get update && sudo apt-get install -y python3-pil
+      - name: Validate shell and JavaScript
+        run: |
+          bash -n install.sh update-dashboard.sh console/setup.sh
+          node --check console/ui.js
+      - name: Run embedded helper tests
+        run: /usr/bin/python3 tests/run.py

@@ -13,6 +13,7 @@ import time
 import uuid
 from clock_sync import validate
 import settings
+import appliance
 from datetime import datetime, timezone
 
 RUNTIME=Path('/run/qft8-admin')
@@ -20,7 +21,7 @@ STATE=Path('/var/lib/qft8/maintenance.json')
 LOCK=Path('/run/lock/qft8-maintenance.lock')
 RECOVERY=Path('/boot/firmware/qft8-recovery')
 CLOCK_STATE=Path('/var/lib/qft8/clock-sync.json')
-ACTIONS={'scan','scan-qft8','update-qft8','update-os','update-all','ap','home','reboot','sync-clock','sync-ntp','save-settings','reset-settings'}
+ACTIONS={'scan','scan-qft8','update-qft8','update-os','update-all','ap','home','reboot','sync-clock','sync-ntp','save-settings','reset-settings','scan-appliance','update-appliance','rollback-appliance'}
 MUTEX=threading.Lock()
 ENV=dict(os.environ,DEBIAN_FRONTEND='noninteractive',LC_ALL='C',NEEDRESTART_MODE='l')
 state={'phase':'idle','action':None,'message':'Ready','log':[],'packages':[],'latest_qft8':None,'scanned_at':None}
@@ -134,7 +135,7 @@ def job(action,payload=None):
     try:
         if action in ('scan','scan-qft8','update-os','update-all','update-qft8'):
             home_required()
-        if action in ('scan','scan-qft8','update-os','update-all','ap','home','reboot','sync-clock','sync-ntp','save-settings','reset-settings'):
+        if action in ('scan','scan-qft8','update-os','update-all','ap','home','reboot','sync-clock','sync-ntp','save-settings','reset-settings','scan-appliance'):
             # Same lock used by automatic updater; refuse conflicting actions.
             with LOCK.open('a') as lock:
                 fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
@@ -148,6 +149,8 @@ def job(action,payload=None):
                 elif action=='sync-ntp': sync_ntp()
                 elif action=='save-settings': apply_settings(payload)
                 elif action=='reset-settings': apply_settings(settings.DEFAULTS)
+                elif action=='scan-appliance':
+                    home_required(); rel=appliance.release(); publish(appliance_latest=rel['version'],appliance_available=appliance.version(rel['version'])>appliance.version(appliance.current()))
                 elif action=='reboot':
                     publish(phase='succeeded',message='Reboot requested',finished_at=now())
                     time.sleep(2)
@@ -155,7 +158,11 @@ def job(action,payload=None):
                     return
         if action in ('update-qft8','update-all'):
             qft8_install()
-        publish(phase='succeeded',message=state['message'] if action in ('sync-clock','sync-ntp','save-settings','reset-settings') else 'Completed',finished_at=now())
+        if action in ('update-appliance','rollback-appliance'):
+            if action=='update-appliance':home_required()
+            short('systemctl','--no-block','start','qft8-appliance-'+('update' if action=='update-appliance' else 'rollback')+'.service')
+            publish(message='Independent appliance service requested; see appliance job status')
+        publish(phase='succeeded',message=state['message'] if action in ('sync-clock','sync-ntp','save-settings','reset-settings','update-appliance','rollback-appliance') else 'Completed',finished_at=now())
     except Exception as exc:
         publish(phase='failed',message=redact(str(exc)),finished_at=now())
     finally:
@@ -181,6 +188,8 @@ class Handler(socketserver.StreamRequestHandler):
                 try: validate(payload)
                 except ValueError as exc:
                     self.reply({'ok':False,'error':str(exc)}); return
+            if active('qft8-appliance-update.service') or active('qft8-appliance-rollback.service'):
+                self.reply({'ok':False,'error':'Appliance maintenance is running'});return
             if not MUTEX.acquire(blocking=False):
                 self.reply({'ok':False,'error':'Another maintenance job is running'}); return
             try:

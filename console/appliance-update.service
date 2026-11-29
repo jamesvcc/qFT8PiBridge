@@ -1,0 +1,8 @@
+[Unit]
+Description=qFT8 appliance update
+After=network.target
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /usr/local/lib/qft8/console/appliance.py update
+TimeoutStartSec=20min
+UMask=0022
