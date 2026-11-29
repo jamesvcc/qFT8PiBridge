@@ -52,7 +52,7 @@ source -- "$1"
 DEVICE_PROFILE=${DEVICE_PROFILE:-zero2-tft-ups}
 case "$DEVICE_PROFILE" in
   zero2-tft-ups) HARDWARE_PROFILE=tft; UPS_PROFILE=${UPS_PROFILE:-waveshare-c} ;;
-  zero2-headless|pi4-headless|pi5-headless) HARDWARE_PROFILE=headless; UPS_PROFILE=${UPS_PROFILE:-none} ;;
+  zero2-headless|pi4-headless|pi5-headless) HARDWARE_PROFILE=headless; UPS_PROFILE=none ;;
   *) echo 'Unknown DEVICE_PROFILE' >&2; exit 1 ;;
 esac
 BUTTON_WIFI=23

@@ -19,6 +19,9 @@ jobs:
           python3 scripts/build_compat.py "$RUNNER_TEMP/qft8-bundle"
           bash -n "$RUNNER_TEMP/qft8-bundle/install.sh"
           node --check "$RUNNER_TEMP/qft8-bundle/console/ui.js"
+      - name: Critical Python static analysis
+        run: |
+          pipx run ruff check src scripts tests/browser
       - name: Run helper tests and measure coverage
         run: QFT8_COVERAGE=1 /usr/bin/python3 tests/run.py
       - name: Browser smoke test (simulated hardware)

@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.0-rc.3 — engineering refactor
+
+- Extract canonical Python source, HTML/CSS/JS sections and static units; generate compatibility bundle for rc.2 clients.
+- Numeric UPS telemetry and shared validation; physical actions participate in maintenance lock.
+- Version directories, atomic migration and rollback; require matching static unit definitions.
+- Settings schema endpoint and experimental named headless profiles.
+- Browser smoke tests, coverage and separate documentation; retire display-only software patching.
+- Physical hardware, power-loss and live update qualification remain outstanding.
+
 ## 1.0.0-rc.2
 
 - Correctly handle an empty release channel, report actual lookup failures, and display last check time.
