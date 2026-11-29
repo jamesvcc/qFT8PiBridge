@@ -36,7 +36,7 @@ Installed files include `/etc/qft8/controller.conf` (non-secret controller setti
 
 ## Everyday portal settings
 
-The server provides an authoritative schema at `/api/settings-schema`. The following values describe rc.4:
+The server provides an authoritative schema at `/api/settings-schema`. The following values describe rc.5:
 
 | Setting | Default | Allowed range or meaning |
 |---|---|---|

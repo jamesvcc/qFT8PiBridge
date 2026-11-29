@@ -8,7 +8,7 @@ try {
   page.on('pageerror',e=>errors.push(e.message));
   page.on('dialog',d=>d.accept());
   await page.goto('http://127.0.0.1:8765/');
-  await page.waitForFunction(()=>document.querySelector('#live')?.textContent==='Live');
+  await page.locator('#live').filter({hasText:/^Live$/}).waitFor();
   for (const tab of ['Overview','Performance','Network & power','Radio & system','Time & sync','Maintenance','Settings']) {
     await page.getByRole('button',{name:tab,exact:true}).click();
     assert.equal(await page.getByRole('button',{name:tab,exact:true}).getAttribute('aria-pressed'),'true');
@@ -31,7 +31,7 @@ try {
   assert.equal((await check).postDataJSON().action,'scan-appliance');
   await page.getByRole('button',{name:'Time & sync',exact:true}).click();
   await page.getByRole('button',{name:'Measure clock difference',exact:true}).click();
-  await page.waitForFunction(()=>document.body.textContent.includes('Comparison complete.'),{timeout:15000});
+  await page.getByText('Comparison complete.',{exact:false}).waitFor({timeout:15000});
   await page.getByRole('button',{name:'Dark mode',exact:true}).click();
   assert.equal(await page.locator('html').getAttribute('data-theme'),'dark');
   await page.getByRole('link',{name:'User manual',exact:true}).click();
@@ -41,7 +41,7 @@ try {
   await page.locator('#results').getByRole('link',{name:'Power and battery',exact:true}).click();
   await page.getByRole('heading',{name:'Power, battery and hardware health',exact:true}).waitFor();
   await page.getByRole('link',{name:'Back to console',exact:true}).click();
-  await page.waitForFunction(()=>document.querySelector('#live')?.textContent==='Live');
+  await page.locator('#live').filter({hasText:/^Live$/}).waitFor();
   assert.deepEqual(errors,[]);
   console.log('PASS: mobile browser, seven tabs, schema-driven settings, maintenance request, clock comparison, theme');
 } finally {
