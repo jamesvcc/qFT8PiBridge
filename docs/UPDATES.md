@@ -156,3 +156,7 @@ For independent artifact provenance verification on a workstation with a current
 ### Restore selected host configuration after retirement
 
 For a fresh installation made with the assurance-remediation installer, `/var/lib/qft8-install/host-state.json` records selected original and post-install configuration files. Run `sudo python3 scripts/host_state.py restore` to preview. After retiring the appliance services, add `--apply` only if the plan is correct. This restores the recorded boot configuration, module and journal files only when they still match their installed fingerprints; later user edits are preserved. It does not remove packages, users, network profiles, credentials, installed software or restore the hostname. Older installations have no such baseline. Do not assume this is a complete uninstall.
+
+## Portable manuals (from 0.95.0-rc.2)
+
+The appliance package includes the PDF and EPUB generated for the exact release version. Existing 0.95.0-rc.1 installations can update through Maintenance → Check appliance release → Update appliance; the archive member list and manifest schema are unchanged. The local installer and local update wrapper obtain the two exact-version public release assets and verify their GitHub SHA-256 digests before building. Use a published tagged checkout; unpublished development versions cannot obtain these downloads. After an appliance update, open User manual and select PDF (A4) or EPUB. Rollback restores the previous edition; rc.1 has HTML only.

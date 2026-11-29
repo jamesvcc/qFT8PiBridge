@@ -47,7 +47,7 @@ Install Git if required, then clone the project:
 ```bash
 sudo apt update
 sudo apt install git
-git clone --branch v0.95.0-rc.1 https://github.com/jamesvcc/qFT8PiBridge.git
+git clone --branch v0.95.0-rc.2 https://github.com/jamesvcc/qFT8PiBridge.git
 cd qFT8PiBridge
 ```
 

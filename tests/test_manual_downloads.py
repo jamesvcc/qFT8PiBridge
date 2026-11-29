@@ -1,5 +1,4 @@
 """Verify binary manual embedding, HTTP downloads and unchanged archive shape."""
-import base64
 from http.client import HTTPConnection
 from http.server import ThreadingHTTPServer
 import io
@@ -16,6 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'scripts'))
 from manual_files import FILES, encode_documents
 from build_compat import build
 from package_release import package
+from check_manual_bundle import verify
 from build_manual import build_manual
 
 # Minimal synthetic assets: not real manuals; no privileged operations.
@@ -34,6 +34,7 @@ with tempfile.TemporaryDirectory() as temp:
     bundle=root/'bundle'
     build(bundle, documents)
     package(bundle, root/'bundle.tar.gz')
+    verify(root/'bundle.tar.gz', documents)
     dest=root/'extracted';dest.mkdir()
     appliance.extract(root/'bundle.tar.gz', dest)
     assert set(p.relative_to(dest).as_posix() for p in dest.rglob('*') if p.is_file()) == appliance.REQUIRED

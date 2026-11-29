@@ -45,14 +45,25 @@ jobs:
           trap 'kill "$server" 2>/dev/null || true' EXIT
           for attempt in {1..30}; do curl -fsS http://127.0.0.1:8765/health && break; sleep 1; done
           node tests/browser/smoke.mjs
+      - name: Generate release-matched PDF and EPUB
+        run: |
+          sudo apt-get update && sudo apt-get install -y pandoc
+          python3 scripts/export_manual.py
+          node scripts/print_manual.mjs
+          (
+            cd manual-export
+            pandoc manual.html --from=html --to=epub3 --metadata title="qFT8 Pi Bridge User Manual" --metadata lang=en-GB --metadata identifier="urn:qft8-pibridge:$(cat ../VERSION)" --resource-path=. --toc -o qFT8-Pi-Bridge-manual.epub
+          )
+          cp manual-export/qFT8-Pi-Bridge-manual.{pdf,epub} .
       - name: Package and verify repeatability
         run: |
-          python3 scripts/package_release.py "$RUNNER_TEMP/qft8-bundle" qft8-pibridge.tar.gz
-          python3 scripts/package_release.py "$RUNNER_TEMP/qft8-repeat" "$RUNNER_TEMP/repeat.tar.gz"
+          python3 scripts/package_release.py "$RUNNER_TEMP/qft8-bundle" qft8-pibridge.tar.gz --documents manual-export
+          python3 scripts/package_release.py "$RUNNER_TEMP/qft8-repeat" "$RUNNER_TEMP/repeat.tar.gz" --documents manual-export
           cmp qft8-pibridge.tar.gz "$RUNNER_TEMP/repeat.tar.gz"
+          python3 scripts/check_manual_bundle.py qft8-pibridge.tar.gz manual-export
           node --check "$RUNNER_TEMP/qft8-bundle/console/ui.js"
           python3 scripts/release_inventory.py qft8-pibridge.tar.gz qft8-pibridge.cdx.json
-          sha256sum qft8-pibridge.tar.gz qft8-pibridge.cdx.json > SHA256SUMS
+          sha256sum qft8-pibridge.tar.gz qft8-pibridge.cdx.json qFT8-Pi-Bridge-manual.pdf qFT8-Pi-Bridge-manual.epub > SHA256SUMS
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: validated-release
@@ -60,6 +71,8 @@ jobs:
             qft8-pibridge.tar.gz
             qft8-pibridge.cdx.json
             SHA256SUMS
+            qFT8-Pi-Bridge-manual.pdf
+            qFT8-Pi-Bridge-manual.epub
           if-no-files-found: error
   publish:
     if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref_type == 'tag')
@@ -82,7 +95,10 @@ jobs:
       - name: Attest release provenance
         uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2
         with:
-          subject-path: qft8-pibridge.tar.gz
+          subject-path: |
+            qft8-pibridge.tar.gz
+            qFT8-Pi-Bridge-manual.pdf
+            qFT8-Pi-Bridge-manual.epub
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
@@ -96,7 +112,7 @@ jobs:
             exit 0
           fi
           if [[ "$GITHUB_REF_TYPE" == tag ]]; then
-            gh release create "$tag" qft8-pibridge.tar.gz SHA256SUMS qft8-pibridge.cdx.json --verify-tag --generate-notes
+            gh release create "$tag" qft8-pibridge.tar.gz SHA256SUMS qft8-pibridge.cdx.json qFT8-Pi-Bridge-manual.pdf qFT8-Pi-Bridge-manual.epub --verify-tag --generate-notes
           else
-            gh release create "$tag" qft8-pibridge.tar.gz SHA256SUMS qft8-pibridge.cdx.json --target "$GITHUB_SHA" --prerelease --generate-notes
+            gh release create "$tag" qft8-pibridge.tar.gz SHA256SUMS qft8-pibridge.cdx.json qFT8-Pi-Bridge-manual.pdf qFT8-Pi-Bridge-manual.epub --target "$GITHUB_SHA" --prerelease --generate-notes
           fi

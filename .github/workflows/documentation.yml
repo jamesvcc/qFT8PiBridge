@@ -55,7 +55,7 @@ jobs:
           python scripts/export_manual.py
           node scripts/print_manual.mjs
           cd manual-export
-          pandoc manual.html --from=html --to=epub3 --metadata title="qFT8 Pi Bridge User Manual" --metadata lang=en-GB --resource-path=. --toc -o qFT8-Pi-Bridge-manual.epub
+          pandoc manual.html --from=html --to=epub3 --metadata title="qFT8 Pi Bridge User Manual" --metadata lang=en-GB --metadata identifier="urn:qft8-pibridge:$(cat ../VERSION)" --resource-path=. --toc -o qFT8-Pi-Bridge-manual.epub
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: qFT8-Pi-Bridge-print-and-ebook

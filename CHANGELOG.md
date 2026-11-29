@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.95.0-rc.2 — portable manual editions
+
+- Publish permanent version-matched A4 PDF and EPUB assets with every appliance release; include in SHA-256 and build provenance.
+- Serve the same files locally from the appliance manual, with no Internet or new runtime dependencies.
+- Preserve the 0.95 RC archive format and rollback behaviour. Local installation verifies the matching published downloads.
+- Link both manuals from the README and hosted manual.
+
 ## 0.95.0-rc.1 — assurance candidate (0.95 RC)
 
 - Preserve original MIT licence and third-party notices in generated and installed packages; explain upstream relationships.

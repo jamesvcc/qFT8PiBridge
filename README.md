@@ -2,7 +2,7 @@
 
 A lightweight, portable digital radio appliance for Raspberry Pi OS Trixie (64-bit). It runs the official qFT8 bridge and provides local network management, a web console, hardware telemetry and software maintenance.
 
-**Version: 0.95.0-rc.1 (0.95 RC — pre-1.0 candidate).** The Pi Zero 2 W, Adafruit Mini PiTFT and Waveshare UPS HAT (C) are the reference hardware. Headless Zero 2 W, Pi 4 and Pi 5 profiles are experimental. Do not assume that a passing software test proves radio or UPS compatibility.
+**Version: 0.95.0-rc.2 (0.95 RC — pre-1.0 candidate).** The Pi Zero 2 W, Adafruit Mini PiTFT and Waveshare UPS HAT (C) are the reference hardware. Headless Zero 2 W, Pi 4 and Pi 5 profiles are experimental. Do not assume that a passing software test proves radio or UPS compatibility.
 
 ## Origins and licence
 
@@ -20,6 +20,10 @@ No cloud dashboard, Node runtime, Docker or custom SD image is required.
 
 ## User manual
 
+[Download PDF (A4)](https://github.com/jamesvcc/qFT8PiBridge/releases/download/v0.95.0-rc.2/qFT8-Pi-Bridge-manual.pdf) · [Download EPUB](https://github.com/jamesvcc/qFT8PiBridge/releases/download/v0.95.0-rc.2/qFT8-Pi-Bridge-manual.epub)
+
+The PDF and EPUB are permanent release assets. The matching versions are also available from the appliance's offline manual, without an Internet connection.
+
 Use **User manual** in the appliance console, or open `/manual/` on the same local address, even when offline. Each appliance release includes the matching documentation. Read the [online manual](https://jamesvcc.github.io/qFT8PiBridge/), or browse the [manual source](docs/index.md) directly in this repository. It covers installation, everyday operation, time, power, networking, radio integration, maintenance and recovery, with searchable navigation and screenshots generated from the actual portal using simulated data. The [documentation workflow](https://github.com/jamesvcc/qFT8PiBridge/actions/workflows/documentation.yml) also produces a downloadable static-site ZIP for offline reading.
 
 ## Quick start
@@ -28,7 +32,7 @@ Use Raspberry Pi Imager to install **Raspberry Pi OS Lite (64-bit), Trixie**. Co
 
 ```bash
 sudo apt-get update && sudo apt-get install -y git
-git clone --branch v0.95.0-rc.1 https://github.com/jamesvcc/qFT8PiBridge.git
+git clone --branch v0.95.0-rc.2 https://github.com/jamesvcc/qFT8PiBridge.git
 cd qFT8PiBridge
 bash install.sh
 sudo reboot
@@ -43,7 +47,7 @@ For existing 0.9.0-rc.1 and earlier development installations, use the one-time 
 While idle and on external power:
 
 ```bash
-git clone --branch v0.95.0-rc.1 https://github.com/jamesvcc/qFT8PiBridge.git ~/qFT8PiBridge-0.95
+git clone --branch v0.95.0-rc.2 https://github.com/jamesvcc/qFT8PiBridge.git ~/qFT8PiBridge-0.95
 cd ~/qFT8PiBridge-0.95
 sudo bash migrate.sh
 ```
