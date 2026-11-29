@@ -1,3 +1,4 @@
+# Exercise home-network and hotspot decisions with controlled inputs.
 from unittest.mock import Mock
 from qft8_network import select_network, needs_hotspot, CLIENT, AP
 import subprocess

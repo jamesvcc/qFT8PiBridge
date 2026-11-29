@@ -1,3 +1,4 @@
+# Exercise upstream update and rollback with mocked system commands.
 import hashlib
 import io
 import json

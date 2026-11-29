@@ -1,3 +1,4 @@
+# Validate physical display rendering with simulated inputs.
 import ast
 from pathlib import Path
 from unittest.mock import Mock

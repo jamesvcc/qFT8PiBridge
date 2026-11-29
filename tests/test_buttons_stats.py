@@ -1,3 +1,4 @@
+# Exercise debouncing, button timing and shared display statistics without GPIO.
 import ast
 import json
 from pathlib import Path

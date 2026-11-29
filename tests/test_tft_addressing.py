@@ -1,3 +1,4 @@
+# Check ST7789 addressing and viewport calculations.
 """Regression: align the ST7789 viewport with the Mini PiTFT controller mode."""
 import ast
 from pathlib import Path

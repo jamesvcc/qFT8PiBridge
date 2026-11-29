@@ -1,3 +1,4 @@
+# Exercise display frequency and firmware flag interpretation.
 import threading
 from unittest.mock import patch
 import qft8_pages as pages

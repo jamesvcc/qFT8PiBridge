@@ -1,3 +1,4 @@
+# Check official upstream release asset selection and rejection.
 import io
 from unittest.mock import patch
 from qft8_release import select_release

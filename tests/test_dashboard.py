@@ -1,3 +1,4 @@
+# Check generated dashboard telemetry and routes.
 """Offline regression tests for dashboard calculations and HTTP routes."""
 import json
 import tempfile

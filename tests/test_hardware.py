@@ -1,3 +1,4 @@
+# Exercise hardware helper behaviour without attaching devices.
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from qft8_hardware import radio_ports, battery_status, rgb565, colour_frame

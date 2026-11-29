@@ -1,3 +1,4 @@
+# Exercise reference UPS measurements and battery interpretation.
 from qft8_hardware import decode_ina219, waveshare_c_read, ups_lines, UpsReading
 from unittest.mock import Mock
 

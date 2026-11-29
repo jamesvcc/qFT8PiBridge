@@ -1,3 +1,4 @@
+# Release channel, archive safety, atomic pointer and journal recovery regression tests.
 import sys, tarfile, tempfile, io
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'console'))

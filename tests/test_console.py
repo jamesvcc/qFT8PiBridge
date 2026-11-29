@@ -1,3 +1,4 @@
+# Check local console source and fixed maintenance boundary.
 """Regression checks for the console's fixed action boundary (no root operations)."""
 from pathlib import Path
 import ast
