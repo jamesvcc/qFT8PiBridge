@@ -29,13 +29,17 @@ server.sampler=status.Sampler()
 thread=threading.Thread(target=server.serve_forever,daemon=True)
 thread.start()
 try:
-    for path,expected in [('/',200),('/style.css',200),('/app.js',200),('/health',200),('/api/status',503),('/unknown',404)]:
+    for path,expected in [('/',200),('/style.css',200),('/app.js',200),('/health',200),('/api/status',503),('/unknown',404),('/manual/',200),('/manual/time/',200),('/manual/search.json',200),('/manual/assets/gpio.svg',200),('/manual/../api/status',404),('/manual/no-such-file',404)]:
         conn=HTTPConnection('127.0.0.1',server.server_port,timeout=3)
         conn.request('GET',path)
         response=conn.getresponse()
         assert response.status==expected
         assert response.getheader('Cache-Control')=='no-store'
-        response.read()
+        body=response.read()
+        if path=='/manual/':
+            assert b'Back to console' in body and b'OFFLINE USER MANUAL' in body
+        if path=='/manual/search.json':
+            assert len(json.loads(body))==18
         conn.close()
 finally:
     server.shutdown()

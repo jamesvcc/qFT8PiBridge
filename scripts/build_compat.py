@@ -9,6 +9,7 @@ import argparse
 import json
 import re
 import shutil
+from build_manual import build_manual
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / 'src' / 'qft8bridge'
@@ -50,6 +51,10 @@ def helper(name):
             if code.count(needle) != 1:
                 raise ValueError('Missing web asset reference: ' + key)
             code = code.replace(needle, key + ' = ' + repr((ROOT / path).read_text(encoding='utf-8')))
+        marker = 'MANUAL_ASSETS = {}'
+        if code.count(marker) != 1:
+            raise ValueError('Missing offline manual marker')
+        code = code.replace(marker, 'MANUAL_ASSETS = '+repr(build_manual()))
     compile(code, name, 'exec')
     return code.rstrip('\n')
 

@@ -28,6 +28,7 @@ RECOVERY_PATH = Path('/boot/firmware/qft8-recovery')
 SERVICES = {'bridge':'qft8-bridge','controller':'qft8-controller','network':'qft8-network','dashboard':'qft8-status','updater':'qft8-update','health':'qft8-health','maintenance':'qft8-admin'}
 INTERVAL = 5
 CONSOLE = Path('/usr/local/lib/qft8/console')
+MANUAL_ASSETS = {}  # Generated from canonical Markdown at packaging time.
 MAINTENANCE = Path('/var/lib/qft8/maintenance.json')
 BROKER = '/run/qft8-admin/broker.sock'
 
@@ -247,7 +248,10 @@ class Handler(BaseHTTPRequestHandler):
             pass
     def do_GET(self):
         path = urlsplit(self.path).path
-        if path == '/api/time':
+        if path in MANUAL_ASSETS:
+            mime,body = MANUAL_ASSETS[path]
+            self.send_data(200,mime,body.encode('utf-8'))
+        elif path == '/api/time':
             # Pair wall and monotonic clocks near response creation; no sampler delay.
             mono=time.monotonic_ns()/1e6
             epoch=time.time_ns()/1e6
