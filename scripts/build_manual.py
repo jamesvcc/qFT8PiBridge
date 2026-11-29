@@ -184,7 +184,7 @@ def render(markdown,source):
     return '\n'.join(out),headings
 
 
-def build_manual(root=ROOT):
+def build_manual(root=ROOT, downloads=False):
     docs = root/'docs'
     version = (root/'VERSION').read_text().strip()
     assets = {}
@@ -203,7 +203,8 @@ def build_manual(root=ROOT):
             current=' aria-current="page"' if path==source else ''
             nav.append('<a href="'+ROUTES[source]+'"'+current+'>'+escape(label)+'</a>')
         toc=''.join('<a href="#'+anchor+'" class="level-'+str(level)+'">'+escape(label)+'</a>' for anchor,label,level in headings)
-        page='<!doctype html><html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+escape(title)+' | qFT8 Pi Bridge</title><link rel="stylesheet" href="/manual/manual.css"><link rel="icon" href="/manual/assets/icon.svg"><script src="/manual/search.js" defer></script></head><body><header><a class="brand" href="/manual/">qFT8 Pi Bridge <span>Manual</span></a><a class="return" href="/">Back to console</a></header><div class="layout"><nav aria-label="Manual chapters"><label for="search">Search manual</label><input id="search" type="search" placeholder="Search chapters…" autocomplete="off"><div id="results" role="status"></div>'+''.join(nav)+'</nav><main><p class="edition">OFFLINE USER MANUAL · '+escape(version)+'</p><article>'+body+'</article><footer>Bundled with appliance '+escape(version)+' · <a href="/">Station console</a></footer></main><aside class="toc" aria-label="On this page"><h2>On this page</h2>'+toc+'</aside></div></body></html>'
+        portable = ('<p class="manual-downloads"><strong>Download this edition:</strong> <a download href="/manual/qFT8-Pi-Bridge-manual.pdf">PDF (A4)</a> · <a download href="/manual/qFT8-Pi-Bridge-manual.epub">EPUB</a></p>' if downloads else '')
+        page='<!doctype html><html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+escape(title)+' | qFT8 Pi Bridge</title><link rel="stylesheet" href="/manual/manual.css"><link rel="icon" href="/manual/assets/icon.svg"><script src="/manual/search.js" defer></script></head><body><header><a class="brand" href="/manual/">qFT8 Pi Bridge <span>Manual</span></a><a class="return" href="/">Back to console</a></header><div class="layout"><nav aria-label="Manual chapters"><label for="search">Search manual</label><input id="search" type="search" placeholder="Search chapters…" autocomplete="off"><div id="results" role="status"></div>'+''.join(nav)+'</nav><main><p class="edition">OFFLINE USER MANUAL · '+escape(version)+'</p>'+portable+'<article>'+body+'</article><footer>Bundled with appliance '+escape(version)+' · <a href="/">Station console</a></footer></main><aside class="toc" aria-label="On this page"><h2>On this page</h2>'+toc+'</aside></div></body></html>'
         assets[ROUTES[path]]=('text/html; charset=utf-8',page)
         index.append({'title':title,'group':group,'url':ROUTES[path],'text':raw})
     assets['/manual']=assets['/manual/']

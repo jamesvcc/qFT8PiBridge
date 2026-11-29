@@ -25,6 +25,7 @@ if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('directory',type=Path)
     p.add_argument('archive',type=Path)
+    p.add_argument('--documents', type=Path)
     args=p.parse_args()
-    build(args.directory)
+    build(args.directory, args.documents)
     package(args.directory,args.archive)

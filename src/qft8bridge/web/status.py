@@ -5,6 +5,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from collections import deque
 from datetime import datetime, timezone
+import base64
 import json
 import logging
 import os
@@ -30,6 +31,7 @@ SERVICES = {'bridge':'qft8-bridge','controller':'qft8-controller','network':'qft
 INTERVAL = 5
 CONSOLE = Path('/usr/local/lib/qft8/console')
 MANUAL_ASSETS = {}  # Generated from canonical Markdown at packaging time.
+MANUAL_DOWNLOADS = {}  # Fixed, version-matched PDF/EPUB assets; decoded only when requested.
 MAINTENANCE = Path('/var/lib/qft8/maintenance.json')
 BROKER = '/run/qft8-admin/broker.sock'
 
@@ -237,10 +239,12 @@ CSS = (Path(__file__).resolve().parent / 'console' / 'base.css').read_text(encod
 JS = (Path(__file__).resolve().parent / 'console' / 'app.js').read_text(encoding='utf-8')
 
 class Handler(BaseHTTPRequestHandler):
-    def send_data(self, status, mime, data):
+    def send_data(self, status, mime, data, filename=None):
         self.send_response(status)
         self.send_header('Content-Type',mime)
         self.send_header('Content-Length',str(len(data)))
+        if filename:
+            self.send_header('Content-Disposition', 'attachment; filename="'+filename+'"')
         self.send_header('Cache-Control','no-store')
         self.send_header('X-Content-Type-Options','nosniff')
         self.send_header('X-Frame-Options','DENY')
@@ -253,7 +257,10 @@ class Handler(BaseHTTPRequestHandler):
             pass
     def do_GET(self):
         path = urlsplit(self.path).path
-        if path in MANUAL_ASSETS:
+        if path in MANUAL_DOWNLOADS:
+            mime,encoded = MANUAL_DOWNLOADS[path]
+            self.send_data(200,mime,base64.b64decode(encoded),filename=path.rsplit('/',1)[-1])
+        elif path in MANUAL_ASSETS:
             mime,body = MANUAL_ASSETS[path]
             self.send_data(200,mime,body.encode('utf-8'))
         elif path == '/api/time':

@@ -5,3 +5,5 @@
 @media(max-width:1050px){.layout{grid-template-columns:210px minmax(0,1fr)}.toc{display:none}}
 @media(max-width:650px){header{position:static;padding:12px}.brand{font-size:16px}.return{font-size:12px}.layout{display:block;padding:12px}nav{position:static;max-height:230px;border:1px solid var(--line);padding:12px;border-radius:8px;margin-bottom:12px}main{padding:18px}h1{font-size:1.7rem}}
 @media print{header,nav,.toc{display:none}.layout{display:block;padding:0}main{border:0;padding:0;color:#111;background:white}pre,img,table,.note{break-inside:avoid}h1,h2,h3{break-after:avoid}}
+
+.manual-downloads{padding:.75rem 1rem;border:1px solid currentColor;border-radius:.4rem;margin:1rem 0}.manual-downloads a{margin-left:.5rem;font-weight:600}

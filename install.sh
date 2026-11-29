@@ -36,7 +36,8 @@ if [[ $resume == 1 ]]; then
 fi
 work="$(mktemp -d)"
 trap 'rm -rf -- "$work"' EXIT
-python3 "$root/scripts/build_compat.py" "$work"
+python3 "$root/scripts/manual_files.py" "$(cat "$root/VERSION")" "$work/manuals"
+python3 "$root/scripts/build_compat.py" "$work" --documents "$work/manuals"
 install -d -m 700 /var/log/qft8
 log="/var/log/qft8/install-$(date -u +%Y%m%dT%H%M%SZ).log"
 (umask 077; printf '%s Installation started\n' "$(date -u +%FT%TZ)" > "$log")

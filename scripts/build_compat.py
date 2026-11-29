@@ -11,6 +11,7 @@ import hashlib
 import re
 import shutil
 from build_manual import build_manual
+from manual_files import encode_documents
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / 'src' / 'qft8bridge'
@@ -42,7 +43,7 @@ CONSOLE = {
     "sw.js": "web/js/sw.js"
 }
 
-def helper(name):
+def helper(name, documents=None):
     code = (SOURCE / HELPERS[name] / name).read_text(encoding='utf-8')
     if name == 'status.py':
         # Legacy updater installs only the original fixed archive members.
@@ -55,18 +56,22 @@ def helper(name):
         marker = 'MANUAL_ASSETS = {}'
         if code.count(marker) != 1:
             raise ValueError('Missing offline manual marker')
-        code = code.replace(marker, 'MANUAL_ASSETS = '+repr(build_manual()))
+        code = code.replace(marker, 'MANUAL_ASSETS = '+repr(build_manual(downloads=documents is not None)))
+        marker = 'MANUAL_DOWNLOADS = {}'
+        if code.count(marker) != 1:
+            raise ValueError('Missing portable manual marker')
+        code = code.replace(marker, 'MANUAL_DOWNLOADS = ' + repr(encode_documents(documents) if documents is not None else {}))
     compile(code, name, 'exec')
     return code.rstrip('\n')
 
-def build(destination):
+def build(destination, documents=None):
     destination.mkdir(parents=True, exist_ok=True)
     template = (ROOT / 'scripts/install.in.sh').read_text(encoding='utf-8')
     for name in HELPERS:
         marker = '# @helper ' + name
         if template.count(marker) != 1:
             raise ValueError('Missing installer marker: ' + name)
-        template = template.replace(marker, f"cat > /usr/local/lib/qft8/{name} <<'PY'\n{helper(name)}\nPY")
+        template = template.replace(marker, f"cat > /usr/local/lib/qft8/{name} <<'PY'\n{helper(name, documents)}\nPY")
     def unit(match):
         name = match[1]
         content = (ROOT / 'systemd' / name).read_text().rstrip('\n')
@@ -97,4 +102,6 @@ def build(destination):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('destination', type=Path)
-    build(parser.parse_args().destination)
+    parser.add_argument('--documents', type=Path, help='Directory containing the exact release PDF and EPUB')
+    args = parser.parse_args()
+    build(args.destination, args.documents)
