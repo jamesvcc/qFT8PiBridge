@@ -19,6 +19,9 @@ try {
   await page.getByRole('button',{name:'Save settings',exact:true}).click();
   assert.equal((await saved).postDataJSON().settings.battery_mah,1200);
   await page.getByRole('button',{name:'Maintenance',exact:true}).click();
+  const restart=page.waitForRequest(req=>req.url().endsWith('/api/action')&&req.method()==='POST');
+  await page.getByRole('button',{name:'Restart qFT8 bridge',exact:true}).click();
+  assert.equal((await restart).postDataJSON().action,'restart-bridge');
   const check=page.waitForRequest(req=>req.url().endsWith('/api/action')&&req.method()==='POST');
   await page.getByRole('button',{name:'Check appliance release',exact:true}).click();
   assert.equal((await check).postDataJSON().action,'scan-appliance');

@@ -82,6 +82,9 @@ def update_progress():
 
 # Ask systemd to start an update in the background so the buttons do not wait for the download.
 def request_update():
+    with maintenance_guard() as acquired:
+        if not acquired:
+            return False
     try:
         result = run('systemctl', '--no-block', 'start', 'qft8-update.service', timeout=5)
         if result.returncode:
@@ -99,6 +102,16 @@ def maintenance_guard():
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
+            yield False
+            return
+        # A broker job can reserve an action before its systemd worker acquires
+        # the lock. Never start a physical operation in that handoff window.
+        try:
+            with open('/var/lib/qft8/maintenance.json') as state_file:
+                reserved = json.load(state_file).get('phase') == 'running'
+        except (OSError, ValueError):
+            reserved = False
+        if reserved or os.path.exists('/var/lib/qft8/activation.json'):
             yield False
             return
         yield True
@@ -383,12 +396,8 @@ def main():
                             from pathlib import Path
                             auto=json.loads(Path('/etc/qft8/appliance.json').read_text()).get('auto_update',True)
                         except (OSError,ValueError):auto=True
-                        if auto:
-                            with maintenance_guard() as acquired:
-                                if not acquired:
-                                    continue
-                            request_update()
-                        last_update_mode = CLIENT
+                        if not auto or request_update() is not False:
+                            last_update_mode = CLIENT
                 ip = ip[0].split('/')[0] if ip else 'No IPv4 address'
                 radio = 'detected' if last_radio else 'checking' if last_radio is None else 'not detected'
                 progress_lines = update_progress()
