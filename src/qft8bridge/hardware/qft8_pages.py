@@ -70,8 +70,9 @@ class ButtonMonitor:
     """Sample buttons every 10 ms independently of slow network/display commands."""
 
     # Prepare the data needed by this object before it is used.
-    def __init__(self, wifi, shutdown):
+    def __init__(self, wifi, shutdown, wait_edges=None):
         self.read_wifi, self.read_shutdown = (wifi, shutdown)
+        self.wait_edges = wait_edges
         self.events = queue.Queue()
         self.stop = threading.Event()
         self.thread = threading.Thread(target=self.worker, daemon=True)
@@ -101,7 +102,19 @@ class ButtonMonitor:
                 logging.exception('Button input failed')
                 self.events.put('input-error')
                 return
-            self.stop.wait(0.01)
+            if self.wait_edges is None:
+                self.stop.wait(0.01)
+            else:
+                try:
+                    # Wake on edges or the next long-hold deadline; bounded stop latency.
+                    deadlines = [g.since + g.long_seconds for g in (wifi, shutdown)
+                                 if g.since is not None and not g.fired]
+                    timeout = max(0, min([1.0] + [d-time.monotonic() for d in deadlines]))
+                    self.wait_edges(timeout)
+                except Exception:
+                    logging.exception('Button edge wait failed')
+                    self.events.put('input-error')
+                    return
 
     # Return button actions captured since the controller last checked.
     def pending(self, timeout=0):
@@ -206,6 +219,8 @@ class SystemPages:
         self.home_profile = home_profile
         self.cpu = CpuAverage()
         self.lock = threading.Lock()
+        self.visible_until = 0
+        self.wake = threading.Event()
         self.pages = {1: ('CPU%: collecting...',
             'RAM: reading...',
             'Temp: reading...',
@@ -219,6 +234,10 @@ class SystemPages:
     # Return the four cached lines for the selected hardware page.
     def lines(self, page):
         with self.lock:
+            idle = time.monotonic() >= self.visible_until
+            self.visible_until = time.monotonic() + 10
+            if idle:
+                self.wake.set()
             return self.pages[page]
 
     # Read CPU usage, RAM, temperature, CPU clock/throttling, storage, Wi-Fi and update history.
@@ -303,6 +322,9 @@ class SystemPages:
     # Refresh the two hardware-information pages every five seconds.
     def worker(self):
         while True:
+            self.wake.clear()
             started = time.monotonic()
+            with self.lock:
+                interval = 5 if started < self.visible_until else 60
             self.collect()
-            time.sleep(max(0.1, 5 - (time.monotonic() - started)))
+            self.wake.wait(max(0.1, interval - (time.monotonic() - started)))

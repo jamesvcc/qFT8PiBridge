@@ -7,7 +7,8 @@ import gpiod
 from qft8_pages import ButtonMonitor, SystemPages, IdleBrightness
 from qft8_hardware import TftDisplay, colour_frame, radio_ports, ups_sample
 from qft8_network import needs_hotspot, recovery_enabled
-from gpiod.line import Direction, Bias, Value
+from gpiod.line import Direction, Bias, Value, Edge
+from datetime import timedelta
 logging.basicConfig(level=logging.INFO, format='%(asctime)s %(levelname)s %(message)s')
 log = logging.getLogger('qft8-controller')
 
@@ -283,14 +284,23 @@ def button_source():
     if HEADLESS:
         yield NullButtons()
         return
+    # Edge mode is opt-in until physical gesture tests pass on supported boards.
+    edge_mode = CONFIG.get('BUTTON_EDGE_EVENTS', '0') == '1'
+    def settings():
+        options = dict(direction=Direction.INPUT, bias=Bias.PULL_UP, active_low=True)
+        if edge_mode:
+            options.update(edge_detection=Edge.BOTH, debounce_period=timedelta(milliseconds=10))
+        return gpiod.LineSettings(**options)
     with gpiod.request_lines(CHIP,
         consumer='qft8-controller',
-        config={BUTTON_WIFI: gpiod.LineSettings(direction=Direction.INPUT,
-        bias=Bias.PULL_UP, active_low=True),
-        BUTTON_SHUT: gpiod.LineSettings(direction=Direction.INPUT,
-        bias=Bias.PULL_UP, active_low=True)}) as io, ButtonMonitor(lambda: io.get_value(BUTTON_WIFI) == Value.ACTIVE,
-        lambda: io.get_value(BUTTON_SHUT) == Value.ACTIVE) as buttons:
-        yield buttons
+        config={BUTTON_WIFI: settings(), BUTTON_SHUT: settings()}) as io:
+        def wait_edges(seconds):
+            if io.wait_edge_events(timedelta(seconds=seconds)):
+                io.read_edge_events()
+        with ButtonMonitor(lambda: io.get_value(BUTTON_WIFI) == Value.ACTIVE,
+                           lambda: io.get_value(BUTTON_SHUT) == Value.ACTIVE,
+                           wait_edges if edge_mode else None) as buttons:
+            yield buttons
 
 def main():
     display = NullStatus() if HEADLESS else OledStatus()
@@ -389,10 +399,10 @@ def main():
                         except Exception:
                             log.exception('AP recovery failed')
             # About once per second, refresh service/network status and the OLED.
-            if now - last_status > 1:
+            if now - last_status >= 1:
                 last_status = now
                 # Service state needs less frequent polling than OLED update progress.
-                if now - last_bridge_check >= 5:
+                if not HEADLESS and now - last_bridge_check >= 5:
                     last_bridge_check = now
                     bridge_ok = run('systemctl', 'is-active', 'qft8-bridge.service').returncode == 0
                 if now - last_network_check >= 5:
