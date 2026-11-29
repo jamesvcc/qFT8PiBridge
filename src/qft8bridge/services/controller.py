@@ -310,7 +310,10 @@ def device_events(notify, stop):
             while not stop.is_set():
                 if not select.select([sock], [], [], 1)[0]:
                     continue
-                fields = sock.recv(8192).split(b'\0')
+                message, sender = sock.recvfrom(8192)
+                if sender[0] != 0:
+                    continue
+                fields = message.split(b'\0')
                 if any(x in fields for x in (b'SUBSYSTEM=tty',b'SUBSYSTEM=usb',b'SUBSYSTEM=sound',b'SUBSYSTEM=net')):
                     notify()
     except OSError:
