@@ -3,25 +3,12 @@ on:
   push:
     branches: [main]
   pull_request:
-    paths:
-      - 'docs/**'
-      - 'mkdocs.yml'
-      - 'requirements-docs.txt'
-      - 'scripts/capture-manual.mjs'
-      - 'scripts/build_compat.py'
-      - 'scripts/build_manual.py'
-      - 'scripts/export_manual.py'
-      - 'scripts/print_manual.mjs'
-      - 'tests/browser/**'
-      - 'src/**'
-      - 'web/**'
-      - 'VERSION'
-      - '.github/workflows/documentation.yml'
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   build:
+    name: documentation-build
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
