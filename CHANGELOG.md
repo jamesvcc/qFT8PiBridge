@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.96.0-rc.3 — consolidated commissioning candidate
+
+- Save versioned operator commissioning records and create saved WPA personal Wi-Fi profiles without activating them.
+
+- Add write-only bridge and hotspot password replacement on the trusted LAN.
+- Repair settings form initialization and test advanced settings in the simulated browser.
+- Consolidate reliability and configuration work from the unpublished rc.2 candidate.
+
+## 0.96.0-rc.2 — reliability candidate
+
+- Install and verify PulseAudio compatibility utilities; additive upgrade remediation.
+- Trusted-LAN advanced installation settings, non-secret rollback and explicit audio recovery.
+- Document clean Trixie audio, USB inventory and commissioning limits; update manual version links.
+- Debounce and rate-limit existing USB reconnect recovery, defer when TCP clients are visible, expose bounded session counters and provide operator commissioning checks. Full hardware profile migration, transport-independent idle detection and physical safety qualification remain outstanding.
+
 ## 0.96.0-rc.1 — energy efficiency candidate
 
 - Blocking controller waits, demand-driven telemetry and display statistics, visibility-aware browser polling and retry backoff.

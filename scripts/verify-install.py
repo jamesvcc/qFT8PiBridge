@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Read-only operational acceptance check, not radio qualification."""
 import json
+import shutil
 import subprocess
 import time
 import urllib.request
@@ -17,7 +18,7 @@ def check():
             manual=response.status==200 and b'OFFLINE USER MANUAL' in response.read()
     except (OSError,ValueError):
         fresh=manual=False
-    return {**services,'fresh telemetry':fresh,'offline manual':manual}
+    return {**services,'fresh telemetry':fresh,'offline manual':manual,'audio utilities':all(shutil.which(x) for x in ('pactl','parec','pacat'))}
 if __name__=='__main__':
     deadline=time.monotonic()+60
     while True:
@@ -25,5 +26,5 @@ if __name__=='__main__':
         if all(result.values()) or time.monotonic()>=deadline:break
         time.sleep(3)
     for name,ok in result.items(): print(('PASS' if ok else 'FAIL')+'  '+name)
-    print('Radio CAT, TX, UTC accuracy and hardware protection still require commissioning.')
+    print('Physical USB audio, sustained client session, CAT, TX, UTC accuracy and hardware protection still require commissioning.')
     raise SystemExit(0 if all(result.values()) else 1)

@@ -36,6 +36,17 @@ def audio():
             cards.append({'card':n,'id':read(p/'id'),'capture':bool(list(Path('/dev/snd').glob(f'pcmC{n}D*c'))),'playback':bool(list(Path('/dev/snd').glob(f'pcmC{n}D*p'))),'advertised_rates':rates})
         except (OSError,ValueError):pass
     return cards
+def bridge_summary():
+    # Bounded journal window, fixed counters only; no raw lines, client IPs or secrets.
+    raw=cmd('journalctl','-u','qft8-bridge','-b','-n','300','-o','cat','--no-pager')
+    sockets=cmd('ss','-Hnt','state','established','sport = :13498')
+    return {'journal_available':raw is not None,
+            'connections':None if raw is None else len(re.findall(r'client connected:',raw,re.I)),
+            'failsafes':None if raw is None else len(re.findall(r'FAIL-SAFE',raw,re.I)),
+            'session_ends':None if raw is None else len(re.findall(r'session of .* ended:',raw,re.I)),
+            'tcp_sessions':None if sockets is None else len(sockets.splitlines()),
+            'audio_tools':all(__import__('shutil').which(x) for x in ('pactl','parec','pacat'))}
+
 def low(b,c):return b.get('state')=='Discharging' and b.get('voltage',99)<=c['shutdown_v']
 def shutdown_due(b,c,since,now):return c['auto_shutdown'] and low(b,c) and since is not None and now-since>=c['shutdown_seconds']
 def flags():
@@ -76,7 +87,7 @@ def main():
         print('History unavailable: '+str(exc),flush=True)
         db=None;row=None
     mah=row[1] if row and 0<=time.monotonic()-row[0]<360 else 0
-    prev=None;since=None;last=-60;io=None;recent=[];audio_cache=[]
+    prev=None;since=None;last=-60;io=None;recent=[];audio_cache=[];bridge_cache={}
     history=deque(maxlen=1440);pending=[];stopping=False
     def stop(*_):
         nonlocal stopping
@@ -94,7 +105,7 @@ def main():
         try:temp=int(read('/sys/class/thermal/thermal_zone0/temp'))/1000
         except ValueError:temp=None
         if now-last>=60:
-            io=errors();recent=events();audio_cache=audio();last=now
+            io=errors();recent=events();audio_cache=audio();bridge_cache=bridge_summary();last=now
             if db is not None:
                 try:
                     sample=(time.time(),boot,now,b.get('voltage'),b.get('current'),temp,mah)
@@ -105,7 +116,7 @@ def main():
                 except sqlite3.Error as exc:
                     print('History write unavailable: '+str(exc),flush=True)
                     db.close();db=None;pending.clear()
-        publish({'monotonic':now,'audio':audio_cache,'flags':flags(),'storage_errors':io,'mah':round(mah,1),'battery_warning':bool(b and b['state']=='Discharging' and b['voltage']<=c['warning_v']),'shutdown_pending':since is not None,'watchdog_available':Path('/dev/watchdog0').exists(),'history':list(history)[::5]+list(history)[-1:] if history else [],'events':recent})
+        publish({'monotonic':now,'audio':audio_cache,'bridge':bridge_cache,'flags':flags(),'storage_errors':io,'mah':round(mah,1),'battery_warning':bool(b and b['state']=='Discharging' and b['voltage']<=c['warning_v']),'shutdown_pending':since is not None,'watchdog_available':Path('/dev/watchdog0').exists(),'history':list(history)[::5]+list(history)[-1:] if history else [],'events':recent})
         if shutdown_due(b,c,since,now) and not Path('/boot/firmware/qft8-safe-mode').exists():
             try:
                 with LOCK.open('a') as lock:

@@ -124,10 +124,18 @@ def maintenance_guard():
             return
         yield True
 
+def bridge_idle():
+    """Conservative TCP check; unknown state defers automatic recovery."""
+    try:
+        result=run('ss','-Hnt','state','established','sport = :13498',timeout=5)
+        return result.returncode==0 and not result.stdout.strip()
+    except (OSError,subprocess.SubprocessError):
+        return False
+
 def restart_radio_bridge():
     # Do not let USB recovery interrupt executable replacement or rollback.
     with maintenance_guard() as acquired:
-        if not acquired:
+        if not acquired or not bridge_idle():
             return False
         os.makedirs('/run/qft8-update', mode=0o755, exist_ok=True)
         with open('/run/qft8-update/install.lock', 'a') as lock:
@@ -135,6 +143,9 @@ def restart_radio_bridge():
                 fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
             except BlockingIOError:
                 return False
+            # Let PipeWire discover the new device before restarting the bridge.
+            # Do not reset the bus or interrupt a known connected TCP client.
+            if not bridge_idle():return False
             return run('systemctl', 'restart', 'qft8-bridge.service', timeout=20).returncode == 0
 
 # One owner for display writes; other code only queues messages.
@@ -330,6 +341,8 @@ def main():
             threading.Thread(target=device_events,args=(event_pending.set,threading.Event()),daemon=True).start()
         last_update_mode = None
         radio_restart_pending = False
+        radio_changed_at = 0
+        next_recovery = 0
         switching = False
         last_radio = None
         last_poll = 0
@@ -401,10 +414,15 @@ def main():
                     log.warning('USB serial candidates changed: %s', present)
                     if present:
                         radio_restart_pending = True
+                        radio_changed_at = now
+                    else:
+                        radio_restart_pending = False
                 last_radio = present
-                if radio_restart_pending and present and not SAFE_MODE:
+                if radio_restart_pending and present and not SAFE_MODE and now-radio_changed_at>=5 and now>=next_recovery:
+                    next_recovery=now+60
                     if restart_radio_bridge():
                         radio_restart_pending = False
+                        log.info('USB reconnect recovery: bridge restarted while no TCP session detected')
                 wifi_mode, ip = network_status()
                 last_network_check = time.monotonic()
                 if not recovery_enabled() and needs_hotspot((wifi_mode, ip)):

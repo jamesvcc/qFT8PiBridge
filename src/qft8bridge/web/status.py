@@ -330,6 +330,17 @@ class Handler(BaseHTTPRequestHandler):
             mono=time.monotonic_ns()/1e6
             epoch=time.time_ns()/1e6
             self.send_data(200,'application/json',json.dumps({'epoch_ms':epoch,'mono_ms':mono}).encode())
+        elif path == '/api/install-settings':
+            from settings import INSTALL_SCHEMA
+            try:
+                with socket.socket(socket.AF_UNIX,socket.SOCK_STREAM) as sock:
+                    sock.settimeout(8);sock.connect(BROKER);sock.sendall(b'{"action":"read-install-settings"}\n')
+                    with sock.makefile('rb') as stream:data=json.loads(stream.readline(16384))
+                if not data.get('ok'):raise ValueError()
+                data['fields']=INSTALL_SCHEMA
+                self.send_data(200,'application/json',json.dumps(data).encode())
+            except (OSError,ValueError):
+                self.send_data(503,'application/json',b'{"error":"Installed settings unavailable"}')
         elif path == '/api/settings-schema':
             try:
                 from settings import SCHEMA,load
@@ -362,12 +373,12 @@ class Handler(BaseHTTPRequestHandler):
             self.send_data(403,'application/json',b'{"error":"Invalid request origin"}'); return
         try:
             length=int(self.headers.get('Content-Length','0'))
-            if not 0<length<=2048: raise ValueError()
+            if not 0<length<=3072: raise ValueError()
             self.connection.settimeout(5)
             data=json.loads(self.rfile.read(length))
             action=data.get('action')
             if not isinstance(action,str) or len(action)>32: raise ValueError()
-            request=json.dumps({'action':action,'timing':data.get('timing') if action=='sync-clock' else None,'settings':data.get('settings') if action=='save-settings' else None}).encode()+b'\n'
+            request=json.dumps({'action':action,'timing':data.get('timing') if action=='sync-clock' else None,'settings':data.get('settings') if action in ('save-settings','save-install-settings','create-wifi-profile','save-commissioning') else None}).encode()+b'\n'
             with socket.socket(socket.AF_UNIX,socket.SOCK_STREAM) as sock:
                 sock.settimeout(5); sock.connect(BROKER); sock.sendall(request)
                 with sock.makefile('rb') as stream: result=stream.readline(8192)

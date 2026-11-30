@@ -22,7 +22,7 @@ STATE=Path('/var/lib/qft8/maintenance.json')
 LOCK=Path('/run/lock/qft8-maintenance.lock')
 RECOVERY=Path('/boot/firmware/qft8-recovery')
 CLOCK_STATE=Path('/var/lib/qft8/clock-sync.json')
-ACTIONS={'scan','scan-qft8','update-qft8','update-os','update-all','ap','home','reboot','sync-clock','sync-ntp','save-settings','reset-settings','scan-appliance','update-appliance','rollback-appliance','poweroff','restart-bridge','restart-controller','scan-wifi'}
+ACTIONS={'scan','scan-qft8','update-qft8','update-os','update-all','ap','home','reboot','sync-clock','sync-ntp','save-settings','reset-settings','scan-appliance','update-appliance','rollback-appliance','poweroff','restart-bridge','restart-controller','scan-wifi','save-install-settings','recover-audio','restore-install-settings','read-install-settings','create-wifi-profile','save-commissioning'}
 MUTEX=threading.Lock()
 ENV=dict(os.environ,DEBIAN_FRONTEND='noninteractive',LC_ALL='C',NEEDRESTART_MODE='l')
 state={'phase':'idle','action':None,'message':'Ready','log':[],'packages':[],'latest_qft8':None,'scanned_at':None}
@@ -64,7 +64,7 @@ def home_required():
         raise RuntimeError('Connect to the home network before checking or installing updates.')
 def redact(line):
     line=re.sub(r'https?://\S+','[repository URL]',line.strip())
-    line=re.sub(r'(?i)\b(password|passphrase|psk|token|secret)\s*[:=]\s*\S+',r'\1=[redacted]',line)
+    line=re.sub(r'(?i)\b(password|passphrase|psk|token|secret)(?:\s*[:=]\s*|\s+)\S+',r'\1=[redacted]',line)
     return line[:500]
 def run(*args):
     # Do not kill a running dpkg transaction on a timer. Report continuously.
@@ -169,11 +169,151 @@ def apply_settings(payload):
     else:wd.unlink(missing_ok=True)
     settings.save(c)
     publish(message='Settings saved; backlight and watchdog apply after reboot')
+def recover_audio():
+    # Explicit operator action only: interrupts radio operation. Never reset USB.
+    user=short('systemctl','show','-p','User','--value','qft8-bridge.service')
+    import pwd
+    uid=pwd.getpwnam(user).pw_uid
+    if uid==0:raise RuntimeError('Bridge must run unprivileged')
+    env=['runuser','-u',user,'--','env',f'XDG_RUNTIME_DIR=/run/user/{uid}',f'DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/{uid}/bus']
+    short('systemctl','stop','qft8-bridge.service',timeout=30)
+    try:
+        short(*env,'systemctl','--user','restart','pipewire','pipewire-pulse','wireplumber',timeout=30)
+        short(*env,'pactl','info',timeout=10)
+    finally:
+        short('systemctl','start','qft8-bridge.service',timeout=30)
+    publish(message='Audio services and bridge restarted; verify receive and CAT before TX')
+
+INSTALL_BACKUP=Path('/etc/qft8/install-settings.previous.json')
+CONTROLLER=Path('/etc/qft8/controller.conf')
+BRIDGE=Path('/etc/qft8/bridge.env')
+CONTROLLER_KEYS={'HOME_PROFILE','AP_IP','WIFI_CONNECT_TIMEOUT','RADIO_MATCH','TFT_ROTATION','TFT_Y_OFFSET','DEVICE_EVENTS','BUTTON_EDGE_EVENTS'}
+BRIDGE_KEYS={'BRIDGE_NAME','TX_VOLUME','BRIDGE_PASSWORD'}
+SECRET_KEYS={'BRIDGE_PASSWORD','AP_PASSWORD'}
+
+def bridge_values():
+    # Parse the installer's quoted EnvironmentFile syntax without executing it.
+    import shlex
+    result={}
+    for line in BRIDGE.read_text().splitlines():
+        key,sep,value=line.partition('=')
+        if sep and key in BRIDGE_KEYS-SECRET_KEYS:
+            parts=shlex.split(value)
+            if len(parts)!=1:raise ValueError('Invalid bridge configuration')
+            result[key]=int(parts[0]) if key=='TX_VOLUME' else parts[0]
+    return result
+
+def read_install_settings():
+    import socket
+    values=settings.installation_values()
+    values.update(bridge_values())
+    values['PI_HOSTNAME']=socket.gethostname()
+    values['AP_SSID']=short('nmcli','--escape','no','-g','802-11-wireless.ssid','connection','show','id','qft8-hotspot')
+    # Only names, no secrets or other NetworkManager configuration.
+    values['HOME_PROFILE']=cfg().get('HOME_PROFILE','')
+    profiles=[]
+    for line in short('nmcli','--escape','no','-t','-f','NAME,TYPE','connection','show').splitlines():
+        name,sep,kind=line.rpartition(':')
+        if sep and kind in ('wifi','802-11-wireless') and name not in ('qft8-hotspot','qft8-maintenance'):
+            if short('nmcli','-g','802-11-wireless.mode','connection','show','id',name) in ('','--','infrastructure'):
+                profiles.append(name)
+    return {'ok':True,'values':values,'profiles':sorted(set(profiles)),'restore_available':INSTALL_BACKUP.is_file(),'commissioning':json.loads(COMMISSION.read_text()) if COMMISSION.is_file() else {}}
+
+def atomic_text(path,text,mode):
+    import tempfile
+    fd,name=tempfile.mkstemp(prefix='.'+path.name+'.',dir=path.parent)
+    try:
+        with os.fdopen(fd,'w') as output:
+            os.fchmod(output.fileno(),mode)
+            output.write(text);output.flush();os.fsync(output.fileno())
+        os.replace(name,path)
+    finally:
+        if os.path.exists(name):os.unlink(name)
+
+def change_install(values,previous):
+    import ipaddress
+    # Defer activation: do not change the active WLAN or restart the bridge here.
+    if 'HOME_PROFILE' in values:
+        if values['HOME_PROFILE'] not in previous['profiles']:raise ValueError('Select an existing infrastructure Wi-Fi profile')
+    if 'AP_IP' in values:
+        net=ipaddress.IPv4Network(values['AP_IP']+'/24',strict=False)
+        iface=cfg().get('WIFI_IF','wlan0')
+        if short('nmcli','--escape','no','-g','GENERAL.CONNECTION','device','show',iface)!='qft8-hotspot':
+            for line in short('nmcli','-g','IP4.ADDRESS','device','show',iface).splitlines():
+                try: other=ipaddress.IPv4Interface(line).network
+                except ValueError:continue
+                if net.overlaps(other):raise ValueError('Hotspot overlaps the current home subnet')
+    changed={k:v for k,v in values.items() if previous['values'].get(k)!=v}
+    if not changed:return False
+    old_controller=CONTROLLER.read_text();old_bridge=BRIDGE.read_text()
+    # Snapshot only non-secret settings in the rollback file; bridge secret is never exported.
+    snapshot={k:previous['values'][k] for k in changed if k in previous['values'] and k not in SECRET_KEYS}
+    if snapshot:atomic_text(INSTALL_BACKUP,json.dumps(snapshot),0o600)
+    ap=[]
+    if 'AP_SSID' in changed:ap+=['802-11-wireless.ssid',changed['AP_SSID']]
+    if 'AP_IP' in changed:ap+=['ipv4.addresses',changed['AP_IP']+'/24']
+    # Password change is last; avoid logging command arguments on failure.
+    ap_password=changed.get('AP_PASSWORD')
+    try:
+        if ap:short('nmcli','connection','modify','id','qft8-hotspot',*ap)
+        if 'PI_HOSTNAME' in changed:short('hostnamectl','set-hostname',changed['PI_HOSTNAME'])
+        updates={k:v for k,v in changed.items() if k in CONTROLLER_KEYS}
+        if updates:
+            lines=[x for x in old_controller.splitlines() if x.split('=',1)[0] not in updates]
+            atomic_text(CONTROLLER,'\n'.join(lines+[f'{k}={v}' for k,v in updates.items()])+'\n',0o644)
+        updates={k:v for k,v in changed.items() if k in BRIDGE_KEYS}
+        if updates:
+            lines=[x for x in old_bridge.splitlines() if x.split('=',1)[0] not in updates]
+            for key,value in updates.items():
+                escaped=str(value).replace('\\','\\\\').replace('"','\\"')
+                lines.append(f'{key}="{escaped}"')
+            atomic_text(BRIDGE,'\n'.join(lines)+'\n',0o600)
+        if ap_password:
+            short('nmcli','connection','modify','id','qft8-hotspot','802-11-wireless-security.psk',ap_password)
+    except Exception:
+        atomic_text(CONTROLLER,old_controller,0o644);atomic_text(BRIDGE,old_bridge,0o600)
+        if ap:
+            short('nmcli','connection','modify','id','qft8-hotspot','802-11-wireless.ssid',previous['values']['AP_SSID'],'ipv4.addresses',previous['values']['AP_IP']+'/24')
+        if 'PI_HOSTNAME' in changed:short('hostnamectl','set-hostname',previous['values']['PI_HOSTNAME'])
+        raise RuntimeError('Configuration change failed; previous values restored where possible') from None
+    return True
+
+def apply_install_settings(payload):
+    values=settings.validate_install(payload)
+    changed=change_install(values,read_install_settings())
+    publish(message='Settings saved. Restart bridge or reboot while idle to apply; hotspot changes take effect on next activation. Password changes are not included in configuration restore.' if changed else 'No settings changed')
+
+def restore_install_settings():
+    if not INSTALL_BACKUP.is_file():raise ValueError('No previous configuration')
+    values=settings.validate_install(json.loads(INSTALL_BACKUP.read_text()))
+    change_install(values,read_install_settings())
+    publish(message='Previous configuration restored; reboot while idle to apply')
+
+COMMISSION=Path('/var/lib/qft8/commissioning.json')
+def save_commissioning(payload):
+    checks=settings.validate_commission(payload)
+    record={'checks':checks,'at':now(),'appliance':appliance.current(),'radio':settings.load()['radio'],'upstream':Path('/opt/qft8/VERSION').read_text().strip()}
+    atomic_text(COMMISSION,json.dumps(record),0o644)
+    publish(message='Operator commissioning record saved; not an automated safety certification')
+
+def create_wifi(payload):
+    value=settings.validate_wifi(payload)
+    name='qft8-home-'+uuid.uuid4().hex[:12]
+    interface=cfg().get('WIFI_IF','wlan0')
+    # Create only: do not disconnect the existing WLAN or enable autoconnect.
+    try:
+        short('nmcli','connection','add','type','wifi','ifname',interface,'con-name',name,'ssid',value['ssid'],'connection.autoconnect','no','wifi-sec.key-mgmt','wpa-psk','wifi-sec.psk',value['password'])
+    except Exception:
+        try:short('nmcli','connection','delete','id',name)
+        except Exception:pass
+        raise RuntimeError('Wi-Fi profile creation failed') from None
+    publish(message='Saved Wi-Fi profile '+name+'; reload Settings to select it. Not yet connection-tested.')
+
 def job(action,payload=None):
     try:
         if action in ('scan','scan-qft8','update-os','update-all','update-qft8'):
             home_required()
-        if action in ('scan','scan-qft8','update-os','update-all','ap','home','reboot','poweroff','restart-bridge','restart-controller','scan-wifi','sync-clock','sync-ntp','save-settings','reset-settings','scan-appliance'):
+        if action in ('scan','scan-qft8','update-os','update-all','ap','home','reboot','poweroff','restart-bridge','restart-controller','scan-wifi','sync-clock','sync-ntp','save-settings','reset-settings','scan-appliance','save-install-settings','recover-audio','restore-install-settings','create-wifi-profile','save-commissioning'):
             # Same lock used by automatic updater; refuse conflicting actions.
             with LOCK.open('a') as lock:
                 fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
@@ -188,6 +328,11 @@ def job(action,payload=None):
                 elif action=='sync-ntp': sync_ntp()
                 elif action=='save-settings': apply_settings(payload)
                 elif action=='reset-settings': apply_settings(settings.DEFAULTS)
+                elif action=='save-install-settings': apply_install_settings(payload)
+                elif action=='recover-audio': recover_audio()
+                elif action=='restore-install-settings': restore_install_settings()
+                elif action=='create-wifi-profile': create_wifi(payload)
+                elif action=='save-commissioning': save_commissioning(payload)
                 elif action=='scan-appliance':
                     try:home_required()
                     except Exception as exc:
@@ -215,7 +360,7 @@ def job(action,payload=None):
             if action=='update-appliance':home_required()
             short('systemctl','--no-block','start','qft8-appliance-'+('update' if action=='update-appliance' else 'rollback')+'.service')
             publish(message='Independent appliance service requested; see appliance job status')
-        publish(phase='succeeded',message=state['message'] if action in ('sync-clock','sync-ntp','save-settings','reset-settings','update-appliance','rollback-appliance','scan-appliance','restart-bridge','restart-controller','scan-wifi') else 'Completed',finished_at=now())
+        publish(phase='succeeded',message=state['message'] if action in ('sync-clock','sync-ntp','save-settings','reset-settings','update-appliance','rollback-appliance','scan-appliance','restart-bridge','restart-controller','scan-wifi','save-install-settings','recover-audio','restore-install-settings','create-wifi-profile','save-commissioning') else 'Completed',finished_at=now())
     except Exception as exc:
         publish(phase='failed',message=redact(str(exc)),finished_at=now())
     finally:
@@ -232,7 +377,19 @@ class Handler(socketserver.StreamRequestHandler):
                 self.reply({'ok':False,'error':'Invalid request'}); return
             if action not in ACTIONS:
                 self.reply({'ok':False,'error':'Unknown action'}); return
-            payload=req.get('timing') if action=='sync-clock' else req.get('settings') if action=='save-settings' else None
+            if action=='read-install-settings':
+                try:self.reply(read_install_settings())
+                except (OSError,ValueError,subprocess.SubprocessError):self.reply({'ok':False,'error':'Installed settings unavailable'})
+                return
+            payload=req.get('timing') if action=='sync-clock' else req.get('settings') if action in ('save-settings','save-install-settings','create-wifi-profile','save-commissioning') else None
+            if action in ('create-wifi-profile','save-commissioning'):
+                try: (settings.validate_wifi if action=='create-wifi-profile' else settings.validate_commission)(payload)
+                except ValueError as exc:
+                    self.reply({'ok':False,'error':str(exc)});return
+            if action=='save-install-settings':
+                try:settings.validate_install(payload)
+                except ValueError as exc:
+                    self.reply({'ok':False,'error':str(exc)});return
             if action=='save-settings':
                 try:settings.validate(payload)
                 except ValueError as exc:

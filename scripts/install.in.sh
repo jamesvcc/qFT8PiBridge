@@ -203,7 +203,7 @@ DEBIAN_FRONTEND=noninteractive apt-get install -y \
     network-manager dnsmasq-base openssh-server avahi-daemon systemd-timesyncd python3 python3-libgpiod python3-luma.oled \
     python3-pil fonts-dejavu-core raspi-utils gpiod i2c-tools \
     curl ca-certificates tar gzip alsa-utils \
-    usbutils pipewire pipewire-pulse wireplumber dbus-user-session
+    usbutils pipewire pipewire-pulse wireplumber pulseaudio-utils dbus-user-session
 if [[ "$HARDWARE_PROFILE" == tft ]]; then
   DEBIAN_FRONTEND=noninteractive apt-get install -y python3-spidev
 fi

@@ -76,3 +76,13 @@ Contains schema-driven fields for display name, radio label, battery capacity, t
     No portal login or TLS is present. Anyone with network access to port 8080 may be able to initiate management operations. Do not expose it on the public Internet or an untrusted shared network. The portal's origin checks and fixed-action broker are not authentication.
 
 Each tab now links directly to its relevant offline manual chapter. The Settings presets **Normal**, **Portable** and **Endurance** change the form's backlight timeout and automatic qFT8 update preference, but do not apply settings until Save. The latter two disable automatic upstream update requests and use 60- or 20-second backlight timeouts; reboot to apply the timeout. Battery savings have not been measured. Radio timing, audio and network operation are not deliberately throttled.
+
+## Advanced settings and audio recovery
+
+Use the ordinary trusted-network HTTP console to access advanced installation settings and the explicit audio recovery button; see [Configuration reference](configuration.md). Disable TX and disconnect all clients first. Recovery restarts the bridge and user audio services; it does not reset the USB bus or automatically interrupt an active station. The normal LAN console is unchanged.
+
+The Radio & system tab also displays audio utility availability and bounded bridge counters. Settings contains a persistent operator commissioning checklist; it does not automatically certify receive, CAT, TX or SWR.
+
+Bridge and hotspot passwords are write-only replacements; leave blank to preserve them. HTTP does not encrypt changes in transit. Do not use the console on untrusted networks.
+
+Save commissioning records on the appliance with timestamp, preferred radio and software versions. New WPA personal profiles are saved without switching the current network.

@@ -160,3 +160,5 @@ For a fresh installation made with the assurance-remediation installer, `/var/li
 ## Portable manuals (from 0.95.0-rc.2)
 
 The appliance package includes the PDF and EPUB generated for the exact release version. Existing 0.95.0-rc.1 installations can update through Maintenance → Check appliance release → Update appliance; the archive member list and manifest schema are unchanged. The local installer and local update wrapper obtain the two exact-version public release assets and verify their GitHub SHA-256 digests before building. Use a published tagged checkout; unpublished development versions cannot obtain these downloads. After an appliance update, open User manual and select PDF (A4) or EPUB. Rollback restores the previous edition; rc.1 has HTML only.
+
+For rc.2, the appliance updater installs the missing signed distribution package pulseaudio-utils if needed before activating the new appliance. This additive OS dependency is retained on appliance rollback. Finish QSOs and connect to home Wi-Fi before upgrading.

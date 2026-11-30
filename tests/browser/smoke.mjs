@@ -22,6 +22,10 @@ try {
   const saved=page.waitForRequest(req=>req.url().endsWith('/api/action')&&req.method()==='POST');
   await page.getByRole('button',{name:'Save settings',exact:true}).click();
   assert.equal((await saved).postDataJSON().settings.battery_mah,1200);
+  await page.getByLabel('Home Wi-Fi profile (next boot)').selectOption('Other');
+  const advanced=page.waitForRequest(req=>req.url().endsWith('/api/action')&&req.method()==='POST');
+  await page.getByRole('button',{name:'Save installation settings',exact:true}).click();
+  assert.equal((await advanced).postDataJSON().settings.HOME_PROFILE,'Other');
   await page.getByRole('button',{name:'Maintenance',exact:true}).click();
   const restart=page.waitForRequest(req=>req.url().endsWith('/api/action')&&req.method()==='POST');
   await page.getByRole('button',{name:'Restart qFT8 bridge',exact:true}).click();

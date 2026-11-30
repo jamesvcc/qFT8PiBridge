@@ -47,11 +47,11 @@ Install Git if required, then clone the project:
 ```bash
 sudo apt update
 sudo apt install git
-git clone --branch v0.95.0-rc.2 https://github.com/jamesvcc/qFT8PiBridge.git
+git clone --branch v0.96.0-rc.3 https://github.com/jamesvcc/qFT8PiBridge.git
 cd qFT8PiBridge
 ```
 
-The default branch contains release-candidate development. Review the repository's [releases](https://github.com/jamesvcc/qFT8PiBridge/releases) and `VERSION` before installing. Use the corresponding tagged checkout when you need a reproducible version. For this edition, the intended appliance version is 0.95.0-rc.1.
+The default branch contains release-candidate development. Review the repository's [releases](https://github.com/jamesvcc/qFT8PiBridge/releases) and `VERSION` before installing. Use the corresponding tagged checkout when you need a reproducible version. For this edition, the intended appliance version is 0.96.0-rc.3.
 
 ## 4. Guided installation
 
@@ -141,3 +141,11 @@ Complete the [commissioning checklist](../BUILD.md) before relying on the applia
 ## Post-install validation and stage log
 
 After reboot, from the checkout run `python3 scripts/verify-install.py`. It checks the relevant services, fresh telemetry and the offline manual for up to 60 seconds. It does not test CAT, audio, TX or clock accuracy. The installer records stage and exit status in a private `/var/log/qft8/install-*.log`; it deliberately avoids collecting raw command output that might contain credentials. An interrupted fresh installation can be retried with `sudo bash install.sh --resume ./config.sh` from the same version checkout, after reviewing the private stage log and correcting the cause. This reruns provisioning; it is not a full transaction or host rollback. Never use resume to upgrade a working appliance.
+
+## Clean Trixie audio and recovery
+
+The installer requires `pulseaudio-utils` alongside PipeWire, PipeWire-Pulse and WirePlumber. Existing appliances can install it with `sudo apt install pulseaudio-utils` while idle; the rc.2 updater also attempts additive dependency remediation on supported upgrades. Do not install a competing PulseAudio daemon.
+
+With TX disabled, disconnect clients and check `lsusb`, `cat /proc/asound/cards`, `pactl list short sources`, `pactl list short sinks` and `/opt/qft8/qFT8 --list-devices`. Run the last three as the bridge user. Dummy output and monitor sources are not physical radio capture. A running service does not establish CAT, audio or session health. USB card numbers can change. Prefer the physical USB source rather than its monitor; reselect playback when the index changes.
+
+If hardware appears in Linux but the bridge cannot open audio, stop the bridge and controller, restart user audio services (`systemctl --user restart pipewire pipewire-pulse wireplumber`), verify devices, then start bridge and controller. The advanced console offers an explicit audio recovery action. Never restart an active QSO or bypass the upstream fail-safe. If lsusb shows no radio, investigate USB power, cable, radio and host enumeration independently.
