@@ -13,6 +13,7 @@ The following HTTP interface is provided by the appliance management service. It
 | /api/status | GET | Cached telemetry and job state |
 | /api/time | GET | Wall-clock and monotonic timestamps in milliseconds |
 | /api/settings-schema | GET | Authoritative non-secret field metadata and current values |
+| /api/install-settings | GET | Installed non-secret values, saved Wi-Fi profile names and commissioning record; write-only password fields are blank |
 | /api/action | POST | Fixed-action request; same-origin JSON |
 
 Read-only examples, run on the Pi:
@@ -46,3 +47,5 @@ An accepted request returns `ok` and `job_id`. It is not completion. Poll `maint
 ## Implementation
 
 See [Architecture](ARCHITECTURE.md) and the canonical [HTTP handler](https://github.com/jamesvcc/qFT8PiBridge/blob/main/src/qft8bridge/web/status.py), [maintenance broker](https://github.com/jamesvcc/qFT8PiBridge/blob/main/src/qft8bridge/services/admin.py), [settings schema](https://github.com/jamesvcc/qFT8PiBridge/blob/main/src/qft8bridge/core/settings.py) and [clock validator](https://github.com/jamesvcc/qFT8PiBridge/blob/main/src/qft8bridge/core/clock_sync.py).
+
+Advanced installation requests use `save-install-settings` with the discovered schema; `restore-install-settings` restores the previous non-secret values. `create-wifi-profile` takes a settings object with `ssid` and `password` and creates an inactive WPA personal profile. `save-commissioning` takes the nine Boolean operator checks. `recover-audio` interrupts the bridge and restarts the user audio services. Passwords are transmitted over unencrypted HTTP; do not use on untrusted networks. An accepted job is not evidence of completion.

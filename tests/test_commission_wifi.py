@@ -5,3 +5,7 @@ for fn,v in [(validate_wifi,{'ssid':'Home','password':'short'}),(validate_wifi,{
     try:fn(v)
     except ValueError:pass
     else:raise AssertionError('invalid accepted')
+
+try:validate_wifi({'ssid':'bad\ud800','password':'password123'})
+except ValueError:pass
+else:raise AssertionError('Invalid Unicode accepted')

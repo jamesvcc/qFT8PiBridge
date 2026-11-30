@@ -73,7 +73,7 @@ def validate_wifi(value):
     if not isinstance(value,dict) or set(value)!={'ssid','password'}:
         raise ValueError('Invalid Wi-Fi request')
     ssid,password=value['ssid'],value['password']
-    if not isinstance(ssid,str) or not 1<=len(ssid.encode())<=32 or any(ord(c)<32 or ord(c)==127 for c in ssid):
+    if not isinstance(ssid,str) or any(ord(c)<32 or ord(c)==127 or 0xD800<=ord(c)<=0xDFFF for c in ssid) or not 1<=len(ssid.encode())<=32:
         raise ValueError('Invalid SSID')
     if not isinstance(password,str) or not 8<=len(password)<=63 or not password.isascii() or any(ord(c)<32 or ord(c)==127 for c in password):
         raise ValueError('WPA personal password must be 8–63 printable ASCII characters')
@@ -106,7 +106,7 @@ def validate_install(value):
                 raise ValueError('Invalid '+key)
         elif field['kind']=='select':
             if v not in field['options']:raise ValueError('Invalid '+key)
-        elif not isinstance(v,str) or len(v)>160 or any(ord(c)<32 or ord(c)==127 for c in v):
+        elif not isinstance(v,str) or len(v)>160 or any(ord(c)<32 or ord(c)==127 or 0xD800<=ord(c)<=0xDFFF for c in v):
             raise ValueError('Invalid '+key)
         if key in ('BRIDGE_PASSWORD','AP_PASSWORD'):
             if not v:continue
@@ -132,7 +132,7 @@ def installation_values(path=Path('/etc/qft8/controller.conf')):
     try:
         for line in path.read_text().splitlines():
             key,sep,val=line.partition('=')
-            if sep and key in INSTALL_SCHEMA:
+            if sep and key in INSTALL_SCHEMA and INSTALL_SCHEMA[key]['kind']!='password':
                 try:
                     candidate=int(val) if INSTALL_SCHEMA[key]['kind']=='number' else val
                     values.update(validate_install({key:candidate}))
