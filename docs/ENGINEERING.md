@@ -34,10 +34,26 @@ Run from the repository root; use Python 3.13 on Trixie for runtime qualificatio
 | Release | Reproducible archive, manifest, SHA-256, SBOM, provenance and publication checks |
 | Physical acceptance | Applicable C01–C23 checks in BUILD.md; evidence required for stable release |
 
-A passing test means it ran successfully on the stated revision. Coverage is evidence, not an arbitrary percentage target. Add regression tests for changed contracts, errors, boundary cases and recovery. CI must run on pull requests regardless of file type. A failure requires a fix or a documented, maintainer-approved exception with scope, risk and follow-up; do not silently suppress findings. Repository administrators should require the Appliance validation and Repository security checks jobs and Documentation build on main, disallow force pushes and restrict release permissions. Workflow files alone cannot enforce repository rulesets.
+A passing test means it ran successfully on the stated revision. Coverage is evidence, not an arbitrary percentage target. Add regression tests for changed contracts, errors, boundary cases and recovery. CI must run on pull requests regardless of file type. A failure requires a fix or a documented, maintainer-approved exception with scope, risk and follow-up; do not silently suppress findings. Repository administrators should enforce the main branch and release tag rules below. Workflow files alone cannot enforce repository rulesets.
 
 ## Review and release
 
 Each PR must describe rationale, risks, relevant tests/results, documentation impact, dependency/licence impact, compatibility and rollback. Use isolated branches and reviewed commits. No published history rewrite or artifact replacement. VERSION controls release publication; only change it for an authorised release. Stable release requires real commissioning evidence. Known risks and unperformed checks must be explicit. Preserve evidence in CI and the PR; maintain an enduring decision or assurance record only where it adds value.
 
 Review this guide when architecture, tooling or operating constraints change. Apply improvements incrementally and never weaken the established baseline.
+
+## Repository rulesets
+
+Protect the default branch with an active ruleset, no routine bypass, pull requests required, zero mandatory approvals while there is only one maintainer, resolved conversations, deletion and force-push restrictions, and up-to-date required checks. Require the following exact job names from GitHub Actions:
+
+- `test`
+- `browser-matrix (firefox)`
+- `browser-matrix (webkit)`
+- `source`
+- `dependencies`
+- `documentation-build`
+- `release-validation`
+
+These jobs must run on every pull request, including documentation-only or governance-only changes. Do not path-filter required jobs, use duplicate job display names, or require conditional post-merge jobs (`publish`, `deploy`, historical backfill). When renaming required checks, validate the replacement before switching the repository ruleset. Merge commits remain supported.
+
+Protect release tags matching `v*` against updates and deletion; allow creation by the release workflow. Enable secret scanning and push protection, Dependabot alerts and security updates, and immutable releases where available. Keep default Actions token permissions read-only; grant explicit job-level permissions only when needed. Automatically delete merged head branches if supported. Reassess independent review requirements when additional maintainers join.
