@@ -1,0 +1,43 @@
+# Engineering standards and quality gates
+
+This guide defines the continuing baseline for every change. CONTRIBUTING.md describes the workflow; AGENTS.md applies the same requirements to automated contributors. Architecture decisions and SECURITY.md define accepted boundaries. No gate may be bypassed merely to ship a change.
+
+## Design and implementation
+
+Prefer small, cohesive modules, explicit contracts and standard library capabilities. Introduce dependencies only with a documented need, licensing and maintenance assessment. Keep configuration, executable code, persistent state and ephemeral state separate. Preserve supported migrations, recovery markers, systemd ordering and fixed archive contracts. Document material architectural decisions in an ADR with context, alternatives and consequences. Follow SOURCE_MAP.md and the compatibility builder.
+
+Use descriptive identifiers, UTF-8/LF text, consistent indentation, useful annotations for new interfaces and comments explaining non-obvious constraints. Avoid broad cosmetic rewrites of legacy code. Format new Python files with Ruff; for existing files improve touched code without unrelated churn. The formatting ratchet rejects newly introduced formatting violations; existing unformatted files are tracked by comparison with the base revision, not by a blanket exemption.
+
+## Security and operational reliability
+
+Treat every external input as untrusted at its processing boundary, even on a trusted LAN. Keep privileged actions allowlisted, avoid shell interpolation, bound payloads and resource consumption, redact credentials, protect private files and validate archive paths/digests. Respect the accepted HTTP risk in ADR-003; it is not authentication. Preserve upstream radio ownership, maintenance interlocks, recovery and rollback; do not claim transmitter safety from TCP or USB state. New automatic disruptive behaviour must be opt-in until physically qualified. Review relevant NIST SSDF, OWASP secure coding, CWE and OpenSSF guidance proportionately; no compliance claim is implied.
+
+## Documentation and presentation
+
+Use clear UK English, consistent terminology, accurate paths and tested examples. Update the authoritative manual and API/developer guides in the same change as behaviour. Generate PDF, EPUB and offline editions using the existing release pipeline. Preserve original copyright and upstream notices. Use diagrams only where they clarify relationships. Do not invent results, contributors or endorsements.
+
+## Required checks
+
+Run from the repository root; use Python 3.13 on Trixie for runtime qualification and the existing CI environment for offline checks. Tool versions are pinned in workflows.
+
+| Gate | Command or evidence |
+|---|---|
+| Python critical static analysis | `ruff check src scripts tests` |
+| Formatting and text ratchet | `python3 scripts/check_quality.py --base <base-commit>` (Ruff 0.11.13 installed) |
+| Offline regression suite | `/usr/bin/python3 tests/run.py` |
+| Coverage evidence | `QFT8_COVERAGE=1 /usr/bin/python3 tests/run.py` with python3-coverage |
+| Generated compatibility bundle | `python3 scripts/build_compat.py /tmp/qft8-bundle` |
+| Shell and JavaScript | Bash syntax, ShellCheck error findings, Node syntax, generated UI |
+| Browser behaviour | Existing Playwright Chromium, Firefox and WebKit jobs |
+| Security | Gitleaks (redacted), actionlint, pip-audit, pinned actions |
+| Documentation | Strict MkDocs and generated manual checks |
+| Release | Reproducible archive, manifest, SHA-256, SBOM, provenance and publication checks |
+| Physical acceptance | Applicable C01–C23 checks in BUILD.md; evidence required for stable release |
+
+A passing test means it ran successfully on the stated revision. Coverage is evidence, not an arbitrary percentage target. Add regression tests for changed contracts, errors, boundary cases and recovery. CI must run on pull requests regardless of file type. A failure requires a fix or a documented, maintainer-approved exception with scope, risk and follow-up; do not silently suppress findings. Repository administrators should require the Appliance validation and Repository security checks jobs and Documentation build on main, disallow force pushes and restrict release permissions. Workflow files alone cannot enforce repository rulesets.
+
+## Review and release
+
+Each PR must describe rationale, risks, relevant tests/results, documentation impact, dependency/licence impact, compatibility and rollback. Use isolated branches and reviewed commits. No published history rewrite or artifact replacement. VERSION controls release publication; only change it for an authorised release. Stable release requires real commissioning evidence. Known risks and unperformed checks must be explicit. Preserve evidence in CI and the PR; maintain an enduring decision or assurance record only where it adds value.
+
+Review this guide when architecture, tooling or operating constraints change. Apply improvements incrementally and never weaken the established baseline.
