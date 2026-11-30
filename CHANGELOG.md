@@ -5,7 +5,7 @@
 - Install and verify PulseAudio compatibility utilities; additive upgrade remediation.
 - Trusted-LAN advanced installation settings, non-secret rollback and explicit audio recovery.
 - Document clean Trixie audio, USB inventory and commissioning limits; update manual version links.
-- Automatic recovery, hardware profile migration and physical safety qualification remain outstanding.
+- Debounce and rate-limit existing USB reconnect recovery, defer when TCP clients are visible, expose bounded session counters and provide operator commissioning checks. Full hardware profile migration, transport-independent idle detection and physical safety qualification remain outstanding.
 
 ## 0.96.0-rc.1 — energy efficiency candidate
 

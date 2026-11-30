@@ -70,3 +70,9 @@ async function installAction(action,settings){
   }catch(e){installResult.textContent='Request failed';}
 }
 installCard.append(installResult);loadInstallSettings();
+
+const commissioning=card(settingsPanel,'Station commissioning');
+commissioning.append(make('p','Operator checks, not automatic certification. Repeat after hardware, software or network changes. Disable TX until receive and CAT are verified.'));
+const commissioningSteps=['Physical USB and audio detected','Stable client connection for at least 60 seconds','Receive waterfall and FT8 decoding','CAT frequency follows radio and client','UTC checked against an independent reference','Radio power cycle and reconnect','Pi reboot with radio on','Cold startup with radio initially off','Supervised low-power TX into suitable load; RF power and SWR verified'];
+for(const step of commissioningSteps){const label=make('label',undefined,'setting-row'),el=make('input');el.type='checkbox';label.append(make('span',step),el);commissioning.append(label);}
+commissioning.append(make('p','Checks are session-local; record results separately with the hardware and software versions.'));
