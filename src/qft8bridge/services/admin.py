@@ -456,6 +456,17 @@ def stations():
             p.chmod(0o644); os.replace(p,RUNTIME/'stations.json')
         except Exception: pass
         time.sleep(15)
+def restrict_broker_path(path, group, mode):
+    """Grant only the dedicated web-service group access, never other users."""
+    if mode not in (0o750, 0o660):
+        raise ValueError('Invalid broker mode')
+    os.chown(path, 0, group)
+    os.chmod(path, mode)
+    actual = path.stat()
+    if actual.st_uid != 0 or actual.st_gid != group or actual.st_mode & 0o777 != mode:
+        raise PermissionError('Broker ownership or permissions not established')
+
+
 def main():
     previous={}
     try: previous=json.loads(STATE.read_text())
@@ -466,13 +477,17 @@ def main():
             state.update(phase='interrupted',message='Maintenance service restarted; inspect APT and qFT8 state before retrying')
     publish()
     group=grp.getgrnam('qft8-web').gr_gid
-    os.chown(RUNTIME,0,group)
-    os.chmod(RUNTIME,0o750)
+    restrict_broker_path(RUNTIME, group, 0o750)
     sock=RUNTIME/'broker.sock'
     sock.unlink(missing_ok=True)
-    with socketserver.UnixStreamServer(str(sock),Handler) as server:
-        os.chown(sock,0,group)
-        os.chmod(sock,0o660)
+    # Bind initially with owner-only permissions, then grant the dedicated group.
+    previous_umask = os.umask(0o177)
+    try:
+        server = socketserver.UnixStreamServer(str(sock), Handler)
+    finally:
+        os.umask(previous_umask)
+    with server:
+        restrict_broker_path(sock, group, 0o660)
         threading.Thread(target=stations,daemon=True).start()
         server.serve_forever()
 if __name__=='__main__': main()

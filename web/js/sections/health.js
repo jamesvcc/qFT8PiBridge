@@ -1,4 +1,6 @@
 // Health telemetry presentation and bounded history graphs.
+function createConsoleHealth({ panels, card, make, value, $ }, { set }, { defaults }) {
+'use strict';
 const readiness=card(panels.Overview,'Pre-flight checks');
 for(const [id,label] of [['pre-bridge','Bridge process'],['pre-usb','USB serial'],['pre-audio','USB audio inventory'],['pre-cat','CAT / PTT / SWR'],['pre-clock','UTC confidence'],['pre-power','Power and throttling'],['pre-storage','Kernel storage warnings'],['pre-version','Appliance version'],['pre-radio','Configured radio']])value(readiness,id,label);
 const longPower=card(panels['Network & power'],'Battery endurance & history');
@@ -21,3 +23,7 @@ function renderAppliance(d){
  const canvas=$('long-battery'),ctx=canvas.getContext('2d'),w=canvas.width,ht=canvas.height;ctx.clearRect(0,0,w,ht);ctx.strokeStyle='#E67202';ctx.lineWidth=2;const data=h.history||[];ctx.beginPath();let started=false;data.forEach((x,i)=>{if(!Number.isFinite(x.voltage)){started=false;return;}const px=12+(w-24)*i/Math.max(1,data.length-1),py=ht-12-(ht-24)*Math.max(0,Math.min(1,(x.voltage-3)/1.3));if(started)ctx.lineTo(px,py);else ctx.moveTo(px,py);started=true;});ctx.stroke();ctx.fillStyle='#8494a2';ctx.font='14px sans-serif';ctx.fillText('4.3 V',12,15);ctx.fillText('3.0 V',12,ht-3);
 }
 
+
+return { renderAppliance };
+
+}

@@ -92,7 +92,20 @@ def build(destination, documents=None):
     for name, path in CONSOLE.items():
         if name == 'ui.js':
             sections = ('common', 'time-sync', 'settings', 'health', 'maintenance', 'render')
-            source = ''.join((ROOT / path / (section + '.js')).read_text(encoding='utf-8') for section in sections)
+            # Complete factories are individually parseable by static analysis.
+            source = "'use strict';\n(()=>{\n" + '\n'.join(
+                (ROOT / path / (section + '.js')).read_text(encoding='utf-8')
+                for section in sections
+            ) + """
+const common = createConsoleCommon();
+const telemetry = { set, duration, plot };
+createConsoleClock(common, telemetry);
+const settings = createConsoleSettings(common, telemetry);
+const health = createConsoleHealth(common, telemetry, settings);
+const maintenance = createConsoleMaintenance(common);
+createConsoleRenderer(telemetry, health, maintenance);
+})();
+"""
             (destination / 'console' / name).write_text(source, encoding='utf-8')
         else:
             shutil.copy2(ROOT / path, destination / 'console' / name)

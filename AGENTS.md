@@ -13,3 +13,5 @@ These instructions apply to every change in this repository, including documenta
 - Before completing a change, inspect the diff, record validation and residual risks, and identify unverified assumptions. Do not claim completion beyond the evidence. A clean CI run does not establish physical qualification or security certification.
 
 For the exact gate commands and exception policy, see [Engineering standards](docs/ENGINEERING.md).
+
+Maintain complete independently parseable JavaScript source files and review CodeQL extraction diagnostics and security alerts. Do not suppress findings merely to pass a gate; document narrowly scoped, evidence-backed dispositions.

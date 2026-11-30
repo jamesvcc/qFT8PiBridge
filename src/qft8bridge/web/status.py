@@ -256,13 +256,23 @@ HTML = (Path(__file__).resolve().parent / 'console' / 'index.html').read_text(en
 CSS = (Path(__file__).resolve().parent / 'console' / 'base.css').read_text(encoding='utf-8')
 JS = (Path(__file__).resolve().parent / 'console' / 'app.js').read_text(encoding='utf-8')
 
+# Literal headers avoid passing request-derived strings to the HTTP serializer.
+def attachment_header(filename):
+    if filename == 'qFT8-Pi-Bridge-manual.pdf':
+        return 'attachment; filename="qFT8-Pi-Bridge-manual.pdf"'
+    if filename == 'qFT8-Pi-Bridge-manual.epub':
+        return 'attachment; filename="qFT8-Pi-Bridge-manual.epub"'
+    raise ValueError('Unsupported download filename')
+
+
 class Handler(BaseHTTPRequestHandler):
     def send_data(self, status, mime, data, filename=None):
+        disposition = attachment_header(filename) if filename is not None else None
         self.send_response(status)
         self.send_header('Content-Type',mime)
         self.send_header('Content-Length',str(len(data)))
-        if filename:
-            self.send_header('Content-Disposition', 'attachment; filename="'+filename+'"')
+        if disposition is not None:
+            self.send_header('Content-Disposition', disposition)
         self.send_header('Cache-Control','no-store')
         self.send_header('X-Content-Type-Options','nosniff')
         self.send_header('X-Frame-Options','DENY')
@@ -275,6 +285,7 @@ class Handler(BaseHTTPRequestHandler):
             pass
     def stream_manual(self, path):
         mime, encoded_length = MANUAL_STREAMS[path]
+        disposition = attachment_header(path.rsplit('/', 1)[-1])
         # Read fixed, verified release source; no client-controlled filesystem path.
         with Path(__file__).open('rb') as source:
             marker = ('# manual-begin '+path+'\n').encode()
@@ -301,7 +312,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_response(200)
             self.send_header('Content-Type',mime)
             self.send_header('Content-Length',str(length))
-            self.send_header('Content-Disposition','attachment; filename="'+path.rsplit('/',1)[-1]+'"')
+            self.send_header('Content-Disposition',disposition)
             self.send_header('Cache-Control','no-store')
             self.send_header('X-Content-Type-Options','nosniff')
             self.send_header('X-Frame-Options','DENY')
