@@ -1,6 +1,6 @@
 // Shared console DOM utilities and section navigation.
 'use strict';
-(()=>{
+function createConsoleCommon() {
 const $=id=>document.getElementById(id), make=(tag,text,cls)=>{const x=document.createElement(tag);if(text!==undefined)x.textContent=text;if(cls)x.className=cls;return x;};
 const main=document.querySelector('main'), sections=[...main.querySelectorAll(':scope > .section')], cards=main.querySelector('.cards');
 const nav=make('nav',undefined,'tabnav');nav.setAttribute('aria-label','Dashboard sections');main.insertBefore(nav,cards);
@@ -24,3 +24,6 @@ value(quick,'readiness','Readiness');value(quick,'radio-model','Radio identifica
 const extras=make('div',undefined,'split extra');panels['Network & power'].append(extras);
 graph(extras,'battery-chart','Battery voltage history');graph(extras,'traffic-chart','Wi-Fi throughput history (KiB/s)');
 const clientcard=card(panels['Network & power'],'Portable hotspot');value(clientcard,'station-count','Associated stations');clientcard.append(make('p','Association count from the wireless driver; client identities are not exposed.'));
+
+return { $, make, panels, card, value, graph, select };
+}

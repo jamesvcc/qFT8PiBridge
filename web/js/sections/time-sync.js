@@ -1,4 +1,6 @@
 // Bounded browser clock measurements and explicit operator correction.
+'use strict';
+function createConsoleClock({ panels, card, make, value }, { set }) {
 const timePanel=panels['Time & sync'];
 const timeIntro=card(timePanel,'UTC time & synchronisation');
 timeIntro.append(make('p','FT8 requires accurate UTC. Measure against this device or request Internet NTP. No clock is changed automatically.'));
@@ -88,3 +90,5 @@ rfButton.onclick=()=>{
   applyClock('qft8-rf',n);
 };
 ntp.onclick=()=>clockAction(async()=>{if(!confirm('Ensure TX is OFF. Request Internet NTP synchronisation?'))return;message.textContent=await submitClock('sync-ntp');});
+
+}

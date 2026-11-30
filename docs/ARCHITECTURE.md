@@ -47,3 +47,5 @@ See [trusted-network administration](architecture/decisions/0003-trusted-network
 ## Continuing engineering baseline
 
 Changes to these boundaries require an ADR where material, regression tests and review under [engineering standards](ENGINEERING.md). Generated compatibility output must remain derived from canonical source.
+
+The generated console UI uses complete section factories with explicit shared DOM, telemetry and section interfaces. The builder invokes them in dependency order inside a private scope; no new runtime dependency or distribution member is required. Canonical files and the generated bundle are syntax-checked separately.

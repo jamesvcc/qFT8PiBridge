@@ -57,3 +57,7 @@ Protect the default branch with an active ruleset, no routine bypass, pull reque
 These jobs must run on every pull request, including documentation-only or governance-only changes. Do not path-filter required jobs, use duplicate job display names, or require conditional post-merge jobs (`publish`, `deploy`, historical backfill). When renaming required checks, validate the replacement before switching the repository ruleset. Merge commits remain supported.
 
 Protect release tags matching `v*` against updates and deletion; allow creation by the release workflow. Enable secret scanning and push protection, Dependabot alerts and security updates, and immutable releases where available. Keep default Actions token permissions read-only; grant explicit job-level permissions only when needed. Automatically delete merged head branches if supported. Reassess independent review requirements when additional maintainers join.
+
+## Code scanning
+
+Maintain CodeQL analysis for Python, JavaScript/TypeScript and GitHub Actions. Every canonical JavaScript file must parse independently; the compatibility bundle remains generated and is tested separately. Investigate extraction diagnostics as coverage defects. Review new alerts before merge; fix genuine defects, document narrowly justified false positives or accepted risks, and never exclude source merely to obtain a clean scan. Require High/Critical security findings to block merges once the initial baseline is validated. Record permission exceptions against the actual service identity and least-privilege boundary.

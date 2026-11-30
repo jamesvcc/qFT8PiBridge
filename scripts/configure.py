@@ -125,6 +125,22 @@ def write_config(path, config):
             output.write(f'{key}={shlex.quote(str(value))}\n')
 
 
+# Explicit allowlist: new configuration fields are private until reviewed.
+REVIEW_FIELDS = (
+    'PI_HOSTNAME', 'COUNTRY', 'WIFI_IF', 'HOME_PROFILE', 'AP_SSID',
+    'AP_IP', 'WIFI_CONNECT_TIMEOUT', 'BRIDGE_NAME', 'TX_VOLUME',
+    'DEVICE_PROFILE', 'UPS_PROFILE', 'RTC_ENABLED', 'PREFERRED_RADIO',
+    'BATTERY_MAH', 'OLED_DIM_AFTER', 'AUTO_UPDATE', 'TFT_ROTATION',
+    'TFT_Y_OFFSET', 'RADIO_MATCH',
+)
+
+
+def print_review(config):
+    for key in REVIEW_FIELDS:
+        if key in config:
+            print(f'  {key:24} {config[key]}')
+
+
 def main():
     if os.geteuid() == 0 or not sys.stdin.isatty():
         raise ValueError('Run the wizard interactively as your normal SSH/local user, not root.')
@@ -179,9 +195,7 @@ def main():
               'OLED_DIM_AFTER': timeout, 'AUTO_UPDATE': int(auto),
               'TFT_ROTATION': rotation, 'TFT_Y_OFFSET': offset, 'RADIO_MATCH': match}
     print('\nReview — passwords are never displayed')
-    for key, value in config.items():
-        if key not in ('AP_PASSWORD', 'BRIDGE_PASSWORD'):
-            print(f'  {key:24} {value}')
+    print_review(config)
     print('  Battery shutdown and watchdog remain OFF until commissioning.')
     if not yes('Create private configuration', False):
         print('Cancelled; no configuration written.')

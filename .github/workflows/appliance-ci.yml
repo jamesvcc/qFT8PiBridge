@@ -18,7 +18,7 @@ jobs:
       - name: Validate shell and JavaScript
         run: |
           bash -n install.sh migrate.sh update-dashboard.sh scripts/provision-console.sh
-          node --check web/js/app.js
+          find web -type f \( -name '*.js' -o -name '*.mjs' \) -print0 | xargs -0 -r -n 1 node --check
           python3 scripts/build_compat.py "$RUNNER_TEMP/qft8-bundle"
           bash -n "$RUNNER_TEMP/qft8-bundle/install.sh"
           node --check "$RUNNER_TEMP/qft8-bundle/console/ui.js"

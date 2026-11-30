@@ -1,4 +1,6 @@
 // Fixed maintenance action controls, progress and diagnostic export.
+'use strict';
+function createConsoleMaintenance({ panels, card, make, value }) {
 const maintenance=panels.Maintenance;
 const manage=card(maintenance,'Administration');manage.append(make('p','Updates, network changes and reboot can interrupt a QSO. Finish operating before starting a maintenance job.'));
 const buttons=make('div',undefined,'actiongrid');manage.append(buttons);
@@ -15,3 +17,7 @@ const log=card(maintenance,'Maintenance activity');const out=make('pre','No main
 const wifiResults=card(maintenance,'Cached Wi-Fi networks');const wifiList=make('pre','Not scanned');wifiResults.append(wifiList);
 const diagnostics=card(maintenance,'Diagnostics');const download=make('button','Download sanitised report','secondary');diagnostics.append(download);let last=null;
 download.onclick=()=>{if(!last)return;const d=last;const sanitized={sampled_at:d.sampled_at,version:d.version,services:d.services,system:d.system,battery:d.battery,appliance_version:d.appliance_version,health:{flags:d.health?.flags,storage_errors:d.health?.storage_errors,events:d.health?.events,bridge:d.health?.bridge,audio:(d.health?.audio||[]).map(x=>({capture:x.capture,playback:x.playback,advertised_rates:x.advertised_rates}))},clock:{source:d.clock_sync?.last?.source},radio:{detected:d.radio.detected,candidates:d.radio.ports.length,model:d.radio.model},network:{mode:d.network.mode,signal:d.network.signal,channel:d.network.channel},update:{phase:d.maintenance?.phase}};const blob=new Blob([JSON.stringify(sanitized,null,2)],{type:'application/json'}),a=make('a');a.href=URL.createObjectURL(blob);a.download='qft8-diagnostics.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);};
+
+return { renderMaintenance(d) { last = d; const m = d.maintenance || {}; list.textContent=(m.packages||[]).join('\n')||'No package list available';out.textContent=(m.log||[]).join('\n')||'No maintenance activity yet.';wifiList.textContent=(m.wifi_scan||[]).join('\n')||'Not scanned';jobRunning=m.phase==='running'||d.appliance_job?.phase==='running';refreshButtons();for(const b of appControls.children)b.disabled=jobRunning; } };
+
+}

@@ -1,4 +1,6 @@
 // Schema-driven non-secret settings form and portable presets.
+'use strict';
+function createConsoleSettings({ panels, card, make }, { }) {
 const settingsPanel=panels.Settings,settingsCard=card(settingsPanel,'Appliance settings');
 settingsCard.append(make('p','Non-secret settings only. Test battery protection and watchdog before enabling. Wi-Fi credentials remain in the local operating system.'));
 const defaults={},inputs={};
@@ -90,3 +92,7 @@ const ssid=make('input'),psk=make('input');psk.type='password';psk.autocomplete=
 for(const [label,el] of [['Wi-Fi SSID',ssid],['Wi-Fi password',psk]]){const row=make('label',undefined,'setting-row');row.append(make('span',label),el);wifiCard.append(row);}
 const addWifi=make('button','Create saved Wi-Fi profile','secondary');addWifi.onclick=async()=>{if(confirm('Create profile without switching networks?')){await installAction('create-wifi-profile',{ssid:ssid.value,password:psk.value});psk.value='';}};wifiCard.append(addWifi);
 loadInstallSettings();
+
+return { defaults };
+
+}
