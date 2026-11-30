@@ -69,3 +69,5 @@ Follow [beta qualification](assurance/beta-qualification.md). Version changes au
 ## Dependency maintenance
 
 Dependabot groups minor and patch version updates by ecosystem on its weekly schedule. Major updates remain separate for explicit compatibility review; security updates are not disabled. Compatible major updates can be consolidated into a reviewed maintenance PR. Preserve full SHA pins for Actions and exact documentation package versions. Run every mandatory check and CodeQL before merge. For artifact changes, validate upload/download interoperability and Pages deployment as well as strict documentation builds; publication on main remains a separate verification step. Close superseded PRs only after their changes are integrated, preserving discussion and release tags.
+
+Release validation includes a read-only artifact upload/download round trip with digest mismatch treated as an error, followed by SHA256SUMS validation. Publication depends on both the build and round-trip jobs. The attestation step remains isolated to the publication job with existing permissions; a PR never obtains signing or publication privileges.
