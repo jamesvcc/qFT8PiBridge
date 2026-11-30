@@ -1,5 +1,5 @@
 # Documentation build dependencies only; not installed on the Pi.
 mkdocs==1.6.1
 mkdocs-material==9.8.2
-pymdown-extensions==12.3
+pymdown-extensions==13.1.2
 Pillow==13.0.0
