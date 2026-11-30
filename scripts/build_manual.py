@@ -35,6 +35,7 @@ CHAPTERS = (
     ('Reference','architecture/decisions/0007-release-recovery.md','Release and recovery decision'),
     ('Reference','assurance/privacy.md','Privacy and data'),
     ('Reference','assurance/remediation.md','Assurance remediation'),
+    ('Reference','assurance/beta-qualification.md','Beta qualification'),
     ('Reference','assurance/commissioning-template.md','Commissioning record template'),
 )
 ROUTES = {path: '/manual/' if path=='index.md' else '/manual/'+PurePosixPath(path).stem.lower()+'/'

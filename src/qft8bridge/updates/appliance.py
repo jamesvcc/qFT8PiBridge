@@ -32,25 +32,37 @@ SERVICES=('qft8-admin','qft8-health','qft8-controller','qft8-status')
 UNITROOT=Path('/etc/systemd/system')
 UNITFILES=['qft8-admin.service','qft8-health.service','qft8-appliance-update.service','qft8-appliance-rollback.service','qft8-status.service.d','qft8-update.service.d']
 REQUIRED={'MANIFEST.json','LICENSE','THIRD_PARTY.md','VERSION','install.sh','console/setup.sh','console/admin.py','console/clock_sync.py','console/settings.py','console/health.py','console/health.service','console/appliance.py','console/appliance-update.service','console/appliance-rollback.service','console/ui.js','console/theme.css','console/manifest.json','console/icon.svg','console/sw.js'}
+VERSION_PATTERN = r'(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(?:-(alpha|beta|rc)\.(0|[1-9][0-9]*))?'
+STAGE = {'alpha': 0, 'beta': 1, 'rc': 2, None: 3}
+
+
 def version(value):
-    m=re.fullmatch(r'(\d+)\.(\d+)\.(\d+)(?:-rc\.(\d+))?',value)
-    if not m:raise ValueError('Invalid release version')
-    return tuple(map(int,m.groups()[:3]))+(1 if m[4] is None else 0,int(m[4] or 0))
+    match = re.fullmatch(VERSION_PATTERN, value)
+    if not match:
+        raise ValueError('Invalid release version')
+    major, minor, patch, stage, number = match.groups()
+    return (int(major), int(minor), int(patch), STAGE[stage], int(number or 0))
+
+
+def release_channel(installed):
+    return ('Alpha, beta, release candidates and stable', 'Beta, release candidates and stable',
+            'Release candidates and stable', 'Stable only')[version(installed)[3]]
 def current():
     try:return (LIB/'APPLIANCE_VERSION').read_text().strip()
     except OSError:return '0.0.0'
 def select_release(data,installed):
     """An empty eligible channel is a normal outcome."""
     if not isinstance(data,list):raise ValueError('Invalid GitHub release list')
-    candidate_channel='-rc.' in installed
+    minimum_stage = version(installed)[3]
     eligible=[]
     for item in data:
         if not isinstance(item,dict):raise ValueError('Invalid GitHub release entry')
         tag=item.get('tag_name','')
-        if item.get('draft') or not isinstance(tag,str) or not re.fullmatch(r'v\d+\.\d+\.\d+(?:-rc\.\d+)?',tag):continue
+        if item.get('draft') or not isinstance(tag,str) or not re.fullmatch('v' + VERSION_PATTERN, tag):continue
         if not installed.startswith('1.0.0-rc.') and version(installed)>=version('0.9.0-rc.1') and tag in LEGACY_TAGS:continue
-        rc='-rc.' in tag
-        if bool(item.get('prerelease'))!=rc or (rc and not candidate_channel):continue
+        stage = version(tag[1:])[3]
+        if bool(item.get('prerelease')) != (stage != STAGE[None]) or stage < minimum_stage:
+            continue
         eligible.append((version(tag[1:]),item))
     if not eligible:return None
     _,item=max(eligible,key=lambda x:x[0])
@@ -70,6 +82,26 @@ def publish(phase,message,**kw):
     p.write_text(json.dumps(dict(phase=phase,message=message,at=time.time(),boot_id=Path('/proc/sys/kernel/random/boot_id').read_text().strip(),**kw)));p.chmod(0o644);os.replace(p,STATE)
 def run(*args,timeout=120):
     subprocess.run(args,timeout=timeout,check=True)
+def verify_publisher(archive):
+    """Fail closed; administrator provisions a trusted, current GitHub CLI."""
+    verifier = shutil.which('gh', path='/usr/local/bin:/usr/bin')
+    if verifier is None:
+        raise RuntimeError('Publisher verifier unavailable; install a trusted current GitHub CLI or use the verified local migration')
+    try:
+        subprocess.run(
+            [verifier, 'attestation', 'verify', str(archive), '--repo',
+             'jamesvcc/qFT8PiBridge', '--signer-workflow',
+             'jamesvcc/qFT8PiBridge/.github/workflows/release.yml',
+             '--deny-self-hosted-runners'],
+            env={'PATH': '/usr/bin:/bin', 'HOME': '/root', 'GH_PROMPT_DISABLED': '1',
+                 'GH_NO_UPDATE_NOTIFIER': '1', 'GH_HOST': 'github.com'},
+            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL, check=True, timeout=120,
+        )
+    except (OSError, subprocess.SubprocessError) as exc:
+        raise RuntimeError('Publisher attestation verification failed; release not installed') from exc
+
+
 def download(rel,p):
     h=hashlib.sha256();total=0
     with urllib.request.urlopen(rel['url'],timeout=30) as source,p.open('wb') as dest:
@@ -225,7 +257,7 @@ def journal_clear() -> None:
 
 
 def release_path(name: str) -> Path:
-    if not isinstance(name, str) or not re.fullmatch(r'(?:legacy-[0-9a-f]{32}|\d+\.\d+\.\d+(?:-rc\.\d+)?-[0-9a-f]{12})', name):
+    if not isinstance(name, str) or not re.fullmatch(r'(?:legacy-[0-9a-f]{32}|' + VERSION_PATTERN + r'-[0-9a-f]{12})', name):
         raise ValueError('Invalid journal release identifier')
     path = RELEASES / name
     if path.is_symlink():
@@ -518,7 +550,7 @@ def main():
                     publish('succeeded','Appliance already current',version=current());return
                 with tempfile.TemporaryDirectory(prefix='qft8-release-') as tmp:
                     temp=Path(tmp);archive=temp/'release.tar.gz';dest=temp/'bundle';dest.mkdir()
-                    publish('running','Downloading and verifying release',version=rel['version']);download(rel,archive);extract(archive,dest)
+                    publish('running','Downloading and verifying release',version=rel['version']);download(rel,archive);verify_publisher(archive);extract(archive,dest)
                     publish('running','Installing release; portal may reconnect',version=rel['version']);result=install(dest,rel['version'])
             publish('succeeded','Appliance operation completed',version=result)
         except Exception as exc:

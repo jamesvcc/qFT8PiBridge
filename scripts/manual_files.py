@@ -42,7 +42,7 @@ def encode_documents(directory):
 
 def fetch_documents(version, directory):
     """Fetch only the exact version's published manual assets and verify SHA-256."""
-    if not re.fullmatch(r'\d+\.\d+\.\d+(?:-rc\.\d+)?', version):
+    if not re.fullmatch(r'(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(?:-(alpha|beta|rc)\.(0|[1-9][0-9]*))?', version):
         raise ValueError('Invalid appliance version')
     tag = 'v' + version
     url = f'https://api.github.com/repos/{REPO}/releases/tags/{tag}'

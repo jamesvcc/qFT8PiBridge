@@ -24,3 +24,7 @@ No custom SD-card image is planned. Optional Debian packaging and further hardwa
 ## Assurance remediation
 
 See [the assurance record](docs/assurance/remediation.md) for the implementation and unresolved qualification items. The unauthenticated local portal is an explicit maintainer decision, not a pending authentication feature.
+
+## 1.0 beta preparation
+
+Feature freeze: accept reliability, security, interoperability, accessibility and documentation corrections; defer new feature scope. See [beta participation](BETA.md) and [qualification gates](docs/assurance/beta-qualification.md). Historical v1.0.0-rc.1–rc.5 tags remain reserved; the eventual genuine RC begins at rc.6 or later. Do not publish beta until the acceptance record is completed with actual evidence.

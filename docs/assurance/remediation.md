@@ -19,3 +19,7 @@ Baseline: ad67f072d456a212cbdbb79026302be5f7dd85b5 (0.9.0-rc.1). Development bra
 An existing release must migrate locally to the new archive allowlist before later web updates can use it. Review docs/UPDATES.md. Do not use the fresh installer over an existing appliance. The prior release and original Git refs remain intact. Existing saved automatic-update preferences are preserved.
 
 Physical C01–C23 results are not yet available. The commissioning template is not acceptance evidence. Do not release as stable until genuine commissioning evidence is recorded and all release blockers except the explicitly accepted portal design are resolved or individually accepted with evidence. Do not claim security certification.
+
+## Beta preparation addendum
+
+PR #16 closed the five original CodeQL alerts; alert #6 concerns intentional broker group access and needs deployed permission evidence and formal disposition. The beta-ready remote updater enforces independent publisher attestation with an externally provisioned trusted verifier; ARM64 execution and local migration trust remain qualification items. See [beta qualification](beta-qualification.md) for the current evidence gates. No physical test is asserted by this addendum.

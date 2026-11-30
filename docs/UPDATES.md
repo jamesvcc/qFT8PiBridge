@@ -20,7 +20,7 @@ In **Maintenance**:
 - **Check appliance release** queries the release channel applicable to the installed appliance.
 - **Scan all updates** refreshes signed APT indexes, checks package upgrades and queries both release channels; it does not install software.
 
-The 0.9 release train ignores the historical v1.0.0-rc.1 through v1.0.0-rc.5 development tags. The appliance channel is selected by the installed version: a release candidate can discover eligible candidates and stable versions, whereas a stable installation considers stable releases only. The updater does not install an older version as an ordinary upgrade.
+The historical v1.0.0-rc.1 through v1.0.0-rc.5 development tags remain reserved; the next genuine 1.0 RC must start at rc.6 or later. The beta-ready updater selects its channel from the installed version: alpha sees alpha/beta/RC/stable, beta sees beta/RC/stable, RC sees RC/stable and stable sees stable only. An existing 0.96 RC must opt into 1.0 beta by a reviewed local migration from the published tag, while idle and backed up. The old RC updater cannot parse beta releases. Ordinary upgrades never install an older version.
 
 | Release-check outcome | Meaning |
 |---|---|
@@ -151,7 +151,7 @@ Run only with local access, stable power and TX disabled. The first command is a
 
 The assurance remediation changes the exact archive allowlist to include LICENSE, THIRD_PARTY.md and MANIFEST.json. Older 0.9.0-rc.1 or earlier portal updaters cannot install this format directly. Use a reviewed checkout of the new release and `sudo bash update-dashboard.sh` once, while idle, on external power, after backing up the SD card and private configuration. The local migration refreshes the independent recovery unit and its service drop-ins; verify after reboot. Do not use the fresh installer on an existing appliance. Existing automatic-update preferences are preserved. Subsequent packages use the new manifest validation.
 
-For independent artifact provenance verification on a workstation with a current GitHub CLI, run `bash scripts/verify-release.sh qft8-pibridge.tar.gz`. SHA-256 and file manifests alone do not establish independent publisher trust. The device does not yet enforce attestation verification because the stock Trixie GitHub CLI may not support the required command; no automatic verifier bootstrap is introduced.
+For independent artifact provenance verification on a workstation with a current GitHub CLI, run `bash scripts/verify-release.sh qft8-pibridge.tar.gz`. SHA-256 and file manifests alone do not establish independent publisher trust. The beta-ready updater requires successful on-device GitHub CLI attestation verification for downloaded appliance archives before extraction or activation. Provision a trusted current GitHub CLI at /usr/bin/gh or /usr/local/bin/gh using an independently verified administrator-controlled package or binary. Stock Trixie versions may lack the command. Missing, outdated or failing verification blocks remote appliance installation; it does not fall back to digest-only verification. No automatic verifier bootstrap is introduced. Explicit local migration remains a separate trust boundary: verify the published archive and corresponding tagged checkout on a trusted workstation before running the local installer. Physical ARM64 verification, resource use and failure behaviour remain beta qualification items.
 
 ### Restore selected host configuration after retirement
 

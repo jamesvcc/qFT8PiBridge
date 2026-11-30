@@ -23,13 +23,18 @@ jobs:
         run: |
           set -euo pipefail
           tag="v$(cat VERSION)"
+          if [[ "$tag" =~ ^v1\.0\.0-rc\.[1-5]$ ]]; then echo 'Historical development tag is reserved' >&2; exit 1; fi
           if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
-            [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-rc\.[0-9]+)?$ ]]
+            [[ "$tag" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-(alpha|beta|rc)\.(0|[1-9][0-9]*))?$ ]]
           elif [[ "$GITHUB_REF_TYPE" == tag ]]; then
             [[ "$GITHUB_REF_NAME" == "$tag" && "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
             test -s docs/assurance/stable-acceptance.md
           else
-            [[ "$GITHUB_REF_NAME" == main && "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+-rc\.[0-9]+$ ]]
+            [[ "$GITHUB_REF_NAME" == main && "$tag" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)-(alpha|beta|rc)\.(0|[1-9][0-9]*)$ ]]
+          fi
+          if [[ "$tag" =~ -beta\. ]]; then
+            test -s docs/assurance/beta-acceptance.md
+            grep -Fxq "Accepted release: ${tag#v}" docs/assurance/beta-acceptance.md
           fi
       - name: Validate
         run: |
