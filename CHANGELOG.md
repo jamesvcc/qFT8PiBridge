@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.96.0-rc.3 — consolidated commissioning candidate
+
+- Repair settings form initialization and test advanced settings in the simulated browser.
+- Consolidate reliability and configuration work from the unpublished rc.2 candidate.
+
 ## 0.96.0-rc.2 — reliability candidate
 
 - Install and verify PulseAudio compatibility utilities; additive upgrade remediation.

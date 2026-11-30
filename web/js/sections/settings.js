@@ -10,7 +10,7 @@ async function initialiseSettings(){
     for(const [k,field] of Object.entries(data.fields)){
       defaults[k]=field.default;
       const row=make('label',undefined,'setting-row');row.append(make('span',field.label));
-      const choices=key==='HOME_PROFILE'?[...new Set([data.values[key],...(data.profiles||[])])]:field.options;
+      const choices=field.options;
       const el=make(choices?'select':'input');
       if(choices){for(const x of choices){const o=make('option',x);o.value=x;el.append(o);}}
       else{el.type=field.kind;if(field.kind==='number'){el.min=field.min;el.max=field.max;el.step=field.step;}}
@@ -47,8 +47,9 @@ async function loadInstallSettings(){
     const data=await res.json();
     for(const [key,field] of Object.entries(data.fields)){
       const row=make('label',undefined,'setting-row');row.append(make('span',field.label));
-      const el=make(field.kind==='select'?'select':'input');
-      if(field.kind==='select'){for(const x of field.options){const o=make('option',x);o.value=x;el.append(o);}}
+      const choices=key==='HOME_PROFILE'?[...new Set([data.values[key],...(data.profiles||[])])]:field.options;
+      const el=make(choices?'select':'input');
+      if(choices){for(const x of choices){const o=make('option',x);o.value=x;el.append(o);}}
       else{el.type=field.kind;if(field.kind==='number'){el.min=field.min;el.max=field.max;el.step=field.step;}}
       el.value=data.values[key];installInputs[key]=el;row.append(el);installCard.append(row);
     }

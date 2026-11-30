@@ -39,6 +39,14 @@ with tempfile.TemporaryDirectory() as d:
     status.CONSOLE=directory/'bundle/console'
 
     class Handler(status.Handler):
+        def do_GET(self):
+            if self.path=='/api/install-settings':
+                from settings import INSTALL_SCHEMA
+                values={k:v['default'] for k,v in INSTALL_SCHEMA.items()}
+                values.update(PI_HOSTNAME='qft8-fixture',HOME_PROFILE='Fixture',AP_SSID='qFT8',AP_IP='192.168.50.1',BRIDGE_NAME='qFT8')
+                self.send_data(200,'application/json',json.dumps({'ok':True,'fields':INSTALL_SCHEMA,'values':values,'profiles':['Fixture','Other'], 'restore_available':True}).encode())
+                return
+            super().do_GET()
         def do_POST(self):
             length=int(self.headers.get('Content-Length','0'))
             data=json.loads(self.rfile.read(length))

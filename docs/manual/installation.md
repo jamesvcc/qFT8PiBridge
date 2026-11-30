@@ -47,11 +47,11 @@ Install Git if required, then clone the project:
 ```bash
 sudo apt update
 sudo apt install git
-git clone --branch v0.96.0-rc.2 https://github.com/jamesvcc/qFT8PiBridge.git
+git clone --branch v0.96.0-rc.3 https://github.com/jamesvcc/qFT8PiBridge.git
 cd qFT8PiBridge
 ```
 
-The default branch contains release-candidate development. Review the repository's [releases](https://github.com/jamesvcc/qFT8PiBridge/releases) and `VERSION` before installing. Use the corresponding tagged checkout when you need a reproducible version. For this edition, the intended appliance version is 0.96.0-rc.2.
+The default branch contains release-candidate development. Review the repository's [releases](https://github.com/jamesvcc/qFT8PiBridge/releases) and `VERSION` before installing. Use the corresponding tagged checkout when you need a reproducible version. For this edition, the intended appliance version is 0.96.0-rc.3.
 
 ## 4. Guided installation
 
