@@ -1,4 +1,5 @@
 """Check text hygiene and prevent new Python formatting debt relative to a base."""
+
 import argparse
 import subprocess
 import sys
