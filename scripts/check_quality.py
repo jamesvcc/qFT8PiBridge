@@ -4,7 +4,21 @@ import subprocess
 import sys
 from pathlib import Path
 
-TEXT_SUFFIXES = {".py", ".sh", ".js", ".mjs", ".css", ".html", ".md", ".yml", ".yaml", ".toml", ".json", ".service", ".svg"}
+TEXT_SUFFIXES = {
+    ".py",
+    ".sh",
+    ".js",
+    ".mjs",
+    ".css",
+    ".html",
+    ".md",
+    ".yml",
+    ".yaml",
+    ".toml",
+    ".json",
+    ".service",
+    ".svg",
+}
 TEXT_NAMES = {"AGENTS.md", "VERSION", ".editorconfig", ".gitignore", ".gitattributes"}
 
 
@@ -15,7 +29,9 @@ def git(*args: str) -> bytes:
 def format_errors(data: bytes, filename: str) -> bool:
     result = subprocess.run(
         ["ruff", "format", "--check", "--stdin-filename", filename, "-"],
-        input=data, capture_output=True, check=False,
+        input=data,
+        capture_output=True,
+        check=False,
     )
     if result.returncode not in (0, 1):
         raise RuntimeError(f"Ruff format failed for {filename}")
@@ -46,7 +62,11 @@ def main() -> int:
     failures = []
     for name in sorted(set(filter(None, paths))):
         path = Path(name)
-        if path.is_symlink() or not path.is_file() or (path.suffix not in TEXT_SUFFIXES and path.name not in TEXT_NAMES):
+        if (
+            path.is_symlink()
+            or not path.is_file()
+            or (path.suffix not in TEXT_SUFFIXES and path.name not in TEXT_NAMES)
+        ):
             continue
         data = path.read_bytes()
         old = subprocess.run(["git", "show", f"{base}:{name}"], capture_output=True, check=False)
