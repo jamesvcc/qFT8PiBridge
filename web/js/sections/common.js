@@ -1,6 +1,6 @@
 // Shared console DOM utilities and section navigation.
-function createConsoleCommon() {
 'use strict';
+function createConsoleCommon() {
 const $=id=>document.getElementById(id), make=(tag,text,cls)=>{const x=document.createElement(tag);if(text!==undefined)x.textContent=text;if(cls)x.className=cls;return x;};
 const main=document.querySelector('main'), sections=[...main.querySelectorAll(':scope > .section')], cards=main.querySelector('.cards');
 const nav=make('nav',undefined,'tabnav');nav.setAttribute('aria-label','Dashboard sections');main.insertBefore(nav,cards);

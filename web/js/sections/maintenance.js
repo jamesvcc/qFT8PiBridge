@@ -1,6 +1,6 @@
 // Fixed maintenance action controls, progress and diagnostic export.
-function createConsoleMaintenance({ panels, card, make, value }) {
 'use strict';
+function createConsoleMaintenance({ panels, card, make, value }) {
 const maintenance=panels.Maintenance;
 const manage=card(maintenance,'Administration');manage.append(make('p','Updates, network changes and reboot can interrupt a QSO. Finish operating before starting a maintenance job.'));
 const buttons=make('div',undefined,'actiongrid');manage.append(buttons);
