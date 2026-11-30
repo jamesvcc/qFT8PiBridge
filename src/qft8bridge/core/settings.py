@@ -63,6 +63,22 @@ def save(value: dict[str, Any]) -> None:
     os.replace(temporary, PATH)
 
 # Existing installation settings: deliberately separate from portable presets.
+COMMISSION_STEPS = ('usb_audio','client_stable','receive','cat','utc','radio_reconnect','reboot','cold_start','tx_swr')
+def validate_commission(value):
+    if not isinstance(value,dict) or set(value)!=set(COMMISSION_STEPS) or any(type(v) is not bool for v in value.values()):
+        raise ValueError('Invalid commissioning record')
+    return value
+
+def validate_wifi(value):
+    if not isinstance(value,dict) or set(value)!={'ssid','password'}:
+        raise ValueError('Invalid Wi-Fi request')
+    ssid,password=value['ssid'],value['password']
+    if not isinstance(ssid,str) or not 1<=len(ssid.encode())<=32 or any(ord(c)<32 or ord(c)==127 for c in ssid):
+        raise ValueError('Invalid SSID')
+    if not isinstance(password,str) or not 8<=len(password)<=63 or not password.isascii() or any(ord(c)<32 or ord(c)==127 for c in password):
+        raise ValueError('WPA personal password must be 8–63 printable ASCII characters')
+    return value
+
 INSTALL_SCHEMA = {
     'BRIDGE_PASSWORD': {'label':'New bridge password (blank keeps existing)','kind':'password','default':''},
     'AP_PASSWORD': {'label':'New hotspot password (blank keeps existing)','kind':'password','default':''},

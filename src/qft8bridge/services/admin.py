@@ -22,7 +22,7 @@ STATE=Path('/var/lib/qft8/maintenance.json')
 LOCK=Path('/run/lock/qft8-maintenance.lock')
 RECOVERY=Path('/boot/firmware/qft8-recovery')
 CLOCK_STATE=Path('/var/lib/qft8/clock-sync.json')
-ACTIONS={'scan','scan-qft8','update-qft8','update-os','update-all','ap','home','reboot','sync-clock','sync-ntp','save-settings','reset-settings','scan-appliance','update-appliance','rollback-appliance','poweroff','restart-bridge','restart-controller','scan-wifi','save-install-settings','recover-audio','restore-install-settings','read-install-settings'}
+ACTIONS={'scan','scan-qft8','update-qft8','update-os','update-all','ap','home','reboot','sync-clock','sync-ntp','save-settings','reset-settings','scan-appliance','update-appliance','rollback-appliance','poweroff','restart-bridge','restart-controller','scan-wifi','save-install-settings','recover-audio','restore-install-settings','read-install-settings','create-wifi-profile','save-commissioning'}
 MUTEX=threading.Lock()
 ENV=dict(os.environ,DEBIAN_FRONTEND='noninteractive',LC_ALL='C',NEEDRESTART_MODE='l')
 state={'phase':'idle','action':None,'message':'Ready','log':[],'packages':[],'latest_qft8':None,'scanned_at':None}
@@ -217,7 +217,7 @@ def read_install_settings():
         if sep and kind in ('wifi','802-11-wireless') and name not in ('qft8-hotspot','qft8-maintenance'):
             if short('nmcli','-g','802-11-wireless.mode','connection','show','id',name) in ('','--','infrastructure'):
                 profiles.append(name)
-    return {'ok':True,'values':values,'profiles':sorted(set(profiles)),'restore_available':INSTALL_BACKUP.is_file()}
+    return {'ok':True,'values':values,'profiles':sorted(set(profiles)),'restore_available':INSTALL_BACKUP.is_file(),'commissioning':json.loads(COMMISSION.read_text()) if COMMISSION.is_file() else {}}
 
 def atomic_text(path,text,mode):
     import tempfile
@@ -289,11 +289,31 @@ def restore_install_settings():
     change_install(values,read_install_settings())
     publish(message='Previous configuration restored; reboot while idle to apply')
 
+COMMISSION=Path('/var/lib/qft8/commissioning.json')
+def save_commissioning(payload):
+    checks=settings.validate_commission(payload)
+    record={'checks':checks,'at':now(),'appliance':appliance.current(),'radio':settings.load()['radio'],'upstream':Path('/opt/qft8/VERSION').read_text().strip()}
+    atomic_text(COMMISSION,json.dumps(record),0o644)
+    publish(message='Operator commissioning record saved; not an automated safety certification')
+
+def create_wifi(payload):
+    value=settings.validate_wifi(payload)
+    name='qft8-home-'+uuid.uuid4().hex[:12]
+    interface=cfg().get('WIFI_IF','wlan0')
+    # Create only: do not disconnect the existing WLAN or enable autoconnect.
+    try:
+        short('nmcli','connection','add','type','wifi','ifname',interface,'con-name',name,'ssid',value['ssid'],'connection.autoconnect','no','wifi-sec.key-mgmt','wpa-psk','wifi-sec.psk',value['password'])
+    except Exception:
+        try:short('nmcli','connection','delete','id',name)
+        except Exception:pass
+        raise RuntimeError('Wi-Fi profile creation failed') from None
+    publish(message='Saved Wi-Fi profile '+name+'; reload Settings to select it. Not yet connection-tested.')
+
 def job(action,payload=None):
     try:
         if action in ('scan','scan-qft8','update-os','update-all','update-qft8'):
             home_required()
-        if action in ('scan','scan-qft8','update-os','update-all','ap','home','reboot','poweroff','restart-bridge','restart-controller','scan-wifi','sync-clock','sync-ntp','save-settings','reset-settings','scan-appliance','save-install-settings','recover-audio','restore-install-settings'):
+        if action in ('scan','scan-qft8','update-os','update-all','ap','home','reboot','poweroff','restart-bridge','restart-controller','scan-wifi','sync-clock','sync-ntp','save-settings','reset-settings','scan-appliance','save-install-settings','recover-audio','restore-install-settings','create-wifi-profile','save-commissioning'):
             # Same lock used by automatic updater; refuse conflicting actions.
             with LOCK.open('a') as lock:
                 fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
@@ -311,6 +331,8 @@ def job(action,payload=None):
                 elif action=='save-install-settings': apply_install_settings(payload)
                 elif action=='recover-audio': recover_audio()
                 elif action=='restore-install-settings': restore_install_settings()
+                elif action=='create-wifi-profile': create_wifi(payload)
+                elif action=='save-commissioning': save_commissioning(payload)
                 elif action=='scan-appliance':
                     try:home_required()
                     except Exception as exc:
@@ -338,7 +360,7 @@ def job(action,payload=None):
             if action=='update-appliance':home_required()
             short('systemctl','--no-block','start','qft8-appliance-'+('update' if action=='update-appliance' else 'rollback')+'.service')
             publish(message='Independent appliance service requested; see appliance job status')
-        publish(phase='succeeded',message=state['message'] if action in ('sync-clock','sync-ntp','save-settings','reset-settings','update-appliance','rollback-appliance','scan-appliance','restart-bridge','restart-controller','scan-wifi','save-install-settings','recover-audio','restore-install-settings') else 'Completed',finished_at=now())
+        publish(phase='succeeded',message=state['message'] if action in ('sync-clock','sync-ntp','save-settings','reset-settings','update-appliance','rollback-appliance','scan-appliance','restart-bridge','restart-controller','scan-wifi','save-install-settings','recover-audio','restore-install-settings','create-wifi-profile','save-commissioning') else 'Completed',finished_at=now())
     except Exception as exc:
         publish(phase='failed',message=redact(str(exc)),finished_at=now())
     finally:
@@ -359,7 +381,11 @@ class Handler(socketserver.StreamRequestHandler):
                 try:self.reply(read_install_settings())
                 except (OSError,ValueError,subprocess.SubprocessError):self.reply({'ok':False,'error':'Installed settings unavailable'})
                 return
-            payload=req.get('timing') if action=='sync-clock' else req.get('settings') if action in ('save-settings','save-install-settings') else None
+            payload=req.get('timing') if action=='sync-clock' else req.get('settings') if action in ('save-settings','save-install-settings','create-wifi-profile','save-commissioning') else None
+            if action in ('create-wifi-profile','save-commissioning'):
+                try: (settings.validate_wifi if action=='create-wifi-profile' else settings.validate_commission)(payload)
+                except ValueError as exc:
+                    self.reply({'ok':False,'error':str(exc)});return
             if action=='save-install-settings':
                 try:settings.validate_install(payload)
                 except ValueError as exc:

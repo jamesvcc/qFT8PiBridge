@@ -378,7 +378,7 @@ class Handler(BaseHTTPRequestHandler):
             data=json.loads(self.rfile.read(length))
             action=data.get('action')
             if not isinstance(action,str) or len(action)>32: raise ValueError()
-            request=json.dumps({'action':action,'timing':data.get('timing') if action=='sync-clock' else None,'settings':data.get('settings') if action in ('save-settings','save-install-settings') else None}).encode()+b'\n'
+            request=json.dumps({'action':action,'timing':data.get('timing') if action=='sync-clock' else None,'settings':data.get('settings') if action in ('save-settings','save-install-settings','create-wifi-profile','save-commissioning') else None}).encode()+b'\n'
             with socket.socket(socket.AF_UNIX,socket.SOCK_STREAM) as sock:
                 sock.settimeout(5); sock.connect(BROKER); sock.sendall(request)
                 with sock.makefile('rb') as stream: result=stream.readline(8192)

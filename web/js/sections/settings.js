@@ -45,6 +45,7 @@ async function loadInstallSettings(){
     const res=await fetch('/api/install-settings',{cache:'no-store'});
     if(!res.ok){installResult.textContent='Installed settings unavailable; check maintenance broker.';return;}
     const data=await res.json();
+    for(const [i,k] of commissioningKeys.entries())commissioningInputs[i].checked=!!data.commissioning?.checks?.[k];
     for(const [key,field] of Object.entries(data.fields)){
       const row=make('label',undefined,'setting-row');row.append(make('span',field.label));
       const choices=key==='HOME_PROFILE'?[...new Set([data.values[key],...(data.profiles||[])])]:field.options;
@@ -70,10 +71,18 @@ async function installAction(action,settings){
     const d=await res.json();if(d.ok)for(const el of Object.values(installInputs))if(el.type==='password')el.value='';installResult.textContent=d.ok?'Job accepted; check Maintenance for result.':d.error||'Request failed';
   }catch(e){installResult.textContent='Request failed';}
 }
-installCard.append(installResult);loadInstallSettings();
+installCard.append(installResult);
 
 const commissioning=card(settingsPanel,'Station commissioning');
 commissioning.append(make('p','Operator checks, not automatic certification. Repeat after hardware, software or network changes. Disable TX until receive and CAT are verified.'));
 const commissioningSteps=['Physical USB and audio detected','Stable client connection for at least 60 seconds','Receive waterfall and FT8 decoding','CAT frequency follows radio and client','UTC checked against an independent reference','Radio power cycle and reconnect','Pi reboot with radio on','Cold startup with radio initially off','Supervised low-power TX into suitable load; RF power and SWR verified'];
-for(const step of commissioningSteps){const label=make('label',undefined,'setting-row'),el=make('input');el.type='checkbox';label.append(make('span',step),el);commissioning.append(label);}
-commissioning.append(make('p','Checks are session-local; record results separately with the hardware and software versions.'));
+const commissioningKeys=['usb_audio','client_stable','receive','cat','utc','radio_reconnect','reboot','cold_start','tx_swr'],commissioningInputs=[];
+for(const step of commissioningSteps){const label=make('label',undefined,'setting-row'),el=make('input');el.type='checkbox';commissioningInputs.push(el);label.append(make('span',step),el);commissioning.append(label);}
+const saveCommission=make('button','Save commissioning record','secondary');saveCommission.onclick=()=>installAction('save-commissioning',Object.fromEntries(commissioningKeys.map((k,i)=>[k,commissioningInputs[i].checked])));commissioning.append(saveCommission);
+commissioning.append(make('p','Records are stored on the appliance with radio and software versions. Recheck after changes.'));
+const wifiCard=card(settingsPanel,'Add home Wi-Fi profile');
+wifiCard.append(make('p','Creates a saved WPA personal profile without switching the current network. Reload Settings and select the new profile when ready. HTTP is unencrypted.'));
+const ssid=make('input'),psk=make('input');psk.type='password';psk.autocomplete='new-password';
+for(const [label,el] of [['Wi-Fi SSID',ssid],['Wi-Fi password',psk]]){const row=make('label',undefined,'setting-row');row.append(make('span',label),el);wifiCard.append(row);}
+const addWifi=make('button','Create saved Wi-Fi profile','secondary');addWifi.onclick=async()=>{if(confirm('Create profile without switching networks?')){await installAction('create-wifi-profile',{ssid:ssid.value,password:psk.value});psk.value='';}};wifiCard.append(addWifi);
+loadInstallSettings();
