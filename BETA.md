@@ -1,6 +1,6 @@
 # Beta participation
 
-The intended first beta is v1.0.0-beta.1. This document is a participation plan, not a publication announcement or certification.
+v1.0.0-beta.1 is designated a limited public testing prerelease, not a stable release or certification. Participate only with recoverable hardware and local access.
 
 ## Before volunteering
 

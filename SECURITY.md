@@ -1,6 +1,6 @@
 # Security policy
 
-qFT8 Pi Bridge is a release-candidate project. The management console is intentionally unauthenticated HTTP on port 8080. Anyone on a reachable network can request administration operations. Keep it on a trusted private network and never forward the port to the internet. The qFT8 bridge password is separate and does not protect the console.
+qFT8 Pi Bridge is a public beta project. The management console is intentionally unauthenticated HTTP on port 8080. Anyone on a reachable network can request administration operations. Keep it on a trusted private network and never forward the port to the internet. The qFT8 bridge password is separate and does not protect the console.
 
 ## Reporting a vulnerability
 

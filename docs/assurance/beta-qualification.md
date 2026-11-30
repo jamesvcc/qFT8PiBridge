@@ -1,21 +1,22 @@
 # Beta qualification and release acceptance
 
-This is a plan and evidence register, not completed acceptance. Feature freeze starts with the beta-preparation work package.
+This is a plan and evidence register, not completed hardware acceptance. Feature freeze starts with the beta-preparation work package.
 
-## Entry gates for 1.0.0-beta.1
+## Public testing beta entry gates for 1.0.0-beta.1
 
 | Gate | Evidence required | Status |
 |---|---|---|
 | Engineering | Seven mandatory checks on exact release revision; CodeQL results and extraction diagnostics reviewed | Pending release revision |
 | Repository security | Active required CodeQL rule, secret push protection, private reporting, read-only default token, immutable releases where available | Maintainer verification pending |
-| Broker | Deployed root:qft8-web directory 0750/socket 0660, dedicated group membership, allowed service connection and denied unrelated user | Physical evidence pending |
-| Migration | Verified rc.4 to beta migration, configuration retained, rollback and recovery on actual ARM64 Pi | Pending |
-| Provenance | Valid attested archive accepted; missing verifier, invalid attestation and altered bytes rejected on device | Pending |
-| Reference station | C01–C03, C06–C08, C17–C19 and applicable display/power checks; supervised TX and independent RF/SWR evidence | Pending |
+| Broker | Deployed root:qft8-web directory 0750/socket 0660, service identity and group configuration | Maintainer supplied matching output; connection/denial testing remains open |
 | Release materials | Version-matched PDF, EPUB, online docs, checksums, SBOM and known limitations | Pending |
 | Decision | Maintainer records actual evidence and explicit release approval | Pending |
 
-When satisfied, commit docs/assurance/beta-acceptance.md with exact accepted release, evidence links, date, maintainer and residual risks. Include a line Accepted release: followed by the exact version (without v). The release workflow checks the presence and matching version; it does not prove the evidence is valid.
+The limited public testing beta may be distributed to obtain missing physical evidence, provided the maintainer authorises publication, software gates pass and risks are disclosed. Commit docs/assurance/beta-acceptance.md with exact accepted release, evidence links, date, maintainer and residual risks. Include a line Accepted release: followed by the exact version (without v). The release workflow checks the presence and matching version; it does not prove the evidence is valid.
+
+## Physical qualification during beta
+
+Record actual ARM64 migration from rc.4, rollback and recovery, configuration retention, successful on-device provenance verification and rejection of missing verifier or invalid artifacts. Complete C01–C23 as applicable, including supervised radio TX and independent RF/SWR evidence. None of these tests is asserted to have passed by publication.
 
 ## Qualification matrix
 
@@ -41,7 +42,6 @@ Require reproducible physical test records, external tester feedback, multi-day 
 - Physical power-loss, interrupted APT, extended endurance and complete removal are not qualified.
 - Independent publisher verification requires an administrator-provisioned current trusted GitHub CLI; no automatic bootstrap. Local migration has a distinct trust boundary.
 - Existing legacy RC updaters cannot discover beta; explicit local migration is required.
-- CodeQL alert #6 needs deployment evidence and formal disposition; no blanket suppression.
-- The current published version remains unchanged during preparation.
+- CodeQL alert #6 was dismissed by the maintainer after checking the deployed directory/socket modes and service identity. Positive/negative socket access tests remain open.
 
 Record actual pass/fail/not applicable results in the commissioning template; do not mark planned tests passed.

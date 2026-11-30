@@ -2,7 +2,7 @@
 
 A lightweight, portable digital radio appliance for Raspberry Pi OS Trixie (64-bit). It runs the official qFT8 bridge and provides local network management, a web console, hardware telemetry and software maintenance.
 
-**Version: 0.96.0-rc.4 (0.96 RC — pre-1.0 candidate).** The Pi Zero 2 W, Adafruit Mini PiTFT and Waveshare UPS HAT (C) are the reference hardware. Headless Zero 2 W, Pi 4 and Pi 5 profiles are experimental. Do not assume that a passing software test proves radio or UPS compatibility.
+**Version: 1.0.0-beta.1 (public testing prerelease — not stable).** The Pi Zero 2 W, Adafruit Mini PiTFT and Waveshare UPS HAT (C) are the reference hardware. Headless Zero 2 W, Pi 4 and Pi 5 profiles are experimental. Do not assume that a passing software test proves radio or UPS compatibility.
 
 ## Origins and licence
 
@@ -20,7 +20,7 @@ No cloud dashboard, Node runtime, Docker or custom SD image is required.
 
 ## User manual
 
-[Download PDF (A4)](https://github.com/jamesvcc/qFT8PiBridge/releases/download/v0.96.0-rc.4/qFT8-Pi-Bridge-manual.pdf) · [Download EPUB](https://github.com/jamesvcc/qFT8PiBridge/releases/download/v0.96.0-rc.4/qFT8-Pi-Bridge-manual.epub)
+[Download PDF (A4)](https://github.com/jamesvcc/qFT8PiBridge/releases/download/v1.0.0-beta.1/qFT8-Pi-Bridge-manual.pdf) · [Download EPUB](https://github.com/jamesvcc/qFT8PiBridge/releases/download/v1.0.0-beta.1/qFT8-Pi-Bridge-manual.epub)
 
 The PDF and EPUB are permanent release assets. The matching versions are also available from the appliance's offline manual, without an Internet connection.
 
@@ -32,7 +32,7 @@ Use Raspberry Pi Imager to install **Raspberry Pi OS Lite (64-bit), Trixie**. Co
 
 ```bash
 sudo apt-get update && sudo apt-get install -y git
-git clone --branch v0.96.0-rc.4 https://github.com/jamesvcc/qFT8PiBridge.git
+git clone --branch v1.0.0-beta.1 https://github.com/jamesvcc/qFT8PiBridge.git
 cd qFT8PiBridge
 bash install.sh
 sudo reboot
@@ -42,13 +42,13 @@ The guided installer asks for hostname, saved home Wi-Fi profile, hotspot and br
 
 ## Existing installations
 
-For existing 0.9.0-rc.1 and earlier development installations, use the one-time local migration below. The package format has changed; older portal updaters cannot install it directly. The local migration provisions the independent boot recovery service and preserves installed configuration.
+For existing 0.96 RC installations, opt into beta using the local migration below. Earlier development installations must first follow their documented intermediate migration. The package format has changed; older portal updaters cannot install it directly. The local migration provisions the independent boot recovery service and preserves installed configuration.
 
 While idle and on external power:
 
 ```bash
-git clone --branch v0.96.0-rc.4 https://github.com/jamesvcc/qFT8PiBridge.git ~/qFT8PiBridge-0.96
-cd ~/qFT8PiBridge-0.96
+git clone --branch v1.0.0-beta.1 https://github.com/jamesvcc/qFT8PiBridge.git ~/qFT8PiBridge-beta1
+cd ~/qFT8PiBridge-beta1
 sudo bash migrate.sh
 ```
 
@@ -87,4 +87,4 @@ Advanced installation settings and explicit audio recovery are available through
 
 ## Beta development
 
-The next intended release is 1.0.0-beta.1; the version above remains the current published candidate until acceptance. See [beta participation](BETA.md) and [qualification gates](docs/assurance/beta-qualification.md).
+This is a public testing beta. Physical qualification, live migration and on-device attestation testing remain outstanding. Use a recoverable test appliance, not a station that must remain available. See [beta participation](BETA.md) and [qualification gates](docs/assurance/beta-qualification.md).

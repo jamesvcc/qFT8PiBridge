@@ -164,3 +164,15 @@ The appliance package includes the PDF and EPUB generated for the exact release 
 For rc.2, the appliance updater installs the missing signed distribution package pulseaudio-utils if needed before activating the new appliance. This additive OS dependency is retained on appliance rollback. Finish QSOs and connect to home Wi-Fi before upgrading.
 
 rc.4 changes automatic USB-return bridge restart to opt-in. Review Advanced installation settings after upgrade; manual audio recovery remains available. Commissioning records remain stored but are not automatically applied to a different appliance version, upstream version or preferred radio label.
+
+## Opt into 1.0 public testing beta
+
+Existing RC installations do not discover beta tags. With TX disabled, reliable external power, local SSH access and a recoverable SD backup, first verify the published archive provenance and tagged source independently. Then use the exact beta checkout:
+
+```bash
+git clone --branch v1.0.0-beta.1 https://github.com/jamesvcc/qFT8PiBridge.git ~/qFT8PiBridge-beta1
+cd ~/qFT8PiBridge-beta1
+sudo bash migrate.sh
+```
+
+Check the active version and recovery service, reboot while idle, and re-commission the station. Live migration and rollback on ARM64 are beta test targets, not proven outcomes. The remote updater requires a trusted current GitHub CLI; do not bypass verification if it fails. Keep the previous SD backup until physical qualification succeeds.

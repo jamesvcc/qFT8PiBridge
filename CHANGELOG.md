@@ -1,11 +1,11 @@
 # Changelog
 
-## Unreleased — 1.0 beta preparation
+## 1.0.0-beta.1 — public testing beta
 
 - Add explicit prerelease ordering and channel separation, including beta recovery identifiers and manual validation.
 - Require successful publisher attestation before remote appliance activation; missing verifier blocks installation.
 - Preserve historical RC tags and require recorded beta entry acceptance before publication.
-- Establish feature freeze, qualification evidence and known limitations.
+- Establish feature freeze, qualification criteria and known limitations; physical qualification remains open.
 - Include merged CodeQL credential, header and source coverage improvements.
 
 ## 0.96.0-rc.4 — assurance remediation
