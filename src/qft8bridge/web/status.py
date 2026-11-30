@@ -331,10 +331,16 @@ class Handler(BaseHTTPRequestHandler):
             epoch=time.time_ns()/1e6
             self.send_data(200,'application/json',json.dumps({'epoch_ms':epoch,'mono_ms':mono}).encode())
         elif path == '/api/install-settings':
-            if not self.local_admin():
-                self.send_data(403,'application/json',b'{"error":"Use a local SSH tunnel"}');return
-            from settings import INSTALL_SCHEMA,installation_values
-            self.send_data(200,'application/json',json.dumps({'fields':INSTALL_SCHEMA,'values':installation_values()}).encode())
+            from settings import INSTALL_SCHEMA
+            try:
+                with socket.socket(socket.AF_UNIX,socket.SOCK_STREAM) as sock:
+                    sock.settimeout(8);sock.connect(BROKER);sock.sendall(b'{"action":"read-install-settings"}\n')
+                    with sock.makefile('rb') as stream:data=json.loads(stream.readline(16384))
+                if not data.get('ok'):raise ValueError()
+                data['fields']=INSTALL_SCHEMA
+                self.send_data(200,'application/json',json.dumps(data).encode())
+            except (OSError,ValueError):
+                self.send_data(503,'application/json',b'{"error":"Installed settings unavailable"}')
         elif path == '/api/settings-schema':
             try:
                 from settings import SCHEMA,load
@@ -359,11 +365,6 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_data(404,'text/plain',b'Not found')
         else:
             self.send_data(404,'text/plain; charset=utf-8',b'Not found\n')
-    def local_admin(self):
-        # SSH tunnel to loopback; reject proxy headers and DNS-rebinding hostnames.
-        return (self.client_address[0]=='127.0.0.1'
-                and self.headers.get('Host','').split(':')[0] in ('127.0.0.1','localhost')
-                and not any(self.headers.get(x) for x in ('Forwarded','X-Forwarded-For','X-Real-IP')))
     def do_POST(self):
         if self.path!='/api/action':
             self.send_data(404,'application/json',b'{"error":"Unknown endpoint"}'); return
@@ -372,13 +373,11 @@ class Handler(BaseHTTPRequestHandler):
             self.send_data(403,'application/json',b'{"error":"Invalid request origin"}'); return
         try:
             length=int(self.headers.get('Content-Length','0'))
-            if not 0<length<=2048: raise ValueError()
+            if not 0<length<=3072: raise ValueError()
             self.connection.settimeout(5)
             data=json.loads(self.rfile.read(length))
             action=data.get('action')
             if not isinstance(action,str) or len(action)>32: raise ValueError()
-            if action in ('save-install-settings','recover-audio') and not self.local_admin():
-                self.send_data(403,'application/json',b'{"error":"Use a local SSH tunnel"}');return
             request=json.dumps({'action':action,'timing':data.get('timing') if action=='sync-clock' else None,'settings':data.get('settings') if action in ('save-settings','save-install-settings') else None}).encode()+b'\n'
             with socket.socket(socket.AF_UNIX,socket.SOCK_STREAM) as sock:
                 sock.settimeout(5); sock.connect(BROKER); sock.sendall(request)

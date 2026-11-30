@@ -3,7 +3,7 @@
 ## 0.96.0-rc.2 — reliability candidate
 
 - Install and verify PulseAudio compatibility utilities; additive upgrade remediation.
-- SSH-tunnel-only advanced controller settings and explicit audio recovery.
+- Trusted-LAN advanced installation settings, non-secret rollback and explicit audio recovery.
 - Document clean Trixie audio, USB inventory and commissioning limits; update manual version links.
 - Automatic recovery, hardware profile migration and physical safety qualification remain outstanding.
 

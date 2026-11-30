@@ -13,3 +13,9 @@ with tempfile.TemporaryDirectory() as d:
     assert values['WIFI_CONNECT_TIMEOUT']==30 and values['RADIO_MATCH']=='Icom'
     assert 'BRIDGE_PASSWORD' not in values
 print('PASS: installation schema and secret exclusion')
+
+assert validate_install({'PI_HOSTNAME':'qft8-icom','AP_IP':'192.168.50.1','TX_VOLUME':70,'HOME_PROFILE':'Home'})['TX_VOLUME']==70
+for bad in ({'PI_HOSTNAME':'bad host'},{'AP_IP':'8.8.8.8'},{'AP_IP':'192.168.50.0'},{'TX_VOLUME':101},{'AP_SSID':'x'*33},{'HOME_PROFILE':'qft8-hotspot'}):
+    try:validate_install(bad)
+    except ValueError:pass
+    else:raise AssertionError(bad)

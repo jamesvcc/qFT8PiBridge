@@ -70,10 +70,8 @@ Network credential changes remain local OS administration. See [Networking](netw
 
 ## Advanced installation settings (rc.2)
 
-From an authenticated SSH session, create a local tunnel:
-```bash
-ssh -N -L 8080:127.0.0.1:8080 youruser@qFT8.local
-```
-Open http://127.0.0.1:8080/ and select Settings. Advanced installation settings expose Wi-Fi connection timeout, serial filter, TFT rotation and TFT Y offset. Values are validated by the root broker and saved to the existing controller configuration; reboot while idle to apply. A root-only previous configuration is retained at /etc/qft8/controller.previous. Portable presets remain independent. Do not use an HTTP reverse proxy to expose the loopback endpoints.
+Open Settings in the normal trusted-LAN HTTP console. The advanced panel reads installed non-secret values from the fixed-action broker, not stale installer defaults. It supports hostname, saved home Wi-Fi profile, hotspot SSID and private IPv4, bridge name and TX audio level, Wi-Fi timeout, serial filter, TFT geometry and opt-in device/GPIO notifications. Existing home Wi-Fi profiles are listed; no password is returned. TX audio level is not RF watts.
 
-Hostname, saved Wi-Fi profiles, hotspot credentials, bridge credentials and TX audio level, country/interface, UPS/RTC and hardware profile remain local commissioning tasks. The ordinary LAN console is intentionally unauthenticated and must not expose secrets or unsafe hardware/network changes.
+Save while idle; hostname changes immediately, hotspot changes take effect at the next activation, and bridge/controller changes require a restart or reboot. The broker validates values, rejects overlap with the active home subnet and retains a root-only previous non-secret configuration for restore. Keep a local recovery route: a saved profile can fail and changing hotspot addressing changes the portal address. The restore action cannot recover an unreachable portal; use the boot recovery marker.
+
+Home Wi-Fi and hotspot/bridge passwords, regulatory country/interface and hardware overlay/profile changes still require local commissioning. The console has no login and HTTP is not encrypted; every device on the trusted LAN can administer it. Never forward port 8080 to the Internet. No additional authentication or TLS is required by the project design.

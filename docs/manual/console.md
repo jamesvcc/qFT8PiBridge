@@ -79,4 +79,4 @@ Each tab now links directly to its relevant offline manual chapter. The Settings
 
 ## Advanced settings and audio recovery
 
-Use the authenticated SSH tunnel described in [Configuration reference](configuration.md) to access installation settings and the explicit audio recovery button. Disable TX and disconnect all clients first. Recovery restarts the bridge and user audio services; it does not reset the USB bus or automatically interrupt an active station. The normal LAN console is unchanged.
+Use the ordinary trusted-network HTTP console to access advanced installation settings and the explicit audio recovery button; see [Configuration reference](configuration.md). Disable TX and disconnect all clients first. Recovery restarts the bridge and user audio services; it does not reset the USB bus or automatically interrupt an active station. The normal LAN console is unchanged.

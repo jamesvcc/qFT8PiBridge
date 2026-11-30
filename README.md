@@ -82,4 +82,4 @@ Created with AI assistance. Test results and physical acceptance criteria are do
 
 See [the remediation record](docs/assurance/remediation.md) for implemented changes, residual risks and outstanding acceptance evidence. The HTTP portal remains intentionally unauthenticated; this is a deployment constraint, not a security claim.
 
-Advanced installation settings and explicit audio recovery are available through an SSH tunnel; see the configuration manual. Clean Trixie installs include PulseAudio-compatible utilities.
+Advanced installation settings and explicit audio recovery are available through the existing trusted-LAN HTTP console; see the configuration manual. Clean Trixie installs include PulseAudio-compatible utilities.

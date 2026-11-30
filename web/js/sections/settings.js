@@ -10,8 +10,9 @@ async function initialiseSettings(){
     for(const [k,field] of Object.entries(data.fields)){
       defaults[k]=field.default;
       const row=make('label',undefined,'setting-row');row.append(make('span',field.label));
-      const el=make(field.kind==='select'?'select':'input');
-      if(field.kind==='select'){for(const x of field.options){const o=make('option',x);o.value=x;el.append(o);}}
+      const choices=key==='HOME_PROFILE'?[...new Set([data.values[key],...(data.profiles||[])])]:field.options;
+      const el=make(choices?'select':'input');
+      if(choices){for(const x of choices){const o=make('option',x);o.value=x;el.append(o);}}
       else{el.type=field.kind;if(field.kind==='number'){el.min=field.min;el.max=field.max;el.step=field.step;}}
       inputs[k]=el;row.append(el);settingsCard.insertBefore(row,settingsButtons);
     }
@@ -36,13 +37,13 @@ for(const [label,timeout,auto] of [['Normal',0,false],['Portable',60,false],['En
 const importer=make('input');importer.type='file';importer.accept='.json,application/json';importer.onchange=async()=>{try{const d=JSON.parse(await importer.files[0].text());if(!d||typeof d!=='object'||Array.isArray(d)||Object.keys(d).some(k=>!(k in defaults)))throw Error('Unknown settings');fillSettings(d);settingsResult.textContent='Review imported settings and select Save.';}catch(e){settingsResult.textContent='Invalid settings file';}};const importLabel=make('label','Import configuration (review before saving)');importLabel.append(importer);settingsCard.append(importLabel);for(const b of settingsButtons.children)b.disabled=true;importer.disabled=true;initialiseSettings();
 
 const installCard=card(settingsPanel,'Advanced installation settings');
-installCard.append(make('p','For changes to installed controller settings and audio recovery, use an SSH tunnel to localhost. Stop radio operation before applying. Network credentials and hardware profiles remain local-only.'));
+installCard.append(make('p','Trusted local network only. Stop radio operation before applying changes. Credentials and hardware overlays remain local-only. Network changes apply on next activation; bridge settings on next restart.'));
 const installResult=make('p','');installResult.setAttribute('role','status');
 const installInputs={};
 async function loadInstallSettings(){
   try{
     const res=await fetch('/api/install-settings',{cache:'no-store'});
-    if(!res.ok){installResult.textContent='Open through SSH: ssh -N -L 8080:127.0.0.1:8080 user@pi.local, then http://127.0.0.1:8080/';return;}
+    if(!res.ok){installResult.textContent='Installed settings unavailable; check maintenance broker.';return;}
     const data=await res.json();
     for(const [key,field] of Object.entries(data.fields)){
       const row=make('label',undefined,'setting-row');row.append(make('span',field.label));
@@ -55,9 +56,12 @@ async function loadInstallSettings(){
     save.onclick=async()=>{if(!confirm('Save for next reboot? Stop radio operation before reboot.'))return;
       const settings={};for(const [k,el] of Object.entries(installInputs))settings[k]=el.type==='number'?Number(el.value):el.value;
       await installAction('save-install-settings',settings);};
+    const restore=make('button','Restore previous installation settings','secondary');
+    restore.disabled=!data.restore_available;
+    restore.onclick=()=>{if(confirm('Restore previous installation settings? Reboot while idle to apply.'))installAction('restore-install-settings');};
     const recover=make('button','Recover audio and restart bridge','secondary');
     recover.onclick=()=>{if(confirm('Disable TX and disconnect all radio clients first. Restart audio and bridge now?'))installAction('recover-audio');};
-    installCard.append(save,recover);
+    installCard.append(save,restore,recover);
   }catch(e){installResult.textContent='Advanced settings unavailable';}
 }
 async function installAction(action,settings){
