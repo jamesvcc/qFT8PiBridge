@@ -43,7 +43,7 @@ jobs:
           node scripts/print_manual.mjs
           cd manual-export
           pandoc manual.html --from=html --to=epub3 --metadata title="qFT8 Pi Bridge User Manual" --metadata lang=en-GB --metadata identifier="urn:qft8-pibridge:$(cat ../VERSION)" --resource-path=. --toc -o qFT8-Pi-Bridge-manual.epub
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: qFT8-Pi-Bridge-print-and-ebook
           path: |
@@ -53,7 +53,7 @@ jobs:
         run: |
           cd site
           zip -qr ../qFT8-Pi-Bridge-manual.zip .
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: qFT8-Pi-Bridge-manual
           path: qFT8-Pi-Bridge-manual.zip
