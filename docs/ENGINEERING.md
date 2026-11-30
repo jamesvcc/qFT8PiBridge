@@ -61,3 +61,7 @@ Protect release tags matching `v*` against updates and deletion; allow creation 
 ## Code scanning
 
 Maintain CodeQL analysis for Python, JavaScript/TypeScript and GitHub Actions. Every canonical JavaScript file must parse independently; the compatibility bundle remains generated and is tested separately. Investigate extraction diagnostics as coverage defects. Review new alerts before merge; fix genuine defects, document narrowly justified false positives or accepted risks, and never exclude source merely to obtain a clean scan. Require High/Critical security findings to block merges once the initial baseline is validated. Record permission exceptions against the actual service identity and least-privilege boundary.
+
+## Beta and release acceptance
+
+Follow [beta qualification](assurance/beta-qualification.md). Version changes authorise publication only after the applicable acceptance evidence is committed. Historical v1.0.0-rc.1–rc.5 tags are reserved. Never fabricate physical qualification results or use a test fixture as hardware evidence. Feature freeze permits fixes and assurance improvements, not scope expansion.

@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased — 1.0 beta preparation
+
+- Add explicit prerelease ordering and channel separation, including beta recovery identifiers and manual validation.
+- Require successful publisher attestation before remote appliance activation; missing verifier blocks installation.
+- Preserve historical RC tags and require recorded beta entry acceptance before publication.
+- Establish feature freeze, qualification evidence and known limitations.
+- Include merged CodeQL credential, header and source coverage improvements.
+
 ## 0.96.0-rc.4 — assurance remediation
 
 - Make automatic bridge recovery opt-in; retain manual recovery and document the limits of TCP session checks.

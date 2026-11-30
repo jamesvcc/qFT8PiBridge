@@ -84,3 +84,7 @@ Created with AI assistance. Test results and physical acceptance criteria are do
 See [the remediation record](docs/assurance/remediation.md) for implemented changes, residual risks and outstanding acceptance evidence. The HTTP portal remains intentionally unauthenticated; this is a deployment constraint, not a security claim.
 
 Advanced installation settings and explicit audio recovery are available through the existing trusted-LAN HTTP console; see the configuration manual. Clean Trixie installs include PulseAudio-compatible utilities.
+
+## Beta development
+
+The next intended release is 1.0.0-beta.1; the version above remains the current published candidate until acceptance. See [beta participation](BETA.md) and [qualification gates](docs/assurance/beta-qualification.md).

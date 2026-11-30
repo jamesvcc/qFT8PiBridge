@@ -107,3 +107,36 @@ print('PASS: failed explicit rollback restores original release')
 # 0.95 RC supersedes the 0.9 train without reviving historical 1.0 RC tags.
 assert select_release([item('v1.0.0-rc.4',True),item('v0.95.0-rc.1',True)],'0.9.0-rc.1')['version']=='0.95.0-rc.1'
 assert select_release([item('v1.0.0-rc.4',True)],'0.95.0-rc.1') is None
+
+# Prerelease precedence, intentional beta opt-in and historical tag exclusion.
+assert version('1.0.0-alpha.9') < version('1.0.0-beta.1') < version('1.0.0-rc.6') < version('1.0.0')
+assert version('1.0.0-beta.2') < version('1.0.0-beta.10')
+for invalid in ('1.0.0-beta', '1.0.0-beta.01', '01.0.0', '1.0.0-preview.1'):
+    try: version(invalid)
+    except ValueError: pass
+    else: raise AssertionError('Invalid version accepted')
+beta = item('v1.0.0-beta.1', True)
+assert select_release([beta], '0.96.0-rc.4') is None
+assert select_release([beta], '1.0.0-beta.1')['version'] == '1.0.0-beta.1'
+assert select_release([item('v1.0.0-beta.2', True), item('v1.0.0-rc.4', True)], '1.0.0-beta.1')['version'] == '1.0.0-beta.2'
+assert select_release([item('v1.0.0-rc.6', True), item('v1.0.0')], '1.0.0-beta.1')['version'] == '1.0.0'
+assert select_release([item('v1.0.0-beta.2')], '1.0.0-beta.1') is None
+assert select_release([item('v1.1.0-alpha.1', True)], '1.0.0-beta.1') is None
+assert select_release([beta], '1.0.0-alpha.1')['version'] == '1.0.0-beta.1'
+with tempfile.TemporaryDirectory() as tmp:
+    with patch.object(appliance, 'RELEASES', Path(tmp)):
+        assert appliance.release_path('1.0.0-beta.1-123456789abc').parent == Path(tmp)
+with patch.object(appliance.shutil, 'which', return_value=None):
+    try: appliance.verify_publisher(Path('archive'))
+    except RuntimeError: pass
+    else: raise AssertionError('Missing publisher verifier accepted')
+with patch.object(appliance.shutil, 'which', return_value='/usr/bin/gh'), patch.object(appliance.subprocess, 'run') as verify:
+    appliance.verify_publisher(Path('archive'))
+    assert '--signer-workflow' in verify.call_args.args[0]
+    assert '--deny-self-hosted-runners' in verify.call_args.args[0]
+    assert verify.call_args.kwargs['check']
+    verify.side_effect = appliance.subprocess.CalledProcessError(1, 'gh')
+    try: appliance.verify_publisher(Path('archive'))
+    except RuntimeError: pass
+    else: raise AssertionError('Failed attestation accepted')
+print('PASS: prerelease ordering, channel separation, recovery identifier and publisher verification')

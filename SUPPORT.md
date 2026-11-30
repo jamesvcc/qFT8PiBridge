@@ -7,3 +7,5 @@ For reproducible faults, use the bug template, include appliance version, upstre
 Radio application and protocol issues should first be checked against upstream qFT8. No endorsement or affiliation is implied.
 
 See [compatibility matrix](hardware/COMPATIBILITY.md), [roadmap](ROADMAP.md) and [security policy](SECURITY.md).
+
+Beta support is best-effort; see [BETA.md](BETA.md). Hardware combinations remain unqualified until recorded in the compatibility matrix. Keep a recovery SD card, use a trusted LAN and do not rely on experimental protection features unattended.

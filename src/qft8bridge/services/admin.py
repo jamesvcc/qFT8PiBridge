@@ -89,7 +89,7 @@ def release_scan():
     current=Path('/opt/qft8/VERSION').read_text().strip()
     publish(latest_qft8=version,qft8_available=version_key(version)>version_key(current))
 def appliance_scan():
-    channel='Release candidates and stable' if '-rc.' in appliance.current() else 'Stable only'
+    channel=appliance.release_channel(appliance.current())
     publish(appliance_checked_at=now(),appliance_channel=channel,appliance_check='checking',appliance_available=False,appliance_latest=None)
     try:
         rel=appliance.release()
