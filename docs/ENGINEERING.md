@@ -65,3 +65,7 @@ Maintain CodeQL analysis for Python, JavaScript/TypeScript and GitHub Actions. E
 ## Beta and release acceptance
 
 Follow [beta qualification](assurance/beta-qualification.md). Version changes authorise publication only after the applicable acceptance evidence is committed. Historical v1.0.0-rc.1–rc.5 tags are reserved. Never fabricate physical qualification results or use a test fixture as hardware evidence. Feature freeze permits fixes and assurance improvements, not scope expansion.
+
+## Dependency maintenance
+
+Dependabot groups minor and patch version updates by ecosystem on its weekly schedule. Major updates remain separate for explicit compatibility review; security updates are not disabled. Compatible major updates can be consolidated into a reviewed maintenance PR. Preserve full SHA pins for Actions and exact documentation package versions. Run every mandatory check and CodeQL before merge. For artifact changes, validate upload/download interoperability and Pages deployment as well as strict documentation builds; publication on main remains a separate verification step. Close superseded PRs only after their changes are integrated, preserving discussion and release tags.
