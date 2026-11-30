@@ -23,3 +23,5 @@ Physical C01–C23 results are not yet available. The commissioning template is 
 ## Beta preparation addendum
 
 PR #16 closed the five original CodeQL alerts; alert #6 concerns intentional broker group access and needs deployed permission evidence and formal disposition. The beta-ready remote updater enforces independent publisher attestation with an externally provisioned trusted verifier; ARM64 execution and local migration trust remain qualification items. See [beta qualification](beta-qualification.md) for the current evidence gates. No physical test is asserted by this addendum.
+
+On 30 November 2026 the maintainer reported dismissal of alert #6 and supplied deployed stat, group, id and systemd identity output matching the expected permissions. This establishes the reported configuration on one appliance, not an active access-denial test. See [public beta acceptance](beta-acceptance.md).

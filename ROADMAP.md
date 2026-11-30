@@ -27,4 +27,4 @@ See [the assurance record](docs/assurance/remediation.md) for the implementation
 
 ## 1.0 beta preparation
 
-Feature freeze: accept reliability, security, interoperability, accessibility and documentation corrections; defer new feature scope. See [beta participation](BETA.md) and [qualification gates](docs/assurance/beta-qualification.md). Historical v1.0.0-rc.1–rc.5 tags remain reserved; the eventual genuine RC begins at rc.6 or later. Do not publish beta until the acceptance record is completed with actual evidence.
+Feature freeze: accept reliability, security, interoperability, accessibility and documentation corrections; defer new feature scope. See [beta participation](BETA.md) and [qualification gates](docs/assurance/beta-qualification.md). Historical v1.0.0-rc.1–rc.5 tags remain reserved; the eventual genuine RC begins at rc.6 or later. The public testing beta requires a version-specific acceptance decision, passing software gates and an explicit record of unperformed physical tests. Full hardware qualification remains a beta exit requirement.

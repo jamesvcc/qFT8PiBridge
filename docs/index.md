@@ -1,6 +1,6 @@
 # qFT8 Pi Bridge user manual
 
-**Edition 1.0 · Applies to appliance software 0.96.0-rc.4**
+**Edition 1.0 · Applies to appliance software 1.0.0-beta.1**
 
 A practical guide to building, commissioning, operating and maintaining the qFT8 Pi Bridge — a portable Raspberry Pi appliance for the official qFT8 radio bridge.
 
@@ -8,12 +8,12 @@ A practical guide to building, commissioning, operating and maintaining the qFT8
 
 The bridge makes a radio available to a qFT8 client across a local network. The management console is a separate interface for the appliance itself: it reports system health, manages networking and time, and provides software maintenance. It is not an FT8 decoder, a logging application or a substitute for the qFT8 operating client.
 
-!!! warning "Release candidate"
-    This edition describes 0.96 RC. Energy efficiency changes are pending physical commissioning. Automated software and simulated browser tests have passed. The reference hardware, radio combinations, live migration, battery protection and power-loss recovery still require physical commissioning. Headless profiles are experimental. Do not treat the manual as evidence of hardware qualification.
+!!! warning "Public testing beta — not stable"
+    This edition describes the limited public testing beta. Use a recoverable test appliance. Energy efficiency changes are pending physical commissioning. Automated software and simulated browser tests have passed. The reference hardware, radio combinations, live migration, battery protection and power-loss recovery still require physical commissioning. Headless profiles are experimental. Do not treat the manual as evidence of hardware qualification.
 
 ## Download this edition
 
-[Download PDF (A4)](https://github.com/jamesvcc/qFT8PiBridge/releases/download/v0.96.0-rc.4/qFT8-Pi-Bridge-manual.pdf) · [Download EPUB](https://github.com/jamesvcc/qFT8PiBridge/releases/download/v0.96.0-rc.4/qFT8-Pi-Bridge-manual.epub)
+[Download PDF (A4)](https://github.com/jamesvcc/qFT8PiBridge/releases/download/v1.0.0-beta.1/qFT8-Pi-Bridge-manual.pdf) · [Download EPUB](https://github.com/jamesvcc/qFT8PiBridge/releases/download/v1.0.0-beta.1/qFT8-Pi-Bridge-manual.epub)
 
 These public release downloads require no GitHub account. On the appliance, use the local download links at the top of the offline manual instead; they work without Internet access and match the installed release.
 
@@ -29,7 +29,7 @@ These public release downloads require no GitHub account. On the appliance, use 
 
 - **Upgrade an existing appliance**
 
-    Understand the 0.95 RC migration, independent update channels and rollback.
+    Understand the explicit RC-to-beta migration, independent update channels and rollback.
 
     [Read the update guide →](UPDATES.md)
 

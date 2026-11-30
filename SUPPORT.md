@@ -1,6 +1,6 @@
 # Support and compatibility
 
-Best-effort community support. No guaranteed response time. The latest candidate is the primary development target; stable support periods will be defined after physical commissioning.
+Best-effort community support. No guaranteed response time. The latest beta or candidate is the primary development target; stable support periods will be defined after physical commissioning.
 
 For reproducible faults, use the bug template, include appliance version, upstream qFT8 version, Raspberry Pi OS, hardware profile, radio/interface, exact symptoms and relevant redacted diagnostic data. Use the offline manual and commissioning checklist before reporting. Do not attach private backup archives, bridge.env, config.sh or credentials.
 
