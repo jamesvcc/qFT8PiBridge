@@ -1,13 +1,19 @@
 # Contributing
 
-Do not edit generated installer or console bundles. Edit canonical source and run python3 scripts/build_compat.py /tmp/qft8-bundle for compatibility output. Local validation: /usr/bin/python3 tests/run.py; set QFT8_COVERAGE=1 when python3-coverage is installed. CI validates shell/JS, Python helpers, archive safety, pointer switching, settings and mobile-browser smoke tests against a fake sampler. Browser fixture never executes privileged actions. Ruff configuration targets critical static errors; use Ruff format and gradual typed interfaces for touched modules.
+Read [Engineering standards](docs/ENGINEERING.md), [Architecture](docs/ARCHITECTURE.md), [Source map](SOURCE_MAP.md) and [Security](SECURITY.md) before making changes. [AGENTS.md](AGENTS.md) applies the same baseline to coding agents. Every change, including documentation and dependency updates, must maintain or improve the baseline.
 
-Changes to GPIO, network transitions, time stepping or updates require fault tests and physical commissioning. Do not claim CAT/PTT/SWR health from device detection. Preserve the recovery marker and private credentials. Follow the release process: update VERSION on main for tested RC packages; stable tagged versions require hardware commissioning. No stable label until acceptance checklist is complete.
+## Development workflow
 
-## Documentation
+Create a focused branch from main. Edit canonical sources, never generated installer or console bundles. Build compatibility output with `python3 scripts/build_compat.py /tmp/qft8-bundle`. Use descriptive commits; preserve upstream MIT attribution and separate qFT8 licence terms.
 
-Update the user manual with any user-facing change. See [documentation development](docs/manual/documentation.md). The website is built with MkDocs Material; validate with `mkdocs build --strict`.
+Install the test dependencies (python3-pil, python3-coverage where needed), Ruff 0.11.13 and the browser tools specified in CI. Run `ruff check src scripts tests`, `python3 scripts/check_quality.py --base origin/main` and `/usr/bin/python3 tests/run.py`. Set QFT8_COVERAGE=1 for coverage evidence. CI also validates shell/JS, archive safety, pointer switching, browser behaviour, dependency risks, secrets and documentation. Browser fixtures must never execute privileged actions.
 
-## Assurance changes
+Use meaningful tests for changed behaviour, negative paths and recovery. Format new Python files with Ruff; avoid unrelated reformatting of legacy files. Do not weaken gates or conceal failures.
 
-Use isolated branches and incremental commits. Run the source, dependency, package and browser checks; never expose secret scanner matches in a public report. The package build includes the original MIT notice and a versioned digest manifest. No stable release without the real commissioning record in docs/assurance/stable-acceptance.md. See docs/assurance/commissioning-template.md. For a full rollback of repository changes, revert the reviewed commits; never rewrite public history. Local appliance rollback is a software rollback, not a restoration of host provisioning or settings.
+## Documentation and operational changes
+
+Update the authoritative manual and affected developer/API references with user-facing changes. See [documentation development](docs/manual/documentation.md); validate with `mkdocs build --strict`. Changes to GPIO, network transitions, clock stepping, radio recovery or updates require fault tests and physical commissioning. Do not claim CAT/PTT/SWR health from enumeration. Preserve the recovery marker, private credentials and accepted trusted-network HTTP model.
+
+## Review and release
+
+Complete the pull request template with actual test evidence, risks, compatibility and rollback. Do not expose scanner matches or private diagnostics. Update VERSION only for an authorised release; stable tagged versions require real hardware commissioning evidence in docs/assurance/stable-acceptance.md. See [commissioning](docs/assurance/commissioning-template.md). Revert reviewed commits rather than rewriting public history. Appliance rollback restores software, not host provisioning or settings. Report any unperformed checks explicitly.

@@ -43,3 +43,7 @@ The web server runs as qft8-web; the broker and hardware controller require root
 ## Assurance design decisions
 
 See [trusted-network administration](architecture/decisions/0003-trusted-network.md), [release format and recovery](architecture/decisions/0007-release-recovery.md) and [privacy](assurance/privacy.md). The current distribution preserves the generated compatibility shape but now includes a strict manifest and original licensing notices. Local migration is required before accepting this format. Recovery and service ordering have been hardened in source; physical systemd/power-loss validation is still required.
+
+## Continuing engineering baseline
+
+Changes to these boundaries require an ADR where material, regression tests and review under [engineering standards](ENGINEERING.md). Generated compatibility output must remain derived from canonical source.

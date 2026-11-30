@@ -64,6 +64,7 @@ The local migration can atomically exchange the old software directory with a sy
 | [API](docs/API.md) | Local HTTP and job states |
 | [Hardware](hardware/README.md) | Reference stack, headless profiles and enclosure |
 | [Contributing](CONTRIBUTING.md) | Testing and release workflow |
+| [Engineering standards](docs/ENGINEERING.md) | Continuous quality gates and design requirements |
 | [Changelog](CHANGELOG.md) | Version history |
 
 ## Project support

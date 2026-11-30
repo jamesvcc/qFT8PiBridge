@@ -10,6 +10,9 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
       - name: Install test dependencies
         run: sudo apt-get update && sudo apt-get install -y python3-pil python3-coverage
       - name: Validate shell and JavaScript
@@ -21,7 +24,17 @@ jobs:
           node --check "$RUNNER_TEMP/qft8-bundle/console/ui.js"
       - name: Critical Python static analysis
         run: |
-          pipx run --spec ruff==0.11.13 ruff check src scripts tests/browser
+          pipx run --spec ruff==0.11.13 ruff check src scripts tests
+      - name: Text and formatting regression gate
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before || github.sha }}
+        run: |
+          python3 -m venv "$RUNNER_TEMP/qft8-quality"
+          "$RUNNER_TEMP/qft8-quality/bin/pip" install ruff==0.11.13
+          export PATH="$RUNNER_TEMP/qft8-quality/bin:$PATH"
+          base="$BASE_SHA"
+          if ! git cat-file -e "$base^{commit}" 2>/dev/null; then base="$(git rev-parse HEAD^ || git rev-parse HEAD)"; fi
+          python3 scripts/check_quality.py --base "$base"
       - name: Run helper tests and measure coverage
         run: QFT8_COVERAGE=1 /usr/bin/python3 tests/run.py
       - name: Browser smoke test (simulated hardware)

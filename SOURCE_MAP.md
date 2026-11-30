@@ -37,3 +37,5 @@ See [architecture](docs/ARCHITECTURE.md), [contributing](CONTRIBUTING.md) and [s
 ## 0.95 RC release and migration
 
 `migrate.sh` creates private configuration and host metadata backups, invokes the local package migration and verifies the installed appliance. `scripts/package_release.py` constructs deterministic archives from the manifest; `scripts/verify-release.sh` verifies provenance on a workstation; `scripts/host_state.py` records and conditionally restores selected host files; `scripts/installed_inventory.py` reports installed OS and qFT8 components. The original upstream baseline is commit `d80c650541c8a1776f1c569b6292bce2d20aa01e` in [OomJan/qFT8PiBridge](https://github.com/OomJan/qFT8PiBridge). Retain this reference in documentation even if local historical branches are removed.
+
+The continuing engineering baseline is defined in [Engineering standards](docs/ENGINEERING.md), [CONTRIBUTING.md](CONTRIBUTING.md) and [AGENTS.md](AGENTS.md).
