@@ -27,3 +27,6 @@ for key in ('AP_SSID','BRIDGE_PASSWORD'):
     try:validate_install({key:'valid\ud800value'})
     except ValueError:pass
     else:raise AssertionError('Invalid Unicode accepted')
+
+assert validate_install({'AUTO_RADIO_RECOVERY':'1'})=={'AUTO_RADIO_RECOVERY':'1'}
+assert installation_values(Path('/nonexistent/qft8.conf'))['AUTO_RADIO_RECOVERY']=='0'

@@ -38,10 +38,10 @@ The configured radio name in Settings is a manual label. The console does not pr
 
 ## USB disconnect and reconnect
 
-If the cable disconnects, stop TX immediately. Reconnect the correct cable and allow the controller to detect changed serial candidates. It may restart the bridge when a radio reappears, provided maintenance locks permit it. Reconnect the qFT8 client and repeat receive/control checks. If recovery does not occur, consult [Troubleshooting](troubleshooting.md) before restarting services.
+If the cable disconnects, stop TX immediately. Reconnect the correct cable and allow the controller to detect changed serial candidates. If explicitly enabled, it may restart the bridge when a radio reappears, provided maintenance locks permit it. Automatic recovery is disabled by default. Reconnect the qFT8 client and repeat receive/control checks. If recovery does not occur, consult [Troubleshooting](troubleshooting.md) before restarting services.
 
 For qFT8 operating application details, consult [the upstream project](https://github.com/lquesada/qFT8) and [qFT8 manual](https://qft8.com/manual/).
 
 ### Recovery and commissioning
 
-USB serial arrival is debounced and automatic bridge restart attempts are rate-limited. The controller defers recovery when an established TCP session is visible or socket inspection fails; this is a conservative check, not proof of TX state and does not detect UDP-only sessions. Disable TX before reconnecting. Use the explicit recovery action while idle if audio needs reinitialising. The Settings commissioning checklist records operator checks for the current browser session only. No radio profile is certified by enumeration alone.
+Automatic recovery is opt-in through Advanced installation settings. USB serial arrival is debounced and restart attempts are rate-limited. The controller defers recovery when an established TCP session is visible or socket inspection fails; this is a conservative check, not proof of TX state and does not detect UDP-only sessions. Disable TX before reconnecting. Use the explicit recovery action while idle if audio needs reinitialising. The Settings commissioning checklist saves operator checks on the appliance with the appliance version, upstream version, preferred radio label and timestamp. Previous results are not preselected when those identifiers differ. This does not identify the physical radio or validate unchanged hardware. No radio profile is certified by enumeration alone.

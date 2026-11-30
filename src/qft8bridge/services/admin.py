@@ -188,7 +188,7 @@ def recover_audio():
 INSTALL_BACKUP=Path('/etc/qft8/install-settings.previous.json')
 CONTROLLER=Path('/etc/qft8/controller.conf')
 BRIDGE=Path('/etc/qft8/bridge.env')
-CONTROLLER_KEYS={'HOME_PROFILE','AP_IP','WIFI_CONNECT_TIMEOUT','RADIO_MATCH','TFT_ROTATION','TFT_Y_OFFSET','DEVICE_EVENTS','BUTTON_EDGE_EVENTS'}
+CONTROLLER_KEYS={'HOME_PROFILE','AP_IP','WIFI_CONNECT_TIMEOUT','RADIO_MATCH','TFT_ROTATION','TFT_Y_OFFSET','DEVICE_EVENTS','BUTTON_EDGE_EVENTS','AUTO_RADIO_RECOVERY'}
 BRIDGE_KEYS={'BRIDGE_NAME','TX_VOLUME','BRIDGE_PASSWORD'}
 SECRET_KEYS={'BRIDGE_PASSWORD','AP_PASSWORD'}
 
@@ -218,7 +218,7 @@ def read_install_settings():
         if sep and kind in ('wifi','802-11-wireless') and name not in ('qft8-hotspot','qft8-maintenance'):
             if short('nmcli','-g','802-11-wireless.mode','connection','show','id',name) in ('','--','infrastructure'):
                 profiles.append(name)
-    return {'ok':True,'values':values,'profiles':sorted(set(profiles)),'restore_available':INSTALL_BACKUP.is_file(),'commissioning':read_commissioning()}
+    return {'ok':True,'values':values,'profiles':sorted(set(profiles)),'restore_available':INSTALL_BACKUP.is_file(),'commissioning':read_commissioning(),'commissioning_context':commissioning_context()}
 
 def atomic_text(path,text,mode):
     import tempfile
@@ -304,11 +304,15 @@ def read_commissioning():
         return {k:record.get(k) for k in ('checks','at','appliance','radio','upstream')}
     except (OSError,ValueError,KeyError,TypeError):return {}
 
-def save_commissioning(payload):
-    checks=settings.validate_commission(payload)
+def commissioning_context():
+    """Identify software and configured radio label, not physical radio identity."""
     try:upstream=Path('/opt/qft8/VERSION').read_text().strip()
     except OSError:upstream=None
-    record={'checks':checks,'at':now(),'appliance':appliance.current(),'radio':settings.load()['radio'],'upstream':upstream}
+    return {'appliance':appliance.current(),'radio':settings.load()['radio'],'upstream':upstream}
+
+def save_commissioning(payload):
+    checks=settings.validate_commission(payload)
+    record={'checks':checks,'at':now(),**commissioning_context()}
     COMMISSION.parent.mkdir(mode=0o755,parents=True,exist_ok=True)
     atomic_text(COMMISSION,json.dumps(record),0o644)
     publish(message='Operator commissioning record saved; not an automated safety certification')

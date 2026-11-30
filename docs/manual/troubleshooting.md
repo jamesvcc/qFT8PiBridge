@@ -149,3 +149,5 @@ With TX disabled, disconnect clients and check `lsusb`, `cat /proc/asound/cards`
 If hardware appears in Linux but the bridge cannot open audio, stop the bridge and controller, restart user audio services (`systemctl --user restart pipewire pipewire-pulse wireplumber`), verify devices, then start bridge and controller. The advanced console offers an explicit audio recovery action. Never restart an active QSO or bypass the upstream fail-safe. If lsusb shows no radio, investigate USB power, cable, radio and host enumeration independently.
 
 The Radio & system tab shows compatibility-tool availability, established TCP sessions and counts from the latest 300 bridge journal lines. They are a bounded diagnostic window, not lifetime totals or a TX-state indicator. The sanitised report includes these counts without journal text or addresses.
+
+Automatic USB-return bridge restart is opt-in from rc.4. Use explicit audio recovery while the transmitter is disabled and operating clients are disconnected. An absent TCP session does not establish TX state.

@@ -88,6 +88,7 @@ INSTALL_SCHEMA = {
     'AP_IP': {'label':'Hotspot private IPv4 address (next activation)','kind':'text','default':''},
     'BRIDGE_NAME': {'label':'Bridge name (next restart)','kind':'text','default':''},
     'TX_VOLUME': {'label':'Transmit audio level, not RF watts (next restart)','kind':'number','min':0,'max':100,'step':1,'default':100},
+    'AUTO_RADIO_RECOVERY': {'label':'Automatic bridge restart on USB return (experimental; next reboot)','kind':'select','options':['0','1'],'default':'0'},
     'DEVICE_EVENTS': {'label':'Experimental USB notifications (next reboot)','kind':'select','options':['0','1'],'default':'0'},
     'BUTTON_EDGE_EVENTS': {'label':'Experimental GPIO edge events (next reboot)','kind':'select','options':['0','1'],'default':'0'},
     'WIFI_CONNECT_TIMEOUT': {'label':'Home Wi-Fi timeout (seconds)','kind':'number','min':5,'max':60,'step':1,'default':45},

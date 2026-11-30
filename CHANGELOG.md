@@ -2,6 +2,9 @@
 
 ## 0.96.0-rc.4 — assurance remediation
 
+- Make automatic bridge recovery opt-in; retain manual recovery and document the limits of TCP session checks.
+- Display saved commissioning provenance and avoid preselecting checks for a changed software version or radio label.
+
 - Exclude write-only credentials from configuration reads even when misplaced in controller configuration.
 - Suppress credential-bearing command exceptions; reject malformed Unicode input.
 - Preserve prior restore point on failed configuration writes and attempt independent rollback operations.

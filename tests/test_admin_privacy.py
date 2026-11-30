@@ -15,3 +15,7 @@ with tempfile.TemporaryDirectory() as directory:
         assert admin.read_commissioning()=={}
         path.write_text(json.dumps({'checks':dict.fromkeys(admin.settings.COMMISSION_STEPS,False),'password':'not-for-export'}))
         assert 'password' not in admin.read_commissioning()
+
+with patch.object(admin.appliance,'current',return_value='0.96.0-rc.4'), patch.object(admin.settings,'load',return_value={'radio':'QMX'}):
+    context=admin.commissioning_context()
+    assert context['appliance']=='0.96.0-rc.4' and context['radio']=='QMX'
