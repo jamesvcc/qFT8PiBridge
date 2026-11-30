@@ -22,7 +22,7 @@ STATE=Path('/var/lib/qft8/maintenance.json')
 LOCK=Path('/run/lock/qft8-maintenance.lock')
 RECOVERY=Path('/boot/firmware/qft8-recovery')
 CLOCK_STATE=Path('/var/lib/qft8/clock-sync.json')
-ACTIONS={'scan','scan-qft8','update-qft8','update-os','update-all','ap','home','reboot','sync-clock','sync-ntp','save-settings','reset-settings','scan-appliance','update-appliance','rollback-appliance','poweroff','restart-bridge','restart-controller','scan-wifi'}
+ACTIONS={'scan','scan-qft8','update-qft8','update-os','update-all','ap','home','reboot','sync-clock','sync-ntp','save-settings','reset-settings','scan-appliance','update-appliance','rollback-appliance','poweroff','restart-bridge','restart-controller','scan-wifi','save-install-settings','recover-audio'}
 MUTEX=threading.Lock()
 ENV=dict(os.environ,DEBIAN_FRONTEND='noninteractive',LC_ALL='C',NEEDRESTART_MODE='l')
 state={'phase':'idle','action':None,'message':'Ready','log':[],'packages':[],'latest_qft8':None,'scanned_at':None}
@@ -64,7 +64,7 @@ def home_required():
         raise RuntimeError('Connect to the home network before checking or installing updates.')
 def redact(line):
     line=re.sub(r'https?://\S+','[repository URL]',line.strip())
-    line=re.sub(r'(?i)\b(password|passphrase|psk|token|secret)\s*[:=]\s*\S+',r'\1=[redacted]',line)
+    line=re.sub(r'(?i)\b(password|passphrase|psk|token|secret)(?:\s*[:=]\s*|\s+)\S+',r'\1=[redacted]',line)
     return line[:500]
 def run(*args):
     # Do not kill a running dpkg transaction on a timer. Report continuously.
@@ -169,11 +169,39 @@ def apply_settings(payload):
     else:wd.unlink(missing_ok=True)
     settings.save(c)
     publish(message='Settings saved; backlight and watchdog apply after reboot')
+def recover_audio():
+    # Explicit operator action only: interrupts radio operation. Never reset USB.
+    user=short('systemctl','show','-p','User','--value','qft8-bridge.service')
+    import pwd
+    uid=pwd.getpwnam(user).pw_uid
+    if uid==0:raise RuntimeError('Bridge must run unprivileged')
+    env=['runuser','-u',user,'--','env',f'XDG_RUNTIME_DIR=/run/user/{uid}',f'DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/{uid}/bus']
+    short('systemctl','stop','qft8-bridge.service',timeout=30)
+    try:
+        short(*env,'systemctl','--user','restart','pipewire','pipewire-pulse','wireplumber',timeout=30)
+        short(*env,'pactl','info',timeout=10)
+    finally:
+        short('systemctl','start','qft8-bridge.service',timeout=30)
+    publish(message='Audio services and bridge restarted; verify receive and CAT before TX')
+
+def apply_install_settings(payload):
+    values=settings.validate_install(payload)
+    p=Path('/etc/qft8/controller.conf')
+    old=p.read_text()
+    lines=[x for x in old.splitlines() if x.split('=',1)[0] not in values]
+    # No shell evaluation; fixed keys only. Write atomically and retain a backup.
+    backup=p.with_suffix('.previous')
+    backup.write_text(old);backup.chmod(0o600)
+    tmp=p.with_suffix('.tmp')
+    tmp.write_text('\n'.join(lines+[f'{k}={v}' for k,v in values.items()])+'\n')
+    tmp.chmod(0o644);os.replace(tmp,p)
+    publish(message='Installation settings saved. Apply by reboot while radio idle; previous controller configuration retained.')
+
 def job(action,payload=None):
     try:
         if action in ('scan','scan-qft8','update-os','update-all','update-qft8'):
             home_required()
-        if action in ('scan','scan-qft8','update-os','update-all','ap','home','reboot','poweroff','restart-bridge','restart-controller','scan-wifi','sync-clock','sync-ntp','save-settings','reset-settings','scan-appliance'):
+        if action in ('scan','scan-qft8','update-os','update-all','ap','home','reboot','poweroff','restart-bridge','restart-controller','scan-wifi','sync-clock','sync-ntp','save-settings','reset-settings','scan-appliance','save-install-settings','recover-audio'):
             # Same lock used by automatic updater; refuse conflicting actions.
             with LOCK.open('a') as lock:
                 fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
@@ -188,6 +216,8 @@ def job(action,payload=None):
                 elif action=='sync-ntp': sync_ntp()
                 elif action=='save-settings': apply_settings(payload)
                 elif action=='reset-settings': apply_settings(settings.DEFAULTS)
+                elif action=='save-install-settings': apply_install_settings(payload)
+                elif action=='recover-audio': recover_audio()
                 elif action=='scan-appliance':
                     try:home_required()
                     except Exception as exc:
@@ -215,7 +245,7 @@ def job(action,payload=None):
             if action=='update-appliance':home_required()
             short('systemctl','--no-block','start','qft8-appliance-'+('update' if action=='update-appliance' else 'rollback')+'.service')
             publish(message='Independent appliance service requested; see appliance job status')
-        publish(phase='succeeded',message=state['message'] if action in ('sync-clock','sync-ntp','save-settings','reset-settings','update-appliance','rollback-appliance','scan-appliance','restart-bridge','restart-controller','scan-wifi') else 'Completed',finished_at=now())
+        publish(phase='succeeded',message=state['message'] if action in ('sync-clock','sync-ntp','save-settings','reset-settings','update-appliance','rollback-appliance','scan-appliance','restart-bridge','restart-controller','scan-wifi','save-install-settings','recover-audio') else 'Completed',finished_at=now())
     except Exception as exc:
         publish(phase='failed',message=redact(str(exc)),finished_at=now())
     finally:
@@ -232,7 +262,11 @@ class Handler(socketserver.StreamRequestHandler):
                 self.reply({'ok':False,'error':'Invalid request'}); return
             if action not in ACTIONS:
                 self.reply({'ok':False,'error':'Unknown action'}); return
-            payload=req.get('timing') if action=='sync-clock' else req.get('settings') if action=='save-settings' else None
+            payload=req.get('timing') if action=='sync-clock' else req.get('settings') if action in ('save-settings','save-install-settings') else None
+            if action=='save-install-settings':
+                try:settings.validate_install(payload)
+                except ValueError as exc:
+                    self.reply({'ok':False,'error':str(exc)});return
             if action=='save-settings':
                 try:settings.validate(payload)
                 except ValueError as exc:

@@ -330,6 +330,11 @@ class Handler(BaseHTTPRequestHandler):
             mono=time.monotonic_ns()/1e6
             epoch=time.time_ns()/1e6
             self.send_data(200,'application/json',json.dumps({'epoch_ms':epoch,'mono_ms':mono}).encode())
+        elif path == '/api/install-settings':
+            if not self.local_admin():
+                self.send_data(403,'application/json',b'{"error":"Use a local SSH tunnel"}');return
+            from settings import INSTALL_SCHEMA,installation_values
+            self.send_data(200,'application/json',json.dumps({'fields':INSTALL_SCHEMA,'values':installation_values()}).encode())
         elif path == '/api/settings-schema':
             try:
                 from settings import SCHEMA,load
@@ -354,6 +359,11 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_data(404,'text/plain',b'Not found')
         else:
             self.send_data(404,'text/plain; charset=utf-8',b'Not found\n')
+    def local_admin(self):
+        # SSH tunnel to loopback; reject proxy headers and DNS-rebinding hostnames.
+        return (self.client_address[0]=='127.0.0.1'
+                and self.headers.get('Host','').split(':')[0] in ('127.0.0.1','localhost')
+                and not any(self.headers.get(x) for x in ('Forwarded','X-Forwarded-For','X-Real-IP')))
     def do_POST(self):
         if self.path!='/api/action':
             self.send_data(404,'application/json',b'{"error":"Unknown endpoint"}'); return
@@ -367,7 +377,9 @@ class Handler(BaseHTTPRequestHandler):
             data=json.loads(self.rfile.read(length))
             action=data.get('action')
             if not isinstance(action,str) or len(action)>32: raise ValueError()
-            request=json.dumps({'action':action,'timing':data.get('timing') if action=='sync-clock' else None,'settings':data.get('settings') if action=='save-settings' else None}).encode()+b'\n'
+            if action in ('save-install-settings','recover-audio') and not self.local_admin():
+                self.send_data(403,'application/json',b'{"error":"Use a local SSH tunnel"}');return
+            request=json.dumps({'action':action,'timing':data.get('timing') if action=='sync-clock' else None,'settings':data.get('settings') if action in ('save-settings','save-install-settings') else None}).encode()+b'\n'
             with socket.socket(socket.AF_UNIX,socket.SOCK_STREAM) as sock:
                 sock.settimeout(5); sock.connect(BROKER); sock.sendall(request)
                 with sock.makefile('rb') as stream: result=stream.readline(8192)

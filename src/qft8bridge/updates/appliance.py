@@ -436,6 +436,10 @@ def install(source: Path, expected: str | None = None) -> str:
         unit = UNITROOT / ('qft8-' + name)
         if not unit.is_file() or unit.read_bytes() != (source / 'console' / name).read_bytes():
             raise ValueError('Unit migration required: ' + name + '; use the documented installer migration')
+    # Additive, signed OS dependency; never remove packages on rollback.
+    if version(ver) >= version('0.96.0-rc.2') and not all(shutil.which(x) for x in ('pactl','parec','pacat')):
+        run('apt-get','-o','APT::Update::Error-Mode=any','update')
+        run('apt-get','-y','--no-remove','install','pulseaudio-utils')
     target = stage(source, ver, blocks)
     if JOURNAL.exists():
         raise RuntimeError('Pending activation journal; recover before upgrading')

@@ -61,3 +61,39 @@ def save(value: dict[str, Any]) -> None:
     temporary.write_text(json.dumps(settings, indent=2) + '\n')
     temporary.chmod(0o644)
     os.replace(temporary, PATH)
+
+# Existing installation settings: deliberately separate from portable presets.
+INSTALL_SCHEMA = {
+    'WIFI_CONNECT_TIMEOUT': {'label':'Home Wi-Fi timeout (seconds)','kind':'number','min':5,'max':60,'step':1,'default':45},
+    'RADIO_MATCH': {'label':'Serial device name filter (blank = any)','kind':'text','default':''},
+    'TFT_ROTATION': {'label':'TFT rotation (degrees)','kind':'select','options':['0','90','180','270'],'default':'180'},
+    'TFT_Y_OFFSET': {'label':'TFT RAM Y offset','kind':'select','options':['0','80'],'default':'80'},
+}
+def validate_install(value):
+    if not isinstance(value,dict) or not value or set(value)-set(INSTALL_SCHEMA):
+        raise ValueError('Unknown installation setting')
+    result={}
+    for key,v in value.items():
+        field=INSTALL_SCHEMA[key]
+        if field['kind']=='number':
+            if type(v) is not int or not field['min']<=v<=field['max']:
+                raise ValueError('Invalid '+key)
+        elif field['kind']=='select':
+            if v not in field['options']:raise ValueError('Invalid '+key)
+        elif not isinstance(v,str) or len(v)>160 or any(ord(c)<32 or ord(c)==127 for c in v):
+            raise ValueError('Invalid '+key)
+        result[key]=v
+    return result
+
+def installation_values(path=Path('/etc/qft8/controller.conf')):
+    values={k:v['default'] for k,v in INSTALL_SCHEMA.items()}
+    try:
+        for line in path.read_text().splitlines():
+            key,sep,val=line.partition('=')
+            if sep and key in INSTALL_SCHEMA:
+                try:
+                    candidate=int(val) if INSTALL_SCHEMA[key]['kind']=='number' else val
+                    values.update(validate_install({key:candidate}))
+                except ValueError:pass
+    except OSError:pass
+    return values

@@ -76,3 +76,7 @@ Contains schema-driven fields for display name, radio label, battery capacity, t
     No portal login or TLS is present. Anyone with network access to port 8080 may be able to initiate management operations. Do not expose it on the public Internet or an untrusted shared network. The portal's origin checks and fixed-action broker are not authentication.
 
 Each tab now links directly to its relevant offline manual chapter. The Settings presets **Normal**, **Portable** and **Endurance** change the form's backlight timeout and automatic qFT8 update preference, but do not apply settings until Save. The latter two disable automatic upstream update requests and use 60- or 20-second backlight timeouts; reboot to apply the timeout. Battery savings have not been measured. Radio timing, audio and network operation are not deliberately throttled.
+
+## Advanced settings and audio recovery
+
+Use the authenticated SSH tunnel described in [Configuration reference](configuration.md) to access installation settings and the explicit audio recovery button. Disable TX and disconnect all clients first. Recovery restarts the bridge and user audio services; it does not reset the USB bus or automatically interrupt an active station. The normal LAN console is unchanged.

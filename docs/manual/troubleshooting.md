@@ -139,3 +139,11 @@ sudo reboot
 ```
 
 Verify safe mode and boot recovery helper status in **Radio & system**.
+
+## Clean Trixie audio and recovery
+
+The installer requires `pulseaudio-utils` alongside PipeWire, PipeWire-Pulse and WirePlumber. Existing appliances can install it with `sudo apt install pulseaudio-utils` while idle; the rc.2 updater also attempts additive dependency remediation on supported upgrades. Do not install a competing PulseAudio daemon.
+
+With TX disabled, disconnect clients and check `lsusb`, `cat /proc/asound/cards`, `pactl list short sources`, `pactl list short sinks` and `/opt/qft8/qFT8 --list-devices`. Run the last three as the bridge user. Dummy output and monitor sources are not physical radio capture. A running service does not establish CAT, audio or session health. USB card numbers can change. Prefer the physical USB source rather than its monitor; reselect playback when the index changes.
+
+If hardware appears in Linux but the bridge cannot open audio, stop the bridge and controller, restart user audio services (`systemctl --user restart pipewire pipewire-pulse wireplumber`), verify devices, then start bridge and controller. The advanced console offers an explicit audio recovery action. Never restart an active QSO or bypass the upstream fail-safe. If lsusb shows no radio, investigate USB power, cable, radio and host enumeration independently.

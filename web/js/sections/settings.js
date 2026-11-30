@@ -34,3 +34,35 @@ for(const [label,timeout,auto] of [['Normal',0,false],['Portable',60,false],['En
  const b=make('button',label,'secondary');b.onclick=()=>{if(!loadedSettings)return;inputs.display_timeout.value=timeout;inputs.auto_update.checked=auto;settingsResult.textContent='Preset selected. Review settings and Save.';};presets.append(b);
 }
 const importer=make('input');importer.type='file';importer.accept='.json,application/json';importer.onchange=async()=>{try{const d=JSON.parse(await importer.files[0].text());if(!d||typeof d!=='object'||Array.isArray(d)||Object.keys(d).some(k=>!(k in defaults)))throw Error('Unknown settings');fillSettings(d);settingsResult.textContent='Review imported settings and select Save.';}catch(e){settingsResult.textContent='Invalid settings file';}};const importLabel=make('label','Import configuration (review before saving)');importLabel.append(importer);settingsCard.append(importLabel);for(const b of settingsButtons.children)b.disabled=true;importer.disabled=true;initialiseSettings();
+
+const installCard=card(settingsPanel,'Advanced installation settings');
+installCard.append(make('p','For changes to installed controller settings and audio recovery, use an SSH tunnel to localhost. Stop radio operation before applying. Network credentials and hardware profiles remain local-only.'));
+const installResult=make('p','');installResult.setAttribute('role','status');
+const installInputs={};
+async function loadInstallSettings(){
+  try{
+    const res=await fetch('/api/install-settings',{cache:'no-store'});
+    if(!res.ok){installResult.textContent='Open through SSH: ssh -N -L 8080:127.0.0.1:8080 user@pi.local, then http://127.0.0.1:8080/';return;}
+    const data=await res.json();
+    for(const [key,field] of Object.entries(data.fields)){
+      const row=make('label',undefined,'setting-row');row.append(make('span',field.label));
+      const el=make(field.kind==='select'?'select':'input');
+      if(field.kind==='select'){for(const x of field.options){const o=make('option',x);o.value=x;el.append(o);}}
+      else{el.type=field.kind;if(field.kind==='number'){el.min=field.min;el.max=field.max;el.step=field.step;}}
+      el.value=data.values[key];installInputs[key]=el;row.append(el);installCard.append(row);
+    }
+    const save=make('button','Save installation settings','secondary');
+    save.onclick=async()=>{if(!confirm('Save for next reboot? Stop radio operation before reboot.'))return;
+      const settings={};for(const [k,el] of Object.entries(installInputs))settings[k]=el.type==='number'?Number(el.value):el.value;
+      await installAction('save-install-settings',settings);};
+    const recover=make('button','Recover audio and restart bridge','secondary');
+    recover.onclick=()=>{if(confirm('Disable TX and disconnect all radio clients first. Restart audio and bridge now?'))installAction('recover-audio');};
+    installCard.append(save,recover);
+  }catch(e){installResult.textContent='Advanced settings unavailable';}
+}
+async function installAction(action,settings){
+  try{const res=await fetch('/api/action',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,settings})});
+    const d=await res.json();installResult.textContent=d.ok?'Job accepted; check Maintenance for result.':d.error||'Request failed';
+  }catch(e){installResult.textContent='Request failed';}
+}
+installCard.append(installResult);loadInstallSettings();

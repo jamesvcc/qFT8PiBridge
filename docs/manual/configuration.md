@@ -67,3 +67,13 @@ Use **Export configuration** to save a JSON copy of the current form values. Rev
 **Reset settings** applies non-secret defaults, not a factory wipe. It does not remove Wi-Fi credentials, qFT8 bridge credentials, OS users, telemetry history or upstream software. Keep separate secure backups of any required private files and SD contents.
 
 Network credential changes remain local OS administration. See [Networking](network.md).
+
+## Advanced installation settings (rc.2)
+
+From an authenticated SSH session, create a local tunnel:
+```bash
+ssh -N -L 8080:127.0.0.1:8080 youruser@qFT8.local
+```
+Open http://127.0.0.1:8080/ and select Settings. Advanced installation settings expose Wi-Fi connection timeout, serial filter, TFT rotation and TFT Y offset. Values are validated by the root broker and saved to the existing controller configuration; reboot while idle to apply. A root-only previous configuration is retained at /etc/qft8/controller.previous. Portable presets remain independent. Do not use an HTTP reverse proxy to expose the loopback endpoints.
+
+Hostname, saved Wi-Fi profiles, hotspot credentials, bridge credentials and TX audio level, country/interface, UPS/RTC and hardware profile remain local commissioning tasks. The ordinary LAN console is intentionally unauthenticated and must not expose secrets or unsafe hardware/network changes.
