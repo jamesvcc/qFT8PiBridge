@@ -188,7 +188,8 @@ INSTALL_BACKUP=Path('/etc/qft8/install-settings.previous.json')
 CONTROLLER=Path('/etc/qft8/controller.conf')
 BRIDGE=Path('/etc/qft8/bridge.env')
 CONTROLLER_KEYS={'HOME_PROFILE','AP_IP','WIFI_CONNECT_TIMEOUT','RADIO_MATCH','TFT_ROTATION','TFT_Y_OFFSET','DEVICE_EVENTS','BUTTON_EDGE_EVENTS'}
-BRIDGE_KEYS={'BRIDGE_NAME','TX_VOLUME'}
+BRIDGE_KEYS={'BRIDGE_NAME','TX_VOLUME','BRIDGE_PASSWORD'}
+SECRET_KEYS={'BRIDGE_PASSWORD','AP_PASSWORD'}
 
 def bridge_values():
     # Parse the installer's quoted EnvironmentFile syntax without executing it.
@@ -196,7 +197,7 @@ def bridge_values():
     result={}
     for line in BRIDGE.read_text().splitlines():
         key,sep,value=line.partition('=')
-        if sep and key in BRIDGE_KEYS:
+        if sep and key in BRIDGE_KEYS-SECRET_KEYS:
             parts=shlex.split(value)
             if len(parts)!=1:raise ValueError('Invalid bridge configuration')
             result[key]=int(parts[0]) if key=='TX_VOLUME' else parts[0]
@@ -246,11 +247,13 @@ def change_install(values,previous):
     if not changed:return False
     old_controller=CONTROLLER.read_text();old_bridge=BRIDGE.read_text()
     # Snapshot only non-secret settings in the rollback file; bridge secret is never exported.
-    snapshot={k:previous['values'][k] for k in changed if k in previous['values']}
-    atomic_text(INSTALL_BACKUP,json.dumps(snapshot),0o600)
+    snapshot={k:previous['values'][k] for k in changed if k in previous['values'] and k not in SECRET_KEYS}
+    if snapshot:atomic_text(INSTALL_BACKUP,json.dumps(snapshot),0o600)
     ap=[]
     if 'AP_SSID' in changed:ap+=['802-11-wireless.ssid',changed['AP_SSID']]
     if 'AP_IP' in changed:ap+=['ipv4.addresses',changed['AP_IP']+'/24']
+    # Password change is last; avoid logging command arguments on failure.
+    ap_password=changed.get('AP_PASSWORD')
     try:
         if ap:short('nmcli','connection','modify','id','qft8-hotspot',*ap)
         if 'PI_HOSTNAME' in changed:short('hostnamectl','set-hostname',changed['PI_HOSTNAME'])
@@ -265,6 +268,8 @@ def change_install(values,previous):
                 escaped=str(value).replace('\\','\\\\').replace('"','\\"')
                 lines.append(f'{key}="{escaped}"')
             atomic_text(BRIDGE,'\n'.join(lines)+'\n',0o600)
+        if ap_password:
+            short('nmcli','connection','modify','id','qft8-hotspot','802-11-wireless-security.psk',ap_password)
     except Exception:
         atomic_text(CONTROLLER,old_controller,0o644);atomic_text(BRIDGE,old_bridge,0o600)
         if ap:
@@ -276,7 +281,7 @@ def change_install(values,previous):
 def apply_install_settings(payload):
     values=settings.validate_install(payload)
     changed=change_install(values,read_install_settings())
-    publish(message='Settings saved. Restart bridge or reboot while idle to apply; hotspot changes take effect on next activation.' if changed else 'No settings changed')
+    publish(message='Settings saved. Restart bridge or reboot while idle to apply; hotspot changes take effect on next activation. Password changes are not included in configuration restore.' if changed else 'No settings changed')
 
 def restore_install_settings():
     if not INSTALL_BACKUP.is_file():raise ValueError('No previous configuration')

@@ -64,6 +64,8 @@ def save(value: dict[str, Any]) -> None:
 
 # Existing installation settings: deliberately separate from portable presets.
 INSTALL_SCHEMA = {
+    'BRIDGE_PASSWORD': {'label':'New bridge password (blank keeps existing)','kind':'password','default':''},
+    'AP_PASSWORD': {'label':'New hotspot password (blank keeps existing)','kind':'password','default':''},
     'PI_HOSTNAME': {'label':'Pi hostname (applies immediately)','kind':'text','default':''},
     'HOME_PROFILE': {'label':'Existing home Wi-Fi profile (next boot)','kind':'text','default':''},
     'AP_SSID': {'label':'Portable hotspot name (next activation)','kind':'text','default':''},
@@ -90,6 +92,10 @@ def validate_install(value):
             if v not in field['options']:raise ValueError('Invalid '+key)
         elif not isinstance(v,str) or len(v)>160 or any(ord(c)<32 or ord(c)==127 for c in v):
             raise ValueError('Invalid '+key)
+        if key in ('BRIDGE_PASSWORD','AP_PASSWORD'):
+            if not v:continue
+            if key=='BRIDGE_PASSWORD' and not 7<=len(v)<=128:raise ValueError('Bridge password must be 7–128 characters')
+            if key=='AP_PASSWORD' and (not 8<=len(v)<=63 or not v.isascii()):raise ValueError('Hotspot password must be 8–63 ASCII characters')
         if key=='PI_HOSTNAME':
             import re
             if not re.fullmatch(r'[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?',v):raise ValueError('Invalid hostname')

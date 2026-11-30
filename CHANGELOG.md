@@ -2,6 +2,7 @@
 
 ## 0.96.0-rc.3 — consolidated commissioning candidate
 
+- Add write-only bridge and hotspot password replacement on the trusted LAN.
 - Repair settings form initialization and test advanced settings in the simulated browser.
 - Consolidate reliability and configuration work from the unpublished rc.2 candidate.
 

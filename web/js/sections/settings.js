@@ -37,7 +37,7 @@ for(const [label,timeout,auto] of [['Normal',0,false],['Portable',60,false],['En
 const importer=make('input');importer.type='file';importer.accept='.json,application/json';importer.onchange=async()=>{try{const d=JSON.parse(await importer.files[0].text());if(!d||typeof d!=='object'||Array.isArray(d)||Object.keys(d).some(k=>!(k in defaults)))throw Error('Unknown settings');fillSettings(d);settingsResult.textContent='Review imported settings and select Save.';}catch(e){settingsResult.textContent='Invalid settings file';}};const importLabel=make('label','Import configuration (review before saving)');importLabel.append(importer);settingsCard.append(importLabel);for(const b of settingsButtons.children)b.disabled=true;importer.disabled=true;initialiseSettings();
 
 const installCard=card(settingsPanel,'Advanced installation settings');
-installCard.append(make('p','Trusted local network only. Stop radio operation before applying changes. Credentials and hardware overlays remain local-only. Network changes apply on next activation; bridge settings on next restart.'));
+installCard.append(make('p','Trusted local network only. Stop radio operation before applying changes. Password fields are write-only; HTTP is unencrypted. Hardware overlays remain local-only. Network changes apply on next activation; bridge settings on next restart.'));
 const installResult=make('p','');installResult.setAttribute('role','status');
 const installInputs={};
 async function loadInstallSettings(){
@@ -51,11 +51,11 @@ async function loadInstallSettings(){
       const el=make(choices?'select':'input');
       if(choices){for(const x of choices){const o=make('option',x);o.value=x;el.append(o);}}
       else{el.type=field.kind;if(field.kind==='number'){el.min=field.min;el.max=field.max;el.step=field.step;}}
-      el.value=data.values[key];installInputs[key]=el;row.append(el);installCard.append(row);
+      el.value=field.kind==='password'?'':(data.values[key]??field.default);if(field.kind==='password')el.autocomplete='new-password';installInputs[key]=el;row.append(el);installCard.append(row);
     }
     const save=make('button','Save installation settings','secondary');
     save.onclick=async()=>{if(!confirm('Save for next reboot? Stop radio operation before reboot.'))return;
-      const settings={};for(const [k,el] of Object.entries(installInputs))settings[k]=el.type==='number'?Number(el.value):el.value;
+      const settings={};for(const [k,el] of Object.entries(installInputs)){if(el.type==='password'&&!el.value)continue;settings[k]=el.type==='number'?Number(el.value):el.value;}
       await installAction('save-install-settings',settings);};
     const restore=make('button','Restore previous installation settings','secondary');
     restore.disabled=!data.restore_available;
@@ -67,7 +67,7 @@ async function loadInstallSettings(){
 }
 async function installAction(action,settings){
   try{const res=await fetch('/api/action',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,settings})});
-    const d=await res.json();installResult.textContent=d.ok?'Job accepted; check Maintenance for result.':d.error||'Request failed';
+    const d=await res.json();if(d.ok)for(const el of Object.values(installInputs))if(el.type==='password')el.value='';installResult.textContent=d.ok?'Job accepted; check Maintenance for result.':d.error||'Request failed';
   }catch(e){installResult.textContent='Request failed';}
 }
 installCard.append(installResult);loadInstallSettings();
