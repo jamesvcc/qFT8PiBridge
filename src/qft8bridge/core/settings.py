@@ -73,7 +73,7 @@ def validate_wifi(value):
     if not isinstance(value,dict) or set(value)!={'ssid','password'}:
         raise ValueError('Invalid Wi-Fi request')
     ssid,password=value['ssid'],value['password']
-    if not isinstance(ssid,str) or not 1<=len(ssid.encode())<=32 or any(ord(c)<32 or ord(c)==127 for c in ssid):
+    if not isinstance(ssid,str) or any(ord(c)<32 or ord(c)==127 or 0xD800<=ord(c)<=0xDFFF for c in ssid) or not 1<=len(ssid.encode())<=32:
         raise ValueError('Invalid SSID')
     if not isinstance(password,str) or not 8<=len(password)<=63 or not password.isascii() or any(ord(c)<32 or ord(c)==127 for c in password):
         raise ValueError('WPA personal password must be 8–63 printable ASCII characters')
@@ -88,6 +88,7 @@ INSTALL_SCHEMA = {
     'AP_IP': {'label':'Hotspot private IPv4 address (next activation)','kind':'text','default':''},
     'BRIDGE_NAME': {'label':'Bridge name (next restart)','kind':'text','default':''},
     'TX_VOLUME': {'label':'Transmit audio level, not RF watts (next restart)','kind':'number','min':0,'max':100,'step':1,'default':100},
+    'AUTO_RADIO_RECOVERY': {'label':'Automatic bridge restart on USB return (experimental; next reboot)','kind':'select','options':['0','1'],'default':'0'},
     'DEVICE_EVENTS': {'label':'Experimental USB notifications (next reboot)','kind':'select','options':['0','1'],'default':'0'},
     'BUTTON_EDGE_EVENTS': {'label':'Experimental GPIO edge events (next reboot)','kind':'select','options':['0','1'],'default':'0'},
     'WIFI_CONNECT_TIMEOUT': {'label':'Home Wi-Fi timeout (seconds)','kind':'number','min':5,'max':60,'step':1,'default':45},
@@ -106,7 +107,7 @@ def validate_install(value):
                 raise ValueError('Invalid '+key)
         elif field['kind']=='select':
             if v not in field['options']:raise ValueError('Invalid '+key)
-        elif not isinstance(v,str) or len(v)>160 or any(ord(c)<32 or ord(c)==127 for c in v):
+        elif not isinstance(v,str) or len(v)>160 or any(ord(c)<32 or ord(c)==127 or 0xD800<=ord(c)<=0xDFFF for c in v):
             raise ValueError('Invalid '+key)
         if key in ('BRIDGE_PASSWORD','AP_PASSWORD'):
             if not v:continue
@@ -132,7 +133,7 @@ def installation_values(path=Path('/etc/qft8/controller.conf')):
     try:
         for line in path.read_text().splitlines():
             key,sep,val=line.partition('=')
-            if sep and key in INSTALL_SCHEMA:
+            if sep and key in INSTALL_SCHEMA and INSTALL_SCHEMA[key]['kind']!='password':
                 try:
                     candidate=int(val) if INSTALL_SCHEMA[key]['kind']=='number' else val
                     values.update(validate_install({key:candidate}))

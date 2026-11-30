@@ -418,7 +418,7 @@ def main():
                     else:
                         radio_restart_pending = False
                 last_radio = present
-                if radio_restart_pending and present and not SAFE_MODE and now-radio_changed_at>=5 and now>=next_recovery:
+                if radio_restart_pending and present and not SAFE_MODE and CONFIG.get('AUTO_RADIO_RECOVERY','0')=='1' and now-radio_changed_at>=5 and now>=next_recovery:
                     next_recovery=now+60
                     if restart_radio_bridge():
                         radio_restart_pending = False

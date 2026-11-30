@@ -10,7 +10,7 @@ Use GitHub's private vulnerability reporting if enabled. Otherwise open a minima
 
 The updater checks GitHub's release asset SHA-256 digest and validates archive paths. The release workflow also generates an archive file inventory and build-provenance attestation. Attestations are for independent verification; the current device updater does not verify them. Upstream qFT8 and Raspberry Pi OS have their own release processes.
 
-No security certification or service-level commitment is claimed. Security fixes are prioritised for the latest release candidate. Credential-bearing configuration backup and Wi-Fi setup remain local administrative operations.
+No security certification or service-level commitment is claimed. Security fixes are prioritised for the latest release candidate. Credential-bearing backups remain local administrative operations. The console can replace bridge and hotspot passwords and create saved WPA personal profiles over unencrypted HTTP; credentials are not returned by the API.
 
 ## Accepted design decision
 
