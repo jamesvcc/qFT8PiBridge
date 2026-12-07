@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.0.0-beta.2 — audio diagnostics reliability fix
 
 - Diagnose explicit audio recovery by USB enumeration, ALSA PCM and bridge-user audio endpoints; preserve counts-only before/after evidence in the sanitised report.
 - Refuse disruptive recovery when lower audio layers are missing or TCP session state is unsafe or unknown; retain upstream device and TX verification as operator checks.
