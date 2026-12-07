@@ -29,12 +29,11 @@ class AudioSnapshotTests(unittest.TestCase):
             sources = [endpoint(2)]
         if sinks is None:
             sinks = [endpoint(2)]
+        responses = error or ["server", json.dumps(sources), json.dumps(sinks)]
         with (
             patch.object(admin, "usb_audio_interfaces", return_value=usb),
             patch.object(admin, "usb_alsa_cards", return_value=cards),
-            patch.object(
-                admin, "short", side_effect=error or ["server", json.dumps(sources), json.dumps(sinks)]
-            ),
+            patch.object(admin, "short", side_effect=responses),
         ):
             return admin.audio_snapshot(["bridge-user"])
 
@@ -221,9 +220,8 @@ class RecoveryTests(unittest.TestCase):
         self.assertFalse(any("restart" in c or "start" in c for c in commands))
 
     def test_recovery_rechecks_and_restores_bridge(self):
-        commands, record = self.run_recovery(
-            ["pipewire_duplex_missing", "pipewire_unavailable", "os_audio_visible"], "os_audio_visible"
-        )
+        codes = ["pipewire_duplex_missing", "pipewire_unavailable", "os_audio_visible"]
+        commands, record = self.run_recovery(codes, "os_audio_visible")
         self.assertEqual(record["before"]["code"], "pipewire_duplex_missing")
         self.assertEqual(record["after"]["code"], "os_audio_visible")
         self.assertEqual(commands[-1], ("systemctl", "start", "qft8-bridge.service"))
