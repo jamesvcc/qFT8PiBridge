@@ -170,20 +170,210 @@ def apply_settings(payload):
     else:wd.unlink(missing_ok=True)
     settings.save(c)
     publish(message='Settings saved; backlight and watchdog apply after reboot')
-def recover_audio():
-    # Explicit operator action only: interrupts radio operation. Never reset USB.
-    user=short('systemctl','show','-p','User','--value','qft8-bridge.service')
-    import pwd
-    uid=pwd.getpwnam(user).pw_uid
-    if uid==0:raise RuntimeError('Bridge must run unprivileged')
-    env=['runuser','-u',user,'--','env',f'XDG_RUNTIME_DIR=/run/user/{uid}',f'DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/{uid}/bus']
-    short('systemctl','stop','qft8-bridge.service',timeout=30)
+
+
+AUDIO_MESSAGES = {
+    'usb_probe_unavailable': 'USB audio enumeration unavailable; inspect USB locally',
+    'usb_audio_missing': 'No USB audio-class interface enumerated; check radio, cable and host',
+    'alsa_probe_unavailable': 'ALSA inventory unavailable; inspect sound devices locally',
+    'alsa_duplex_missing': 'USB audio enumerated but no USB ALSA card has both PCM directions',
+    'pipewire_unavailable': 'Bridge user audio server or endpoint query unavailable',
+    'pipewire_duplex_missing': 'No matching physical USB source and sink; check WirePlumber profile',
+    'pipewire_mapping_unknown': 'USB audio endpoint mapping unavailable; inspect pactl properties',
+    'audio_candidates_ambiguous': 'Multiple USB audio cards; identify the intended radio locally',
+    'os_audio_visible': 'Physical USB audio pair visible; qFT8 device opening remains unverified',
+    'session_check_failed': 'Cannot verify TCP session state; recovery refused',
+    'clients_connected': 'Disconnect operating clients before audio recovery',
+    'bridge_identity_failed': 'Bridge user unavailable or privileged; recovery refused',
+    'bridge_stop_failed': 'Bridge stop failed; no audio restart attempted',
+    'audio_restart_failed': 'User audio service restart failed; inspect user journal',
+    'bridge_start_failed': 'qFT8 bridge start or active-state check failed; inspect bridge journal',
+}
+
+
+def usb_audio_interfaces(root=Path('/sys/bus/usb/devices')) -> int | None:
+    """Count USB audio-class interfaces independently of ALSA driver binding."""
     try:
-        short(*env,'systemctl','--user','restart','pipewire','pipewire-pulse','wireplumber',timeout=30)
-        short(*env,'pactl','info',timeout=10)
+        classes = [
+            (entry / 'bInterfaceClass').read_text().strip().lower()
+            for entry in root.iterdir() if ':' in entry.name
+        ]
+    except OSError:
+        return None
+    return classes.count('01') if classes and all(re.fullmatch(r'[0-9a-f]{2}', x) for x in classes) else None
+
+
+def usb_alsa_cards(sound=Path('/sys/class/sound'), dev=Path('/dev/snd')) -> dict | None:
+    """Return card-index to PCM directions, using USB ancestry, not card labels."""
+    try:
+        cards = {}
+        entries = list(sound.iterdir())
+        try:
+            pcm = {entry.name for entry in dev.iterdir()}
+        except FileNotFoundError:
+            pcm = set()
+        for entry in entries:
+            match = re.fullmatch(r'card(\d+)', entry.name)
+            if not match:
+                continue
+            parents = entry.resolve(strict=True).parents
+            if not any((p / 'idVendor').is_file() and (p / 'idProduct').is_file() for p in parents):
+                continue
+            index = int(match[1])
+            cards[index] = {
+                'capture': any(re.fullmatch(fr'pcmC{index}D\d+c', name) for name in pcm),
+                'playback': any(re.fullmatch(fr'pcmC{index}D\d+p', name) for name in pcm),
+            }
+        return cards
+    except OSError:
+        return None
+
+
+def pulse_cards(raw: str, cards: set[int], capture: bool) -> tuple[set[int], bool]:
+    """Correlate physical Pulse endpoints with enumerated USB ALSA card indices."""
+    rows = json.loads(raw)
+    if not isinstance(rows, list):
+        raise ValueError('Invalid endpoint inventory')
+    matched = set()
+    unmapped = False
+    for row in rows:
+        if not isinstance(row, dict) or not isinstance(row.get('properties'), dict):
+            raise ValueError('Invalid endpoint properties')
+        props = row['properties']
+        name = row.get('name')
+        if not isinstance(name, str):
+            raise ValueError('Invalid endpoint name')
+        if capture and (name.endswith('.monitor') or props.get('device.class') == 'monitor'
+                        or row.get('monitor_of_sink') not in (None, 'n/a', 4294967295, '4294967295')):
+            continue
+        indices = set()
+        for key in ('alsa.card', 'api.alsa.card', 'api.alsa.pcm.card'):
+            value = str(props.get(key, ''))
+            if re.fullmatch(r'\d{1,6}', value):
+                indices.add(int(value))
+        if len(indices) == 1:
+            matched.update(indices & cards)
+        elif indices & cards or props.get('device.bus') == 'usb' or name.startswith(('alsa_input.usb-', 'alsa_output.usb-')):
+            unmapped = True
+    return matched, unmapped
+
+
+def audio_snapshot(env: list[str]) -> dict:
+    """Passive, counts-only evidence; no CAT, capture or playback streams opened."""
+    result = dict.fromkeys((
+        'usb_interfaces', 'alsa_cards', 'alsa_capture_cards', 'alsa_playback_cards',
+        'alsa_duplex_cards', 'pulse_capture_cards', 'pulse_playback_cards', 'pulse_duplex_cards',
+    ))
+    result['usb_interfaces'] = usb_audio_interfaces()
+    cards = usb_alsa_cards()
+    if cards is not None:
+        capture = {index for index, value in cards.items() if value['capture']}
+        playback = {index for index, value in cards.items() if value['playback']}
+        duplex = capture & playback
+        result.update(alsa_cards=len(cards), alsa_capture_cards=len(capture),
+                      alsa_playback_cards=len(playback), alsa_duplex_cards=len(duplex))
+    if result['usb_interfaces'] is None:
+        code = 'usb_probe_unavailable'
+    elif not result['usb_interfaces']:
+        code = 'usb_audio_missing'
+    elif cards is None:
+        code = 'alsa_probe_unavailable'
+    elif not duplex:
+        code = 'alsa_duplex_missing'
+    else:
+        try:
+            short(*env, 'pactl', 'info', timeout=3)
+            sources, source_unknown = pulse_cards(
+                short(*env, 'pactl', '--format=json', 'list', 'sources', timeout=3), capture, True)
+            sinks, sink_unknown = pulse_cards(
+                short(*env, 'pactl', '--format=json', 'list', 'sinks', timeout=3), playback, False)
+            pairs = sources & sinks & duplex
+            result.update(pulse_capture_cards=len(sources), pulse_playback_cards=len(sinks),
+                          pulse_duplex_cards=len(pairs))
+            if not pairs:
+                code = 'pipewire_mapping_unknown' if source_unknown or sink_unknown else 'pipewire_duplex_missing'
+            elif len(cards) != 1 or source_unknown or sink_unknown:
+                code = 'audio_candidates_ambiguous'
+            else:
+                code = 'os_audio_visible'
+        except (OSError, subprocess.SubprocessError, ValueError):
+            code = 'pipewire_unavailable'
+    return dict(result, code=code)
+
+
+def recover_audio():
+    # Explicit operator action only. TCP is an additional refusal check, never TX proof.
+    # The existing job owns the maintenance lock throughout this operation.
+    record = {'at': now(), 'before': None, 'after': None, 'code': 'checking'}
+    publish(audio_recovery=record.copy())
+
+    def finish(code):
+        record.update(code=code, at=now())
+        message = AUDIO_MESSAGES[code] + '; verify receive and CAT before TX'
+        publish(audio_recovery=record.copy(), message=message)
+        if code != 'os_audio_visible':
+            raise RuntimeError(message)
+
+    try:
+        sessions = short('ss', '-Hnt', 'state', 'established', 'sport = :13498', timeout=5)
+    except (OSError, subprocess.SubprocessError):
+        finish('session_check_failed')
+    if sessions:
+        finish('clients_connected')
+    try:
+        import pwd
+        user = short('systemctl', 'show', '-p', 'User', '--value', 'qft8-bridge.service')
+        uid = pwd.getpwnam(user).pw_uid
+        if uid == 0:
+            raise ValueError('Privileged bridge')
+    except (OSError, subprocess.SubprocessError, KeyError, ValueError):
+        finish('bridge_identity_failed')
+    env = ['runuser', '-u', user, '--', 'env', f'XDG_RUNTIME_DIR=/run/user/{uid}',
+           f'DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/{uid}/bus',
+           f'PULSE_SERVER=unix:/run/user/{uid}/pulse/native']
+    record['before'] = audio_snapshot(env)
+    if record['before']['code'] in ('usb_probe_unavailable', 'usb_audio_missing',
+                                     'alsa_probe_unavailable', 'alsa_duplex_missing'):
+        finish(record['before']['code'])  # A user-session restart cannot fix missing hardware.
+    # Recheck after passive probes to narrow the client-reconnect window.
+    try:
+        sessions = short('ss', '-Hnt', 'state', 'established', 'sport = :13498', timeout=5)
+    except (OSError, subprocess.SubprocessError):
+        finish('session_check_failed')
+    if sessions:
+        finish('clients_connected')
+    try:
+        short('systemctl', 'stop', 'qft8-bridge.service', timeout=30)
+    except (OSError, subprocess.SubprocessError):
+        finish('bridge_stop_failed')
+    restart_failed = False
+    bridge_failed = False
+    try:
+        try:
+            short(*env, 'systemctl', '--user', 'restart', 'pipewire', 'pipewire-pulse',
+                  'wireplumber', timeout=30)
+        except (OSError, subprocess.SubprocessError):
+            restart_failed = True
+        # Bounded discovery grace period. Never reset USB or open PCM handles.
+        for attempt in range(3):
+            record['after'] = audio_snapshot(env)
+            if record['after']['code'] not in ('pipewire_unavailable', 'pipewire_duplex_missing',
+                                                'pipewire_mapping_unknown'):
+                break
+            if attempt < 2:
+                time.sleep(1)
     finally:
-        short('systemctl','start','qft8-bridge.service',timeout=30)
-    publish(message='Audio services and bridge restarted; verify receive and CAT before TX')
+        # Preserve the original explicit-recovery contract: attempt bridge start even on failure.
+        try:
+            short('systemctl', 'start', 'qft8-bridge.service', timeout=30)
+            bridge_failed = not active('qft8-bridge.service')
+        except (OSError, subprocess.SubprocessError):
+            bridge_failed = True
+        if bridge_failed:
+            finish('bridge_start_failed')
+    if restart_failed:
+        finish('audio_restart_failed')
+    finish(record['after']['code'])
 
 INSTALL_BACKUP=Path('/etc/qft8/install-settings.previous.json')
 CONTROLLER=Path('/etc/qft8/controller.conf')

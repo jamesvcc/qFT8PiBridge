@@ -144,10 +144,66 @@ Verify safe mode and boot recovery helper status in **Radio & system**.
 
 The installer requires `pulseaudio-utils` alongside PipeWire, PipeWire-Pulse and WirePlumber. Existing appliances can install it with `sudo apt install pulseaudio-utils` while idle; the rc.2 updater also attempts additive dependency remediation on supported upgrades. Do not install a competing PulseAudio daemon.
 
-With TX disabled, disconnect clients and check `lsusb`, `cat /proc/asound/cards`, `pactl list short sources`, `pactl list short sinks` and `/opt/qft8/qFT8 --list-devices`. Run the last three as the bridge user. Dummy output and monitor sources are not physical radio capture. A running service does not establish CAT, audio or session health. USB card numbers can change. Prefer the physical USB source rather than its monitor; reselect playback when the index changes.
+### Isolate the failing layer
 
-If hardware appears in Linux but the bridge cannot open audio, stop the bridge and controller, restart user audio services (`systemctl --user restart pipewire pipewire-pulse wireplumber`), verify devices, then start bridge and controller. The advanced console offers an explicit audio recovery action. Never restart an active QSO or bypass the upstream fail-safe. If lsusb shows no radio, investigate USB power, cable, radio and host enumeration independently.
+Disable TX at the radio and client, disable VOX/data VOX, disconnect operating clients and finish all maintenance. Do not send test audio to the radio, open CAT independently, reset USB or bypass the upstream fail-safe.
 
-The Radio & system tab shows compatibility-tool availability, established TCP sessions and counts from the latest 300 bridge journal lines. They are a bounded diagnostic window, not lifetime totals or a TX-state indicator. The sanitised report includes these counts without journal text or addresses.
+```bash
+lsusb
+lsusb -t
+cat /proc/asound/cards
+arecord -l
+aplay -l
+ls -l /dev/snd/
+sudo journalctl -k -b -n 100 --no-pager
+```
 
-Automatic USB-return bridge restart is opt-in from rc.4. Use explicit audio recovery while the transmitter is disabled and operating clients are disconnected. An absent TCP session does not establish TX state.
+These commands list devices; they do not play or record audio. On Pi 5, use a normal USB-A host port and a known-good data cable to the radio's USB connector. Do not assume the Pi's USB-C power connector is the correct radio host port. Compare USB enumeration before and after a controlled reconnect while TX is inhibited. Serial detection alone is not audio detection.
+
+Run audio-server queries in the same user session as the bridge (not root's session):
+
+```bash
+bridge_user=$(systemctl show -p User --value qft8-bridge.service)
+# Continue only if bridge_user is the expected non-root service account.
+bridge_uid=$(id -u "$bridge_user")
+# Continue only if bridge_uid is nonzero.
+bridge_audio() {
+    sudo runuser -u "$bridge_user" -- env \
+        XDG_RUNTIME_DIR="/run/user/$bridge_uid" \
+        DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$bridge_uid/bus" \
+        PULSE_SERVER="unix:/run/user/$bridge_uid/pulse/native" "$@"
+}
+bridge_audio pactl info
+bridge_audio pactl list short sources
+bridge_audio pactl list short sinks
+bridge_audio pactl --format=json list sources
+bridge_audio pactl --format=json list sinks
+bridge_audio wpctl status
+```
+
+| Finding | Next action |
+|---|---|
+| No USB audio-class interface | Check radio power, connector, cable and USB host enumeration. Do not restart the audio server repeatedly. |
+| USB audio interface but no USB ALSA capture/playback pair | Check `lsusb -t`, kernel messages and `snd_usb_audio` binding. Do not reload live drivers. |
+| ALSA pair present but no physical source/sink for the same card | Check the bridge user's PipeWire/WirePlumber session, profile and device properties. Dummy output, monitors and HDMI do not count. |
+| Physical pair visible, bridge fails to start | Inspect the bridge journal and upstream version. |
+| Physical pair visible, bridge active but qFT8 reports no audio | Compare the upstream device listing and client selection; a device-opening/configuration fault is possible, not proven. |
+| Multiple USB audio cards or missing mapping metadata | Identify the intended card locally; do not assume an unrelated USB headset is the radio. |
+
+### Explicit recovery
+
+Use **Settings → Recover audio and restart bridge** only while idle with TX disabled and all clients disconnected. Recovery refuses established TCP sessions or an unknown TCP session state (an empty session list is not proof of TX safety). It checks USB and ALSA before stopping the bridge; missing hardware is reported without restarting services. Otherwise it restarts only the bridge user's existing audio services, allows bounded discovery retries and attempts to start the bridge again even if audio recovery fails. A successful job means an OS-level physical USB pair was visible and systemd reported the bridge active, not that qFT8 opened the intended radio. A failed job may still have restored the bridge service; check its state.
+
+The latest explicit recovery result is historical, not live. **Maintenance → Download sanitised report** includes its timestamp, fixed result code and before/after counts, with `null` for unavailable or unrun checks. It excludes raw device names, paths, journal text and addresses from the new record. The Radio & system tab retains the existing compatibility tools, TCP sessions and bounded journal counters.
+
+### Upstream device enumeration (operator only)
+
+If the OS pair is present but the client still reports no sound, use the upstream `--list-devices` command only during a separate, supervised maintenance window. Disable TX and VOX at the radio, disconnect clients, check no updater or maintenance is running, and stop the controller and bridge before running the command to prevent device contention. Retain the original service states and restore them after the check; do not run this command concurrently with the bridge.
+
+```bash
+bridge_audio timeout 15s /opt/qft8/qFT8 --list-devices
+```
+
+Compare its output with the actual USB source and sink above, using the correct radio profile and current device identifiers. USB card indices may change. If qFT8 cannot list the physical devices despite the OS inventory, investigate upstream enumeration or permissions. If it lists them but the client cannot open them, investigate selection and application/session errors. Review the local output before sharing. Reconnect with TX disabled, confirm receive waterfall, decoding and CAT, and complete the separate supervised TX commissioning procedure before transmitting.
+
+Automatic USB-return bridge restart remains opt-in. No new background recovery or USB reset is introduced. An absent TCP session does not establish TX state.
