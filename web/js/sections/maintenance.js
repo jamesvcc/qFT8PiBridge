@@ -16,8 +16,32 @@ const updates=card(maintenance,'Update centre');value(updates,'job-phase','Job s
 const log=card(maintenance,'Maintenance activity');const out=make('pre','No maintenance activity yet.','joblog');out.setAttribute('aria-live','off');log.append(out);
 const wifiResults=card(maintenance,'Cached Wi-Fi networks');const wifiList=make('pre','Not scanned');wifiResults.append(wifiList);
 const diagnostics=card(maintenance,'Diagnostics');const download=make('button','Download sanitised report','secondary');diagnostics.append(download);let last=null;
-download.onclick=()=>{if(!last)return;const d=last;const sanitized={sampled_at:d.sampled_at,version:d.version,services:d.services,system:d.system,battery:d.battery,appliance_version:d.appliance_version,health:{flags:d.health?.flags,storage_errors:d.health?.storage_errors,events:d.health?.events,bridge:d.health?.bridge,audio:(d.health?.audio||[]).map(x=>({capture:x.capture,playback:x.playback,advertised_rates:x.advertised_rates}))},clock:{source:d.clock_sync?.last?.source},radio:{detected:d.radio.detected,candidates:d.radio.ports.length,model:d.radio.model},network:{mode:d.network.mode,signal:d.network.signal,channel:d.network.channel},update:{phase:d.maintenance?.phase}};const blob=new Blob([JSON.stringify(sanitized,null,2)],{type:'application/json'}),a=make('a');a.href=URL.createObjectURL(blob);a.download='qft8-diagnostics.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);};
+const audioResult=make('p','No explicit audio recovery recorded');diagnostics.append(audioResult);
+// Only the fixed diagnostic schema is exported; never include raw commands or device names.
+function audioRecoveryReport(record) {
+    if (!record || typeof record !== 'object') return null;
+    const codes = new Set([
+        'checking', 'usb_probe_unavailable', 'usb_audio_missing', 'alsa_probe_unavailable',
+        'alsa_duplex_missing', 'pipewire_unavailable', 'pipewire_duplex_missing',
+        'pipewire_mapping_unknown', 'audio_candidates_ambiguous', 'os_audio_visible',
+        'session_check_failed', 'clients_connected', 'bridge_identity_failed',
+        'bridge_stop_failed', 'audio_restart_failed', 'bridge_start_failed'
+    ]);
+    const code = value => codes.has(value) ? value : null;
+    const count = value => Number.isSafeInteger(value) && value >= 0 ? value : null;
+    const snapshot = value => {
+        if (!value || typeof value !== 'object') return null;
+        const result = {code: code(value.code)};
+        for (const key of ['usb_interfaces', 'alsa_cards', 'alsa_capture_cards',
+            'alsa_playback_cards', 'alsa_duplex_cards', 'pulse_capture_cards',
+            'pulse_playback_cards', 'pulse_duplex_cards']) result[key] = count(value[key]);
+        return result;
+    };
+    return {at: typeof record.at === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\+00:00$/.test(record.at) ? record.at : null,
+        code: code(record.code), before: snapshot(record.before), after: snapshot(record.after)};
+}
+download.onclick=()=>{if(!last)return;const d=last;const sanitized={sampled_at:d.sampled_at,version:d.version,services:d.services,system:d.system,battery:d.battery,appliance_version:d.appliance_version,health:{flags:d.health?.flags,storage_errors:d.health?.storage_errors,events:d.health?.events,bridge:d.health?.bridge,audio:(d.health?.audio||[]).map(x=>({capture:x.capture,playback:x.playback,advertised_rates:x.advertised_rates}))},clock:{source:d.clock_sync?.last?.source},radio:{detected:d.radio.detected,candidates:d.radio.ports.length,model:d.radio.model},network:{mode:d.network.mode,signal:d.network.signal,channel:d.network.channel},audio_recovery:audioRecoveryReport(d.maintenance?.audio_recovery),update:{phase:d.maintenance?.phase}};const blob=new Blob([JSON.stringify(sanitized,null,2)],{type:'application/json'}),a=make('a');a.href=URL.createObjectURL(blob);a.download='qft8-diagnostics.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);};
 
-return { renderMaintenance(d) { last = d; const m = d.maintenance || {}; list.textContent=(m.packages||[]).join('\n')||'No package list available';out.textContent=(m.log||[]).join('\n')||'No maintenance activity yet.';wifiList.textContent=(m.wifi_scan||[]).join('\n')||'Not scanned';jobRunning=m.phase==='running'||d.appliance_job?.phase==='running';refreshButtons();for(const b of appControls.children)b.disabled=jobRunning; } };
+return { renderMaintenance(d) { last = d; const m = d.maintenance || {}; const audio=audioRecoveryReport(m.audio_recovery); audioResult.textContent=audio?.code ? 'Last explicit audio recovery: '+(audio.at||'time unavailable')+' · '+audio.code.replaceAll('_',' ')+' (not live; qFT8 audio opening unverified)' : 'No explicit audio recovery recorded'; list.textContent=(m.packages||[]).join('\n')||'No package list available';out.textContent=(m.log||[]).join('\n')||'No maintenance activity yet.';wifiList.textContent=(m.wifi_scan||[]).join('\n')||'Not scanned';jobRunning=m.phase==='running'||d.appliance_job?.phase==='running';refreshButtons();for(const b of appControls.children)b.disabled=jobRunning; } };
 
 }

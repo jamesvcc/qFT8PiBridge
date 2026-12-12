@@ -1,6 +1,6 @@
 # qFT8 Pi Bridge user manual
 
-**Edition 1.0 · Applies to appliance software 1.0.0-beta.1**
+**Edition 1.0 · Applies to appliance software 1.0.0-beta.2**
 
 A practical guide to building, commissioning, operating and maintaining the qFT8 Pi Bridge — a portable Raspberry Pi appliance for the official qFT8 radio bridge.
 
@@ -13,7 +13,7 @@ The bridge makes a radio available to a qFT8 client across a local network. The 
 
 ## Download this edition
 
-[Download PDF (A4)](https://github.com/jamesvcc/qFT8PiBridge/releases/download/v1.0.0-beta.1/qFT8-Pi-Bridge-manual.pdf) · [Download EPUB](https://github.com/jamesvcc/qFT8PiBridge/releases/download/v1.0.0-beta.1/qFT8-Pi-Bridge-manual.epub)
+[Download PDF (A4)](https://github.com/jamesvcc/qFT8PiBridge/releases/download/v1.0.0-beta.2/qFT8-Pi-Bridge-manual.pdf) · [Download EPUB](https://github.com/jamesvcc/qFT8PiBridge/releases/download/v1.0.0-beta.2/qFT8-Pi-Bridge-manual.epub)
 
 These public release downloads require no GitHub account. On the appliance, use the local download links at the top of the offline manual instead; they work without Internet access and match the installed release.
 

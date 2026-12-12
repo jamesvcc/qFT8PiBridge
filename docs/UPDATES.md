@@ -170,8 +170,8 @@ rc.4 changes automatic USB-return bridge restart to opt-in. Review Advanced inst
 Existing RC installations do not discover beta tags. With TX disabled, reliable external power, local SSH access and a recoverable SD backup, first verify the published archive provenance and tagged source independently. Then use the exact beta checkout:
 
 ```bash
-git clone --branch v1.0.0-beta.1 https://github.com/jamesvcc/qFT8PiBridge.git ~/qFT8PiBridge-beta1
-cd ~/qFT8PiBridge-beta1
+git clone --branch v1.0.0-beta.2 https://github.com/jamesvcc/qFT8PiBridge.git ~/qFT8PiBridge-beta2
+cd ~/qFT8PiBridge-beta2
 sudo bash migrate.sh
 ```
 

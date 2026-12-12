@@ -1,6 +1,6 @@
 # Beta participation
 
-v1.0.0-beta.1 is designated a limited public testing prerelease, not a stable release or certification. Participate only with recoverable hardware and local access.
+v1.0.0-beta.2 is designated a limited public testing prerelease, not a stable release or certification. Participate only with recoverable hardware and local access.
 
 ## Before volunteering
 
