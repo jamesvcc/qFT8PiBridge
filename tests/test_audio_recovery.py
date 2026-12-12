@@ -171,9 +171,12 @@ class RecoveryTests(unittest.TestCase):
             if args[:2] == ("systemctl", "show"):
                 return "bridge-user"
             if (
-                stop_error and args[:2] == ("systemctl", "stop")
-                or start_error and args[:2] == ("systemctl", "start")
-                or restart_error and "restart" in args
+                stop_error
+                and args[:2] == ("systemctl", "stop")
+                or start_error
+                and args[:2] == ("systemctl", "start")
+                or restart_error
+                and "restart" in args
             ):
                 raise subprocess.CalledProcessError(1, args[0])
             return ""
