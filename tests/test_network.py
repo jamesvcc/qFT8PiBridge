@@ -26,8 +26,12 @@
 #
 # =============================================================================
 
+import io
+import json
 import sys
+import tempfile
 import unittest
+from contextlib import redirect_stderr, redirect_stdout
 from unittest.mock import patch
 from pathlib import Path
 
@@ -58,6 +62,33 @@ class NetworkTests(unittest.TestCase):
             password = network.new_password()
             self.assertEqual(len(password), 12)
             self.assertTrue(set(password) <= set(network.PASSWORD_ALPHABET))
+
+    def test_rotation_keeps_passwords_out_of_command_output(self):
+        info = {"uuid": "00000000-0000-4000-8000-000000000001",
+                "device": "wlan0", "ssid": "Example", "password": "old-fixture",
+                "address": "192.168.50.1"}
+        replacement = "replacement-fixture"
+        output = io.StringIO()
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            config = root / "recovery.json"
+            network.write(config, json.dumps(info), 0o600)
+            with patch.multiple(network, CONFIG=config, KEYFILES=root,
+                                LOCK=root / "lock", MARKER=root / "marker"), \
+                    patch.object(network.os, "geteuid", return_value=0), \
+                    patch.object(network, "new_password", return_value=replacement), \
+                    patch.object(network, "cmd", side_effect=["", "", info["uuid"], replacement]), \
+                    redirect_stdout(output), redirect_stderr(output):
+                profile = network.profile_path(info)
+                network.write(profile, "previous profile", 0o600)
+                network.rotate_password()
+                self.assertIn("psk=" + replacement, profile.read_text())
+                self.assertEqual(profile.stat().st_mode & 0o777, 0o600)
+            self.assertEqual(json.loads(config.read_text())["password"], replacement)
+            self.assertEqual(config.stat().st_mode & 0o777, 0o600)
+            self.assertIn(str(config), output.getvalue())
+            for secret in (info["password"], replacement):
+                self.assertNotIn(secret, output.getvalue())
 
     def test_loaded_password_must_match(self):
         info = {"uuid": "fixture", "password": "exampleabc23"}

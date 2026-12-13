@@ -161,8 +161,8 @@ def rotate_password():
             raise
         print("Recovery password changed and verified against NetworkManager.")
         print("SSID:", updated["ssid"])
-        print("New password:", updated["password"])
-        print("Keep it private. Existing network connections were not restarted.")
+        print(f"View the new password in a private terminal with sudo cat {CONFIG}")
+        print("Existing network connections were not restarted.")
 
 
 def provision():
