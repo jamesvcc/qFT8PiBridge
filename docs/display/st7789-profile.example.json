@@ -1,0 +1,18 @@
+{
+  "gpiochip": null,
+  "dc": null,
+  "reset": null,
+  "backlight": null,
+  "bus": null,
+  "cs": null,
+  "speed_hz": 4000000,
+  "width": 240,
+  "height": 240,
+  "ram_width": 240,
+  "ram_height": 320,
+  "x_offset": null,
+  "y_offset": null,
+  "rotation": 0,
+  "invert": true,
+  "bgr": false
+}

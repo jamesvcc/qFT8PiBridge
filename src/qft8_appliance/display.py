@@ -186,7 +186,8 @@ def run(driver, once=False):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--backend", choices=("image", "hdmi"), required=True)
+    parser.add_argument("--backend", choices=("image", "hdmi", "st7789"), required=True)
+    parser.add_argument("--profile", help="Explicit ST7789 wiring and geometry JSON")
     parser.add_argument("--output", default="/tmp/qft8-status.png")
     parser.add_argument("--width", type=int, default=240)
     parser.add_argument("--height", type=int, default=240)
@@ -194,8 +195,13 @@ def main():
     args = parser.parse_args()
     if args.backend == "image":
         driver = ImageDriver(args.output, args.width, args.height)
-    else:
+    elif args.backend == "hdmi":
         driver = HDMIDriver()
+    else:
+        from .st7789 import ST7789Driver, profile
+        if not args.profile:
+            parser.error("--profile is required for ST7789; no GPIO defaults are assumed")
+        driver = ST7789Driver(profile(args.profile))
     run(driver, args.once)
 
 

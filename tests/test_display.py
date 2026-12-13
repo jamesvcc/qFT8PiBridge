@@ -34,6 +34,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from qft8_appliance.display import read_snapshot, rows
+from qft8_appliance.st7789 import profile, rgb565
 
 
 class DisplayTests(unittest.TestCase):
@@ -59,3 +60,20 @@ class DisplayTests(unittest.TestCase):
         self.assertEqual(title, "Maintenance hotspot")
         self.assertIn(("Client / CAT", "Unavailable"), fields)
         self.assertIn("Example", note)
+
+    def test_spi_colour_encoding_and_profile_validation(self):
+        self.assertEqual(rgb565(bytes([255, 0, 0, 0, 255, 0, 0, 0, 255])),
+                         bytes.fromhex("f80007e0001f"))
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "profile.json"
+            config = {"gpiochip": "/dev/gpiochip0", "dc": 25, "reset": None,
+                      "backlight": 22, "bus": 0, "cs": 0, "speed_hz": 4000000,
+                      "width": 240, "height": 240, "ram_width": 240,
+                      "ram_height": 320, "x_offset": 0, "y_offset": 80,
+                      "rotation": 180, "invert": True, "bgr": False}
+            path.write_text(json.dumps(config))
+            self.assertEqual(profile(path), config)
+            config["y_offset"] = 81
+            path.write_text(json.dumps(config))
+            with self.assertRaises(ValueError):
+                profile(path)

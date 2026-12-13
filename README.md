@@ -7,7 +7,7 @@
 
 An open-source project to build a Raspberry Pi appliance for the official qFT8 Bridge, aimed at amateur radio operators using FT8.
 
-**Project status:** new development. The first development increment (0.1.0) provides a guided installer, supervised upstream bridge and read-only console. It is not physically qualified. Use a spare SD card and maintain SSH access. Independent hotspot recovery is implemented for NetworkManager and AP-capable Wi-Fi, but unverified on hardware. An optional local status renderer supports image preview and native desktop HDMI; dedicated panel drivers, automatic kiosk startup and administrative controls remain outstanding.
+**Project status:** new development. The first development increment (0.1.0) provides a guided installer, supervised upstream bridge and read-only console. It is not physically qualified. Use a spare SD card and maintain SSH access. Independent hotspot recovery is implemented for NetworkManager and AP-capable Wi-Fi, but unverified on hardware. An optional local status renderer supports image preview and native desktop HDMI; an experimental ST7789 backend accepts explicit wiring/geometry. Automatic display startup and administrative controls remain outstanding.
 
 ## Project scope
 
@@ -44,3 +44,5 @@ cd qFT8PiBridge
 ```
 
 The installer preserves the current network. Read the [development manual](docs/manual/index.html) and [approved design baseline](docs/architecture/DECISIONS.md). Zero 2 W is the minimum target, not yet physically qualified. Open the read-only console at port 8080 on a trusted LAN. Do not expose it to the Internet. Use the same command after pulling reviewed main changes.
+
+For a dedicated SPI panel see the [experimental ST7789 guide](docs/display/ST7789.md). Do not use an unverified pin configuration.
