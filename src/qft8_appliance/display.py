@@ -169,7 +169,10 @@ def run(driver, once=False):
         while True:
             if getattr(driver, "should_exit", lambda: False)():
                 return
-            image = render(read_snapshot(), driver.width, driver.height)
+            try:
+                image = render(read_snapshot(), driver.width, driver.height)
+            except (KeyError, TypeError, ValueError):
+                image = render({"availability": "unavailable"}, driver.width, driver.height)
             digest = hashlib.sha256(image.tobytes()).digest()
             if digest != previous:
                 driver.present(image)

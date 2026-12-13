@@ -27,6 +27,10 @@
 # =============================================================================
 
 import importlib.util
+import json
+import threading
+import urllib.error
+import urllib.request
 import sys
 import tempfile
 import time
@@ -57,6 +61,31 @@ class ApplianceTests(unittest.TestCase):
         self.assertIsNone(snapshot["audio"]["input"]["value"])
         self.assertIsNone(snapshot["network"]["value"])
         self.assertIsNone(snapshot["bridge"]["process"]["value"])
+
+    def test_http_routes_and_read_only_boundary(self):
+        httpd = server.LimitedServer(("127.0.0.1", 0), server.Handler)
+        thread = threading.Thread(target=httpd.serve_forever, daemon=True)
+        thread.start()
+        base = "http://127.0.0.1:" + str(httpd.server_address[1])
+        try:
+            with patch.object(server, "snapshot", (time.monotonic(), {"schema": 1})):
+                with urllib.request.urlopen(base + "/api/status") as response:
+                    self.assertEqual(json.load(response)["availability"], "current")
+                for path in ("/", "/manual", "/tokens.css", "/icon.svg", "/app.js"):
+                    with urllib.request.urlopen(base + path) as response:
+                        self.assertEqual(response.status, 200)
+                for path in ("/etc/passwd", "/api/action"):
+                    with self.assertRaises(urllib.error.HTTPError) as error:
+                        urllib.request.urlopen(base + path)
+                    self.assertEqual(error.exception.code, 404)
+                with self.assertRaises(urllib.error.HTTPError) as error:
+                    urllib.request.urlopen(urllib.request.Request(
+                        base + "/api/action", data=b"{}", method="POST"))
+                self.assertEqual(error.exception.code, 501)
+        finally:
+            httpd.shutdown()
+            httpd.server_close()
+            thread.join()
 
     def test_staging_and_switch(self):
         with tempfile.TemporaryDirectory() as tmp:

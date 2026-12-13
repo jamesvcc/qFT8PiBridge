@@ -9,3 +9,4 @@ Record user-facing changes under Unreleased. Move them into a versioned section 
 - Standardise source headers, copyright attribution and GPL notices; validate applicable files in CI.
 - Establish the G5JCC personal brand, scalable identity graphics, accessible colour themes and typography standards.
 - Begin 0.1.0 development: supervised bridge, pinned upstream download, passive console and a single installer; physical qualification outstanding.
+- Add independent hotspot recovery, shared display renderer and manual build-only workflow.
