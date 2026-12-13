@@ -49,3 +49,5 @@ The [protected configuration tool](../architecture/SETTINGS.md) can change page 
 ## Managed output selection
 
 Install the optional management drop-in after updating: `sudo install -D -m 0644 systemd/qft8-display.service.d/management.conf /etc/systemd/system/qft8-display.service.d/management.conf`, then `sudo systemctl daemon-reload` and `sudo systemctl restart qft8-display.service`. The browser Hardware view can select the existing local profile, virtual image or headless output, override ST7789 rotation and existing button actions. No new wiring is selected. A virtual fallback is reported if opening the configured output fails. A saved configuration is not proof of visible output. Native HDMI Lite qualification remains outstanding.
+
+When managed output is enabled, a persisted headless selection is honoured at startup before opening the physical display. The managed runtime reads the persisted hardware preferences directly on boot; removing the management drop-in returns to local configuration. Existing commissioned buttons may remain available in headless mode; no new GPIO lines are selected.

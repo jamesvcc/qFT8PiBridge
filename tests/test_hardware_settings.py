@@ -81,3 +81,13 @@ class HardwareSettingsTests(unittest.TestCase):
             self.assertEqual(output.backend, "image")
             self.assertEqual(rotations, [-1, 90])
             output.close()
+
+    def test_headless_start_does_not_open_local_hardware(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            def factory(rotation):
+                self.fail("Headless startup must not open the local output.")
+            out = ManagedOutput(factory, str(Path(tmp) / "preview.png"), "st7789",
+                                {**hs.DEFAULT, "mode": "headless", "revision": "a"})
+            self.assertEqual(out.backend, "none")
+            self.assertEqual(out.revision, "a")
+            out.close()

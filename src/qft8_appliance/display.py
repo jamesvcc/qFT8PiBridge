@@ -329,14 +329,15 @@ class NullDriver:
 class ManagedOutput:
     """Switch between local hardware, image and null without changing wiring."""
 
-    def __init__(self, factory, output, backend):
+    def __init__(self, factory, output, backend, initial=None):
         self.factory, self.output, self.local_backend = factory, output, backend
         self.driver = None
         self.revision = None
         self.mode = "configured"
         self.backend = backend
         self.state = "active"
-        self.configure({"mode": "configured", "rotation": -1, "width": 240, "height": 240}, None)
+        initial = initial or {"mode": "configured", "rotation": -1, "width": 240, "height": 240}
+        self.configure(initial, initial.get("revision"))
 
     @property
     def width(self):
@@ -368,6 +369,7 @@ class ManagedOutput:
     def configure(self, prefs, revision):
         self.close()
         self.mode = prefs["mode"]
+        self.actions = prefs.get("actions")
         self.revision = revision
         self.state = "active"
         try:
@@ -402,8 +404,9 @@ def run(driver, once=False, splash_only=False, page="auto", interval=8, buttons=
     previous_model = None
     try:
         if splash_only or not once:
-            image = render_splash(driver.width, driver.height)
-            driver.present(image)
+            if not isinstance(driver, ManagedOutput) or driver.backend != "none":
+                image = render_splash(driver.width, driver.height)
+                driver.present(image)
             if splash_only:
                 return
             # Show the mark immediately on backend startup, then move to
@@ -424,8 +427,10 @@ def run(driver, once=False, splash_only=False, page="auto", interval=8, buttons=
                          interval, time.monotonic())
         next_read = 0
         applied_revision = None
-        hardware_revision = None
+        hardware_revision = getattr(driver, 'revision', None)
         original_actions = dict(buttons.gestures.actions) if buttons is not None else None
+        if buttons is not None and isinstance(driver, ManagedOutput):
+            buttons.gestures.actions = driver.actions or original_actions
         last_report = 0
         last_sleep = False
         can_sleep = getattr(driver, "can_sleep", False)
@@ -509,7 +514,9 @@ def run(driver, once=False, splash_only=False, page="auto", interval=8, buttons=
             except (KeyError, TypeError, ValueError, AttributeError, IndexError):
                 status, selected = {"availability": "unavailable"}, "overview"
                 model = (selected, page_rows(status, selected))
-            if model != previous_model:
+            if isinstance(driver, ManagedOutput) and driver.backend == "none":
+                previous_model = None
+            elif model != previous_model:
                 image = render(status, driver.width, driver.height, selected)
                 digest = hashlib.sha256(image.tobytes()).digest()
                 if digest != previous:
@@ -559,7 +566,13 @@ def main():
         return ST7789Driver(config)
 
     managed = (os.environ.get("DISPLAY_MANAGED") == "1" and not args.once and not args.splash)
-    driver = ManagedOutput(factory, args.output, args.backend) if managed else factory()
+    initial = None
+    if managed:
+        from .hardware_settings import current
+        saved = current(writable=True)
+        if saved.get('state') == 'known':
+            initial = saved
+    driver = ManagedOutput(factory, args.output, args.backend, initial) if managed else factory()
     buttons = None
     if args.input_profile and not args.once and not args.splash:
         try:
