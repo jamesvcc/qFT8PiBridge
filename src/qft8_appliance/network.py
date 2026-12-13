@@ -1,0 +1,226 @@
+# =============================================================================
+#  qFT8PiBridge
+#  Raspberry Pi Appliance for qFT8 Bridge
+# =============================================================================
+#
+#  Copyright (C) 2026 James Currie-Cathey (G5JCC)
+#
+#  SPDX-License-Identifier: GPL-3.0-or-later
+#
+#  This program is free software: you can redistribute it and/or modify
+#  it under the terms of the GNU General Public License as published by
+#  the Free Software Foundation, either version 3 of the License, or
+#  (at your option) any later version.
+#
+#  This program is distributed in the hope that it will be useful,
+#  but WITHOUT ANY WARRANTY; without even the implied warranty of
+#  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+#
+#  See the LICENSE file for the full licence terms.
+#
+#  Project:     https://github.com/jamesvcc/qFT8PiBridge
+#  Author:      James Currie-Cathey (G5JCC)
+#  Maintainer:  James Currie-Cathey (G5JCC)
+#
+#  Purpose:     Provide independent, conservative Wi-Fi recovery.
+#
+# =============================================================================
+
+"""Root recovery helper; no bridge, display or console dependencies."""
+
+import argparse
+import fcntl
+import ipaddress
+import json
+import os
+import re
+import secrets
+import subprocess
+import tempfile
+import time
+import uuid
+from pathlib import Path
+
+ETC = Path("/etc/qft8-appliance")
+CONFIG = ETC / "recovery.json"
+KEYFILES = Path("/etc/NetworkManager/system-connections")
+MARKER = Path("/boot/firmware/qft8-force-hotspot")
+RUNTIME = Path("/run/qft8-recovery")
+LOCK = Path("/var/lib/qft8-appliance/install.lock")
+
+
+def cmd(*args, timeout=8):
+    return subprocess.check_output(args, text=True, timeout=timeout).strip()
+
+
+def write(path, text, mode):
+    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as stream:
+        temporary = Path(stream.name)
+        os.fchmod(stream.fileno(), mode)
+        stream.write(text.encode())
+        stream.flush()
+        os.fsync(stream.fileno())
+    try:
+        os.replace(temporary, path)
+    finally:
+        temporary.unlink(missing_ok=True)
+
+
+def addresses():
+    result = json.loads(cmd("ip", "-j", "address", "show", "up"))
+    valid = []
+    for item in result:
+        if item["ifname"] == "lo":
+            continue
+        for entry in item.get("addr_info", []):
+            if entry.get("family") != "inet" or entry.get("scope") != "global":
+                continue
+            address = ipaddress.ip_address(entry["local"])
+            if not (address.is_link_local or address.is_loopback or
+                    address.is_unspecified or address.is_multicast):
+                valid.append((item["ifname"], str(address)))
+    return valid
+
+
+def choose_subnet(routes):
+    used = []
+    for route in routes:
+        dst = route.get("dst", "default")
+        if dst == "default":
+            continue
+        try:
+            net = ipaddress.ip_network(dst, strict=False)
+        except ValueError:
+            continue
+        if net.version == 4:
+            used.append(net)
+    for third in (50, 51, 52, 53, 54, 55, 56, 57, 58, 59):
+        network = ipaddress.ip_network(f"192.168.{third}.0/24")
+        if not any(network.overlaps(net) for net in used):
+            return str(network[1])
+    raise RuntimeError("No free recovery subnet in the reserved candidate range.")
+
+
+def provision():
+    if not CONFIG.exists():
+        try:
+            if cmd("nmcli", "-t", "-f", "RUNNING", "general") != "running":
+                return False
+            devices = cmd("nmcli", "-t", "-f", "DEVICE,TYPE", "device", "status")
+            wifi = []
+            for line in devices.splitlines():
+                name, sep, kind = line.partition(":")
+                if sep and kind == "wifi" and re.fullmatch(r"[A-Za-z0-9_.-]{1,15}", name):
+                    if cmd("nmcli", "-g", "WIFI-PROPERTIES.AP",
+                           "device", "show", name) == "yes":
+                        wifi.append(name)
+            if not wifi:
+                return False
+        except (OSError, subprocess.SubprocessError):
+            return False
+        # Keep the existing NetworkManager profiles completely untouched.
+        uid = str(uuid.uuid4())
+        info = {"uuid": uid, "device": wifi[0],
+                "ssid": "qFT8-Station-" + uid[:4].upper(),
+                "password": secrets.token_hex(10),
+                "address": choose_subnet(json.loads(cmd(
+                    "ip", "-j", "route", "show", "table", "all")))}
+        write(CONFIG, json.dumps(info) + "\n", 0o600)
+    info = json.loads(CONFIG.read_text())
+    path = KEYFILES / ("qft8-recovery-" + info["uuid"] + ".nmconnection")
+    if not path.exists():
+        content = (
+            "[connection]\nid=qft8-recovery-" + info["uuid"] +
+            "\nuuid=" + info["uuid"] + "\ntype=wifi\ninterface-name=" +
+            info["device"] + "\nautoconnect=false\n\n[wifi]\nmode=ap\nssid=" +
+            info["ssid"] + "\n\n[wifi-security]\nkey-mgmt=wpa-psk\npsk=" +
+            info["password"] + "\n\n[ipv4]\nmethod=shared\naddress1=" +
+            info["address"] + "/24\n\n[ipv6]\nmethod=disabled\n"
+        )
+        write(path, content, 0o600)
+    cmd("nmcli", "connection", "load", str(path))
+    # Confirm identity, never activate during provisioning.
+    if cmd("nmcli", "-g", "connection.uuid", "connection", "show",
+           "uuid", info["uuid"]) != info["uuid"]:
+        raise RuntimeError("Recovery profile could not be loaded.")
+    return True
+
+
+def decision(info, observed, force=False, wait_elapsed=True):
+    if observed is None:
+        return "unknown"
+    if (info["device"], info["address"]) in observed:
+        return "hotspot"
+    if observed and not force:
+        return "lan"
+    if not force and not wait_elapsed:
+        return "waiting"
+    return "activate"
+
+
+def publish(mode, info):
+    RUNTIME.mkdir(mode=0o755, exist_ok=True)
+    write(RUNTIME / "status.json", json.dumps({
+        "mode": mode, "ssid": info["ssid"], "address": info["address"],
+        "monotonic": time.monotonic(),
+    }) + "\n", 0o644)
+
+
+def recover():
+    if not CONFIG.exists():
+        return
+    with LOCK.open("a") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return
+        info = json.loads(CONFIG.read_text())
+        try:
+            if cmd("nmcli", "-t", "-f", "RUNNING", "general") != "running":
+                publish("unavailable", info)
+                return
+            observed = addresses()
+            # Observe the OS for at least 60 seconds at boot. During a
+            # subsequent outage require two observations 30s apart.
+            stamp = RUNTIME / "offline-since"
+            force = MARKER.exists()
+            if observed:
+                stamp.unlink(missing_ok=True)
+            elif not stamp.exists():
+                RUNTIME.mkdir(mode=0o755, exist_ok=True)
+                write(stamp, str(time.monotonic()), 0o600)
+            elapsed = stamp.exists() and time.monotonic() - float(stamp.read_text()) >= 30
+            mode = decision(info, observed, force, elapsed)
+            if mode != "activate":
+                publish(mode, info)
+                return
+            # Never preempt a healthy LAN unless explicitly forced via boot marker.
+            # A pending NM connection may still be acquiring an address.
+            if not force:
+                device_state = cmd("nmcli", "-g", "GENERAL.STATE",
+                                   "device", "show", info["device"])
+                match = re.match(r"(\d+)", device_state)
+                if not match or 40 <= int(match[1]) <= 90:
+                    publish("waiting", info)
+                    return
+                if addresses():
+                    publish("lan", info)
+                    return
+            cmd("nmcli", "--wait", "25", "connection", "up", "uuid", info["uuid"],
+                "ifname", info["device"], timeout=32)
+            result = decision(info, addresses(), force)
+            publish("hotspot" if result == "hotspot" else "unavailable", info)
+        except (OSError, ValueError, KeyError, subprocess.SubprocessError):
+            publish("unavailable", info)
+            raise
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--provision", action="store_true")
+    args = parser.parse_args()
+    if args.provision:
+        print("Recovery profile provisioned" if provision() else
+              "Recovery unavailable: no supported NetworkManager Wi-Fi adapter")
+    else:
+        recover()

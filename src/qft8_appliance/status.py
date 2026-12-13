@@ -78,6 +78,13 @@ def collect():
                          and not a["local"].startswith("169.254.")]
         except (ValueError, KeyError, TypeError):
             raw = None
+    recovery = None
+    try:
+        record = json.loads(Path("/run/qft8-recovery/status.json").read_text())
+        if 0 <= time.monotonic() - record["monotonic"] <= 100:
+            recovery = {k: record[k] for k in ("mode", "ssid", "address")}
+    except (OSError, ValueError, KeyError, TypeError):
+        pass
     unknown = lambda: reading(None, "qFT8", "unsupported")
     return {
         "schema": 1, "observed_at": time.time(),
@@ -93,6 +100,7 @@ def collect():
                   "level": unknown(), "silence": unknown()},
         "activity": unknown(), "last_decode": unknown(),
         "network": reading(addresses if raw else None, "Linux IP inventory"),
+        "recovery": reading(recovery, "Independent network recovery"),
         "clock": reading(command("timedatectl", "show", "-p",
                                  "NTPSynchronized", "--value"), "systemd"),
         "information_server": "Not enabled: upstream contract unverified",

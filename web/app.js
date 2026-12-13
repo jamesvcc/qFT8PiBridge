@@ -56,7 +56,7 @@ function render(s) {
   cards.append(item('Bridge process', s.bridge.process.value || 'Unknown', 'systemd; listener not verified'),
     item('USB serial', s.radio.serial_candidates.value.join(', ') || 'None detected', 'Linux candidates only'),
     item('USB audio', audio.length ? audio.map(c => c.card + ': ' + (c.capture ? 'capture ' : '') + (c.playback ? 'playback' : '')).join(', ') : 'None detected', 'Linux interfaces, not qFT8 audio state'),
-    item('Network', s.network.value?.join(', ') || 'No address reported', 'Local IPv4 inventory'),
+    item('Network', s.network.value?.join(', ') || 'No address reported', s.recovery.value?.mode === 'hotspot' ? 'Maintenance hotspot: ' + s.recovery.value.ssid : 'Local IPv4 inventory'),
     item('UTC', s.clock.value === 'yes' ? 'OS synchronised' : 'Not verified', 'Not a measurement of radio timing'),
     item('Software', s.appliance_version + ' / qFT8 ' + s.qft8_version, 'Appliance / upstream'));
   byId('details').textContent = JSON.stringify(s, null, 2);

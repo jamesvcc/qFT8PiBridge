@@ -7,7 +7,7 @@
 
 An open-source project to build a Raspberry Pi appliance for the official qFT8 Bridge, aimed at amateur radio operators using FT8.
 
-**Project status:** new development. The first development increment (0.1.0) provides a guided installer, supervised upstream bridge and read-only console. It is not physically qualified. Use a spare SD card and maintain SSH access. Automatic hotspot recovery, display drivers and administrative controls are not implemented yet.
+**Project status:** new development. The first development increment (0.1.0) provides a guided installer, supervised upstream bridge and read-only console. It is not physically qualified. Use a spare SD card and maintain SSH access. Independent hotspot recovery is implemented for NetworkManager and AP-capable Wi-Fi, but unverified on hardware. Display drivers and administrative controls are not implemented yet.
 
 ## Project scope
 

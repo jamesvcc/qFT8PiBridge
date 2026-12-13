@@ -53,6 +53,7 @@ PACKAGE = "qFT8-v3.46-linux-arm64.tar.gz"
 URL = "https://github.com/lquesada/qFT8/releases/download/v3.46/" + PACKAGE
 DIGEST = "7d6d396d7da368799cc070574a32482ef4f51614dd9dab81f4a5ae5ae80ab91a"
 SERVICES = ("qft8-bridge.service", "qft8-appliance.service")
+RECOVERY_UNITS = ("qft8-network.service", "qft8-network.timer")
 SOURCES = ("VERSION", "src", "web", "assets/brand", "docs/manual", "LICENSE")
 DEPS = ("ca-certificates", "pipewire", "pipewire-pulse", "wireplumber",
         "pulseaudio-utils", "alsa-utils", "iproute2", "avahi-daemon",
@@ -99,7 +100,10 @@ def preflight():
     model = Path("/proc/device-tree/model")
     if not model.exists() or "Raspberry Pi" not in model.read_text().rstrip("\0"):
         raise RuntimeError("This installer targets Raspberry Pi hardware.")
-    print("Board:", model.read_text().rstrip("\0"), flush=True)
+    board = model.read_text().rstrip("\0")
+    if not re.search(r"Raspberry Pi (?:Zero 2 W|[345](?:[ A-Z]|$)|400|500|Compute Module [345])", board):
+        raise RuntimeError("Board is outside the initial Zero 2 W and newer target matrix.")
+    print("Board:", board, flush=True)
     if shutil.disk_usage("/").free < 1024**3:
         raise RuntimeError("At least 1 GiB free space is needed for staging.")
 
@@ -181,6 +185,7 @@ def obtain_upstream():
 def setup_audio():
     ensure_user("qft8-bridge", "/var/lib/qft8-bridge")
     ensure_user("qft8-appliance", "/var/lib/qft8-appliance-user")
+    Path("/var/lib/qft8-bridge").chmod(0o700)
     run("usermod", "-aG", "audio,dialout", "qft8-bridge")
     uid = output("id", "-u", "qft8-bridge")
     run("loginctl", "enable-linger", "qft8-bridge")
@@ -245,7 +250,7 @@ def install():
     recover_pending()
     current = APP / "current"
     old = str(current.resolve()) if current.is_symlink() else None
-    for service in SERVICES:
+    for service in (*SERVICES, *RECOVERY_UNITS):
         target = UNITS / service
         if target.exists() and target.read_bytes() != (ROOT / "systemd" / service).read_bytes():
             raise RuntimeError("Existing service differs: " + service +
@@ -273,16 +278,25 @@ def install():
             print("Repairing existing installation.")
     run("apt-get", "update")
     run("apt-get", "install", "-y", *DEPS)
+    if shutil.which("nmcli"):
+        run("apt-get", "install", "-y", "dnsmasq-base")
     uid = setup_audio()
     obtain_upstream()
     if first:
         atomic_text(config, 'BRIDGE_NAME="' + name + '"\nTX_VOLUME=' +
                     volume + "\nXDG_RUNTIME_DIR=/run/user/" + uid +
                     "\nPULSE_SERVER=unix:/run/user/" + uid + "/pulse/native\n")
-    for service in SERVICES:
+    for service in (*SERVICES, *RECOVERY_UNITS):
         atomic_text(UNITS / service, (ROOT / "systemd" / service).read_text(), 0o644)
     run("systemctl", "daemon-reload")
-    run("systemd-analyze", "verify", *(str(UNITS / s) for s in SERVICES))
+    run("systemd-analyze", "verify", *(str(UNITS / s) for s in (*SERVICES, *RECOVERY_UNITS)))
+    recovery = Path("/usr/local/lib/qft8-network-recovery.py")
+    recovery.parent.mkdir(parents=True, exist_ok=True)
+    atomic_text(recovery, (ROOT / "src/qft8_appliance/network.py").read_text(), 0o644)
+    run("/usr/bin/python3", str(recovery), "--provision")
+    if (ETC / "recovery.json").exists():
+        run("systemctl", "enable", "--now", "qft8-network.timer")
+        run("systemctl", "is-active", "qft8-network.timer")
     pending = STATE / "pending.json"
     atomic_text(pending, json.dumps({"previous": old, "target": str(target)}))
     try:
@@ -298,7 +312,13 @@ def install():
     print("Software services running; no reboot required.")
     print("Console: http://" + platform.node() + ".local:8080/ (or Pi IPv4 address)")
     print("Bridge listener, CAT, audio and radio operation require commissioning.")
-    print("Existing network untouched. Hotspot recovery is not implemented yet.")
+    print("Existing network untouched.")
+    if (ETC / "recovery.json").exists():
+        info = json.loads((ETC / "recovery.json").read_text())
+        print("Recovery hotspot:", info["ssid"], "at", info["address"])
+        print("Retrieve its private password with sudo cat /etc/qft8-appliance/recovery.json")
+    else:
+        print("Automatic hotspot recovery unavailable; retain local or wired access.")
 
 
 if __name__ == "__main__":
