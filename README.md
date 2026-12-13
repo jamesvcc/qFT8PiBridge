@@ -12,13 +12,14 @@ The intended appliance will manage the Raspberry Pi and its local interfaces, wh
 
 - [Project documentation](docs/README.md)
 - [Contributing](CONTRIBUTING.md)
+- [Source file standard](docs/development/SOURCE_HEADERS.md)
 - [Report a problem](https://github.com/jamesvcc/qFT8PiBridge/issues/new/choose)
 - [Security policy](SECURITY.md)
 - [Changelog](CHANGELOG.md)
 
 ## Licence
 
-Copyright (C) 2026 qFT8PiBridge contributors.
+Copyright (C) 2026 James Currie-Cathey (G5JCC).
 
 qFT8PiBridge is free software: you may redistribute it and/or modify it under the terms of the [GNU General Public License](LICENSE) as published by the Free Software Foundation, either version 3 of the License or (at your option) any later version. SPDX identifier: `GPL-3.0-or-later`.
 

@@ -7,3 +7,5 @@ As implementation progresses, organise operator guides around these tasks: under
 Record prerequisites, expected results and recovery next to the relevant procedure. Make the shipped implementation the source of truth.
 
 See [architecture](architecture/README.md) for design records and the [contribution guide](../CONTRIBUTING.md) for changes.
+
+Developer standards: [source headers, licensing and attribution](development/SOURCE_HEADERS.md).

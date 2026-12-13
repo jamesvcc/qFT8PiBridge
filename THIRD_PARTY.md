@@ -1,10 +1,10 @@
 # Third-party software and attribution
 
-The original contributions in this repository are provided under the GNU General Public License, version 3 or later (`GPL-3.0-or-later`).
+The original project is copyright (C) 2026 James Currie-Cathey (G5JCC). Original contributions in this repository are provided under the GNU General Public License, version 3 or later (`GPL-3.0-or-later`).
 
 The project is intended to integrate with the upstream [qFT8 application](https://github.com/lquesada/qFT8). qFT8 is a separate project; its software, documentation and assets remain subject to their own terms. No upstream executables or source code have been bundled in this initial repository.
 
-Record the name, version, source, licence and applicable notices for each third-party component before distributing it. Preserve attribution when incorporating or adapting third-party work. Check that any combined or distributed work meets the applicable GPL and third-party licence requirements; independent upstream components retain their own licences.
+Record the name, version, source, licence and applicable notices for each third-party component before distributing it. Preserve attribution when incorporating or adapting third-party work. Do not replace original copyright or licence notices. Follow the [source header and attribution standard](docs/development/SOURCE_HEADERS.md). Check that any combined or distributed work meets the applicable GPL and third-party licence requirements; independent upstream components retain their own licences.
 
 Earlier commits were offered under MIT; that prior grant remains in effect for copies received under it. The current project and future original contributions are offered under GPL-3.0-or-later.
 

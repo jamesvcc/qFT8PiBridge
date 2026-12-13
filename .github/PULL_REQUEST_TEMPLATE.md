@@ -13,6 +13,7 @@ Explain any changes to configuration, networking, updates, hardware or radio saf
 ## Checklist
 
 - [ ] Tests and relevant documentation are updated.
+- [ ] Source headers and third-party attribution follow the project standard.
 - [ ] No credentials or private diagnostics are included.
 - [ ] No unintended transmission or loss of management access is introduced.
 - [ ] Known limitations and unperformed checks are disclosed.
