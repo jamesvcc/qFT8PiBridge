@@ -32,6 +32,8 @@ import argparse
 import hashlib
 import json
 import os
+import io
+import subprocess
 import time
 from pathlib import Path
 
@@ -79,6 +81,48 @@ def rows(status):
         ("Client / CAT", "Unavailable"),
         ("Address", address[0] if address else "Not reported"),
     ], note
+
+
+def splash_asset(width, height):
+    if min(width, height) < 128:
+        raise ValueError("Display must be at least 128 x 128 pixels.")
+    if width / height >= 1.4:
+        name = "landscape"
+    elif height / width >= 1.4:
+        name = "portrait"
+    elif min(width, height) < 200:
+        name = "compact"
+    else:
+        name = "square"
+    return ROOT / "assets/brand" / ("splash-" + name + ".svg")
+
+
+def render_splash(width, height):
+    """Rasterise local vector artwork once, at the actual display geometry."""
+    from PIL import Image, ImageDraw, ImageFont
+
+    asset = splash_asset(width, height)
+    palette = TOKENS["theme"]["dark"]
+    scale = min(width, height) / 240
+    reserved = max(18, round(28 * scale))
+    try:
+        png = subprocess.check_output(
+            ["rsvg-convert", "--keep-aspect-ratio", "--width", str(width),
+             "--height", str(height - reserved), str(asset)], timeout=10)
+    except FileNotFoundError as exc:
+        raise RuntimeError("Install librsvg2-bin for the branded display.") from exc
+    with Image.open(io.BytesIO(png)) as source:
+        mark = source.convert("RGBA")
+    image = Image.new("RGB", (width, height), palette["background"])
+    image.paste(mark, ((width - mark.width) // 2,
+                      (height - reserved - mark.height) // 2), mark)
+    draw = ImageDraw.Draw(image)
+    font = ImageFont.truetype(
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+        max(8, round(10 * scale)))
+    draw.text((width // 2, height - reserved // 2), "Starting display...",
+              font=font, fill=palette["muted"], anchor="mm")
+    return image
 
 
 def render(status, width, height):
@@ -163,9 +207,24 @@ class HDMIDriver:
                    for event in self.pygame.event.get())
 
 
-def run(driver, once=False):
+def run(driver, once=False, splash_only=False):
     previous = None
     try:
+        if splash_only or not once:
+            image = render_splash(driver.width, driver.height)
+            driver.present(image)
+            if splash_only:
+                return
+            # Show the mark immediately on backend startup, then move to
+            # live status. A missing collector must not hold the splash forever.
+            started = time.monotonic()
+            while time.monotonic() - started < 12:
+                if getattr(driver, "should_exit", lambda: False)():
+                    return
+                if (time.monotonic() - started >= 2 and
+                        read_snapshot().get("availability") == "current"):
+                    break
+                time.sleep(.25)
         while True:
             if getattr(driver, "should_exit", lambda: False)():
                 return
@@ -192,6 +251,8 @@ def main():
     parser.add_argument("--width", type=int, default=240)
     parser.add_argument("--height", type=int, default=240)
     parser.add_argument("--once", action="store_true")
+    parser.add_argument("--splash", action="store_true",
+                        help="Render the branded startup frame only")
     args = parser.parse_args()
     if args.backend == "image":
         driver = ImageDriver(args.output, args.width, args.height)
@@ -202,7 +263,7 @@ def main():
         if not args.profile:
             parser.error("--profile is required for ST7789; no GPIO defaults are assumed")
         driver = ST7789Driver(profile(args.profile))
-    run(driver, args.once)
+    run(driver, args.once, args.splash)
 
 
 if __name__ == "__main__":

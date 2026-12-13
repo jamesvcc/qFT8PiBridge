@@ -27,13 +27,15 @@
 # =============================================================================
 
 import json
+import shutil
+import importlib.util
 import sys
 import tempfile
 import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
-from qft8_appliance.display import read_snapshot, rows
+from qft8_appliance.display import read_snapshot, rows, splash_asset, render_splash
 from qft8_appliance.st7789 import profile, rgb565
 
 
@@ -77,3 +79,24 @@ class DisplayTests(unittest.TestCase):
             path.write_text(json.dumps(config))
             with self.assertRaises(ValueError):
                 profile(path)
+
+    def test_adaptive_splash_layouts(self):
+        for width, height, name in ((240, 240, "square"), (128, 128, "compact"),
+                                    (1920, 1080, "landscape"), (240, 400, "portrait")):
+            asset = splash_asset(width, height)
+            self.assertEqual(asset.name, "splash-" + name + ".svg")
+            self.assertTrue(asset.is_file())
+        with self.assertRaises(ValueError):
+            splash_asset(64, 64)
+
+    @unittest.skipUnless(shutil.which("rsvg-convert") and
+                         importlib.util.find_spec("PIL") and Path(
+                             "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf").exists(),
+                         "Optional display rasterisation dependencies unavailable")
+    def test_splash_exact_geometry(self):
+        for width, height in ((128, 128), (240, 240), (320, 480), (800, 480)):
+            image = render_splash(width, height)
+            self.assertEqual(image.size, (width, height))
+            self.assertEqual(image.mode, "RGB")
+            self.assertEqual(image.getpixel((0, 0)), (11, 30, 52))
+            self.assertGreater(len(image.getcolors(width * height)), 1)

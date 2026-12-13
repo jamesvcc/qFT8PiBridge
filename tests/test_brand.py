@@ -100,7 +100,8 @@ class BrandTests(unittest.TestCase):
         names = [
             "wordmark-light", "wordmark-dark", "monogram-light",
             "monogram-dark", "qft8pibridge-light", "qft8pibridge-dark",
-            "icon", "signal", "palette",
+            "icon", "signal", "palette", "display-icon",
+            "splash-square", "splash-landscape", "splash-portrait", "splash-compact",
         ]
         for name in names:
             with self.subTest(asset=name):
@@ -117,6 +118,18 @@ class BrandTests(unittest.TestCase):
                         if key.rsplit("}", 1)[-1] == "href":
                             self.assertTrue(value.startswith("#"))
                         self.assertNotRegex(value, r"(?i)url\((?!#)")
+
+    def test_splash_reuses_canonical_icon(self):
+        namespace = {"s": "http://www.w3.org/2000/svg"}
+        icon = ET.parse(BRAND / "icon.svg")
+        paths = {p.attrib["d"] for p in icon.findall(".//s:path", namespace)}
+        for name in ("display-icon", "splash-square", "splash-landscape",
+                     "splash-portrait", "splash-compact"):
+            asset = ET.parse(BRAND / (name + ".svg"))
+            actual = {p.attrib["d"] for p in asset.findall(".//s:path", namespace)}
+            self.assertEqual(paths, actual)
+            self.assertEqual(asset.getroot().find("s:rect", namespace).attrib["fill"],
+                             APPROVED["navy"])
 
     def test_readme_uses_both_project_variants(self):
         readme = (ROOT / "README.md").read_text()

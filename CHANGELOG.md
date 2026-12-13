@@ -12,3 +12,5 @@ Record user-facing changes under Unreleased. Move them into a versioned section 
 - Add independent hotspot recovery, shared display renderer and manual build-only workflow.
 - Fix upstream launcher permissions for the dedicated bridge account on fresh and repeated installs; reset failed services and report verification evidence before rollback.
 - Generate shorter unambiguous recovery passwords, verify the loaded NetworkManager secret, and add explicit offline-profile password rotation.
+
+- Add the canonical G5JCC display icon and four adaptive vector splash layouts, shared across the image, HDMI and experimental ST7789 backends. Automatic boot service wiring remains pending hardware qualification.
