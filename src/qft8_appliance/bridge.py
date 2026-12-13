@@ -123,10 +123,13 @@ def idle_transport():
 def restart_and_verify():
     subprocess.run(["systemctl", "restart", SERVICE], check=True, timeout=45)
     for _ in range(20):
-        if run_output("systemctl", "is-active", SERVICE) == "active" and owned_listener():
-            time.sleep(2)
+        try:
             if run_output("systemctl", "is-active", SERVICE) == "active" and owned_listener():
-                return
+                time.sleep(2)
+                if run_output("systemctl", "is-active", SERVICE) == "active" and owned_listener():
+                    return
+        except (OSError, subprocess.SubprocessError):
+            pass
         time.sleep(1)
     raise RuntimeError("Bridge listener did not become healthy.")
 

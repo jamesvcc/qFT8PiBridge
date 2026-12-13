@@ -61,7 +61,10 @@ class DisplayTests(unittest.TestCase):
                                           "address": "192.168.50.1"}}}
         title, fields, note = rows(sample)
         self.assertEqual(title, "Maintenance hotspot")
-        self.assertIn(("Client / CAT", "Unavailable"), fields)
+        self.assertIn(("TCP clients", "Unavailable"), fields)
+        sample["bridge"]["tcp_connections"] = {"state": "known", "value": 1}
+        self.assertIn(("TCP clients", "1"), rows(sample)[1])
+        self.assertIn(("CAT", "Unavailable"), page_rows(sample, "radio")[1])
         self.assertIn("Example", note)
 
     def test_spi_colour_encoding_and_profile_validation(self):
