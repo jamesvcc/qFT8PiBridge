@@ -27,9 +27,13 @@
 # =============================================================================
 
 import json
+import os
+import tempfile
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+from pathlib import Path
 
 from .status import ROOT, collect
 
@@ -42,13 +46,27 @@ FILES = {
     "/manual": ("docs/manual/index.html", "text/html; charset=utf-8"),
 }
 snapshot = None
+SNAPSHOT_PATH = Path("/run/qft8-appliance/status.json")
+
+
+def write_snapshot(item):
+    with tempfile.NamedTemporaryFile(dir=SNAPSHOT_PATH.parent, delete=False) as stream:
+        temporary = Path(stream.name)
+        os.fchmod(stream.fileno(), 0o644)
+        stream.write(json.dumps({"monotonic": item[0], "status": item[1]}).encode())
+    try:
+        os.replace(temporary, SNAPSHOT_PATH)
+    finally:
+        temporary.unlink(missing_ok=True)
 
 
 def poll():
     global snapshot
     while True:
         try:
-            snapshot = (time.monotonic(), collect())
+            data = collect()
+            snapshot = (time.monotonic(), data)
+            write_snapshot(snapshot)
         except Exception as exc:
             print("Status collection failed:", type(exc).__name__, flush=True)
         time.sleep(3)

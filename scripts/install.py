@@ -122,19 +122,24 @@ def stage_release():
     with tempfile.TemporaryDirectory(dir=releases) as d:
         target = Path(d) / "release"
         target.mkdir(mode=0o755)
-        for name in SOURCES:
+        git = ("git", "-c", "safe.directory=" + str(ROOT), "-C", str(ROOT))
+        run(*git, "diff", "--quiet", "HEAD", "--")
+        names = subprocess.check_output((*git, "ls-files", "-z")).decode().split("\0")
+        for name in names:
+            if not any(name == prefix or name.startswith(prefix + "/")
+                       for prefix in SOURCES):
+                continue
             src, dest = ROOT / name, target / name
+            if src.is_symlink() or not src.is_file() or ROOT not in src.resolve().parents:
+                raise RuntimeError("Unsafe source path: " + name)
             dest.parent.mkdir(parents=True, exist_ok=True)
-            if src.is_dir():
-                shutil.copytree(src, dest, ignore=shutil.ignore_patterns(
-                    "__pycache__", "*.pyc", "README.md"), symlinks=False)
-            else:
-                shutil.copyfile(src, dest)
+            shutil.copyfile(src, dest)
         digest = hashlib.sha256()
         for path in sorted(target.rglob("*")):
             if path.is_file():
                 digest.update(str(path.relative_to(target)).encode() + b"\0")
-                digest.update(hashlib.file_digest(path.open("rb"), "sha256").digest())
+                with path.open("rb") as stream:
+                    digest.update(hashlib.file_digest(stream, "sha256").digest())
                 path.chmod(0o644)
             elif path.is_dir():
                 path.chmod(0o755)
@@ -144,6 +149,13 @@ def stage_release():
         final = releases / (version + "-" + digest.hexdigest()[:12])
         if not final.exists():
             os.rename(target, final)
+        else:
+            expected = {str(p.relative_to(target)): p.read_bytes()
+                        for p in target.rglob("*") if p.is_file()}
+            existing = {str(p.relative_to(final)): p.read_bytes()
+                        for p in final.rglob("*") if p.is_file()}
+            if expected != existing or any(p.is_symlink() for p in final.rglob("*")):
+                raise RuntimeError("Staged release is damaged; local repair required.")
         return final
 
 
@@ -195,8 +207,26 @@ def setup_audio():
               "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/" + uid + "/bus")
     run(*prefix, "systemctl", "--user", "enable", "--now",
         "pipewire.socket", "pipewire-pulse.socket", "wireplumber.service")
-    run(*prefix, "pactl", "info")
-    return uid
+    for _ in range(15):
+        try:
+            run(*prefix, "pactl", "info")
+            return uid
+        except subprocess.CalledProcessError:
+            time.sleep(2)
+    raise RuntimeError("Bridge user cannot reach its PulseAudio-compatible server.")
+
+
+def bridge_listener():
+    group = output("systemctl", "show", "qft8-bridge.service", "-p", "ControlGroup", "--value")
+    if not group.startswith("/") or group == "/":
+        return False
+    base = Path("/sys/fs/cgroup") / group.lstrip("/")
+    pids = set()
+    for path in [base / "cgroup.procs", *base.glob("*/cgroup.procs")]:
+        if path.is_file():
+            pids.update(path.read_text().split())
+    listeners = output("ss", "-H", "-ltnp")
+    return any(pid in pids for pid in re.findall(r"pid=(\d+)", listeners))
 
 
 def verify():
@@ -204,10 +234,10 @@ def verify():
         try:
             with urllib.request.urlopen("http://127.0.0.1:8080/health", timeout=2) as r:
                 healthy = json.load(r)["status"] == "current"
-            if healthy and all(output("systemctl", "is-active", s) == "active"
+            if healthy and bridge_listener() and all(output("systemctl", "is-active", s) == "active"
                                for s in SERVICES):
                 time.sleep(3)
-                if all(output("systemctl", "is-active", s) == "active"
+                if bridge_listener() and all(output("systemctl", "is-active", s) == "active"
                        for s in SERVICES):
                     return
         except (OSError, ValueError, subprocess.SubprocessError):
@@ -236,6 +266,7 @@ def recover_pending():
 
 def install():
     preflight()
+    os.umask(0o022)
     if not os.isatty(0):
         raise RuntimeError("Run interactively via SSH; operator confirmation is required.")
     for path in (APP, UPSTREAM, ETC, STATE):
@@ -311,7 +342,7 @@ def install():
     pending.unlink()
     print("Software services running; no reboot required.")
     print("Console: http://" + platform.node() + ".local:8080/ (or Pi IPv4 address)")
-    print("Bridge listener, CAT, audio and radio operation require commissioning.")
+    print("A service-owned TCP listener was observed; bridge protocol, CAT and audio require commissioning.")
     print("Existing network untouched.")
     if (ETC / "recovery.json").exists():
         info = json.loads((ETC / "recovery.json").read_text())

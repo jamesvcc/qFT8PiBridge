@@ -146,10 +146,10 @@ def provision():
     return True
 
 
-def decision(info, observed, force=False, wait_elapsed=True):
+def decision(info, observed, force=False, wait_elapsed=True, active=None):
     if observed is None:
         return "unknown"
-    if (info["device"], info["address"]) in observed:
+    if active == info.get("uuid") and active is not None and (info["device"], info["address"]) in observed:
         return "hotspot"
     if observed and not force:
         return "lan"
@@ -160,10 +160,17 @@ def decision(info, observed, force=False, wait_elapsed=True):
 
 def publish(mode, info):
     RUNTIME.mkdir(mode=0o755, exist_ok=True)
+    RUNTIME.chmod(0o755)
     write(RUNTIME / "status.json", json.dumps({
         "mode": mode, "ssid": info["ssid"], "address": info["address"],
         "monotonic": time.monotonic(),
     }) + "\n", 0o644)
+
+
+def active_uuid(device):
+    active = cmd("nmcli", "-t", "-f", "UUID,DEVICE", "connection", "show", "--active")
+    return next((line.partition(":")[0] for line in active.splitlines()
+                 if line.partition(":")[2] == device), None)
 
 
 def recover():
@@ -190,7 +197,7 @@ def recover():
                 RUNTIME.mkdir(mode=0o755, exist_ok=True)
                 write(stamp, str(time.monotonic()), 0o600)
             elapsed = stamp.exists() and time.monotonic() - float(stamp.read_text()) >= 30
-            mode = decision(info, observed, force, elapsed)
+            mode = decision(info, observed, force, elapsed, active_uuid(info["device"]))
             if mode != "activate":
                 publish(mode, info)
                 return
@@ -208,7 +215,7 @@ def recover():
                     return
             cmd("nmcli", "--wait", "25", "connection", "up", "uuid", info["uuid"],
                 "ifname", info["device"], timeout=32)
-            result = decision(info, addresses(), force)
+            result = decision(info, addresses(), force, active=active_uuid(info["device"]))
             publish("hotspot" if result == "hotspot" else "unavailable", info)
         except (OSError, ValueError, KeyError, subprocess.SubprocessError):
             publish("unavailable", info)

@@ -36,9 +36,10 @@ from qft8_appliance.network import decision, choose_subnet
 
 class NetworkTests(unittest.TestCase):
     def test_preserve_existing_network(self):
-        info = {"device": "wlan0", "address": "192.168.50.1"}
+        info = {"device": "wlan0", "address": "192.168.50.1", "uuid": "fixture"}
         self.assertEqual(decision(info, [("eth0", "10.0.0.1")]), "lan")
-        self.assertEqual(decision(info, [("wlan0", "192.168.50.1")]), "hotspot")
+        self.assertEqual(decision(info, [("wlan0", "192.168.50.1")], active="fixture"), "hotspot")
+        self.assertEqual(decision(info, [("wlan0", "192.168.50.1")]), "lan")
         self.assertEqual(decision(info, [], wait_elapsed=False), "waiting")
         self.assertEqual(decision(info, []), "activate")
         self.assertEqual(decision(info, None), "unknown")
