@@ -8,3 +8,4 @@ Record user-facing changes under Unreleased. Move them into a versioned section 
 - Adopt GNU GPL version 3 or later (GPL-3.0-or-later) for the project and future original contributions.
 - Standardise source headers, copyright attribution and GPL notices; validate applicable files in CI.
 - Establish the G5JCC personal brand, scalable identity graphics, accessible colour themes and typography standards.
+- Begin 0.1.0 development: supervised bridge, pinned upstream download, passive console and a single installer; physical qualification outstanding.

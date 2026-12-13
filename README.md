@@ -7,7 +7,7 @@
 
 An open-source project to build a Raspberry Pi appliance for the official qFT8 Bridge, aimed at amateur radio operators using FT8.
 
-**Project status:** new development. This repository contains the project foundation, not an installable appliance. Hardware, installation and release instructions will be added when the implementation is available and verified.
+**Project status:** new development. The first development increment (0.1.0) provides a guided installer, supervised upstream bridge and read-only console. It is not physically qualified. Use a spare SD card and maintain SSH access. Automatic hotspot recovery, display drivers and administrative controls are not implemented yet.
 
 ## Project scope
 
@@ -30,3 +30,17 @@ Copyright (C) 2026 James Currie-Cathey (G5JCC).
 qFT8PiBridge is free software: you may redistribute it and/or modify it under the terms of the [GNU General Public License](LICENSE) as published by the Free Software Foundation, either version 3 of the License or (at your option) any later version. SPDX identifier: `GPL-3.0-or-later`.
 
 This software is provided without warranty. Upstream software remains subject to its own licence; this project is independent of the qFT8 authors.
+
+## Development installation
+
+On a recoverable Raspberry Pi OS Trixie ARM64 test installation, with the radio idle or disconnected:
+
+```bash
+sudo apt update
+sudo apt install -y git
+git clone https://github.com/jamesvcc/qFT8PiBridge.git
+cd qFT8PiBridge
+./install.sh
+```
+
+The installer preserves the current network. Read the [development manual](docs/manual/index.html) and [approved design baseline](docs/architecture/DECISIONS.md). Zero 2 W is the minimum target, not yet physically qualified. Open the read-only console at port 8080 on a trusted LAN. Do not expose it to the Internet. Use the same command after pulling reviewed main changes.

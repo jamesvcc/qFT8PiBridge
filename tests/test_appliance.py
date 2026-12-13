@@ -1,0 +1,91 @@
+# =============================================================================
+#  qFT8PiBridge
+#  Raspberry Pi Appliance for qFT8 Bridge
+# =============================================================================
+#
+#  Copyright (C) 2026 James Currie-Cathey (G5JCC)
+#
+#  SPDX-License-Identifier: GPL-3.0-or-later
+#
+#  This program is free software: you can redistribute it and/or modify
+#  it under the terms of the GNU General Public License as published by
+#  the Free Software Foundation, either version 3 of the License, or
+#  (at your option) any later version.
+#
+#  This program is distributed in the hope that it will be useful,
+#  but WITHOUT ANY WARRANTY; without even the implied warranty of
+#  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+#
+#  See the LICENSE file for the full licence terms.
+#
+#  Project:     https://github.com/jamesvcc/qFT8PiBridge
+#  Author:      James Currie-Cathey (G5JCC)
+#  Maintainer:  James Currie-Cathey (G5JCC)
+#
+#  Purpose:     Exercise passive status and installation transaction helpers.
+#
+# =============================================================================
+
+import importlib.util
+import sys
+import tempfile
+import time
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
+from qft8_appliance import server, status
+
+spec = importlib.util.spec_from_file_location("installer", ROOT / "scripts/install.py")
+installer = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(installer)
+
+
+class ApplianceTests(unittest.TestCase):
+    def test_stale_snapshot_is_unavailable(self):
+        with patch.object(server, "snapshot", (time.monotonic() - 20, {"secret": "old"})):
+            self.assertEqual(server.current(), {"schema": 1, "availability": "unavailable"})
+        with patch.object(server, "snapshot", (time.monotonic(), {"schema": 1})):
+            self.assertEqual(server.current()["availability"], "current")
+
+    def test_passive_evidence_is_not_radio_readiness(self):
+        with patch.object(status, "command", return_value=None):
+            snapshot = status.collect()
+        self.assertEqual(snapshot["radio"]["cat"]["state"], "unsupported")
+        self.assertIsNone(snapshot["audio"]["input"]["value"])
+        self.assertIsNone(snapshot["network"]["value"])
+        self.assertIsNone(snapshot["bridge"]["process"]["value"])
+
+    def test_staging_and_switch(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            app = Path(tmp)
+            with patch.object(installer, "APP", app):
+                first = installer.stage_release()
+                self.assertEqual(first, installer.stage_release())
+                self.assertTrue((first / "web/index.html").is_file())
+                self.assertEqual((first / "VERSION").read_text(), "0.1.0\n")
+                installer.switch(app / "current", first)
+                self.assertEqual((app / "current").resolve(), first)
+                self.assertEqual((first / "web/index.html").stat().st_mode & 0o777, 0o644)
+
+    def test_recovery_restores_previous_pointer(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            app, state = root / "app", root / "state"
+            old, new = app / "releases/old", app / "releases/new"
+            old.mkdir(parents=True)
+            new.mkdir()
+            state.mkdir()
+            installer.switch(app / "current", new)
+            installer.atomic_text(state / "pending.json",
+                                  '{"previous": "' + str(old) + '"}')
+            with patch.object(installer, "APP", app), patch.object(installer, "STATE", state), patch.object(installer, "run"):
+                installer.recover_pending()
+            self.assertEqual((app / "current").resolve(), old)
+            self.assertFalse((state / "pending.json").exists())
+
+
+if __name__ == "__main__":
+    unittest.main()
