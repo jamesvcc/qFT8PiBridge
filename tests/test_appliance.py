@@ -87,6 +87,29 @@ class ApplianceTests(unittest.TestCase):
             httpd.server_close()
             thread.join()
 
+    def test_upstream_permissions_for_fresh_and_cached_package(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            upstream = Path(tmp)
+            dest = upstream / "versions/3.46"
+            dest.mkdir(parents=True)
+            launcher = dest / "qFT8"
+            launcher.write_text("fixture")
+            launcher.chmod(0o750)
+            data = dest / "data"
+            data.write_text("fixture")
+            data.chmod(0o600)
+            with patch.object(installer, "UPSTREAM", upstream), patch.object(
+                installer.shutil, "chown"
+            ) as chown, patch.object(installer, "run") as run:
+                installer.obtain_upstream()
+                installer.obtain_upstream()
+                self.assertEqual(launcher.stat().st_mode & 0o777, 0o750)
+                self.assertEqual(data.stat().st_mode & 0o777, 0o640)
+                chown.assert_any_call(launcher, user="root", group="qft8-bridge")
+                run.assert_any_call("runuser", "-u", "qft8-bridge", "--",
+                                    "test", "-x", str(launcher))
+                self.assertEqual(run.call_count, 4)
+
     def test_staging_and_switch(self):
         with tempfile.TemporaryDirectory() as tmp:
             app = Path(tmp)

@@ -36,6 +36,7 @@ import os
 import platform
 import re
 import shutil
+import stat
 import subprocess
 import tarfile
 import tempfile
@@ -160,12 +161,36 @@ def stage_release():
         return final
 
 
+def prepare_upstream_permissions(dest):
+    """Keep upstream code root-owned, readable/executable by the bridge group."""
+    if dest.is_symlink() or not dest.is_dir():
+        raise RuntimeError("Invalid upstream package directory.")
+    for path in [dest, *dest.rglob("*")]:
+        if path.is_symlink():
+            if not path.resolve().is_relative_to(dest.resolve()):
+                raise RuntimeError("Upstream package contains an external link.")
+            continue
+        mode = path.stat().st_mode
+        if not (stat.S_ISDIR(mode) or stat.S_ISREG(mode)):
+            raise RuntimeError("Unexpected upstream package file type.")
+        shutil.chown(path, user="root", group="qft8-bridge")
+        path.chmod(0o750 if stat.S_ISDIR(mode) or mode & 0o111 else 0o640)
+    launcher = dest / "qFT8"
+    for flag in ("-r", "-x"):
+        try:
+            run("runuser", "-u", "qft8-bridge", "--", "test", flag, str(launcher))
+        except subprocess.CalledProcessError as exc:
+            raise RuntimeError("Bridge account cannot access upstream launcher: " +
+                               str(launcher) + " (" + flag + ")") from exc
+
+
 def obtain_upstream():
     if (UPSTREAM / "current").is_symlink():
         if (UPSTREAM / "current").resolve().name != "3.46":
             raise RuntimeError("Existing upstream version is not the pinned 3.46.")
         if not (UPSTREAM / "current/qFT8").is_file():
             raise RuntimeError("Existing upstream launcher is missing.")
+        prepare_upstream_permissions((UPSTREAM / "current").resolve())
         return
     versions = UPSTREAM / "versions"
     versions.mkdir(parents=True, exist_ok=True)
@@ -192,6 +217,7 @@ def obtain_upstream():
             os.rename(candidates[0].parent, dest)
     if not (dest / "qFT8").is_file():
         raise RuntimeError("Incomplete upstream package.")
+    prepare_upstream_permissions(dest)
     switch(UPSTREAM / "current", dest)
 
 
@@ -244,7 +270,26 @@ def verify():
         except (OSError, ValueError, subprocess.SubprocessError):
             pass
         time.sleep(2)
-    raise RuntimeError("Service verification failed; inspect systemd journals.")
+    details = []
+    for service in SERVICES:
+        try:
+            details.append(service + ": " + output(
+                "systemctl", "show", service, "-p", "ActiveState",
+                "-p", "SubState", "-p", "Result", "-p", "ExecMainStatus",
+                "-p", "NRestarts").replace("\n", ", "))
+        except subprocess.SubprocessError:
+            details.append(service + ": state unavailable")
+    try:
+        details.append("Service-owned TCP listener: " + str(bridge_listener()))
+    except (OSError, subprocess.SubprocessError):
+        details.append("Service-owned TCP listener: unknown")
+    try:
+        with urllib.request.urlopen("http://127.0.0.1:8080/health", timeout=2) as r:
+            details.append("Console health: " + str(json.load(r).get("status")))
+    except (OSError, ValueError):
+        details.append("Console health: unavailable")
+    raise RuntimeError("Service verification failed before rollback:\n" +
+                       "\n".join(details))
 
 
 def recover_pending():
@@ -338,6 +383,7 @@ def install():
     try:
         switch(current, target)
         run("systemctl", "enable", *SERVICES)
+        run("systemctl", "reset-failed", *SERVICES)
         run("systemctl", "start", "qft8-bridge.service")
         run("systemctl", "restart", "qft8-appliance.service")
         verify()
