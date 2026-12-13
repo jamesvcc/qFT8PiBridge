@@ -1,6 +1,6 @@
 # Source code
 
-Application source belongs here when the implementation begins. No application code or framework has been selected or imported.
+The first appliance increment lives in qft8_appliance: passive host status, read-only console, independent network recovery and an optional display renderer. The upstream qFT8 program is not included.
 
 Keep operating-system integration, radio-facing interfaces and presentation responsibilities distinct where the design requires them. Record the chosen architecture in [the design documentation](../docs/architecture/README.md).
 

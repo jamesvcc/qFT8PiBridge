@@ -1,0 +1,376 @@
+# =============================================================================
+#  qFT8PiBridge
+#  Raspberry Pi Appliance for qFT8 Bridge
+# =============================================================================
+#
+#  Copyright (C) 2026 James Currie-Cathey (G5JCC)
+#
+#  SPDX-License-Identifier: GPL-3.0-or-later
+#
+#  This program is free software: you can redistribute it and/or modify
+#  it under the terms of the GNU General Public License as published by
+#  the Free Software Foundation, either version 3 of the License, or
+#  (at your option) any later version.
+#
+#  This program is distributed in the hope that it will be useful,
+#  but WITHOUT ANY WARRANTY; without even the implied warranty of
+#  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+#
+#  See the LICENSE file for the full licence terms.
+#
+#  Project:     https://github.com/jamesvcc/qFT8PiBridge
+#  Author:      James Currie-Cathey (G5JCC)
+#  Maintainer:  James Currie-Cathey (G5JCC)
+#
+#  Purpose:     Stage, activate and verify the first appliance increment.
+#
+# =============================================================================
+
+"""Root-only installer for a fresh Trixie appliance or this implementation."""
+
+import argparse
+import fcntl
+import hashlib
+import json
+import os
+import platform
+import re
+import shutil
+import subprocess
+import tarfile
+import tempfile
+import time
+import urllib.request
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+APP = Path("/opt/qft8-appliance")
+UPSTREAM = Path("/opt/qft8")
+ETC = Path("/etc/qft8-appliance")
+UNITS = Path("/etc/systemd/system")
+STATE = Path("/var/lib/qft8-appliance")
+PACKAGE = "qFT8-v3.46-linux-arm64.tar.gz"
+URL = "https://github.com/lquesada/qFT8/releases/download/v3.46/" + PACKAGE
+DIGEST = "7d6d396d7da368799cc070574a32482ef4f51614dd9dab81f4a5ae5ae80ab91a"
+SERVICES = ("qft8-bridge.service", "qft8-appliance.service")
+RECOVERY_UNITS = ("qft8-network.service", "qft8-network.timer")
+BOOT_RECOVERY = "qft8-install-recovery.service"
+SOURCES = ("VERSION", "src", "web", "assets/brand", "docs/manual", "LICENSE")
+DEPS = ("ca-certificates", "pipewire", "pipewire-pulse", "wireplumber",
+        "pulseaudio-utils", "alsa-utils", "iproute2", "avahi-daemon",
+        "libasound2t64", "libx11-6", "libxext6", "libxi6", "libxrender1",
+        "libxtst6", "libfreetype6", "fontconfig")
+
+
+def run(*args):
+    subprocess.run(args, check=True)
+
+
+def output(*args):
+    return subprocess.check_output(args, text=True).strip()
+
+
+def atomic_text(path, text, mode=0o600):
+    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as stream:
+        tmp = Path(stream.name)
+        os.fchmod(stream.fileno(), mode)
+        stream.write(text.encode())
+        stream.flush()
+        os.fsync(stream.fileno())
+    try:
+        os.replace(tmp, path)
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
+def switch(link, target):
+    tmp = link.with_name(link.name + ".next")
+    tmp.unlink(missing_ok=True)
+    tmp.symlink_to(target)
+    os.replace(tmp, link)
+
+
+def preflight():
+    if os.geteuid() != 0:
+        raise RuntimeError("Use ./install.sh to request administrator access.")
+    if platform.machine() != "aarch64":
+        raise RuntimeError("This increment requires a 64-bit ARM OS.")
+    os_release = Path("/etc/os-release").read_text()
+    if not re.search(r'^VERSION_CODENAME="?trixie"?$', os_release, re.M):
+        raise RuntimeError("Install Raspberry Pi OS Trixie 64-bit first.")
+    model = Path("/proc/device-tree/model")
+    if not model.exists() or "Raspberry Pi" not in model.read_text().rstrip("\0"):
+        raise RuntimeError("This installer targets Raspberry Pi hardware.")
+    board = model.read_text().rstrip("\0")
+    if not re.search(r"Raspberry Pi (?:Zero 2 W|[345](?:[ A-Z]|$)|400|500|Compute Module [345])", board):
+        raise RuntimeError("Board is outside the initial Zero 2 W and newer target matrix.")
+    print("Board:", board, flush=True)
+    if shutil.disk_usage("/").free < 1024**3:
+        raise RuntimeError("At least 1 GiB free space is needed for staging.")
+
+
+def ensure_user(name, home):
+    try:
+        output("id", "-u", name)
+    except subprocess.CalledProcessError:
+        run("useradd", "--system", "--user-group", "--create-home",
+            "--home-dir", home, "--shell", "/usr/sbin/nologin", name)
+
+
+def stage_release():
+    releases = APP / "releases"
+    releases.mkdir(parents=True, exist_ok=True, mode=0o755)
+    with tempfile.TemporaryDirectory(dir=releases) as d:
+        target = Path(d) / "release"
+        target.mkdir(mode=0o755)
+        git = ("git", "-c", "safe.directory=" + str(ROOT), "-C", str(ROOT))
+        run(*git, "diff", "--quiet", "HEAD", "--")
+        names = subprocess.check_output((*git, "ls-files", "-z")).decode().split("\0")
+        for name in names:
+            if not any(name == prefix or name.startswith(prefix + "/")
+                       for prefix in SOURCES):
+                continue
+            src, dest = ROOT / name, target / name
+            if src.is_symlink() or not src.is_file() or ROOT not in src.resolve().parents:
+                raise RuntimeError("Unsafe source path: " + name)
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(src, dest)
+        digest = hashlib.sha256()
+        for path in sorted(target.rglob("*")):
+            if path.is_file():
+                digest.update(str(path.relative_to(target)).encode() + b"\0")
+                with path.open("rb") as stream:
+                    digest.update(hashlib.file_digest(stream, "sha256").digest())
+                path.chmod(0o644)
+            elif path.is_dir():
+                path.chmod(0o755)
+        version = (target / "VERSION").read_text().strip()
+        if not re.fullmatch(r"\d+\.\d+\.\d+(?:-[a-z0-9.]+)?", version):
+            raise RuntimeError("Invalid appliance version.")
+        final = releases / (version + "-" + digest.hexdigest()[:12])
+        if not final.exists():
+            os.rename(target, final)
+        else:
+            expected = {str(p.relative_to(target)): p.read_bytes()
+                        for p in target.rglob("*") if p.is_file()}
+            existing = {str(p.relative_to(final)): p.read_bytes()
+                        for p in final.rglob("*") if p.is_file()}
+            if expected != existing or any(p.is_symlink() for p in final.rglob("*")):
+                raise RuntimeError("Staged release is damaged; local repair required.")
+        return final
+
+
+def obtain_upstream():
+    if (UPSTREAM / "current").is_symlink():
+        if (UPSTREAM / "current").resolve().name != "3.46":
+            raise RuntimeError("Existing upstream version is not the pinned 3.46.")
+        if not (UPSTREAM / "current/qFT8").is_file():
+            raise RuntimeError("Existing upstream launcher is missing.")
+        return
+    versions = UPSTREAM / "versions"
+    versions.mkdir(parents=True, exist_ok=True)
+    dest = versions / "3.46"
+    if not dest.exists():
+        with tempfile.TemporaryDirectory(dir=versions) as d:
+            tmp = Path(d)
+            archive = tmp / PACKAGE
+            print("Downloading official qFT8 3.46 from upstream.", flush=True)
+            with urllib.request.urlopen(URL, timeout=60) as response, archive.open("wb") as out:
+                shutil.copyfileobj(response, out)
+            with archive.open("rb") as stream:
+                if hashlib.file_digest(stream, "sha256").hexdigest() != DIGEST:
+                    raise RuntimeError("Upstream archive SHA-256 does not match.")
+            extract = tmp / "extract"
+            extract.mkdir()
+            with tarfile.open(archive, "r:gz") as tar:
+                tar.extractall(extract, filter="data")
+            candidates = [p for p in extract.glob("*/qFT8") if p.is_file()]
+            if len(candidates) != 1:
+                raise RuntimeError("Unexpected upstream archive layout.")
+            if not os.access(candidates[0], os.X_OK):
+                raise RuntimeError("Upstream launcher is not executable.")
+            os.rename(candidates[0].parent, dest)
+    if not (dest / "qFT8").is_file():
+        raise RuntimeError("Incomplete upstream package.")
+    switch(UPSTREAM / "current", dest)
+
+
+def setup_audio():
+    ensure_user("qft8-bridge", "/var/lib/qft8-bridge")
+    ensure_user("qft8-appliance", "/var/lib/qft8-appliance-user")
+    Path("/var/lib/qft8-bridge").chmod(0o700)
+    run("usermod", "-aG", "audio,dialout", "qft8-bridge")
+    uid = output("id", "-u", "qft8-bridge")
+    run("loginctl", "enable-linger", "qft8-bridge")
+    run("systemctl", "start", "user@" + uid + ".service")
+    prefix = ("runuser", "-u", "qft8-bridge", "--", "env",
+              "XDG_RUNTIME_DIR=/run/user/" + uid,
+              "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/" + uid + "/bus")
+    run(*prefix, "systemctl", "--user", "enable", "--now",
+        "pipewire.socket", "pipewire-pulse.socket", "wireplumber.service")
+    for _ in range(15):
+        try:
+            run(*prefix, "pactl", "info")
+            return uid
+        except subprocess.CalledProcessError:
+            time.sleep(2)
+    raise RuntimeError("Bridge user cannot reach its PulseAudio-compatible server.")
+
+
+def bridge_listener():
+    group = output("systemctl", "show", "qft8-bridge.service", "-p", "ControlGroup", "--value")
+    if not group.startswith("/") or group == "/":
+        return False
+    base = Path("/sys/fs/cgroup") / group.lstrip("/")
+    pids = set()
+    for path in [base / "cgroup.procs", *base.glob("*/cgroup.procs")]:
+        if path.is_file():
+            pids.update(path.read_text().split())
+    listeners = output("ss", "-H", "-ltnp")
+    return any(pid in pids for pid in re.findall(r"pid=(\d+)", listeners))
+
+
+def verify():
+    for _ in range(30):
+        try:
+            with urllib.request.urlopen("http://127.0.0.1:8080/health", timeout=2) as r:
+                healthy = json.load(r)["status"] == "current"
+            if healthy and bridge_listener() and all(output("systemctl", "is-active", s) == "active"
+                               for s in SERVICES):
+                time.sleep(3)
+                if bridge_listener() and all(output("systemctl", "is-active", s) == "active"
+                       for s in SERVICES):
+                    return
+        except (OSError, ValueError, subprocess.SubprocessError):
+            pass
+        time.sleep(2)
+    raise RuntimeError("Service verification failed; inspect systemd journals.")
+
+
+def recover_pending():
+    pending = STATE / "pending.json"
+    if not pending.exists():
+        return
+    record = json.loads(pending.read_text())
+    old = record["previous"]
+    if old:
+        previous = Path(old)
+        if previous.parent != APP / "releases" or not previous.is_dir():
+            raise RuntimeError("Previous release unavailable; local recovery required.")
+        switch(APP / "current", previous)
+        run("systemctl", "restart", "qft8-appliance.service")
+    else:
+        run("systemctl", "disable", "--now", *SERVICES)
+        (APP / "current").unlink(missing_ok=True)
+    pending.unlink()
+
+
+def install():
+    preflight()
+    os.umask(0o022)
+    if not os.isatty(0):
+        raise RuntimeError("Run interactively via SSH; operator confirmation is required.")
+    for path in (APP, UPSTREAM, ETC, STATE):
+        path.mkdir(parents=True, exist_ok=True)
+    ETC.chmod(0o700)
+    STATE.chmod(0o700)
+    lock = (STATE / "install.lock").open("w")
+    fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    print("Disable TX, disconnect operating clients and retain SSH access.")
+    if input("Confirm station is idle (type yes): ").strip() != "yes":
+        raise RuntimeError("No changes made to running services.")
+    recover_pending()
+    current = APP / "current"
+    old = str(current.resolve()) if current.is_symlink() else None
+    for service in (*SERVICES, *RECOVERY_UNITS, BOOT_RECOVERY):
+        target = UNITS / service
+        if target.exists() and target.read_bytes() != (ROOT / "systemd" / service).read_bytes():
+            raise RuntimeError("Existing service differs: " + service +
+                               ". Refusing to overwrite an unknown or older installation.")
+    config = ETC / "bridge.env"
+    first = not config.exists()
+    if first:
+        print("Upstream qFT8 licence: https://github.com/lquesada/qFT8/blob/v3.46/LICENSE")
+        if input("Accept upstream terms for your use (type yes): ").strip() != "yes":
+            raise RuntimeError("Upstream licence not accepted.")
+        name = input("Bridge name [qFT8-" + platform.node() + "]: ").strip()
+        name = name or "qFT8-" + platform.node()
+        if not re.fullmatch(r"[A-Za-z0-9 ._-]{1,64}", name):
+            raise RuntimeError("Bridge name must use 1–64 simple characters.")
+        volume = input("qFT8 TX audio level 1–100 (check your radio manual): ").strip()
+        if not volume.isdecimal() or not 1 <= int(volume) <= 100:
+            raise RuntimeError("Enter an explicit TX audio level from 1 to 100.")
+    target = stage_release()
+    if old == str(target) and not first:
+        try:
+            verify()
+            print("Already installed and services responding. Radio operation is not verified.")
+            return
+        except RuntimeError:
+            print("Repairing existing installation.")
+    run("apt-get", "update")
+    run("apt-get", "install", "-y", *DEPS)
+    if shutil.which("nmcli"):
+        run("apt-get", "install", "-y", "dnsmasq-base")
+    uid = setup_audio()
+    obtain_upstream()
+    if first:
+        atomic_text(config, 'BRIDGE_NAME="' + name + '"\nTX_VOLUME=' +
+                    volume + "\nXDG_RUNTIME_DIR=/run/user/" + uid +
+                    "\nPULSE_SERVER=unix:/run/user/" + uid + "/pulse/native\n")
+    for service in (*SERVICES, *RECOVERY_UNITS, BOOT_RECOVERY):
+        atomic_text(UNITS / service, (ROOT / "systemd" / service).read_text(), 0o644)
+    boot_helper = Path("/usr/local/lib/qft8-install-recovery.py")
+    boot_helper.parent.mkdir(parents=True, exist_ok=True)
+    atomic_text(boot_helper, (ROOT / "scripts/recover_install.py").read_text(), 0o644)
+    run("systemctl", "daemon-reload")
+    run("systemd-analyze", "verify", *(str(UNITS / s) for s in (*SERVICES, *RECOVERY_UNITS, BOOT_RECOVERY)))
+    recovery = Path("/usr/local/lib/qft8-network-recovery.py")
+    recovery.parent.mkdir(parents=True, exist_ok=True)
+    atomic_text(recovery, (ROOT / "src/qft8_appliance/network.py").read_text(), 0o644)
+    run("/usr/bin/python3", str(recovery), "--provision")
+    if (ETC / "recovery.json").exists():
+        run("systemctl", "enable", "--now", "qft8-network.timer")
+        run("systemctl", "is-active", "qft8-network.timer")
+    run("systemctl", "start", BOOT_RECOVERY)
+    pending = STATE / "pending.json"
+    atomic_text(pending, json.dumps({"previous": old, "target": str(target)}))
+    try:
+        switch(current, target)
+        run("systemctl", "enable", *SERVICES)
+        run("systemctl", "start", "qft8-bridge.service")
+        run("systemctl", "restart", "qft8-appliance.service")
+        verify()
+    except BaseException:
+        recover_pending()
+        raise
+    pending.unlink()
+    print("Software services running; no reboot required.")
+    print("Console: http://" + platform.node() + ".local:8080/ (or Pi IPv4 address)")
+    print("A service-owned TCP listener was observed; bridge protocol, CAT and audio require commissioning.")
+    print("Existing network untouched.")
+    if (ETC / "recovery.json").exists():
+        info = json.loads((ETC / "recovery.json").read_text())
+        print("Recovery hotspot:", info["ssid"], "at", info["address"])
+        print("Retrieve its private password with sudo cat /etc/qft8-appliance/recovery.json")
+    else:
+        print("Automatic hotspot recovery unavailable; retain local or wired access.")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--check", action="store_true", help="Check OS and board only")
+    mode.add_argument("--verify", action="store_true", help="Check running services and listener only")
+    args = parser.parse_args()
+    try:
+        if args.check:
+            preflight()
+        elif args.verify:
+            preflight()
+            verify()
+            print("Software services and service-owned listener verified. Radio commissioning is separate.")
+        else:
+            install()
+    except (OSError, RuntimeError, ValueError, subprocess.SubprocessError) as exc:
+        raise SystemExit("Installation stopped: " + str(exc)) from None

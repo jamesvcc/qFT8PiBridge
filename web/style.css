@@ -1,0 +1,48 @@
+/*
+ * =============================================================================
+ *  qFT8PiBridge
+ *  Raspberry Pi Appliance for qFT8 Bridge
+ * =============================================================================
+ *
+ *  Copyright (C) 2026 James Currie-Cathey (G5JCC)
+ *
+ *  SPDX-License-Identifier: GPL-3.0-or-later
+ *
+ *  This program is free software: you can redistribute it and/or modify
+ *  it under the terms of the GNU General Public License as published by
+ *  the Free Software Foundation, either version 3 of the License, or
+ *  (at your option) any later version.
+ *
+ *  This program is distributed in the hope that it will be useful,
+ *  but WITHOUT ANY WARRANTY; without even the implied warranty of
+ *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ *
+ *  See the LICENSE file for the full licence terms.
+ *
+ *  Project:     https://github.com/jamesvcc/qFT8PiBridge
+ *  Author:      James Currie-Cathey (G5JCC)
+ *  Maintainer:  James Currie-Cathey (G5JCC)
+ *
+ *  Purpose:     Lay out a responsive lightweight branded console.
+ *
+ * =============================================================================
+ */
+
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--theme-background); color: var(--theme-text); font: 1rem/1.6 var(--font-sans); }
+header { background: var(--brand-navy); color: var(--brand-surface); display: flex; align-items: center; gap: 12px; padding: 16px max(16px, calc((100% - 900px)/2)); }
+header small { display: block; color: #B8C8D8; }
+header a { margin-left: auto; color: #85B8FF; }
+main { max-width: 900px; margin: auto; padding: 16px; }
+nav { display: flex; gap: 12px; border-bottom: 1px solid var(--theme-border); }
+button { font: inherit; padding: 10px; background: transparent; color: var(--theme-text); border: 0; cursor: pointer; }
+button[aria-current] { color: var(--theme-link); border-bottom: 3px solid currentColor; }
+:focus-visible { outline: 3px solid var(--theme-focus); outline-offset: 3px; }
+h1 { font-size: 2rem; line-height: 1.2; color: var(--theme-heading); }
+.grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,230px),1fr)); gap: 12px; }
+.item { background: var(--theme-panel); border: 1px solid var(--theme-border); border-radius: var(--radius-medium); padding: 16px; overflow-wrap: anywhere; }
+.item small { display: block; color: var(--theme-muted); }
+.item strong { display: block; font-size: 1.125rem; }
+.note, footer { color: var(--theme-muted); font-size: .875rem; }
+pre { white-space: pre-wrap; overflow-wrap: anywhere; font-family: var(--font-mono); }
+a { color: var(--theme-link); }
