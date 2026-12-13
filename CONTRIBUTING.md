@@ -23,6 +23,6 @@ Prefer simple, maintainable, locally served software and explicit failure handli
 
 Use British English in user documentation. Explain prerequisites, commands, expected results and recovery steps. Never commit passwords, tokens, private configuration, station logs or unsanitised diagnostics.
 
-By contributing, you agree that your original contributions are provided under the project's [MIT licence](LICENSE). Preserve the notices and terms of any third-party material; discuss new dependencies before introducing them.
+By contributing, you agree that your original contributions are provided under the project's [GNU General Public License, version 3 or later](LICENSE) (`GPL-3.0-or-later`). Include `SPDX-License-Identifier: GPL-3.0-or-later` and an appropriate copyright notice in new original source files, using the language's comment syntax. Preserve the notices and terms of any third-party material; discuss new dependencies and check licence compatibility before introducing them.
 
 See the [community code of conduct](CODE_OF_CONDUCT.md) and [security policy](SECURITY.md).

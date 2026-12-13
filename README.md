@@ -18,4 +18,8 @@ The intended appliance will manage the Raspberry Pi and its local interfaces, wh
 
 ## Licence
 
-The project's original contributions are licensed under the [MIT licence](LICENSE). Upstream software remains subject to its own licence; this project is independent of the qFT8 authors.
+Copyright (C) 2026 qFT8PiBridge contributors.
+
+qFT8PiBridge is free software: you may redistribute it and/or modify it under the terms of the [GNU General Public License](LICENSE) as published by the Free Software Foundation, either version 3 of the License or (at your option) any later version. SPDX identifier: `GPL-3.0-or-later`.
+
+This software is provided without warranty. Upstream software remains subject to its own licence; this project is independent of the qFT8 authors.

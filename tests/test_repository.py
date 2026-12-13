@@ -1,3 +1,6 @@
+# Copyright (C) 2026 qFT8PiBridge contributors
+# SPDX-License-Identifier: GPL-3.0-or-later
+
 """Validate the open-source foundation and relative documentation links."""
 
 import re
@@ -32,6 +35,17 @@ class RepositoryTests(unittest.TestCase):
                 path = ROOT / name
                 self.assertTrue(path.is_file())
                 self.assertTrue(path.read_text(encoding="utf-8").strip())
+
+    def test_project_licence(self):
+        licence = (ROOT / "LICENSE").read_text(encoding="utf-8")
+        self.assertIn("GNU GENERAL PUBLIC LICENSE", licence)
+        self.assertIn("Version 3, 29 June 2007", licence)
+        self.assertIn("END OF TERMS AND CONDITIONS", licence)
+        for name in ("README.md", "CONTRIBUTING.md", "THIRD_PARTY.md", "src/README.md"):
+            with self.subTest(file=name):
+                self.assertIn(
+                    "GPL-3.0-or-later", (ROOT / name).read_text(encoding="utf-8")
+                )
 
     def test_relative_markdown_links(self):
         for document in ROOT.rglob("*.md"):

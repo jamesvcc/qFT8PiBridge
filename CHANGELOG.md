@@ -5,3 +5,4 @@ Record user-facing changes under Unreleased. Move them into a versioned section 
 ## Unreleased
 
 - Establish a new open-source project foundation, documentation structure, contribution policies and repository validation.
+- Adopt GNU GPL version 3 or later (GPL-3.0-or-later) for the project and future original contributions.
