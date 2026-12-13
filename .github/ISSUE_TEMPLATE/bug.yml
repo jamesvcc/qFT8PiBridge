@@ -1,0 +1,36 @@
+name: Bug report
+description: Report a reproducible problem in qFT8PiBridge.
+title: "[Bug]: "
+body:
+  - type: markdown
+    attributes:
+      value: Do not include credentials, private configuration or sensitive diagnostics. Use the security policy for vulnerabilities.
+  - type: input
+    id: revision
+    attributes:
+      label: Software version or commit
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: Pi model, OS, radio, relevant hardware and upstream qFT8 version, if applicable.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to reproduce
+    validations:
+      required: true
+  - type: textarea
+    id: behaviour
+    attributes:
+      label: Expected and actual behaviour
+    validations:
+      required: true
+  - type: textarea
+    id: checks
+    attributes:
+      label: Checks performed and sanitised output

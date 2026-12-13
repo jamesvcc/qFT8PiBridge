@@ -1,0 +1,15 @@
+# Security policy
+
+## Supported versions
+
+There is no published or supported software release yet. Security reporting is welcome for the current development source.
+
+## Report a vulnerability
+
+Use GitHub's private vulnerability reporting feature if available on the [Security Advisories page](https://github.com/jamesvcc/qFT8PiBridge/security/advisories). If it is not enabled, contact the repository maintainer privately through an available contact method on their GitHub profile.
+
+Do not open a public issue containing exploit details, credentials or personal information. Include the affected commit, the impact, reproducible steps and any suggested mitigation, with secrets removed. Allow the maintainer time to investigate before public disclosure.
+
+## Development expectations
+
+Treat the Pi, browser, radio and network as distinct trust boundaries. Document management access, privileges, credential storage, network exposure and recovery. Automated testing must not initiate radio transmission. Never present a security or hardware test as passed unless it was performed.
