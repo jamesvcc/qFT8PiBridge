@@ -39,6 +39,7 @@ from .identity import current as appliance_identity
 from .hardware import inventory
 from . import hardware_settings, power_settings
 from .bridge import observe
+from . import radio as radio_diagnostics
 from . import bridge_settings
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -94,23 +95,10 @@ def collect():
     service = command("systemctl", "show", "qft8-bridge.service",
                       "--property=ActiveState", "--value")
     transport = observe(command)
-    serial = sorted(p.name for p in Path("/dev").glob("ttyACM*"))
-    serial += sorted(p.name for p in Path("/dev").glob("ttyUSB*"))
-    pcm = sorted(p.name for p in Path("/dev/snd").glob("pcmC*D*"))
-    usb_audio = []
-    for card in Path("/sys/class/sound").glob("card[0-9]*"):
-        try:
-            if "/usb" in str(card.resolve(strict=True)):
-                number = card.name[4:]
-                usb_audio.append({
-                    "card": card.name,
-                    "capture": any(p.startswith("pcmC"+number+"D") and
-                                   p.endswith("c") for p in pcm),
-                    "playback": any(p.startswith("pcmC"+number+"D") and
-                                    p.endswith("p") for p in pcm),
-                })
-        except OSError:
-            continue
+    devices = radio_diagnostics.inventory()
+    serial = [entry["node"] for entry in devices["serial"]]
+    usb_audio = [{k: entry[k] for k in ("card", "capture", "playback")}
+                 for entry in devices["audio"]]
     raw = command("ip", "-j", "address", "show", "up")
     addresses = []
     if raw:
@@ -144,6 +132,8 @@ def collect():
                   "input": unknown(), "output": unknown(),
                   "level": unknown(), "silence": unknown()},
         "activity": unknown(), "last_decode": unknown(),
+        "radio_diagnostics": {"devices": devices,
+                              "bridge_audio": radio_diagnostics.audio_status()},
         "network": reading(addresses if raw else None, "Linux IP inventory"),
         "recovery": reading(recovery, "Independent network recovery"),
         "clock": reading(command("timedatectl", "show", "-p",

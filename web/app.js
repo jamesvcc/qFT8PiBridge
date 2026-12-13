@@ -362,6 +362,30 @@ const bridgeIds = ['bridge-name','bridge-volume','bridge-save','bridge-restore']
 for (const id of bridgeIds.slice(0,2)) byId(id).addEventListener('input', () => {
   bridgeDirty = true; byId('bridge-result').textContent = ''; byId('bridge-command').textContent = '';
 });
+function renderRadioDiagnostics(s) {
+  const cards = byId('radio-cards'); cards.replaceChildren();
+  const summary = byId('radio-summary');
+  const r = s.availability === 'current' ? s.radio_diagnostics : null;
+  if (!r) { summary.textContent = 'Information unavailable'; return; }
+  const serial = r.devices?.serial || [], audio = r.devices?.audio || [];
+  const a = r.bridge_audio;
+  summary.textContent = a?.state === 'known' ? 'Bridge audio server observed' :
+    'Bridge audio server observation unavailable; Linux inventory only.';
+  const deviceLabel = u => u ? [u.manufacturer,u.product].filter(Boolean).join(' ') || u.vendor_id + ':' + u.product_id : 'USB parent not established';
+  const topology = u => u ? 'USB ' + u.port + ' · ' + u.vendor_id + ':' + u.product_id : 'Association unavailable';
+  if (!serial.length) cards.append(item('Serial candidates','None detected','Linux ttyACM / ttyUSB'));
+  for (const d of serial) cards.append(item('Serial · ' + d.node,deviceLabel(d.usb),topology(d.usb)));
+  if (!audio.length) cards.append(item('USB audio','None detected','Linux USB sound cards'));
+  for (const d of audio) cards.append(item('ALSA · ' + d.card,deviceLabel(d.usb),
+    topology(d.usb) + ' · ' + (d.capture ? 'capture ' : '') + (d.playback ? 'playback' : '')));
+  if (a?.state === 'known') {
+    const label = d => (d.null ? 'Null endpoint · ' : d.monitor ? 'Monitor source · ' : d.usb ? 'USB endpoint · ' : 'Endpoint · ') + d.state;
+    cards.append(item('Default playback',a.default_sink || 'Unavailable','Bridge account audio server'),
+      item('Default capture',a.default_source || 'Unavailable','Bridge account audio server'));
+    for (const d of a.sinks) cards.append(item('Playback',d.description,label(d)));
+    for (const d of a.sources) cards.append(item('Capture',d.description,label(d)));
+  } else cards.append(item('Bridge audio server','Unavailable','Optional observer not running or server unreachable'));
+}
 function renderBridge(s) {
   const cards = byId('bridge-cards'); cards.replaceChildren();
   const live = s.availability === 'current';
@@ -414,6 +438,7 @@ byId('bridge-restore').addEventListener('click', () => {
 });
 function render(s) {
   renderBridge(s);
+  renderRadioDiagnostics(s);
   renderIdentity(s);
   renderHardware(s);
   renderHardwareSettings(s);

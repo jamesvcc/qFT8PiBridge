@@ -78,3 +78,6 @@ a { color: var(--theme-link); }
 #bridge-form input { font: inherit; color: var(--theme-text); background: var(--theme-panel); border: 1px solid var(--theme-border); border-radius: var(--radius-small); padding: 10px; }
 #bridge-form button { background: var(--theme-button); color: var(--theme-button-text); border-radius: var(--radius-small); justify-self: start; }
 #bridge-form :disabled { opacity: .55; cursor: not-allowed; }
+
+.radio-diagnostics { margin-top: 16px; }
+.radio-diagnostics .item { overflow-wrap: anywhere; }

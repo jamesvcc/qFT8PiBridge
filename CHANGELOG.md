@@ -36,3 +36,5 @@ Record user-facing changes under Unreleased. Move them into a versioned section 
 - Add browser UPS monitoring preferences with persisted calibration, nominal capacity, bounded polling, advisory-only low-voltage warnings and runtime acknowledgement.
 
 - Add passive bridge TCP evidence, browser-staged bridge configuration and local revision-checked bridge maintenance with connection guard and rollback; no remote radio restart or TX activation.
+
+- Add layered USB radio and ALSA inventory plus optional bridge-account audio endpoint observation, with explicit stale, null and monitor states; no device opening or radio commands.
