@@ -72,16 +72,18 @@ class NetworkTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             config = root / "recovery.json"
-            config.write_text(json.dumps(info))
+            network.write(config, json.dumps(info), 0o600)
             with patch.multiple(network, CONFIG=config, KEYFILES=root,
                                 LOCK=root / "lock", MARKER=root / "marker"), \
                     patch.object(network.os, "geteuid", return_value=0), \
                     patch.object(network, "new_password", return_value=replacement), \
                     patch.object(network, "cmd", side_effect=["", "", info["uuid"], replacement]), \
                     redirect_stdout(output), redirect_stderr(output):
-                network.profile_path(info).write_text(network.profile_text(info))
+                profile = network.profile_path(info)
+                network.write(profile, "previous profile", 0o600)
                 network.rotate_password()
-                self.assertIn("psk=" + replacement, network.profile_path(info).read_text())
+                self.assertIn("psk=" + replacement, profile.read_text())
+                self.assertEqual(profile.stat().st_mode & 0o777, 0o600)
             self.assertEqual(json.loads(config.read_text())["password"], replacement)
             self.assertEqual(config.stat().st_mode & 0o777, 0o600)
             self.assertIn(str(config), output.getvalue())
