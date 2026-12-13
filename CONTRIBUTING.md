@@ -30,3 +30,18 @@ See the [community code of conduct](CODE_OF_CONDUCT.md) and [security policy](SE
 ## Visual identity
 
 Follow the [G5JCC brand standard](docs/brand/README.md) for project visuals, interface design and documentation. Reuse the local assets and design tokens. Check normal-text contrast, keyboard focus, responsive layout and light/dark behaviour for interface changes. Do not reintroduce previous club branding.
+
+## Repository administration
+
+The reviewed [branch ruleset](.github/main.ruleset.json) targets main. It requires a pull request with all review threads resolved, an up-to-date branch and both GitHub Actions jobs passing. The project has a single maintainer, so the required approval count is zero. Merge by squashing. Keep the two job names stable when editing workflows. Coordinate any rename with the required checks in GitHub.
+
+The ruleset file takes effect only when applied to GitHub. An administrator can import it under **Settings → Rules → Rulesets** or apply the full policy from a reviewed checkout on a development machine with Python 3 and GitHub CLI authenticated for this repository.
+
+```bash
+python3 scripts/configure_github.py
+python3 scripts/configure_github.py --apply
+```
+
+The first command reports the current protection flag. The second checks the latest main jobs, installs and verifies the ruleset, configures squash merges and deletion of merged branches, adds repository metadata, requires pinned actions and defaults workflows to read access without PR approval. It requests private vulnerability reporting, Dependabot alerts and security updates, secret scanning, push protection and CodeQL default setup. It uses the current GitHub CLI session. Keep administrative credentials off the Pi and out of Actions.
+
+Check **Settings → Rules → Rulesets** and **Security** after applying. Confirm the dependency graph is enabled and review the initial code scan. If an operation fails, inspect its message and rerun after resolving it. Successful operations persist. The script leaves existing rulesets intact. Review conflicting rules in GitHub before changing them. To recover from a renamed or unavailable required check, edit that check in **Protect main** and run a fresh pull request.

@@ -1,13 +1,17 @@
 # Documentation
 
-This directory is the home of the project's documentation. The [development manual](manual/index.html) describes the first increment. No hardware configuration is physically qualified yet.
+## Operating the appliance
 
-As implementation progresses, organise operator guides around these tasks: understand the system, select compatible hardware, install and verify the appliance, operate it, update and recover it, and troubleshoot faults. Developer documentation should explain design decisions, interfaces and tests.
+- [Install, verify, update and recover](manual/index.html)
+- [Configure the browser console](architecture/SETTINGS.md)
+- [Commission a local display](display/SERVICE.md) and [check ST7789 wiring](display/ST7789.md)
+- [Set up the UPS and estimate battery life](power/COMMISSIONING.md)
+- [Check bridge and audio diagnostics](architecture/BRIDGE.md)
+- [Report a problem](../SUPPORT.md) or [report a security issue privately](../SECURITY.md)
 
-Record prerequisites, expected results and recovery next to the relevant procedure. Make the shipped implementation the source of truth.
+## Contributing
 
-See [architecture](architecture/README.md) for design records and the [contribution guide](../CONTRIBUTING.md) for changes.
-
-Developer standards: [source headers, licensing and attribution](development/SOURCE_HEADERS.md).
-
-Project visual identity: [G5JCC branding and design standard](brand/README.md).
+- [Development and review process](../CONTRIBUTING.md)
+- [Architecture and design decisions](architecture/README.md)
+- [Source headers, licensing and attribution](development/SOURCE_HEADERS.md)
+- [G5JCC branding and design standard](brand/README.md)

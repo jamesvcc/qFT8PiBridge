@@ -1,6 +1,6 @@
 # Source code
 
-The first appliance increment lives in qft8_appliance: passive host status, read-only console, independent network recovery and an optional display renderer. The upstream qFT8 program is not included.
+The first appliance increment lives in qft8_appliance: passive host and audio diagnostics, a console with optional preference changes, independent network recovery, UPS monitoring and display rendering. The upstream qFT8 program is not included.
 
 Keep operating-system integration, radio-facing interfaces and presentation responsibilities distinct where the design requires them. Record the chosen architecture in [the design documentation](../docs/architecture/README.md).
 

@@ -29,6 +29,7 @@
 name: Feature request
 description: Propose an improvement to the project.
 title: "[Feature]: "
+labels: ["enhancement"]
 body:
   - type: textarea
     id: outcome
