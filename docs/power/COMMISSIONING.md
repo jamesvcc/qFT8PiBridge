@@ -50,7 +50,7 @@ sudo systemctl restart qft8-display.service
 ```
 
 1. Open **Power**. Enable the [console preferences](../architecture/SETTINGS.md) and the managed UPS drop-in above if needed. Check the resistor on your board before setting the shunt. Enter capacity in mAh, for example 1000 for a 1000 mAh cell. Apply preferences and wait for monitor acknowledgement.
-2. Independently confirm that the battery is full. Choose **Start from full** and confirm. The control appears only with a configured current scale and capacity, a 4.00–4.25 V reading, no active charging and no advisory. The voltage range is a check on the starting point. It cannot establish full charge.
+2. Independently confirm that the battery is full. Choose **Start from full** and confirm. The button stays visible under **Battery estimate**. The message below it explains what to do when it is disabled. It becomes available when the console can write preferences, the monitor has acknowledged them and a fresh sample allows a new session. This requires a configured shunt and capacity, a 4.00–4.25 V reading, no active estimate, no charging and no advisory. The voltage range is a check on the starting point. It cannot establish full charge.
 3. Check that the estimate starts at 100%. With the appliance running on battery, allow at least 30 seconds of continuous discharge for a runtime estimate. Compare the console with the local Power page. The header uses ~ for an estimate.
 4. To refine capacity, use **Charge used** from a representative full session ending at your normal stopping point. Enter that measured usable capacity for a future session under similar load. Avoid running the battery down to cutoff. Restore the previous preference if needed.
 

@@ -50,13 +50,12 @@ let fullReference = null;
 const estimateMessages = {
   setup: 'Set battery capacity and confirm the shunt resistance in UPS preferences.',
   checking_charge: 'Checking for sustained charging. The estimate resets once readings confirm at least 15 seconds of charging.',
-  charging: 'Charging. Wait for the battery to finish charging before starting a new estimate.',
   low: 'Low voltage. The monitor has cleared the estimate. Shutdown is manual.',
-  awaiting_charge: 'Waiting for a full battery. Charge it before starting an estimate.',
+  awaiting_charge: 'Start requires a reading between 4.00 and 4.25 V. Wait until you have confirmed a full charge.',
   confirm: 'Only start if you have independently confirmed full charge. Voltage alone cannot confirm it.',
-  idle: 'Near-zero current. Runtime will appear after 30 seconds of discharge.',
-  sampling: 'Measuring the load. Allow 30 seconds of continuous discharge.',
-  tracking: 'Runtime uses up to one minute of recent discharge.'
+  idle: 'An estimate is active. Runtime will appear after 30 seconds of discharge.',
+  sampling: 'Estimate started. Measuring the load. Allow 30 seconds of continuous discharge.',
+  tracking: 'An estimate is already running. Runtime uses up to one minute of recent discharge.'
 };
 
 const eventReasons = {
@@ -92,26 +91,45 @@ function renderEvents(data) {
 
 const confidence = p => ({low:'Low', medium:'Medium', high:'High'}[p?.estimate_confidence]);
 
-function renderBattery(s, p) {
-  const panel = byId('battery-session');
-  const button = byId('battery-full');
-  const ready = s.power_settings?.browser_write && s.power_settings.revision === s.power?.revision;
-  fullReference = ready ? p?.full_reference : null;
-  button.hidden = !fullReference;
-  button.disabled = powerBusy || powerDirty;
-  panel.hidden = !p?.estimate_state;
-  if (panel.hidden) {
-    byId('battery-result').textContent = '';
-    return;
+let pendingFull = null;
+const unsavedPower = 'Apply your UPS preferences or reload to discard them before starting.';
+
+function fullChargeReason(s, p) {
+  if (s.availability !== 'current') return 'Waiting for a live UPS reading.';
+  if (!s.power || s.power.state === 'not_configured') return 'Set up the UPS monitor to use battery estimates.';
+  if (s.power.state === 'disabled') return 'Resume monitoring in UPS preferences.';
+  if (!p) return 'Waiting for a live UPS reading.';
+  if (p.low_voltage_warning || p.estimate_state === 'low') return estimateMessages.low;
+  if (p.estimate_state === 'checking_charge') return estimateMessages.checking_charge;
+  if (p.direction === 'charging' || p.estimate_state === 'charging') {
+    const rate = p.battery_current_ma > 0 ? ' at ' + numeric(p.battery_current_ma, 0, ' mA') : '';
+    return 'Charging' + rate + '. Wait for charging to finish.';
   }
-  byId('battery-charge').textContent = numeric(p.battery_percent, 0, '%');
-  byId('battery-time').textContent = numeric(p.runtime_minutes, 0, ' min');
-  byId('battery-used').textContent = numeric(p.discharge_mah, 1, ' mAh');
-  byId('battery-draw').textContent = numeric(p.average_draw_ma, 0, ' mA');
-  let message = estimateMessages[p.estimate_state] || 'Estimate unavailable.';
-  if (p.estimate_state === 'confirm' && !ready) message = 'Waiting for managed UPS preferences.';
+  if (powerBusy) return 'Saving UPS preferences…';
+  if (powerDirty) return unsavedPower;
+  if (p.estimate_state !== 'confirm') return estimateMessages[p.estimate_state] || 'Estimate unavailable.';
+  if (!powerRevision) return 'Waiting for UPS preferences.';
+  if (!powerWritable) return 'Browser changes are disabled for UPS preferences.';
+  if (powerRevision !== s.power.revision) return 'Waiting for the monitor to apply your UPS preferences.';
+  if (!p.full_reference) return 'Waiting for a fresh full-charge reading.';
+  if (pendingFull?.reference === p.full_reference && performance.now() < pendingFull.until)
+    return 'Waiting for the next UPS sample…';
+  return null;
+}
+
+function renderBattery(s, p) {
+  const reason = fullChargeReason(s, p);
+  fullReference = reason ? null : p.full_reference;
+  byId('battery-full').disabled = !fullReference;
+  byId('battery-stats').hidden = p?.battery_percent == null;
+  byId('battery-charge').textContent = numeric(p?.battery_percent, 0, '%');
+  byId('battery-time').textContent = numeric(p?.runtime_minutes, 0, ' min');
+  byId('battery-used').textContent = numeric(p?.discharge_mah, 1, ' mAh');
+  byId('battery-draw').textContent = numeric(p?.average_draw_ma, 0, ' mA');
+  let message = reason || estimateMessages.confirm;
   if (confidence(p)) message += ' ' + confidence(p) + ' confidence in recent load. Usable capacity can vary.';
-  byId('battery-state').textContent = message;
+  const state = byId('battery-state');
+  if (state.textContent !== message) state.textContent = message;
   if (!fullReference) byId('battery-result').textContent = '';
 }
 
@@ -438,7 +456,10 @@ let powerRevision = null, powerDirty = false, powerBusy = false, powerWritable =
 const powerIds = ['power-mode','power-shunt','power-capacity','power-interval','power-warning'];
 for (const id of powerIds) byId(id).addEventListener('input', () => {
   powerDirty = true;
+  if (fullReference) byId('battery-state').textContent = unsavedPower;
+  fullReference = null;
   byId('battery-full').disabled = true;
+  byId('battery-result').textContent = '';
   byId('power-result').textContent = '';
 });
 function renderPowerSettings(s) {
@@ -460,13 +481,14 @@ function renderPowerSettings(s) {
     powerDirty = false;
   }
   powerRevision = valid ? cfg.revision : null;
-  byId('battery-full').disabled = powerDirty || !fullReference;
 }
 async function savePower(payload) {
   if (powerBusy || !powerWritable) return;
   powerBusy = true;
   const starting = payload.action === 'full';
   const result = byId(starting ? 'battery-result' : 'power-result');
+  fullReference = null;
+  byId('battery-state').textContent = starting ? 'Requesting a new estimate…' : 'Saving UPS preferences…';
   byId('battery-full').disabled = true;
   for (const id of [...powerIds,'power-save','power-restore']) byId(id).disabled = true;
   try {
@@ -474,7 +496,13 @@ async function savePower(payload) {
       body:JSON.stringify(payload),signal:AbortSignal.timeout(5000)});
     if (!r.ok) throw Error(r.status === 409 ? 'Preferences changed; refresh.' : 'Unable to save UPS preferences.');
     powerDirty = false;
-    result.textContent = starting ? 'Waiting for the next UPS sample…' : 'Preferences saved.';
+    if (starting) {
+      pendingFull = {reference:payload.reference, until:performance.now() + 12000};
+      result.textContent = '';
+      byId('battery-state').textContent = 'Waiting for the next UPS sample…';
+    } else {
+      result.textContent = 'Preferences saved.';
+    }
   } catch(e) { result.textContent = e.message; }
   finally { powerBusy = false; poll(); }
 }
@@ -582,8 +610,8 @@ function render(s) {
   renderHardware(s);
   renderHardwareSettings(s);
   renderSettings(s);
-  renderPower(s);
   renderPowerSettings(s);
+  renderPower(s);
   renderSystem(s);
   const cards = byId('cards'); cards.replaceChildren();
   if (s.availability !== 'current') {

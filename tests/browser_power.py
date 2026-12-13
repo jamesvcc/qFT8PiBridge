@@ -1,0 +1,144 @@
+# =============================================================================
+#  qFT8PiBridge
+#  Raspberry Pi Appliance for qFT8 Bridge
+# =============================================================================
+#
+#  Copyright (C) 2026 James Currie-Cathey (G5JCC)
+#
+#  SPDX-License-Identifier: GPL-3.0-or-later
+#
+#  This program is free software: you can redistribute it and/or modify
+#  it under the terms of the GNU General Public License as published by
+#  the Free Software Foundation, either version 3 of the License, or
+#  (at your option) any later version.
+#
+#  This program is distributed in the hope that it will be useful,
+#  but WITHOUT ANY WARRANTY; without even the implied warranty of
+#  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+#
+#  See the LICENSE file for the full licence terms.
+#
+#  Project:     https://github.com/jamesvcc/qFT8PiBridge
+#  Author:      James Currie-Cathey (G5JCC)
+#  Maintainer:  James Currie-Cathey (G5JCC)
+#
+#  Purpose:     Check the full-charge control in a simulated browser session.
+#
+# =============================================================================
+
+"""Optional browser regression test. All requests are served by local fixtures."""
+
+import os
+from pathlib import Path
+
+from playwright.sync_api import expect, sync_playwright
+
+
+ROOT = Path(__file__).resolve().parents[1]
+REVISION = "0123456789abcdef"
+REFERENCE = "a" * 32
+FILES = {"/": "web/index.html", "/app.js": "web/app.js", "/style.css": "web/style.css",
+         "/tokens.css": "assets/brand/tokens.css", "/icon.svg": "assets/brand/icon.svg"}
+
+
+def snapshot(state="confirm", **fields):
+    reading = dict(estimate_state=state, direction="near_zero", bus_voltage_v=4.14,
+                   full_reference=REFERENCE if state == "confirm" else None)
+    reading.update(fields)
+    return dict(availability="current", bridge={"process": {"value": "active"}},
+                audio={"usb_cards": {"value": []}}, radio={"serial_candidates": {"value": []}},
+                network={"value": []}, recovery={"value": None}, clock={"value": "yes"},
+                power={"state": "known", "value": reading, "revision": REVISION},
+                power_settings=dict(state="known", revision=REVISION, browser_write=True,
+                                    mode="configured", shunt="0.01", capacity_mah=1000, interval=3))
+
+
+def check(page):
+    posts = []
+    errors = []
+    current = snapshot("charging", direction="charging", battery_current_ma=487,
+                       bus_voltage_v=4.196)
+
+    def serve(route):
+        path = route.request.url.removeprefix("http://localhost")
+        if path in FILES:
+            route.fulfill(path=ROOT / FILES[path])
+        elif path == "/api/status":
+            route.fulfill(json=current)
+        elif path == "/api/settings/power":
+            posts.append(route.request.post_data_json)
+            route.fulfill(json={})
+        else:
+            route.abort()
+
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    page.route("**/*", serve)
+    page.goto("http://localhost/")
+    page.locator('[data-view="power"]').click()
+    button = page.get_by_role("button", name="Start from full")
+    reason = page.locator("#battery-state")
+
+    def disabled(text):
+        expect(button).to_be_visible()
+        expect(button).to_be_disabled()
+        expect(reason).to_contain_text(text)
+
+    def update(data):
+        nonlocal current
+        current = data
+        page.evaluate("s => render(s)", data)
+
+    disabled("487 mA")
+    expect(button).to_have_attribute("aria-describedby", "battery-state battery-result")
+    for width, theme in [(320, "light"), (375, "dark"), (1080, "light")]:
+        page.set_viewport_size({"width": width, "height": 900})
+        page.emulate_media(color_scheme=theme)
+        disabled("487 mA")
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+
+    for state, text in [("setup", "capacity"), ("awaiting_charge", "4.00"),
+                        ("checking_charge", "sustained"), ("low", "Low voltage"),
+                        ("idle", "active"), ("sampling", "Measuring"), ("tracking", "running")]:
+        update(snapshot(state))
+        disabled(text)
+    for state, text in [("disabled", "Resume"), ("unavailable", "live UPS"),
+                        ("not_configured", "Set up")]:
+        update(dict(snapshot(), power={"state": state, "value": None}))
+        disabled(text)
+    for setting, value, text in [("browser_write", False, "disabled"),
+                                 ("revision", "b" * 16, "apply your UPS preferences")]:
+        data = snapshot()
+        data["power_settings"][setting] = value
+        update(data)
+        disabled(text)
+    update(snapshot())
+    expect(button).to_be_enabled()
+    page.locator("#power-capacity").fill("1200")
+    disabled("Apply your UPS preferences")
+    update(snapshot())
+    disabled("Apply your UPS preferences")
+    update({"availability": "unavailable"})
+    disabled("live UPS")
+    update(snapshot())
+    expect(button).to_be_enabled()
+    page.once("dialog", lambda dialog: dialog.dismiss())
+    button.click()
+    assert posts == []
+    page.once("dialog", lambda dialog: dialog.accept())
+    button.click()
+    disabled("next UPS sample")
+    update(snapshot())
+    disabled("next UPS sample")
+    assert posts == [{"action": "full", "revision": REVISION, "reference": REFERENCE}]
+    update(snapshot("tracking", battery_percent=98, runtime_minutes=148))
+    disabled("running")
+    expect(page.locator("#battery-charge")).to_have_text("98%")
+    assert not errors, errors
+
+
+if __name__ == "__main__":
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(executable_path=os.getenv("CHROMIUM_PATH"))
+        check(browser.new_page())
+        browser.close()
+    print("Power control browser checks passed.")
