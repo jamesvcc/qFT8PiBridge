@@ -66,3 +66,9 @@ a { color: var(--theme-link); }
 #hardware-form select, #hardware-form input:not([type=checkbox]) { font: inherit; color: var(--theme-text); background: var(--theme-panel); border: 1px solid var(--theme-border); border-radius: var(--radius-small); padding: 10px; }
 #hardware-form button { background: var(--theme-button); color: var(--theme-button-text); border-radius: var(--radius-small); justify-self: start; }
 #hardware-form :disabled { opacity: .55; cursor: not-allowed; }
+
+.power-config { margin-top: 16px; }
+#power-form { display: grid; gap: 8px; max-width: 30rem; }
+#power-form select, #power-form input { font: inherit; color: var(--theme-text); background: var(--theme-panel); border: 1px solid var(--theme-border); border-radius: var(--radius-small); padding: 10px; }
+#power-form button { background: var(--theme-button); color: var(--theme-button-text); border-radius: var(--radius-small); justify-self: start; }
+#power-form :disabled { opacity: .55; cursor: not-allowed; }

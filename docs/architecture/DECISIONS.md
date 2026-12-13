@@ -31,3 +31,5 @@ Owner decision: no authentication or login, no management token, one port. The o
 Appliance identity is a presentation-only name and optional callsign, persisted separately from display preferences with the same LAN-only unauthenticated boundary. Hardware inventory reports configuration separately from detected device nodes; no GPIO, I2C or SPI probing occurs and no hardware configuration is changed.
 
 Display hardware preferences select the already commissioned output, virtual image or headless output, with ST7789 rotation and existing button mappings. An opt-in managed display runtime releases the old output, opens the selected backend and reports actual selection or virtual fallback. The web console never edits GPIO wiring, enables interfaces or grants device permissions.
+
+Power management preferences are bounded to the commissioned UPS, optional sampling pause, explicit calibration, nominal capacity, sampling interval and advisory voltage threshold. The monitor independently acknowledges configuration revisions. No physical battery control or automatic shutdown is implemented.

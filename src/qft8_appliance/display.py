@@ -124,6 +124,8 @@ def power_indicator(status):
     voltage = power.get("bus_voltage_v")
     if not isinstance(voltage, (int, float)):
         return ("UPS ?", "muted")
+    if power.get("low_voltage_warning") is True:
+        return (f"!{voltage:.2f}V", "warning")
     direction = power.get("direction")
     prefix, colour = {"charging": ("+", "success"), "discharging": ("-", "highlight"),
                       "near_zero": ("", "muted")}.get(direction, ("?", "muted"))
@@ -170,7 +172,8 @@ def page_rows(status, page):
             ("Current", fmt(power.get("battery_current_ma"), " mA")),
             ("Shunt", fmt(power.get("shunt_ohms"), " ohm")),
             ("Runtime", "Unavailable"),
-        ], "Confirm shunt calibration." if power and power.get("shunt_ohms") is None else "No automatic shutdown."
+        ], ("Low voltage - advisory only." if power.get("low_voltage_warning") is True else
+            "Confirm shunt calibration." if power and power.get("shunt_ohms") is None else "No automatic shutdown.")
     system = status.get("system", {})
     def metric(key, suffix=""):
         return fmt(value(system, key), suffix)

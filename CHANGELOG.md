@@ -32,3 +32,5 @@ Record user-facing changes under Unreleased. Move them into a versioned section 
 - Add persistent browser appliance identity and passive hardware inventory, without hostname, radio, wiring or network changes.
 
 - Add browser display output catalogue, managed local/virtual/headless switching, ST7789 orientation, existing input mapping and runtime fallback reporting.
+
+- Add browser UPS monitoring preferences with persisted calibration, nominal capacity, bounded polling, advisory-only low-voltage warnings and runtime acknowledgement.

@@ -107,24 +107,67 @@ def load_profile(path):
     return data
 
 
+class Advisory:
+    """Three consecutive discharging readings at/below the chosen threshold."""
+
+    def __init__(self):
+        self.count = 0
+
+    def sample(self, reading, threshold):
+        if (threshold is not None and reading is not None and
+                reading.get("direction") == "discharging" and
+                round(reading["bus_voltage_v"] * 1000) <= threshold):
+            self.count = min(3, self.count + 1)
+        else:
+            self.count = 0
+        return self.count >= 3
+
+
 def monitor(profile_path=PROFILE, snapshot=SNAPSHOT):
     from smbus import SMBus
+    from . import power_settings
     config = load_profile(profile_path)
+    managed = os.environ.get("POWER_MANAGED") == "1"
+    advisory = Advisory()
+    previous_revision = None
     while True:
+        prefs = power_settings.current(writable=True) if managed else {
+            **power_settings.DEFAULT, "state": "known", "revision": None}
+        rev = prefs.get("revision")
+        if rev != previous_revision:
+            advisory = Advisory()
+            previous_revision = rev
+        record = {"monotonic": time.monotonic(), "state": "unavailable",
+                  "value": None, "revision": rev}
+        interval = 3
         try:
-            bus = SMBus(config["bus"])
-            try:
-                sample = WaveshareC(bus, config["address"], config["shunt_ohms"]).sample()
-            finally:
-                bus.close()
-            record = {"monotonic": time.monotonic(), "state": "known", "value": sample}
+            if prefs["state"] != "known":
+                raise ValueError("UPS preferences unavailable.")
+            interval = prefs["interval"]
+            if prefs["mode"] == "disabled":
+                advisory.sample(None, None)
+                record["state"] = "disabled"
+            else:
+                shunt = (config["shunt_ohms"] if prefs["shunt"] == "profile" else
+                         None if prefs["shunt"] == "unknown" else float(prefs["shunt"]))
+                bus = SMBus(config["bus"])
+                try:
+                    sample = WaveshareC(bus, config["address"], shunt).sample()
+                finally:
+                    bus.close()
+                sample["capacity_mah"] = prefs["capacity_mah"]
+                sample["warning_mv"] = prefs["warning_mv"]
+                sample["low_voltage_warning"] = advisory.sample(sample, prefs["warning_mv"])
+                sample["sampling_interval"] = interval
+                record.update(state="known", value=sample)
         except (OSError, ValueError) as exc:
-            record = {"monotonic": time.monotonic(), "state": "unavailable",
-                      "value": None, "error": str(exc)}
+            advisory.sample(None, None)
+            record["error"] = str(exc)
+        record["monotonic"] = time.monotonic()
         tmp = snapshot.with_suffix(".tmp")
         tmp.write_text(json.dumps(record))
         os.replace(tmp, snapshot)
-        time.sleep(3)
+        time.sleep(interval)
 
 
 def power_status(profile_path=PROFILE, snapshot=SNAPSHOT, now=None):
@@ -134,8 +177,13 @@ def power_status(profile_path=PROFILE, snapshot=SNAPSHOT, now=None):
     try:
         record = json.loads(snapshot.read_text())
         age = (time.monotonic() if now is None else now) - record["monotonic"]
-        if 0 <= age <= 12 and record["state"] == "known" and isinstance(record["value"], dict):
-            return {"state": "known", "value": record["value"], "source": source}
+        if 0 <= age <= 12:
+            if record["state"] == "known" and isinstance(record["value"], dict):
+                return {"state": "known", "value": record["value"], "source": source,
+                        "revision": record.get("revision")}
+            if record["state"] in ("disabled", "unavailable"):
+                return {"state": record["state"], "value": None, "source": source,
+                        "revision": record.get("revision")}
     except (OSError, ValueError, KeyError, TypeError):
         pass
     return {"state": "unavailable", "value": None, "source": source}

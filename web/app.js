@@ -53,14 +53,18 @@ function renderPower(s) {
   if (!s.power || s.power.state === 'not_configured') {
     summary.textContent = 'No UPS monitor configured. The appliance supports standard power supplies.'; return;
   }
+  if (s.power.state === 'disabled') { summary.textContent = 'UPS monitoring paused; power delivery unchanged.'; return; }
   const p = known(s.power);
   summary.textContent = p ? direction(p) + ' · Live UPS measurements' : 'UPS configured; current measurements unavailable.';
+  if (p?.low_voltage_warning) summary.textContent += ' · Low voltage advisory';
   cards.append(
     item('Bus voltage', numeric(p?.bus_voltage_v, 3, ' V'), 'INA219 bus-node measurement'),
     item('Battery current', numeric(p?.battery_current_ma, 1, ' mA'), 'Signed current; requires confirmed shunt'),
     item('Battery power', numeric(p?.battery_power_w_estimate, 3, ' W'), 'Calculated, not independently measured'),
     item('Shunt voltage', numeric(p?.shunt_voltage_mv, 2, ' mV'), 'Raw signed sensor measurement'),
     item('Shunt resistance', numeric(p?.shunt_ohms, 2, ' Ω'), p?.shunt_ohms != null ? 'Configured hardware value' : 'Calibration required'),
+    item('Rated capacity', numeric(p?.capacity_mah, 0, ' mAh'), 'Configured nominal capacity, not remaining charge'),
+    item('Low-voltage advisory', p?.low_voltage_warning ? 'Warning' : p?.warning_mv != null ? 'Not triggered' : 'Disabled / unavailable', 'Advisory only; no power control'),
     item('Charge and runtime', 'Unavailable', 'Battery characteristics and calibration pending'),
     item('External supply', 'Not verified', 'Current direction alone cannot prove external power'),
     item('Shutdown protection', 'Disabled', 'No automatic power-off policy implemented'));
@@ -303,12 +307,63 @@ byId('hw-restore').addEventListener('click', () => {
   if (hwRevision && confirm('Restore previous display configuration?'))
     saveHardware({action:'restore',revision:hwRevision});
 });
+let powerRevision = null, powerDirty = false, powerBusy = false, powerWritable = false;
+const powerIds = ['power-mode','power-shunt','power-capacity','power-interval','power-warning'];
+for (const id of powerIds) byId(id).addEventListener('input', () => {
+  powerDirty = true; byId('power-result').textContent = '';
+});
+function renderPowerSettings(s) {
+  if (powerBusy) return;
+  const cfg = s.availability === 'current' ? s.power_settings : null;
+  const valid = cfg?.state === 'known' && /^[0-9a-f]{16}$/.test(cfg.revision);
+  powerWritable = valid && cfg.browser_write === true;
+  for (const id of [...powerIds,'power-save']) byId(id).disabled = !powerWritable;
+  byId('power-restore').disabled = !powerWritable || !cfg.can_restore;
+  byId('power-config-status').textContent = !valid ? 'Preferences unavailable' :
+    'Requested: ' + cfg.mode + ' · ' + (s.power?.revision === cfg.revision
+      ? 'Monitor acknowledged: ' + s.power.state : 'Awaiting managed monitor acknowledgement');
+  if (valid && (powerRevision !== cfg.revision || !powerDirty)) {
+    byId('power-mode').value = cfg.mode;
+    byId('power-shunt').value = cfg.shunt;
+    byId('power-capacity').value = cfg.capacity_mah ?? '';
+    byId('power-interval').value = cfg.interval;
+    byId('power-warning').value = cfg.warning_mv ?? '';
+    powerDirty = false;
+  }
+  powerRevision = valid ? cfg.revision : null;
+}
+async function savePower(payload) {
+  if (powerBusy || !powerWritable) return;
+  powerBusy = true;
+  for (const id of [...powerIds,'power-save','power-restore']) byId(id).disabled = true;
+  try {
+    const r = await fetch('/api/settings/power',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify(payload),signal:AbortSignal.timeout(5000)});
+    if (!r.ok) throw Error(r.status === 409 ? 'Preferences changed; refresh.' : 'Unable to save UPS preferences.');
+    powerDirty = false;
+    byId('power-result').textContent = 'Saved; awaiting monitor acknowledgement.';
+  } catch(e) { byId('power-result').textContent = e.message; }
+  finally { powerBusy = false; poll(); }
+}
+byId('power-form').addEventListener('submit', e => {
+  e.preventDefault();
+  if (!powerRevision || !confirm('Apply UPS monitoring preferences? Confirm the shunt and advisory threshold against the hardware.')) return;
+  const optional = id => byId(id).value === '' ? null : Number(byId(id).value);
+  savePower({action:'apply',revision:powerRevision,mode:byId('power-mode').value,
+    shunt:byId('power-shunt').value,capacity_mah:optional('power-capacity'),
+    interval:Number(byId('power-interval').value),warning_mv:optional('power-warning')});
+});
+byId('power-restore').addEventListener('click', () => {
+  if (powerRevision && confirm('Restore previous UPS monitoring preferences?'))
+    savePower({action:'restore',revision:powerRevision});
+});
 function render(s) {
   renderIdentity(s);
   renderHardware(s);
   renderHardwareSettings(s);
   renderSettings(s);
   renderPower(s);
+  renderPowerSettings(s);
   renderSystem(s);
   const cards = byId('cards'); cards.replaceChildren();
   if (s.availability !== 'current') {
@@ -327,10 +382,10 @@ function render(s) {
     item('Network', s.network.value?.join(', ') || 'No address reported', s.recovery.value?.mode === 'hotspot' ? 'Maintenance hotspot: ' + s.recovery.value.ssid : 'Local IPv4 inventory'),
     item('UTC', s.clock.value === 'yes' ? 'OS synchronised' : 'Not verified', 'Not a measurement of radio timing'),
     item('Software', s.appliance_version + ' / qFT8 ' + s.qft8_version, 'Appliance / upstream'));
-  if (s.power?.state && s.power.state !== 'not_configured') {
+  if (s.power?.state && !['not_configured','disabled'].includes(s.power.state)) {
     const p = s.power.state === 'known' ? s.power.value : null;
     cards.append(item('UPS voltage', numeric(p?.bus_voltage_v, 3, ' V'),
-      p ? 'INA219 bus voltage; ' + direction(p) : 'No fresh UPS sample'),
+      p ? 'INA219 bus voltage; ' + direction(p) + (p.low_voltage_warning ? ' · Low voltage advisory' : '') : 'No fresh UPS sample'),
       item('Battery current', p?.battery_current_ma != null ? p.battery_current_ma + ' mA' : 'Unavailable',
       p?.shunt_ohms != null ? 'Configured shunt: ' + p.shunt_ohms + ' ohm' : 'Shunt calibration not confirmed'));
   }
