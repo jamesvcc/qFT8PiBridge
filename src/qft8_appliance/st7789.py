@@ -136,6 +136,14 @@ class ST7789Driver:
             self.set_pin("dc", True)
             self.spi.writebytes2(data)
 
+    @property
+    def can_sleep(self):
+        return self.config["backlight"] is not None
+
+    def set_sleep(self, sleeping):
+        if self.can_sleep:
+            self.set_pin("backlight", not sleeping)
+
     def present(self, image):
         c = self.config
         frame = image.convert("RGB").rotate(c["rotation"], expand=True)

@@ -34,10 +34,13 @@ import json
 import os
 import io
 import subprocess
+import signal
+import sys
 import time
 from pathlib import Path
 
 from .status import ROOT
+from .display_input import GPIOButtons, Navigation, input_profile
 
 SNAPSHOT = Path("/run/qft8-appliance/status.json")
 TOKENS = json.loads((ROOT / "assets/brand/tokens.json").read_text())
@@ -272,7 +275,7 @@ class HDMIDriver:
                    for event in self.pygame.event.get())
 
 
-def run(driver, once=False, splash_only=False, page="auto", interval=8):
+def run(driver, once=False, splash_only=False, page="auto", interval=8, buttons=None):
     previous = None
     previous_model = None
     try:
@@ -291,13 +294,45 @@ def run(driver, once=False, splash_only=False, page="auto", interval=8):
                         read_snapshot().get("availability") == "current"):
                     break
                 time.sleep(.25)
-        started = time.monotonic()
+        nav = Navigation(PAGES, "overview" if once and page == "auto" else page,
+                         interval, time.monotonic())
+        status = read_snapshot()
+        next_read = 0
+        last_sleep = False
+        can_sleep = getattr(driver, "can_sleep", False)
         while True:
             if getattr(driver, "should_exit", lambda: False)():
                 return
-            status = read_snapshot()
-            selected = page_for(status, time.monotonic() - started, interval,
-                                "overview" if once and page == "auto" else page)
+            now = time.monotonic()
+            if buttons is not None:
+                try:
+                    nav.act(buttons.poll(now), now, can_sleep)
+                except OSError as exc:
+                    print("Optional display input unavailable: " + str(exc), file=sys.stderr)
+                    buttons.close()
+                    buttons = None
+                    nav.sleeping = False
+            if now >= next_read:
+                status = read_snapshot()
+                next_read = now + 1
+            nav.tick(now)
+            selected = page_for(status, 0, interval, nav.page)
+            # A fault or recovery condition overrides user-selected sleep.
+            priority = (status.get("availability") != "current" or
+                        value(status, "bridge", "process") != "active" or
+                        (value(status, "recovery") or {}).get("mode") == "hotspot" or
+                        value(status, "network") == [])
+            if priority:
+                nav.sleeping = False
+            if nav.sleeping:
+                if not last_sleep:
+                    driver.set_sleep(True)
+                    last_sleep = True
+                time.sleep(.05)
+                continue
+            if last_sleep:
+                previous = previous_model = None
+                last_sleep = False
             try:
                 model = (selected, page_rows(status, selected))
             except (KeyError, TypeError, ValueError, AttributeError, IndexError):
@@ -312,15 +347,21 @@ def run(driver, once=False, splash_only=False, page="auto", interval=8):
                 previous_model = model
             if once:
                 return
-            time.sleep(1)
+            time.sleep(.05 if buttons is not None else 1)
     finally:
-        driver.close()
+        try:
+            if buttons is not None:
+                buttons.close()
+        finally:
+            driver.close()
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--backend", choices=("image", "hdmi", "st7789"), required=True)
     parser.add_argument("--profile", help="Explicit ST7789 wiring and geometry JSON")
+    parser.add_argument("--input-profile", default=os.environ.get("DISPLAY_INPUT_PROFILE"),
+                        help="Optional two-button GPIO input JSON")
     parser.add_argument("--output", default="/tmp/qft8-status.png")
     parser.add_argument("--width", type=int, default=240)
     parser.add_argument("--height", type=int, default=240)
@@ -342,8 +383,27 @@ def main():
         if not args.profile:
             parser.error("--profile is required for ST7789; no GPIO defaults are assumed")
         driver = ST7789Driver(profile(args.profile))
-    run(driver, args.once, args.splash, args.page, args.interval)
+    buttons = None
+    if args.input_profile and not args.once and not args.splash:
+        try:
+            config = input_profile(args.input_profile)
+            if args.backend == "st7789" and config["gpiochip"] == driver.config["gpiochip"]:
+                outputs = {driver.config[k] for k in ("dc", "reset", "backlight")}
+                if outputs.intersection((config["a"], config["b"])):
+                    raise ValueError("Input profile conflicts with display outputs.")
+            buttons = GPIOButtons(config)
+        except (OSError, ValueError, TypeError, KeyError, ImportError) as exc:
+            print("Optional display input unavailable: " + str(exc), file=sys.stderr)
+    run(driver, args.once, args.splash, args.page, args.interval, buttons)
+
+
+def terminate(_signum, _frame):
+    raise KeyboardInterrupt
 
 
 if __name__ == "__main__":
-    main()
+    signal.signal(signal.SIGTERM, terminate)
+    try:
+        main()
+    except KeyboardInterrupt:
+        pass

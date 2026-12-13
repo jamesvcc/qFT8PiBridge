@@ -16,3 +16,5 @@ Record user-facing changes under Unreleased. Move them into a versioned section 
 - Add the canonical G5JCC display icon and four adaptive vector splash layouts, shared across the image, HDMI and experimental ST7789 backends. Automatic boot service wiring remains pending hardware qualification.
 
 - Add rotating live display pages, passive host metrics, fault/recovery priority, model-based redraw suppression and an opt-in independent boot display service. Physical drivers remain unqualified.
+
+- Add optional configurable GPIO button gestures, navigation, pause and backlight sleep/wake; handle SIGTERM and Ctrl+C cleanly. Hardware input qualification remains pending.

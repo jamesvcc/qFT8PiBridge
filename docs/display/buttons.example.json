@@ -1,0 +1,13 @@
+{
+  "gpiochip": "/dev/gpiochip0",
+  "a": 23,
+  "b": 24,
+  "active_low": true,
+  "actions": {
+    "a_short": "previous",
+    "b_short": "next",
+    "a_long": "pause",
+    "b_long": "sleep",
+    "both": "overview"
+  }
+}
