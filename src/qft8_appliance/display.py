@@ -114,6 +114,22 @@ def available_pages(status):
     return PAGES if status.get("power", {}).get("state") in ("known", "unavailable") else PAGES[:-1]
 
 
+def power_indicator(status):
+    """Compact measured voltage and direction; never imply state of charge."""
+    if status.get("availability") != "current":
+        return None
+    if status.get("power", {}).get("state") not in ("known", "unavailable"):
+        return None
+    power = value(status, "power") or {}
+    voltage = power.get("bus_voltage_v")
+    if not isinstance(voltage, (int, float)):
+        return ("UPS ?", "muted")
+    direction = power.get("direction")
+    prefix, colour = {"charging": ("+", "success"), "discharging": ("-", "highlight"),
+                      "near_zero": ("", "muted")}.get(direction, ("?", "muted"))
+    return (f"{prefix}{voltage:.2f}V", colour)
+
+
 def page_rows(status, page):
     if status.get("availability") != "current" or page == "overview":
         return rows(status)
@@ -236,7 +252,16 @@ def render(status, width, height, page="overview"):
         draw.text((x, y), text, font=chosen, fill=colour)
 
     title, values, note = page_rows(status, page)
-    text_line(pad, pad, "qFT8PiBridge | G5JCC", 11, palette["accent"], True)
+    indicator = power_indicator(status)
+    if indicator:
+        label, colour = indicator
+        chosen = font(10, True)
+        right = width - pad - round(draw.textlength(label, font=chosen))
+        text_line(pad, pad, "qFT8PiBridge | G5JCC", 11, palette["accent"], True,
+                  max_width=max(1, right - 2 * pad))
+        draw.text((right, pad), label, font=chosen, fill=palette[colour])
+    else:
+        text_line(pad, pad, "qFT8PiBridge | G5JCC", 11, palette["accent"], True)
     y = pad + round(26 * scale)
     draw.line((pad, y, width - pad, y), fill=palette["border"])
     y += round(9 * scale)
@@ -360,7 +385,7 @@ def run(driver, once=False, splash_only=False, page="auto", interval=8, buttons=
                 previous = previous_model = None
                 last_sleep = False
             try:
-                model = (selected, page_rows(status, selected))
+                model = (selected, page_rows(status, selected), power_indicator(status))
             except (KeyError, TypeError, ValueError, AttributeError, IndexError):
                 status, selected = {"availability": "unavailable"}, "overview"
                 model = (selected, page_rows(status, selected))

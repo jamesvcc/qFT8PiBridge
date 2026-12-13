@@ -36,7 +36,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from qft8_appliance.display import (read_snapshot, rows, splash_asset, render_splash,
-                                   page_for, page_rows)
+                                   page_for, page_rows, power_indicator)
 from qft8_appliance.st7789 import profile, rgb565
 
 
@@ -123,3 +123,14 @@ class DisplayTests(unittest.TestCase):
                                                                      "state": "known"}}},
                                  "system")
         self.assertIn(("RAM free", "200 MiB"), fields)
+
+    def test_power_indicator_never_invents_charge_percent(self):
+        status = {"availability": "current", "power": {"state": "known",
+                  "value": {"bus_voltage_v": 4.076, "direction": "discharging"}}}
+        self.assertEqual(power_indicator(status), ("-4.08V", "highlight"))
+        status["power"]["state"] = "unavailable"
+        self.assertEqual(power_indicator(status), ("UPS ?", "muted"))
+        status["power"]["state"] = "not_configured"
+        self.assertIsNone(power_indicator(status))
+        status["availability"] = "unavailable"
+        self.assertIsNone(power_indicator(status))

@@ -31,7 +31,7 @@ for (const button of document.querySelectorAll('[data-view]')) {
   button.addEventListener('click', () => {
     for (const b of document.querySelectorAll('[data-view]')) b.removeAttribute('aria-current');
     button.setAttribute('aria-current', 'page');
-    for (const name of ['overview', 'diagnostics']) byId(name).hidden = name !== button.dataset.view;
+    for (const name of ['overview', 'power', 'system', 'diagnostics']) byId(name).hidden = name !== button.dataset.view;
   });
 }
 function item(name, value, detail) {
@@ -41,7 +41,48 @@ function item(name, value, detail) {
   }
   return card;
 }
+const numeric = (v, digits, unit) => typeof v === 'number' && Number.isFinite(v)
+  ? v.toFixed(digits) + unit : 'Unavailable';
+const direction = p => ({charging:'Charging', discharging:'Discharging', near_zero:'Near-zero current'}[p?.direction] || 'Unavailable');
+const known = r => r?.state === 'known' ? r.value : null;
+
+function renderPower(s) {
+  const cards = byId('power-cards'); cards.replaceChildren();
+  const summary = byId('power-summary');
+  if (s.availability !== 'current') { summary.textContent = 'Information unavailable'; return; }
+  if (!s.power || s.power.state === 'not_configured') {
+    summary.textContent = 'No UPS monitor configured. The appliance supports standard power supplies.'; return;
+  }
+  const p = known(s.power);
+  summary.textContent = p ? direction(p) + ' · Live UPS measurements' : 'UPS configured; current measurements unavailable.';
+  cards.append(
+    item('Bus voltage', numeric(p?.bus_voltage_v, 3, ' V'), 'INA219 bus-node measurement'),
+    item('Battery current', numeric(p?.battery_current_ma, 1, ' mA'), 'Signed current; requires confirmed shunt'),
+    item('Battery power', numeric(p?.battery_power_w_estimate, 3, ' W'), 'Calculated, not independently measured'),
+    item('Shunt voltage', numeric(p?.shunt_voltage_mv, 2, ' mV'), 'Raw signed sensor measurement'),
+    item('Shunt resistance', numeric(p?.shunt_ohms, 2, ' Ω'), p?.shunt_ohms != null ? 'Configured hardware value' : 'Calibration required'),
+    item('Charge and runtime', 'Unavailable', 'Battery characteristics and calibration pending'),
+    item('External supply', 'Not verified', 'Current direction alone cannot prove external power'),
+    item('Shutdown protection', 'Disabled', 'No automatic power-off policy implemented'));
+}
+
+function renderSystem(s) {
+  const cards = byId('system-cards'); cards.replaceChildren();
+  const summary = byId('system-summary');
+  if (s.availability !== 'current') { summary.textContent = 'Information unavailable'; return; }
+  summary.textContent = 'Current Linux host readings';
+  const fields = [
+    ['CPU temperature','temperature_c',1,' °C','CPU thermal zone'],
+    ['Available RAM','memory_available_mib',0,' MiB','Linux MemAvailable'],
+    ['Load average','load_1m',2,'','One-minute load'],
+    ['Available disk','disk_available_gib',1,' GiB','Root filesystem'],
+    ['Uptime','uptime_minutes',0,' min','Since host boot']];
+  for (const [name,key,digits,unit,detail] of fields)
+    cards.append(item(name, numeric(known(s.system?.[key]),digits,unit),detail));
+}
 function render(s) {
+  renderPower(s);
+  renderSystem(s);
   const cards = byId('cards'); cards.replaceChildren();
   if (s.availability !== 'current') {
     byId('headline').textContent = 'Information unavailable';
@@ -61,8 +102,8 @@ function render(s) {
     item('Software', s.appliance_version + ' / qFT8 ' + s.qft8_version, 'Appliance / upstream'));
   if (s.power?.state && s.power.state !== 'not_configured') {
     const p = s.power.state === 'known' ? s.power.value : null;
-    cards.append(item('UPS voltage', p ? p.bus_voltage_v.toFixed(3) + ' V' : 'Unavailable',
-      p ? 'INA219 bus voltage; ' + p.direction.replace('_', ' ') : 'No fresh UPS sample'),
+    cards.append(item('UPS voltage', numeric(p?.bus_voltage_v, 3, ' V'),
+      p ? 'INA219 bus voltage; ' + direction(p) : 'No fresh UPS sample'),
       item('Battery current', p?.battery_current_ma != null ? p.battery_current_ma + ' mA' : 'Unavailable',
       p?.shunt_ohms != null ? 'Configured shunt: ' + p.shunt_ohms + ' ohm' : 'Shunt calibration not confirmed'));
   }

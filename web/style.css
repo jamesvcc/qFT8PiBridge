@@ -34,7 +34,7 @@ header { background: var(--brand-navy); color: var(--brand-surface); display: fl
 header small { display: block; color: #B8C8D8; }
 header a { margin-left: auto; color: #85B8FF; }
 main { max-width: 900px; margin: auto; padding: 16px; }
-nav { display: flex; gap: 12px; border-bottom: 1px solid var(--theme-border); }
+nav { display: flex; flex-wrap: wrap; gap: 4px 12px; border-bottom: 1px solid var(--theme-border); }
 button { font: inherit; padding: 10px; background: transparent; color: var(--theme-text); border: 0; cursor: pointer; }
 button[aria-current] { color: var(--theme-link); border-bottom: 3px solid currentColor; }
 :focus-visible { outline: 3px solid var(--theme-focus); outline-offset: 3px; }
@@ -46,3 +46,5 @@ h1 { font-size: 2rem; line-height: 1.2; color: var(--theme-heading); }
 .note, footer { color: var(--theme-muted); font-size: .875rem; }
 pre { white-space: pre-wrap; overflow-wrap: anywhere; font-family: var(--font-mono); }
 a { color: var(--theme-link); }
+
+@media (max-width: 420px) { header { flex-wrap: wrap; } nav button { padding: 10px 8px; } h1 { font-size: 1.6rem; } }

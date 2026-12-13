@@ -22,3 +22,5 @@ Record user-facing changes under Unreleased. Move them into a versioned section 
 - Add an opt-in Waveshare UPS HAT (C) INA219 measurement probe and decoding tests; no automatic shutdown or estimated charge/runtime yet.
 
 - Add opt-in live UPS service, explicit shunt calibration, expiry-aware power status, display page and console cards; no automatic shutdown.
+
+- Add dedicated Power and System console views and a shared live UPS voltage/direction display indicator, without speculative battery percentages or runtime.

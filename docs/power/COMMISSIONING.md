@@ -28,3 +28,5 @@ sudo systemctl restart qft8-display.service
 ```
 
 The service publishes samples every three seconds. The console and display read the same snapshot; stale readings expire after twelve seconds. The default example leaves current and power unavailable until the actual shunt is confirmed. Set shunt_ohms only after verifying the hardware (0.01 or 0.1); restart only qft8-power.service. The power page is included when the monitor is configured, and omitted on installations without a UPS profile. Stop and disable the service if necessary; no radio operation or shutdown is controlled. Avoid running the manual probe concurrently with the monitor.
+
+The console Power view separates raw and derived measurements, unknown capacity/runtime and disabled shutdown protection. The display header shows a signed direction marker followed by positive measured bus voltage (+ charging, - discharging); it is not a state-of-charge gauge. Unavailable UPS data shows UPS ?. Headless configurations without UPS omit the indicator.
