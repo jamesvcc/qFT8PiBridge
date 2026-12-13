@@ -132,7 +132,11 @@ def audio_status(path=SNAPSHOT, now=None):
         record = json.loads(path.read_text())
         age = (time.monotonic() if now is None else now) - record["monotonic"]
         if 0 <= age <= 35 and isinstance(record["value"], dict):
-            return record["value"]
+            value = record["value"]
+            if (value.get("state") in ("known", "unavailable") and
+                    all(isinstance(value.get(key), list) for key in ("sinks", "sources")) and
+                    all(key in value for key in ("default_sink", "default_source"))):
+                return value
     except (OSError, ValueError, TypeError, KeyError):
         pass
     return {"state": "unavailable", "sinks": [], "sources": [],

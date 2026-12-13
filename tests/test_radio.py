@@ -70,7 +70,8 @@ class RadioTests(unittest.TestCase):
         self.assertEqual(radio.audio_observation(fail)["state"], "unavailable")
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "status.json"
-            path.write_text(json.dumps({"monotonic": 100, "value": {"state": "known"}}))
+            path.write_text(json.dumps({"monotonic": 100, "value": {"state": "known", "sinks": [], "sources": [],
+                                  "default_sink": None, "default_source": None}}))
             self.assertEqual(radio.audio_status(path, 120)["state"], "known")
             self.assertEqual(radio.audio_status(path, 136)["state"], "unavailable")
 
@@ -85,3 +86,24 @@ class RadioTests(unittest.TestCase):
         self.assertEqual(calls, [("-f", "json", "list", "sinks"),
                                  ("-f", "json", "list", "sources"),
                                  ("get-default-sink",), ("get-default-source",)])
+
+    def test_inventory_matches_same_usb_parent(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            dev, sys = root / "dev", root / "sys"
+            (dev / "snd").mkdir(parents=True)
+            (dev / "ttyACM0").touch()
+            (dev / "snd/pcmC1D0c").touch()
+            (dev / "snd/pcmC1D0p").touch()
+            parent = sys / "devices/usb1/1-1"
+            parent.mkdir(parents=True)
+            (parent / "idVendor").write_text("0483")
+            (parent / "idProduct").write_text("a34c")
+            for name in ("class/tty/ttyACM0", "class/sound/card1"):
+                node = sys / name
+                node.mkdir(parents=True)
+                (node / "device").symlink_to(parent)
+            devices = radio.inventory(dev, sys)
+            self.assertEqual(devices["serial"][0]["usb"], devices["audio"][0]["usb"])
+            self.assertTrue(devices["audio"][0]["capture"])
+            self.assertTrue(devices["audio"][0]["playback"])
