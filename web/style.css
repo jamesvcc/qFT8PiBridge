@@ -48,3 +48,8 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; font-family: var(--font-mo
 a { color: var(--theme-link); }
 
 @media (max-width: 420px) { header { flex-wrap: wrap; } nav button { padding: 10px 8px; } h1 { font-size: 1.6rem; } }
+
+#display-form { display: grid; gap: 8px; max-width: 30rem; }
+#display-form select, #display-form input { font: inherit; color: var(--theme-text); background: var(--theme-panel); border: 1px solid var(--theme-border); border-radius: var(--radius-small); padding: 10px; }
+#display-form button { background: var(--theme-button); color: var(--theme-button-text); border-radius: var(--radius-small); justify-self: start; }
+#display-form :disabled { opacity: .55; cursor: not-allowed; }

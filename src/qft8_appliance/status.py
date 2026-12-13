@@ -34,6 +34,7 @@ import time
 from pathlib import Path
 
 from .power import power_status
+from .settings import public_settings
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -141,5 +142,6 @@ def collect():
                                  "NTPSynchronized", "--value"), "systemd"),
         "system": system_readings(),
         "power": power_status(),
+        "display_settings": public_settings(),
         "information_server": "Not enabled: upstream contract unverified",
     }

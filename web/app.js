@@ -31,7 +31,7 @@ for (const button of document.querySelectorAll('[data-view]')) {
   button.addEventListener('click', () => {
     for (const b of document.querySelectorAll('[data-view]')) b.removeAttribute('aria-current');
     button.setAttribute('aria-current', 'page');
-    for (const name of ['overview', 'power', 'system', 'diagnostics']) byId(name).hidden = name !== button.dataset.view;
+    for (const name of ['overview', 'power', 'system', 'settings', 'diagnostics']) byId(name).hidden = name !== button.dataset.view;
   });
 }
 function item(name, value, detail) {
@@ -80,7 +80,49 @@ function renderSystem(s) {
   for (const [name,key,digits,unit,detail] of fields)
     cards.append(item(name, numeric(known(s.system?.[key]),digits,unit),detail));
 }
+let settingsRevision = null;
+let settingsDirty = false;
+const pages = ['auto','overview','radio','network','system','power'];
+for (const id of ['display-page','display-interval'])
+  byId(id).addEventListener('input', () => {
+    settingsDirty = true;
+    byId('settings-command').textContent = '';
+    byId('settings-result').textContent = '';
+  });
+function renderSettings(s) {
+  const cfg = s.availability === 'current' ? s.display_settings : null;
+  const valid = cfg?.state === 'known' && /^[0-9a-f]{16}$/.test(cfg.revision)
+    && pages.includes(cfg.page) && Number.isInteger(cfg.interval) && cfg.interval >= 3 && cfg.interval <= 60;
+  for (const id of ['display-page','display-interval','settings-preview']) byId(id).disabled = !valid;
+  if (!valid) {
+    settingsRevision = null; settingsDirty = false;
+    byId('settings-command').textContent = '';
+    byId('settings-result').textContent = '';
+    byId('settings-summary').textContent = cfg?.state === 'not_configured'
+      ? 'No local display preference file configured.' : 'Current settings unavailable.';
+    return;
+  }
+  byId('settings-summary').textContent = 'Current: ' + cfg.page + ' · ' + cfg.interval + ' seconds';
+  if (settingsRevision !== cfg.revision || !settingsDirty) {
+    byId('display-page').value = cfg.page;
+    byId('display-interval').value = cfg.interval;
+    if (settingsRevision !== cfg.revision) {
+      settingsDirty = false;
+      byId('settings-command').textContent = '';
+      byId('settings-result').textContent = '';
+    }
+  }
+  settingsRevision = cfg.revision;
+}
+byId('display-form').addEventListener('submit', event => {
+  event.preventDefault();
+  const page = byId('display-page').value, interval = Number(byId('display-interval').value);
+  if (!settingsRevision || !pages.includes(page) || !Number.isInteger(interval) || interval < 3 || interval > 60) return;
+  byId('settings-result').textContent = 'Proposed: ' + page + ' · ' + interval + ' seconds. Run the command over SSH to apply.';
+  byId('settings-command').textContent = 'sudo python3 -I /opt/qft8-appliance/current/src/qft8_appliance/settings.py apply --page ' + page + ' --interval ' + interval + ' --expect ' + settingsRevision;
+});
 function render(s) {
+  renderSettings(s);
   renderPower(s);
   renderSystem(s);
   const cards = byId('cards'); cards.replaceChildren();

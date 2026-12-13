@@ -24,3 +24,5 @@ Record user-facing changes under Unreleased. Move them into a versioned section 
 - Add opt-in live UPS service, explicit shunt calibration, expiry-aware power status, display page and console cards; no automatic shutdown.
 
 - Add dedicated Power and System console views and a shared live UPS voltage/direction display indicator, without speculative battery percentages or runtime.
+
+- Add protected local display preference transactions, browser settings preview, revision checks, private backup and failed-activation rollback; retain the read-only HTTP boundary.
