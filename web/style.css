@@ -53,3 +53,9 @@ a { color: var(--theme-link); }
 #display-form select, #display-form input { font: inherit; color: var(--theme-text); background: var(--theme-panel); border: 1px solid var(--theme-border); border-radius: var(--radius-small); padding: 10px; }
 #display-form button { background: var(--theme-button); color: var(--theme-button-text); border-radius: var(--radius-small); justify-self: start; }
 #display-form :disabled { opacity: .55; cursor: not-allowed; }
+
+#identity-form { display: grid; gap: 8px; max-width: 30rem; }
+#identity-form input { font: inherit; color: var(--theme-text); background: var(--theme-panel); border: 1px solid var(--theme-border); border-radius: var(--radius-small); padding: 10px; }
+#identity-form button { background: var(--theme-button); color: var(--theme-button-text); border-radius: var(--radius-small); justify-self: start; }
+#identity-form :disabled { opacity: .55; cursor: not-allowed; }
+#settings > .item + .item { margin-top: 16px; }

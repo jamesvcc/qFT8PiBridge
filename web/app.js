@@ -31,7 +31,7 @@ for (const button of document.querySelectorAll('[data-view]')) {
   button.addEventListener('click', () => {
     for (const b of document.querySelectorAll('[data-view]')) b.removeAttribute('aria-current');
     button.setAttribute('aria-current', 'page');
-    for (const name of ['overview', 'power', 'system', 'settings', 'diagnostics']) byId(name).hidden = name !== button.dataset.view;
+    for (const name of ['overview', 'power', 'system', 'hardware', 'settings', 'diagnostics']) byId(name).hidden = name !== button.dataset.view;
   });
 }
 function item(name, value, detail) {
@@ -158,7 +158,83 @@ byId('settings-restore').addEventListener('click', () => {
   if (settingsCanRestore && confirm('Restore the previous display preferences?'))
     saveSettings({action:'restore',revision:settingsRevision});
 });
+let identityRevision = null, identityDirty = false, identityBusy = false;
+function renderIdentity(s) {
+  if (identityBusy) return;
+  const i = s.availability === 'current' ? s.identity : null;
+  const valid = i?.state === 'known' && typeof i.name === 'string' && typeof i.callsign === 'string';
+  const writable = valid && i.browser_write === true;
+  byId('appliance-label').textContent = valid
+    ? 'G5JCC · ' + i.name + (i.callsign ? ' · ' + i.callsign : '') : 'G5JCC · Appliance';
+  for (const id of ['identity-name','identity-call','identity-save']) byId(id).disabled = !writable;
+  byId('identity-restore').disabled = !writable || !i.can_restore;
+  if (!valid) { identityRevision = null; identityDirty = false; return; }
+  if (identityRevision !== i.revision || !identityDirty) {
+    byId('identity-name').value = i.name;
+    byId('identity-call').value = i.callsign;
+    identityDirty = false;
+  }
+  identityRevision = i.revision;
+}
+for (const id of ['identity-name','identity-call']) byId(id).addEventListener('input', () => {
+  identityDirty = true; byId('identity-result').textContent = '';
+});
+async function saveIdentity(payload) {
+  if (identityBusy || !identityRevision) return;
+  identityBusy = true;
+  for (const id of ['identity-name','identity-call','identity-save','identity-restore']) byId(id).disabled = true;
+  let result, message;
+  try {
+    const r = await fetch('/api/settings/identity', {method:'POST',
+      headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload),
+      signal:AbortSignal.timeout(5000)});
+    if (!r.ok) throw Error(r.status === 409 ? 'Identity changed; refresh and retry.' : 'Identity not saved. Check the name and callsign.');
+    result = await r.json();
+    message = 'Identity saved. Network and radio settings unchanged.';
+    identityDirty = false;
+  } catch (e) { message = e.message; }
+  finally {
+    identityBusy = false;
+    if (result) renderIdentity({availability:'current',identity:result});
+    byId('identity-result').textContent = message;
+    poll();
+  }
+}
+byId('identity-form').addEventListener('submit', e => {
+  e.preventDefault();
+  const name = byId('identity-name').value.trim(), callsign = byId('identity-call').value.trim().toUpperCase();
+  if (!/^[A-Za-z0-9][A-Za-z0-9 ._-]{0,39}$/.test(name) ||
+      (callsign && (!/^[A-Z0-9]+(?:\/[A-Z0-9]+)*$/.test(callsign) || callsign.length > 16))) {
+    byId('identity-result').textContent = 'Use a simple name and optional callsign.';
+    return;
+  }
+  saveIdentity({action:'apply',revision:identityRevision,name,callsign});
+});
+byId('identity-restore').addEventListener('click', () => {
+  if (confirm('Restore the previous appliance identity?'))
+    saveIdentity({action:'restore',revision:identityRevision});
+});
+function renderHardware(s) {
+  const cards = byId('hardware-cards'); cards.replaceChildren();
+  const h = s.availability === 'current' ? s.hardware : null;
+  if (!h) { cards.append(item('Hardware','Unavailable','No fresh inventory')); return; }
+  const d = h.display || {}, u = h.ups || {}, p = d.panel;
+  const label = state => ({configured:'Configured',not_configured:'Not configured',
+    unavailable:'Unavailable',custom_profile:'Custom profile'}[state] || 'Unavailable');
+  cards.append(item('Board',h.board || 'Unavailable','Linux device tree'),
+    item('Hostname',h.hostname || 'Unavailable','Actual network host name'),
+    item('Architecture',h.architecture || 'Unavailable',h.kernel || 'Kernel unavailable'),
+    item('Display',d.backend || label(d.state),'Configured backend, not verified output'),
+    item('Panel',p?.state === 'configured' ? p.width + ' × ' + p.height + ' · ' + p.rotation + '°' : label(p?.state),'Configured geometry'),
+    item('Buttons',label(d.buttons?.state),'Input profile, not physical acceptance'),
+    item('UPS',u.backend || label(u.state),u.state === 'configured' ? 'I²C bus ' + u.bus + ' · 0x' + u.address.toString(16) : 'Optional power monitor'),
+    item('SPI',(h.interfaces?.spi || []).join(', ') || 'None detected','Device nodes only'),
+    item('I²C',(h.interfaces?.i2c || []).join(', ') || 'None detected','Device nodes only'),
+    item('GPIO',(h.interfaces?.gpio || []).join(', ') || 'None detected','Device nodes only'));
+}
 function render(s) {
+  renderIdentity(s);
+  renderHardware(s);
   renderSettings(s);
   renderPower(s);
   renderSystem(s);

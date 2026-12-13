@@ -38,7 +38,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from .status import ROOT, collect
-from . import browser_settings
+from . import browser_settings, identity
 
 FILES = {
     "/": ("web/index.html", "text/html; charset=utf-8"),
@@ -105,7 +105,7 @@ def allowed_origin(host, origin, local, peer):
 
 class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
-        if self.path != "/api/settings/display":
+        if self.path not in ("/api/settings/display", "/api/settings/identity"):
             self.send_error(501)
             return
         if not browser_settings.enabled():
@@ -128,7 +128,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_error(413)
                 return
             payload = json.loads(self.rfile.read(length))
-            result = browser_settings.change(payload)
+            result = (identity.change(payload) if self.path == "/api/settings/identity"
+                      else browser_settings.change(payload))
         except browser_settings.Conflict as exc:
             self.send_data(json.dumps({"error": str(exc)}).encode(), "application/json", 409)
             return
@@ -142,8 +143,8 @@ class Handler(BaseHTTPRequestHandler):
         except OSError:
             self.send_data(b'{"error":"Settings could not be saved"}', "application/json", 503)
             return
-        print("Display preferences saved:", self.client_address[0],
-              result["page"], result["interval"], flush=True)
+        print("Preferences saved:", self.path, self.client_address[0],
+              result["revision"], flush=True)
         self.send_data(json.dumps(result).encode(), "application/json")
 
     def do_GET(self):

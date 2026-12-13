@@ -35,6 +35,8 @@ from pathlib import Path
 
 from .power import power_status
 from .browser_settings import current as display_settings
+from .identity import current as appliance_identity
+from .hardware import inventory
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -143,5 +145,7 @@ def collect():
         "system": system_readings(),
         "power": power_status(),
         "display_settings": display_settings(),
+        "identity": appliance_identity(),
+        "hardware": inventory(),
         "information_server": "Not enabled: upstream contract unverified",
     }
