@@ -28,6 +28,7 @@
 
 """Validate the open-source foundation and relative documentation links."""
 
+import json
 import re
 import unittest
 from pathlib import Path
@@ -60,6 +61,20 @@ class RepositoryTests(unittest.TestCase):
                 path = ROOT / name
                 self.assertTrue(path.is_file())
                 self.assertTrue(path.read_text(encoding="utf-8").strip())
+
+    def test_required_workflow_checks(self):
+        policy = json.loads((ROOT / ".github/main.ruleset.json").read_text())
+        rules = {entry["type"]: entry for entry in policy["rules"]}
+        checks = rules["required_status_checks"]["parameters"]["required_status_checks"]
+        names = []
+        for path in (ROOT / ".github/workflows").glob("*.yml"):
+            workflow = path.read_text()
+            names.extend(re.findall(r"^    name: (.+)$", workflow, re.M))
+            for action in re.findall(r"uses: (\S+)", workflow):
+                if not action.startswith("./"):
+                    self.assertRegex(action, r"@[a-f0-9]{40}$")
+        for check in checks:
+            self.assertEqual(names.count(check["context"]), 1, check["context"])
 
     def test_project_licence(self):
         licence = (ROOT / "LICENSE").read_text(encoding="utf-8")

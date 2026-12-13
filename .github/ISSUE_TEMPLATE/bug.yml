@@ -29,6 +29,7 @@
 name: Bug report
 description: Report a reproducible problem in qFT8PiBridge.
 title: "[Bug]: "
+labels: ["bug"]
 body:
   - type: markdown
     attributes:

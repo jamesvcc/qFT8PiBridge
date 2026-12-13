@@ -1,6 +1,6 @@
 # Support
 
-qFT8PiBridge is currently in initial development. There is no supported installer or released appliance to troubleshoot yet.
+qFT8PiBridge is currently in initial development. For the development installer, see the [installation instructions](README.md#development-installation) and [operator guides](docs/README.md). No stable release has been published.
 
 For project questions, proposed features or reproducible defects, use the [issue tracker](https://github.com/jamesvcc/qFT8PiBridge/issues/new/choose). For questions about the upstream qFT8 application itself, consult its [upstream project](https://github.com/lquesada/qFT8).
 
