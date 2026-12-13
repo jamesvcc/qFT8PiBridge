@@ -4,6 +4,8 @@ Record user-facing changes under Unreleased. Move them into a versioned section 
 
 ## Unreleased
 
+- Keep the new recovery hotspot password out of rotation command output. Use the existing private recovery file to retrieve it.
+
 - Add a user-confirmed full-charge reference, estimated charge and runtime on the console and display, and 15 minutes of UPS trends. Restart the optional power and display services after upgrading.
 
 - Establish a new open-source project foundation, documentation structure, contribution policies and repository validation.
