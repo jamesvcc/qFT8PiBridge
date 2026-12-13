@@ -81,3 +81,14 @@ a { color: var(--theme-link); }
 
 .radio-diagnostics { margin-top: 16px; }
 .radio-diagnostics .item { overflow-wrap: anywhere; }
+
+#battery-session, #power-trends { margin-bottom: 16px; }
+#battery-session p:empty { display: none; }
+.battery-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); gap: 12px; }
+.battery-stats strong { font-size: 1.35rem; color: var(--theme-accent); font-variant-numeric: tabular-nums; }
+#battery-full { background: var(--theme-button); color: var(--theme-button-text); border-radius: var(--radius-small); }
+#battery-full:disabled { opacity: .55; cursor: not-allowed; }
+#power-trends h2 { font-size: 1.25rem; margin: 0 0 12px; }
+#power-trends canvas { width: 100%; height: auto; }
+#trend-period { margin-top: 12px; }
+#power-form select, #power-form input { min-width: 0; width: 100%; }

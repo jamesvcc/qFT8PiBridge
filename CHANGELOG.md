@@ -4,6 +4,8 @@ Record user-facing changes under Unreleased. Move them into a versioned section 
 
 ## Unreleased
 
+- Add a user-confirmed full-charge reference, estimated charge and runtime on the console and display, and 15 minutes of UPS trends. Restart the optional power and display services after upgrading.
+
 - Establish a new open-source project foundation, documentation structure, contribution policies and repository validation.
 - Adopt GNU GPL version 3 or later (GPL-3.0-or-later) for the project and future original contributions.
 - Standardise source headers, copyright attribution and GPL notices; validate applicable files in CI.

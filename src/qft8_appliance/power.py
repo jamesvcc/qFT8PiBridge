@@ -126,9 +126,11 @@ class Advisory:
 def monitor(profile_path=PROFILE, snapshot=SNAPSHOT):
     from smbus import SMBus
     from . import power_settings
+    from .battery import BatteryTracker
     config = load_profile(profile_path)
     managed = os.environ.get("POWER_MANAGED") == "1"
     advisory = Advisory()
+    tracker = BatteryTracker()
     previous_revision = None
     while True:
         prefs = power_settings.current(writable=True) if managed else {
@@ -136,6 +138,7 @@ def monitor(profile_path=PROFILE, snapshot=SNAPSHOT):
         rev = prefs.get("revision")
         if rev != previous_revision:
             advisory = Advisory()
+            tracker = BatteryTracker()
             previous_revision = rev
         record = {"monotonic": time.monotonic(), "state": "unavailable",
                   "value": None, "revision": rev}
@@ -159,9 +162,12 @@ def monitor(profile_path=PROFILE, snapshot=SNAPSHOT):
                 sample["warning_mv"] = prefs["warning_mv"]
                 sample["low_voltage_warning"] = advisory.sample(sample, prefs["warning_mv"])
                 sample["sampling_interval"] = interval
+                request = power_settings.full_request(rev) if tracker.reference else None
+                tracker.update(sample, time.monotonic(), request)
                 record.update(state="known", value=sample)
         except (OSError, ValueError) as exc:
             advisory.sample(None, None)
+            tracker = BatteryTracker()
             record["error"] = str(exc)
         record["monotonic"] = time.monotonic()
         tmp = snapshot.with_suffix(".tmp")

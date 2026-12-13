@@ -67,3 +67,25 @@ class PowerSettingsTests(unittest.TestCase):
         self.assertFalse(a.sample(low, 3500))
         self.assertFalse(a.sample({**low, "direction": "charging"}, 3500))
         self.assertFalse(a.sample(low, None))
+
+    def test_full_charge_request_requires_live_session_and_expires(self):
+        from unittest.mock import patch
+
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "power.json"
+            old = ps.current(path, True)
+            prefs = ps.change({**ps.DEFAULT, "action": "apply", "revision": old["revision"],
+                               "capacity_mah": 1000, "shunt": "0.01"}, path, False)
+            ref = "a" * 32
+            payload = {"action": "full", "reference": ref, "revision": prefs["revision"]}
+            snapshot = {"revision": prefs["revision"], "value": {"full_reference": ref}}
+            with patch("qft8_appliance.power.power_status", return_value=snapshot):
+                with self.assertRaises(Conflict):
+                    ps.change({**payload, "reference": "b" * 32}, path, False)
+                with patch.object(ps.time, "monotonic", return_value=20):
+                    ps.change(payload, path, False)
+                    self.assertEqual(ps.full_request(prefs["revision"], path), ref)
+                    self.assertIsNone(ps.full_request(old["revision"], path))
+                with patch.object(ps.time, "monotonic", return_value=33):
+                    self.assertIsNone(ps.full_request(prefs["revision"], path))
+            self.assertEqual(ps.current(path, True), prefs)

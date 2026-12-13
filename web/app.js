@@ -46,7 +46,91 @@ const numeric = (v, digits, unit) => typeof v === 'number' && Number.isFinite(v)
 const direction = p => ({charging:'Charging', discharging:'Discharging', near_zero:'Near-zero current'}[p?.direction] || 'Unavailable');
 const known = r => r?.state === 'known' ? r.value : null;
 
+let fullReference = null;
+const estimateMessages = {
+  setup: 'Set battery capacity and confirm the shunt resistance in UPS preferences.',
+  charging: 'Charging. Wait for the battery to finish charging before starting a new estimate.',
+  low: 'Low voltage. The monitor has cleared the estimate. Shutdown is manual.',
+  awaiting_charge: 'Waiting for a full battery. Charge it before starting an estimate.',
+  confirm: 'Only start if you have independently confirmed full charge. Voltage alone cannot confirm it.',
+  idle: 'Near-zero current. Runtime will appear after 30 seconds of discharge.',
+  sampling: 'Measuring the load. Allow 30 seconds of continuous discharge.',
+  tracking: 'Runtime uses up to one minute of recent discharge.'
+};
+
+function renderBattery(s, p) {
+  const panel = byId('battery-session');
+  const button = byId('battery-full');
+  const ready = s.power_settings?.browser_write && s.power_settings.revision === s.power?.revision;
+  fullReference = ready ? p?.full_reference : null;
+  button.hidden = !fullReference;
+  button.disabled = powerBusy || powerDirty;
+  panel.hidden = !p?.estimate_state;
+  if (panel.hidden) {
+    byId('battery-result').textContent = '';
+    return;
+  }
+  byId('battery-charge').textContent = numeric(p.battery_percent, 0, '%');
+  byId('battery-time').textContent = numeric(p.runtime_minutes, 0, ' min');
+  byId('battery-used').textContent = numeric(p.discharge_mah, 1, ' mAh');
+  byId('battery-draw').textContent = numeric(p.average_draw_ma, 0, ' mA');
+  let message = estimateMessages[p.estimate_state] || 'Estimate unavailable.';
+  if (p.estimate_state === 'confirm' && !ready) message = 'Waiting for managed UPS preferences.';
+  if (p.estimate_confidence === 'low') message += ' Low confidence. Load and usable capacity can vary.';
+  byId('battery-state').textContent = message;
+  if (!fullReference) byId('battery-result').textContent = '';
+}
+
+function drawTrend(id, points, field, unit) {
+  const canvas = byId(id + '-trend');
+  const range = byId(id + '-range');
+  const values = points.map(point => point[field]);
+  canvas.hidden = !values.every(Number.isFinite);
+  if (canvas.hidden) {
+    range.textContent = 'Confirm shunt calibration to see power.';
+    return;
+  }
+  const low = Math.min(...values), high = Math.max(...values);
+  range.textContent = 'Min ' + numeric(low, 3, unit) + ' · Max ' + numeric(high, 3, unit)
+    + ' · Latest ' + numeric(values.at(-1), 3, unit);
+  const ctx = canvas.getContext('2d');
+  const theme = getComputedStyle(canvas);
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  const y = value => high === low ? 75 : 138 - 126 * (value - low) / (high - low);
+  ctx.strokeStyle = theme.getPropertyValue('--theme-border');
+  ctx.lineWidth = 2;
+  if (low < 0 && high > 0) {
+    ctx.beginPath();
+    ctx.moveTo(0, y(0));
+    ctx.lineTo(canvas.width, y(0));
+    ctx.stroke();
+  }
+  ctx.beginPath();
+  ctx.lineWidth = 5;
+  ctx.lineJoin = 'round';
+  ctx.strokeStyle = theme.getPropertyValue(field === 'voltage_v' ? '--theme-accent' : '--theme-link');
+  points.forEach((point, i) => {
+    const x = canvas.width * (1 - point.age_s / points[0].age_s);
+    ctx.lineTo(x, y(values[i]));
+  });
+  ctx.stroke();
+}
+
+function renderTrends(points) {
+  const panel = byId('power-trends');
+  panel.hidden = !Array.isArray(points) || points.length < 2 || !points[0].age_s;
+  if (panel.hidden) return;
+  drawTrend('voltage', points, 'voltage_v', ' V');
+  drawTrend('watt', points, 'power_w', ' W');
+  const seconds = Math.round(points[0].age_s);
+  const span = seconds < 60 ? seconds + ' s' : Math.round(seconds / 60) + ' min';
+  byId('trend-period').textContent = 'Last ' + span + ' · Interval averages followed by the latest reading. Negative power means discharge.';
+}
+
 function renderPower(s) {
+  const p = s.availability === 'current' ? known(s.power) : null;
+  renderBattery(s, p);
+  renderTrends(p?.history);
   const cards = byId('power-cards'); cards.replaceChildren();
   const summary = byId('power-summary');
   if (s.availability !== 'current') { summary.textContent = 'Information unavailable'; return; }
@@ -54,7 +138,6 @@ function renderPower(s) {
     summary.textContent = 'No UPS monitor configured. The appliance supports standard power supplies.'; return;
   }
   if (s.power.state === 'disabled') { summary.textContent = 'UPS monitoring paused; power delivery unchanged.'; return; }
-  const p = known(s.power);
   summary.textContent = p ? direction(p) + ' · Live UPS measurements' : 'UPS configured; current measurements unavailable.';
   if (p?.low_voltage_warning) summary.textContent += ' · Low voltage advisory';
   cards.append(
@@ -63,9 +146,8 @@ function renderPower(s) {
     item('Battery power', numeric(p?.battery_power_w_estimate, 3, ' W'), 'Calculated, not independently measured'),
     item('Shunt voltage', numeric(p?.shunt_voltage_mv, 2, ' mV'), 'Raw signed sensor measurement'),
     item('Shunt resistance', numeric(p?.shunt_ohms, 2, ' Ω'), p?.shunt_ohms != null ? 'Configured hardware value' : 'Calibration required'),
-    item('Rated capacity', numeric(p?.capacity_mah, 0, ' mAh'), 'Configured nominal capacity, not remaining charge'),
+    item('Capacity', numeric(p?.capacity_mah, 0, ' mAh'), 'Starting value for estimates'),
     item('Low-voltage advisory', p?.low_voltage_warning ? 'Warning' : p?.warning_mv != null ? 'Not triggered' : 'Disabled / unavailable', 'Advisory only; no power control'),
-    item('Charge and runtime', 'Unavailable', 'Battery characteristics and calibration pending'),
     item('External supply', 'Not verified', 'Current direction alone cannot prove external power'),
     item('Shutdown protection', 'Disabled', 'No automatic power-off policy implemented'));
 }
@@ -310,7 +392,9 @@ byId('hw-restore').addEventListener('click', () => {
 let powerRevision = null, powerDirty = false, powerBusy = false, powerWritable = false;
 const powerIds = ['power-mode','power-shunt','power-capacity','power-interval','power-warning'];
 for (const id of powerIds) byId(id).addEventListener('input', () => {
-  powerDirty = true; byId('power-result').textContent = '';
+  powerDirty = true;
+  byId('battery-full').disabled = true;
+  byId('power-result').textContent = '';
 });
 function renderPowerSettings(s) {
   if (powerBusy) return;
@@ -331,20 +415,30 @@ function renderPowerSettings(s) {
     powerDirty = false;
   }
   powerRevision = valid ? cfg.revision : null;
+  byId('battery-full').disabled = powerDirty || !fullReference;
 }
 async function savePower(payload) {
   if (powerBusy || !powerWritable) return;
   powerBusy = true;
+  const starting = payload.action === 'full';
+  const result = byId(starting ? 'battery-result' : 'power-result');
+  byId('battery-full').disabled = true;
   for (const id of [...powerIds,'power-save','power-restore']) byId(id).disabled = true;
   try {
     const r = await fetch('/api/settings/power',{method:'POST',headers:{'Content-Type':'application/json'},
       body:JSON.stringify(payload),signal:AbortSignal.timeout(5000)});
     if (!r.ok) throw Error(r.status === 409 ? 'Preferences changed; refresh.' : 'Unable to save UPS preferences.');
     powerDirty = false;
-    byId('power-result').textContent = 'Saved; awaiting monitor acknowledgement.';
-  } catch(e) { byId('power-result').textContent = e.message; }
+    result.textContent = starting ? 'Waiting for the next UPS sample…' : 'Preferences saved.';
+  } catch(e) { result.textContent = e.message; }
   finally { powerBusy = false; poll(); }
 }
+byId('battery-full').addEventListener('click', () => {
+  if (!powerRevision || powerDirty || !fullReference) return;
+  if (confirm('Have you confirmed a full battery and the correct shunt? This starts a new estimate at 100%.')) {
+    savePower({action:'full', revision:powerRevision, reference:fullReference});
+  }
+});
 byId('power-form').addEventListener('submit', e => {
   e.preventDefault();
   if (!powerRevision || !confirm('Apply UPS monitoring preferences? Confirm the shunt and advisory threshold against the hardware.')) return;
@@ -465,6 +559,10 @@ function render(s) {
     item('Software', s.appliance_version + ' / qFT8 ' + s.qft8_version, 'Appliance / upstream'));
   if (s.power?.state && !['not_configured','disabled'].includes(s.power.state)) {
     const p = s.power.state === 'known' ? s.power.value : null;
+    if (p?.battery_percent != null) {
+      cards.append(item('Estimated charge', numeric(p.battery_percent, 0, '%'),
+        'Low confidence · ' + (p.runtime_minutes == null ? direction(p) : p.runtime_minutes + ' min estimated')));
+    }
     cards.append(item('UPS voltage', numeric(p?.bus_voltage_v, 3, ' V'),
       p ? 'INA219 bus voltage; ' + direction(p) + (p.low_voltage_warning ? ' · Low voltage advisory' : '') : 'No fresh UPS sample'),
       item('Battery current', p?.battery_current_ma != null ? p.battery_current_ma + ' mA' : 'Unavailable',

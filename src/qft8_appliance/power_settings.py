@@ -94,13 +94,27 @@ def current(path=PATH, writable=None):
         return {"state": "unavailable", "browser_write": False, "can_restore": False}
 
 
+def full_request(revision_id, path=PATH):
+    """Only the monitor can match this request to a live reference."""
+    try:
+        data = json.loads(path.with_name("power-full.json").read_text())
+        if (data["revision"] == revision_id and
+                0 <= time.monotonic() - data["time"] <= 12):
+            return data["reference"]
+    except (OSError, TypeError, ValueError, KeyError):
+        pass
+    return None
+
+
 def change(payload, path=PATH, throttle=True):
     global LAST_WRITE
     if not isinstance(payload, dict):
         raise ValueError("Expected object.")
     action = payload.get("action")
-    keys = {"action", "revision"} | (set(DEFAULT) if action == "apply" else set())
-    if action not in ("apply", "restore") or set(payload) != keys:
+    fields = {"apply": set(DEFAULT), "restore": set(), "full": {"reference"}}
+    if not isinstance(action, str) or action not in fields:
+        raise ValueError("Unknown UPS action.")
+    if set(payload) != {"action", "revision"} | fields[action]:
         raise ValueError("Unsupported UPS action.")
     if action == "apply":
         new = validate(**{k: payload[k] for k in DEFAULT})
@@ -110,6 +124,21 @@ def change(payload, path=PATH, throttle=True):
             raise ValueError("UPS preferences unavailable.")
         if payload["revision"] != old["revision"]:
             raise Conflict("UPS preferences changed; refresh.")
+        if action == "full":
+            from .power import power_status
+            status = power_status()
+            reference = payload["reference"]
+            if (not isinstance(reference, str) or not re.fullmatch("[0-9a-f]{32}", reference)
+                    or status.get("revision") != old["revision"]
+                    or (status.get("value") or {}).get("full_reference") != reference):
+                raise Conflict("Full charge confirmation expired.")
+            if throttle and time.monotonic() - LAST_WRITE < 1:
+                raise TooSoon("Wait before confirming full charge.")
+            request = {"revision": old["revision"], "reference": reference,
+                       "time": time.monotonic()}
+            atomic(path.with_name("power-full.json"), json.dumps(request), 0o600)
+            LAST_WRITE = time.monotonic()
+            return old
         if action == "restore":
             record = load(path)
             if record is None:

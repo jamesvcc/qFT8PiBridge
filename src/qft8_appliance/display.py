@@ -115,7 +115,7 @@ def available_pages(status):
 
 
 def power_indicator(status):
-    """Compact measured voltage and direction; never imply state of charge."""
+    """Compact measured voltage and direction; show estimates only with a reference."""
     if status.get("availability") != "current":
         return None
     if status.get("power", {}).get("state") not in ("known", "unavailable"):
@@ -129,7 +129,9 @@ def power_indicator(status):
     direction = power.get("direction")
     prefix, colour = {"charging": ("+", "success"), "discharging": ("-", "highlight"),
                       "near_zero": ("", "muted")}.get(direction, ("?", "muted"))
-    return (f"{prefix}{voltage:.2f}V", colour)
+    percent = power.get("battery_percent")
+    estimate = f" ~{percent}%" if type(percent) is int else ""
+    return (f"{prefix}{voltage:.2f}V{estimate}", colour)
 
 
 def page_rows(status, page):
@@ -170,10 +172,13 @@ def page_rows(status, page):
             ("Voltage", fmt(power.get("bus_voltage_v"), " V")),
             ("Direction", direction),
             ("Current", fmt(power.get("battery_current_ma"), " mA")),
-            ("Shunt", fmt(power.get("shunt_ohms"), " ohm")),
-            ("Runtime", "Unavailable"),
+            ("Est. charge", fmt(power.get("battery_percent"), "%")),
+            ("Est. time", fmt(power.get("runtime_minutes"), " min")),
         ], ("Low voltage - advisory only." if power.get("low_voltage_warning") is True else
-            "Confirm shunt calibration." if power and power.get("shunt_ohms") is None else "No automatic shutdown.")
+            "Confirm shunt calibration." if power and power.get("shunt_ohms") is None else
+            "Confirm full in Power." if power.get("full_reference") else
+            "Rough estimate only." if power.get("battery_percent") is not None else
+            "No automatic shutdown.")
     system = status.get("system", {})
     def metric(key, suffix=""):
         return fmt(value(system, key), suffix)
@@ -260,8 +265,11 @@ def render(status, width, height, page="overview"):
         label, colour = indicator
         chosen = font(10, True)
         right = width - pad - round(draw.textlength(label, font=chosen))
-        text_line(pad, pad, "qFT8PiBridge | G5JCC", 11, palette["accent"], True,
-                  max_width=max(1, right - 2 * pad))
+        space = max(1, right - 2 * pad)
+        identity = "qFT8PiBridge | G5JCC"
+        if draw.textlength(identity, font=font(11, True)) > space:
+            identity = "qFT8"
+        text_line(pad, pad, identity, 11, palette["accent"], True, max_width=space)
         draw.text((right, pad), label, font=chosen, fill=palette[colour])
     else:
         text_line(pad, pad, "qFT8PiBridge | G5JCC", 11, palette["accent"], True)
