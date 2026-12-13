@@ -72,3 +72,9 @@ a { color: var(--theme-link); }
 #power-form select, #power-form input { font: inherit; color: var(--theme-text); background: var(--theme-panel); border: 1px solid var(--theme-border); border-radius: var(--radius-small); padding: 10px; }
 #power-form button { background: var(--theme-button); color: var(--theme-button-text); border-radius: var(--radius-small); justify-self: start; }
 #power-form :disabled { opacity: .55; cursor: not-allowed; }
+
+.bridge-config { margin-top: 16px; }
+#bridge-form { display: grid; gap: 8px; max-width: 30rem; }
+#bridge-form input { font: inherit; color: var(--theme-text); background: var(--theme-panel); border: 1px solid var(--theme-border); border-radius: var(--radius-small); padding: 10px; }
+#bridge-form button { background: var(--theme-button); color: var(--theme-button-text); border-radius: var(--radius-small); justify-self: start; }
+#bridge-form :disabled { opacity: .55; cursor: not-allowed; }

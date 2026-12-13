@@ -81,7 +81,7 @@ def rows(status):
         ("Bridge", process or "Unknown"),
         ("USB serial", "Detected" if serial else "None detected"),
         ("USB audio", "Detected" if cards else "None detected"),
-        ("Client / CAT", "Unavailable"),
+        ("TCP clients", str(value(status, "bridge", "tcp_connections")) if value(status, "bridge", "tcp_connections") is not None else "Unavailable"),
         ("Address", address[0] if address else "Not reported"),
     ], note
 

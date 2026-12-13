@@ -34,3 +34,5 @@ Record user-facing changes under Unreleased. Move them into a versioned section 
 - Add browser display output catalogue, managed local/virtual/headless switching, ST7789 orientation, existing input mapping and runtime fallback reporting.
 
 - Add browser UPS monitoring preferences with persisted calibration, nominal capacity, bounded polling, advisory-only low-voltage warnings and runtime acknowledgement.
+
+- Add passive bridge TCP evidence, browser-staged bridge configuration and local revision-checked bridge maintenance with connection guard and rollback; no remote radio restart or TX activation.

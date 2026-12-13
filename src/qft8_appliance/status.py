@@ -38,6 +38,8 @@ from .browser_settings import current as display_settings
 from .identity import current as appliance_identity
 from .hardware import inventory
 from . import hardware_settings, power_settings
+from .bridge import observe
+from . import bridge_settings
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -91,6 +93,7 @@ def system_readings():
 def collect():
     service = command("systemctl", "show", "qft8-bridge.service",
                       "--property=ActiveState", "--value")
+    transport = observe(command)
     serial = sorted(p.name for p in Path("/dev").glob("ttyACM*"))
     serial += sorted(p.name for p in Path("/dev").glob("ttyUSB*"))
     pcm = sorted(p.name for p in Path("/dev/snd").glob("pcmC*D*"))
@@ -131,7 +134,9 @@ def collect():
         "appliance_version": (ROOT / "VERSION").read_text().strip(),
         "qft8_version": "3.46",
         "bridge": {"process": reading(service, "systemd"),
-                   "listener": unknown(), "client": unknown()},
+                   "listener": unknown(), "client": unknown(),
+                   "tcp_listener": reading(transport["listener"], "Linux TCP port 13498; ownership unverified"),
+                   "tcp_connections": reading(transport["connections"], "Linux established TCP port 13498; not qFT8 sessions")},
         "radio": {"serial_candidates": reading(serial, "Linux inventory"),
                   "cat": unknown(), "model": unknown(), "frequency": unknown(),
                   "band": unknown(), "mode": unknown()},
@@ -150,6 +155,7 @@ def collect():
         "hardware": inventory(),
         "hardware_settings": hardware_settings.current(),
         "power_settings": power_settings.current(),
+        "bridge_settings": bridge_settings.current(),
         "display_output": hardware_settings.report(),
         "information_server": "Not enabled: upstream contract unverified",
     }

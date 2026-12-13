@@ -31,7 +31,7 @@ for (const button of document.querySelectorAll('[data-view]')) {
   button.addEventListener('click', () => {
     for (const b of document.querySelectorAll('[data-view]')) b.removeAttribute('aria-current');
     button.setAttribute('aria-current', 'page');
-    for (const name of ['overview', 'power', 'system', 'hardware', 'settings', 'diagnostics']) byId(name).hidden = name !== button.dataset.view;
+    for (const name of ['overview', 'bridge', 'power', 'system', 'hardware', 'settings', 'diagnostics']) byId(name).hidden = name !== button.dataset.view;
   });
 }
 function item(name, value, detail) {
@@ -357,7 +357,63 @@ byId('power-restore').addEventListener('click', () => {
   if (powerRevision && confirm('Restore previous UPS monitoring preferences?'))
     savePower({action:'restore',revision:powerRevision});
 });
+let bridgeRevision = null, bridgeDirty = false, bridgeBusy = false, bridgeWritable = false;
+const bridgeIds = ['bridge-name','bridge-volume','bridge-save','bridge-restore'];
+for (const id of bridgeIds.slice(0,2)) byId(id).addEventListener('input', () => {
+  bridgeDirty = true; byId('bridge-result').textContent = ''; byId('bridge-command').textContent = '';
+});
+function renderBridge(s) {
+  const cards = byId('bridge-cards'); cards.replaceChildren();
+  const live = s.availability === 'current';
+  const b = live ? s.bridge : null;
+  const listening = known(b?.tcp_listener);
+  cards.append(item('Process',known(b?.process) || 'Unavailable','systemd'),
+    item('TCP listener',listening === null ? 'Unavailable' : listening ? 'Detected' : 'Not detected','Port 13498; ownership not verified'),
+    item('Established connections',numeric(known(b?.tcp_connections),0,''),'TCP only; not qFT8 session or TX state'),
+    item('CAT and audio','Not verified','Upstream information API unavailable'));
+  if (bridgeBusy) return;
+  const cfg = live ? s.bridge_settings : null;
+  const valid = cfg?.state === 'known' && /^[0-9a-f]{16}$/.test(cfg.revision);
+  bridgeWritable = valid && cfg.browser_write === true;
+  for (const id of bridgeIds) byId(id).disabled = !bridgeWritable;
+  byId('bridge-restore').disabled = !bridgeWritable || !cfg.can_restore;
+  if (!valid) { bridgeRevision = null; bridgeDirty = false; byId('bridge-command').textContent = ''; return; }
+  if (bridgeRevision !== cfg.revision || !bridgeDirty) {
+    byId('bridge-name').value = cfg.name;
+    byId('bridge-volume').value = cfg.tx_volume ?? '';
+    bridgeDirty = false;
+    const cmd = 'sudo python3 -I /opt/qft8-appliance/current/src/qft8_appliance/bridge.py';
+    byId('bridge-command').textContent = cfg.name && cfg.tx_volume != null ?
+      cmd + ' show\n' + cmd + ' apply --name "' + cfg.name + '" --tx-volume ' + cfg.tx_volume +
+      ' --expect CURRENT_REVISION' : 'No proposal saved. Current bridge settings are available through local maintenance.';
+  }
+  bridgeRevision = cfg.revision;
+}
+async function saveBridge(payload) {
+  if (!bridgeWritable || bridgeBusy) return;
+  bridgeBusy = true;
+  for (const id of bridgeIds) byId(id).disabled = true;
+  try {
+    const r = await fetch('/api/settings/bridge',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify(payload),signal:AbortSignal.timeout(5000)});
+    if (!r.ok) throw Error(r.status === 409 ? 'Proposal changed; refresh.' : 'Unable to save proposal.');
+    bridgeDirty = false;
+    byId('bridge-result').textContent = 'Proposal saved only. No running settings changed. Replace CURRENT_REVISION with the revision from the show command before local application.';
+  } catch(e) { byId('bridge-result').textContent = e.message; }
+  finally { bridgeBusy = false; poll(); }
+}
+byId('bridge-form').addEventListener('submit', e => {
+  e.preventDefault();
+  const name = byId('bridge-name').value.trim(), tx_volume = Number(byId('bridge-volume').value);
+  if (!/^[A-Za-z0-9 ._-]{1,64}$/.test(name) || !Number.isInteger(tx_volume) || tx_volume < 1 || tx_volume > 100) return;
+  saveBridge({action:'apply',revision:bridgeRevision,name,tx_volume});
+});
+byId('bridge-restore').addEventListener('click', () => {
+  if (bridgeRevision && confirm('Restore the previous proposal only?'))
+    saveBridge({action:'restore',revision:bridgeRevision});
+});
 function render(s) {
+  renderBridge(s);
   renderIdentity(s);
   renderHardware(s);
   renderHardwareSettings(s);
@@ -374,9 +430,9 @@ function render(s) {
   }
   const running = s.bridge.process.value === 'active';
   byId('headline').textContent = running ? 'Bridge process running' : 'Bridge needs attention';
-  byId('summary').textContent = 'Connection, CAT and audio opening are not verified. Enhanced qFT8 information is unavailable.';
+  byId('summary').textContent = 'TCP evidence is passive. qFT8 session, CAT and audio opening are not verified.';
   const audio = s.audio.usb_cards.value || [];
-  cards.append(item('Bridge process', s.bridge.process.value || 'Unknown', 'systemd; listener not verified'),
+  cards.append(item('Bridge process', s.bridge.process.value || 'Unknown', 'systemd; see Bridge for TCP evidence'),
     item('USB serial', s.radio.serial_candidates.value.join(', ') || 'None detected', 'Linux candidates only'),
     item('USB audio', audio.length ? audio.map(c => c.card + ': ' + (c.capture ? 'capture ' : '') + (c.playback ? 'playback' : '')).join(', ') : 'None detected', 'Linux interfaces, not qFT8 audio state'),
     item('Network', s.network.value?.join(', ') || 'No address reported', s.recovery.value?.mode === 'hotspot' ? 'Maintenance hotspot: ' + s.recovery.value.ssid : 'Local IPv4 inventory'),

@@ -1,0 +1,94 @@
+# =============================================================================
+#  qFT8PiBridge
+#  Raspberry Pi Appliance for qFT8 Bridge
+# =============================================================================
+#
+#  Copyright (C) 2026 James Currie-Cathey (G5JCC)
+#
+#  SPDX-License-Identifier: GPL-3.0-or-later
+#
+#  This program is free software: you can redistribute it and/or modify
+#  it under the terms of the GNU General Public License as published by
+#  the Free Software Foundation, either version 3 of the License, or
+#  (at your option) any later version.
+#
+#  This program is distributed in the hope that it will be useful,
+#  but WITHOUT ANY WARRANTY; without even the implied warranty of
+#  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+#
+#  See the LICENSE file for the full licence terms.
+#
+#  Project:     https://github.com/jamesvcc/qFT8PiBridge
+#  Author:      James Currie-Cathey (G5JCC)
+#  Maintainer:  James Currie-Cathey (G5JCC)
+#
+#  Purpose:     Verify bridge evidence, staging and local rollback.
+#
+# =============================================================================
+
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+from qft8_appliance import bridge, bridge_settings
+
+ENV = 'BRIDGE_NAME="Field station"\nTX_VOLUME=100\nXDG_RUNTIME_DIR=/run/user/999\nPULSE_SERVER=unix:/run/user/999/pulse/native\n'
+
+
+class BridgeTests(unittest.TestCase):
+    def test_transport_evidence(self):
+        self.assertEqual(bridge.observe(lambda *a: None)["connections"], None)
+        self.assertEqual(bridge.observe(lambda *a: "")["connections"], 0)
+        self.assertFalse(bridge.observe(lambda *a: "")["listener"])
+        self.assertEqual(bridge.observe(lambda *a: "socket\nsocket")["connections"], 2)
+
+    def test_environment_validation(self):
+        self.assertEqual(bridge.parse_env(ENV), {"name": "Field station", "tx_volume": 100})
+        new = bridge.proposed(ENV, "Office", 40)
+        self.assertEqual(bridge.parse_env(new)["tx_volume"], 40)
+        self.assertIn("PULSE_SERVER=unix:/run/user/999/pulse/native", new)
+        for name, volume in (("bad; reboot", 100), ("name", True), ("name", 101)):
+            with self.assertRaises(ValueError):
+                bridge.proposed(ENV, name, volume)
+        with self.assertRaises(ValueError):
+            bridge.parse_env(ENV + "LD_PRELOAD=bad\n")
+
+    def test_transport_guard(self):
+        with patch.object(bridge, "owned_listener", return_value=False):
+            self.assertFalse(bridge.idle_transport())
+        with patch.object(bridge, "owned_listener", return_value=True), patch.object(
+                bridge, "run_output", return_value="LISTEN fixture\nESTAB fixture"):
+            self.assertFalse(bridge.idle_transport())
+        with patch.object(bridge, "owned_listener", return_value=True), patch.object(
+                bridge, "run_output", return_value="LISTEN fixture"):
+            self.assertTrue(bridge.idle_transport())
+
+    def test_rollback(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            env, backup = Path(tmp) / "env", Path(tmp) / "backup"
+            env.write_text(ENV)
+            new = bridge.proposed(ENV, "Office", 40)
+            seen = []
+            def restart():
+                seen.append(env.read_text())
+                if len(seen) == 1:
+                    raise RuntimeError("fixture")
+            with self.assertRaises(RuntimeError):
+                bridge.activate(ENV, new, env, backup, restart)
+            self.assertEqual(seen, [new, ENV])
+            self.assertEqual(env.read_text(), ENV)
+
+    def test_proposal_only(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "proposal.json"
+            old = bridge_settings.current(path, True)
+            self.assertIsNone(old["tx_volume"])
+            new = bridge_settings.change({"action": "apply", "revision": old["revision"],
+                                          "name": "Office", "tx_volume": 40}, path, False)
+            self.assertEqual(new["tx_volume"], 40)
+            restored = bridge_settings.change({"action": "restore", "revision": new["revision"]},
+                                               path, False)
+            self.assertIsNone(restored["tx_volume"])

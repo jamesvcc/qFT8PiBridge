@@ -38,7 +38,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from .status import ROOT, collect
-from . import browser_settings, identity, hardware_settings, power_settings
+from . import browser_settings, identity, hardware_settings, power_settings, bridge_settings
 
 FILES = {
     "/": ("web/index.html", "text/html; charset=utf-8"),
@@ -105,7 +105,7 @@ def allowed_origin(host, origin, local, peer):
 
 class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
-        if self.path not in ("/api/settings/display", "/api/settings/identity", "/api/settings/hardware", "/api/settings/power"):
+        if self.path not in ("/api/settings/display", "/api/settings/identity", "/api/settings/hardware", "/api/settings/power", "/api/settings/bridge"):
             self.send_error(501)
             return
         if not browser_settings.enabled():
@@ -131,7 +131,8 @@ class Handler(BaseHTTPRequestHandler):
             result = {"/api/settings/identity": identity.change,
                       "/api/settings/display": browser_settings.change,
                       "/api/settings/hardware": hardware_settings.change,
-                      "/api/settings/power": power_settings.change}[self.path](payload)
+                      "/api/settings/power": power_settings.change,
+                      "/api/settings/bridge": bridge_settings.change}[self.path](payload)
         except browser_settings.Conflict as exc:
             self.send_data(json.dumps({"error": str(exc)}).encode(), "application/json", 409)
             return
