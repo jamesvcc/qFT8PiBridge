@@ -14,3 +14,5 @@ Record user-facing changes under Unreleased. Move them into a versioned section 
 - Generate shorter unambiguous recovery passwords, verify the loaded NetworkManager secret, and add explicit offline-profile password rotation.
 
 - Add the canonical G5JCC display icon and four adaptive vector splash layouts, shared across the image, HDMI and experimental ST7789 backends. Automatic boot service wiring remains pending hardware qualification.
+
+- Add rotating live display pages, passive host metrics, fault/recovery priority, model-based redraw suppression and an opt-in independent boot display service. Physical drivers remain unqualified.

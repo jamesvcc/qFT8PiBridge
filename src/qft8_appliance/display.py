@@ -83,6 +83,71 @@ def rows(status):
     ], note
 
 
+PAGES = ("overview", "radio", "network", "system")
+
+
+def value(status, *keys):
+    item = status
+    for key in keys:
+        if not isinstance(item, dict):
+            return None
+        item = item.get(key)
+    return item.get("value") if isinstance(item, dict) and item.get("state", "known") == "known" else None
+
+
+def page_for(status, elapsed, interval=8, requested="auto"):
+    if status.get("availability") != "current":
+        return "overview"
+    if value(status, "bridge", "process") != "active":
+        return "overview"
+    recovery = value(status, "recovery") or {}
+    if recovery.get("mode") == "hotspot" or value(status, "network") == []:
+        return "network"
+    return PAGES[int(max(0, elapsed) // interval) % len(PAGES)] if requested == "auto" else requested
+
+
+def page_rows(status, page):
+    if status.get("availability") != "current" or page == "overview":
+        return rows(status)
+
+    def fmt(v, suffix=""):
+        return "Unavailable" if v is None else str(v) + suffix
+
+    if page == "radio":
+        serial = value(status, "radio", "serial_candidates")
+        cards = value(status, "audio", "usb_cards")
+        capture = None if cards is None else any(c.get("capture") for c in cards)
+        playback = None if cards is None else any(c.get("playback") for c in cards)
+        return "Radio interfaces", [
+            ("Serial", ", ".join(serial) if serial else ("None" if serial == [] else "Unavailable")),
+            ("Capture", fmt("Detected" if capture else "None") if capture is not None else "Unavailable"),
+            ("Playback", fmt("Detected" if playback else "None") if playback is not None else "Unavailable"),
+            ("CAT", fmt(value(status, "radio", "cat"))),
+            ("Model", fmt(value(status, "radio", "model"))),
+        ], "Detection is not radio readiness."
+    if page == "network":
+        recovery = value(status, "recovery") or {}
+        addresses = value(status, "network")
+        hotspot = recovery.get("mode") == "hotspot"
+        return "Maintenance hotspot" if hotspot else "Network", [
+            ("Mode", fmt(recovery.get("mode"))),
+            ("Address", addresses[0] if addresses else ("None" if addresses == [] else "Unavailable")),
+            ("SSID", fmt(recovery.get("ssid")) if hotspot else "Not reported"),
+            ("Console", (addresses[0] + ":8080") if addresses else "Unavailable"),
+            ("UTC sync", fmt(value(status, "clock"))),
+        ], "Hotspot join not verified." if hotspot else "Console uses HTTP port 8080."
+    system = status.get("system", {})
+    def metric(key, suffix=""):
+        return fmt(value(system, key), suffix)
+    return "System health", [
+        ("CPU temp", metric("temperature_c", " C")),
+        ("RAM free", metric("memory_available_mib", " MiB")),
+        ("Load 1m", metric("load_1m")),
+        ("Disk free", metric("disk_available_gib", " GiB")),
+        ("Uptime", metric("uptime_minutes", " min")),
+    ], "Passive Linux host readings."
+
+
 def splash_asset(width, height):
     if min(width, height) < 128:
         raise ValueError("Display must be at least 128 x 128 pixels.")
@@ -125,7 +190,7 @@ def render_splash(width, height):
     return image
 
 
-def render(status, width, height):
+def render(status, width, height, page="overview"):
     from PIL import Image, ImageDraw, ImageFont
 
     if width < 128 or height < 128:
@@ -151,7 +216,7 @@ def render(status, width, height):
             text += "..."
         draw.text((x, y), text, font=chosen, fill=colour)
 
-    title, values, note = rows(status)
+    title, values, note = page_rows(status, page)
     text_line(pad, pad, "qFT8PiBridge | G5JCC", 11, palette["accent"], True)
     y = pad + round(26 * scale)
     draw.line((pad, y, width - pad, y), fill=palette["border"])
@@ -207,8 +272,9 @@ class HDMIDriver:
                    for event in self.pygame.event.get())
 
 
-def run(driver, once=False, splash_only=False):
+def run(driver, once=False, splash_only=False, page="auto", interval=8):
     previous = None
+    previous_model = None
     try:
         if splash_only or not once:
             image = render_splash(driver.width, driver.height)
@@ -225,17 +291,25 @@ def run(driver, once=False, splash_only=False):
                         read_snapshot().get("availability") == "current"):
                     break
                 time.sleep(.25)
+        started = time.monotonic()
         while True:
             if getattr(driver, "should_exit", lambda: False)():
                 return
+            status = read_snapshot()
+            selected = page_for(status, time.monotonic() - started, interval,
+                                "overview" if once and page == "auto" else page)
             try:
-                image = render(read_snapshot(), driver.width, driver.height)
-            except (KeyError, TypeError, ValueError):
-                image = render({"availability": "unavailable"}, driver.width, driver.height)
-            digest = hashlib.sha256(image.tobytes()).digest()
-            if digest != previous:
-                driver.present(image)
-                previous = digest
+                model = (selected, page_rows(status, selected))
+            except (KeyError, TypeError, ValueError, AttributeError, IndexError):
+                status, selected = {"availability": "unavailable"}, "overview"
+                model = (selected, page_rows(status, selected))
+            if model != previous_model:
+                image = render(status, driver.width, driver.height, selected)
+                digest = hashlib.sha256(image.tobytes()).digest()
+                if digest != previous:
+                    driver.present(image)
+                    previous = digest
+                previous_model = model
             if once:
                 return
             time.sleep(1)
@@ -250,10 +324,15 @@ def main():
     parser.add_argument("--output", default="/tmp/qft8-status.png")
     parser.add_argument("--width", type=int, default=240)
     parser.add_argument("--height", type=int, default=240)
+    parser.add_argument("--page", choices=("auto", *PAGES), default="auto")
+    parser.add_argument("--interval", type=int, default=8,
+                        help="Seconds per page in automatic mode (3-60)")
     parser.add_argument("--once", action="store_true")
     parser.add_argument("--splash", action="store_true",
                         help="Render the branded startup frame only")
     args = parser.parse_args()
+    if not 3 <= args.interval <= 60:
+        parser.error("--interval must be 3-60 seconds")
     if args.backend == "image":
         driver = ImageDriver(args.output, args.width, args.height)
     elif args.backend == "hdmi":
@@ -263,7 +342,7 @@ def main():
         if not args.profile:
             parser.error("--profile is required for ST7789; no GPIO defaults are assumed")
         driver = ST7789Driver(profile(args.profile))
-    run(driver, args.once, args.splash)
+    run(driver, args.once, args.splash, args.page, args.interval)
 
 
 if __name__ == "__main__":

@@ -61,6 +61,8 @@ class ApplianceTests(unittest.TestCase):
         self.assertIsNone(snapshot["audio"]["input"]["value"])
         self.assertIsNone(snapshot["network"]["value"])
         self.assertIsNone(snapshot["bridge"]["process"]["value"])
+        self.assertIn("memory_available_mib", snapshot["system"])
+        self.assertIn("temperature_c", snapshot["system"])
 
     def test_http_routes_and_read_only_boundary(self):
         httpd = server.LimitedServer(("127.0.0.1", 0), server.Handler)

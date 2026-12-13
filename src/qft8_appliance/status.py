@@ -27,6 +27,8 @@
 # =============================================================================
 
 import json
+import os
+import shutil
 import subprocess
 import time
 from pathlib import Path
@@ -46,6 +48,38 @@ def command(*args):
 def reading(value, source, state=None):
     return {"value": value, "source": source,
             "state": state or ("known" if value is not None else "unavailable")}
+
+
+def system_readings():
+    def safe(fn, source):
+        try:
+            return reading(fn(), source)
+        except (OSError, ValueError, KeyError, IndexError, OverflowError):
+            return reading(None, source)
+
+    def memory():
+        fields = dict(line.split(":", 1) for line in
+                      Path("/proc/meminfo").read_text().splitlines() if ":" in line)
+        return round(int(fields["MemAvailable"].split()[0]) / 1024)
+
+    def temperature():
+        for zone in sorted(Path("/sys/class/thermal").glob("thermal_zone*")):
+            try:
+                if (zone / "type").read_text().strip() in ("cpu-thermal", "cpu_thermal"):
+                    return round(int((zone / "temp").read_text()) / 1000, 1)
+            except (OSError, ValueError):
+                continue
+        return None
+
+    return {
+        "temperature_c": safe(temperature, "Linux CPU thermal zone"),
+        "memory_available_mib": safe(memory, "/proc/meminfo"),
+        "load_1m": safe(lambda: round(os.getloadavg()[0], 2), "Linux load average"),
+        "disk_available_gib": safe(lambda: round(shutil.disk_usage("/").free / 1024**3, 1),
+                                   "Linux root filesystem"),
+        "uptime_minutes": safe(lambda: int(float(Path("/proc/uptime").read_text().split()[0]) // 60),
+                               "/proc/uptime"),
+    }
 
 
 def collect():
@@ -103,5 +137,6 @@ def collect():
         "recovery": reading(recovery, "Independent network recovery"),
         "clock": reading(command("timedatectl", "show", "-p",
                                  "NTPSynchronized", "--value"), "systemd"),
+        "system": system_readings(),
         "information_server": "Not enabled: upstream contract unverified",
     }

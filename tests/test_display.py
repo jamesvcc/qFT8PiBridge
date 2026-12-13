@@ -35,7 +35,8 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
-from qft8_appliance.display import read_snapshot, rows, splash_asset, render_splash
+from qft8_appliance.display import (read_snapshot, rows, splash_asset, render_splash,
+                                   page_for, page_rows)
 from qft8_appliance.st7789 import profile, rgb565
 
 
@@ -100,3 +101,25 @@ class DisplayTests(unittest.TestCase):
             self.assertEqual(image.mode, "RGB")
             self.assertEqual(image.getpixel((0, 0)), (11, 30, 52))
             self.assertGreater(len(image.getcolors(width * height)), 1)
+
+    def test_page_rotation_and_priority(self):
+        sample = {"availability": "current", "bridge": {"process": {"value": "active"}},
+                  "network": {"value": ["10.0.0.1"]}}
+        self.assertEqual([page_for(sample, i * 8) for i in range(5)],
+                         ["overview", "radio", "network", "system", "overview"])
+        self.assertEqual(page_for(sample, 0, requested="system"), "system")
+        sample["recovery"] = {"value": {"mode": "hotspot", "ssid": "test"}}
+        self.assertEqual(page_for(sample, 24), "network")
+        sample["bridge"]["process"]["value"] = "failed"
+        self.assertEqual(page_for(sample, 24), "overview")
+        self.assertEqual(page_for({"availability": "unavailable"}, 24), "overview")
+
+    def test_unknown_metrics_are_not_fabricated(self):
+        title, fields, _ = page_rows({"availability": "current"}, "system")
+        self.assertEqual(title, "System health")
+        self.assertTrue(all(v == "Unavailable" for _, v in fields))
+        _, fields, _ = page_rows({"availability": "current",
+                                  "system": {"memory_available_mib": {"value": 200,
+                                                                     "state": "known"}}},
+                                 "system")
+        self.assertIn(("RAM free", "200 MiB"), fields)
