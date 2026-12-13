@@ -1,0 +1,56 @@
+<!--
+  =============================================================================
+   qFT8PiBridge
+   Raspberry Pi Appliance for qFT8 Bridge
+  =============================================================================
+
+   Copyright (C) 2026 James Currie-Cathey (G5JCC)
+
+   SPDX-License-Identifier: GPL-3.0-or-later
+
+   This program is free software: you can redistribute it and/or modify
+   it under the terms of the GNU General Public License as published by
+   the Free Software Foundation, either version 3 of the License, or
+   (at your option) any later version.
+
+   This program is distributed in the hope that it will be useful,
+   but WITHOUT ANY WARRANTY; without even the implied warranty of
+   MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+
+   See the LICENSE file for the full licence terms.
+
+   Project:     https://github.com/jamesvcc/qFT8PiBridge
+   Author:      James Currie-Cathey (G5JCC)
+   Maintainer:  James Currie-Cathey (G5JCC)
+
+   Purpose:     Render the personal wordmark in light mode.
+
+  =============================================================================
+-->
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1180 246" role="img" aria-labelledby="title desc">
+  <title id="title">James Currie-Cathey | G5JCC</title>
+  <desc id="desc">Personal wordmark with radio mast, horizon, signal waveform and copper connection point.</desc>
+  <g transform="translate(12 -5)"><g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <g stroke="#0F7C7B" stroke-width="6">
+      <path d="M79 57Q53 83 79 109M63 40Q19 83 63 126M46 24Q-11 83 46 142"/>
+      <path d="M137 57Q163 83 137 109M153 40Q197 83 153 126M170 24Q227 83 170 142"/>
+    </g>
+    <g stroke="#0B1E34" stroke-width="6">
+      <path d="M108 63V93M108 90L76 175M108 90L140 175M96 120L128 148L86 149L116 117"/>
+      <path d="M83 155L133 166"/>
+    </g>
+  </g></g>
+  <path d="M14 196Q116 145 196 174C209 176 216 179 226 169C235 158 242 196 254 183S270 133 281 169S299 194 308 175S322 161 331 174H475" fill="none" stroke="#0F7C7B" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="405" cy="174" r="8" fill="#F4F6F8" stroke="#C58A44" stroke-width="5"/>
+  <g fill="#0B1E34" font-family="Arial, Helvetica, sans-serif">
+    <text x="244" y="107" font-size="75" font-weight="700">James Currie-Cathey</text>
+    <text x="535" y="185" fill="#0F7C7B" font-size="57" font-weight="700" letter-spacing="10">G5JCC</text>
+    <text x="22" y="231" font-size="19" letter-spacing="2">AMATEUR RADIO</text>
+    <circle cx="232" cy="224" r="4.5" fill="#C58A44"/>
+    <text x="253" y="231" font-size="19" letter-spacing="2">TECHNICAL CONSULTING</text>
+    <circle cx="570" cy="224" r="4.5" fill="#C58A44"/>
+    <text x="590" y="231" font-size="19" letter-spacing="2">OPEN SOURCE ENGINEERING</text>
+  </g>
+  <path d="M506 140V187" stroke="#C58A44" stroke-width="5"/>
+</svg>

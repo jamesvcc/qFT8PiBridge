@@ -47,7 +47,7 @@ Copy the matching template, keeping the comment syntax appropriate to the file.
 | Python, shell, YAML, TOML, systemd units and timers | [Hash comments](templates/hash.txt) |
 | JavaScript and TypeScript | [Slash comments](templates/slash.txt) |
 | CSS, C and C++ | [Block comments](templates/block.txt) |
-| HTML | [HTML comments](templates/html.txt) |
+| HTML, SVG | [HTML comments](templates/html.txt) |
 
 The validator checks extensions listed in the test; extend that mapping and add tests before adopting another source language. Place a shebang before the header when required. Keep a Python encoding declaration in its required first or second line. Preserve an HTML doctype or CSS charset declaration before the header if needed by the format. Do not add comments to JSON, lockfiles, binary assets or other formats that cannot safely contain this header. Markdown prose uses the central licence notice rather than repeated source banners.
 

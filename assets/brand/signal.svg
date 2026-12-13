@@ -1,0 +1,36 @@
+<!--
+  =============================================================================
+   qFT8PiBridge
+   Raspberry Pi Appliance for qFT8 Bridge
+  =============================================================================
+
+   Copyright (C) 2026 James Currie-Cathey (G5JCC)
+
+   SPDX-License-Identifier: GPL-3.0-or-later
+
+   This program is free software: you can redistribute it and/or modify
+   it under the terms of the GNU General Public License as published by
+   the Free Software Foundation, either version 3 of the License, or
+   (at your option) any later version.
+
+   This program is distributed in the hope that it will be useful,
+   but WITHOUT ANY WARRANTY; without even the implied warranty of
+   MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+
+   See the LICENSE file for the full licence terms.
+
+   Project:     https://github.com/jamesvcc/qFT8PiBridge
+   Author:      James Currie-Cathey (G5JCC)
+   Maintainer:  James Currie-Cathey (G5JCC)
+
+   Purpose:     Render the supporting signal line graphic.
+
+  =============================================================================
+-->
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 68" role="img" aria-labelledby="title desc">
+  <title id="title">G5JCC signal motif</title>
+  <desc id="desc">A restrained teal radio waveform with a copper connection point.</desc>
+  <path d="M4 35H105C118 35 124 7 137 35S156 64 170 35S191 2 204 35S225 64 238 35S259 35 271 35H416" stroke="#0F7C7B" stroke-width="5" fill="none" stroke-linecap="round"/>
+  <circle cx="328" cy="35" r="8" fill="#F4F6F8" stroke="#C58A44" stroke-width="4"/>
+</svg>

@@ -44,7 +44,7 @@ STYLES = {
                      ".path", ".automount", ".slice"), "hash"),
     **dict.fromkeys((".js", ".mjs", ".cjs", ".ts", ".tsx", ".jsx"), "slash"),
     **dict.fromkeys((".css", ".c", ".h", ".cpp", ".hpp", ".cc", ".cxx"), "block"),
-    **dict.fromkeys((".html", ".htm"), "html"),
+    **dict.fromkeys((".html", ".htm", ".svg"), "html"),
 }
 
 
