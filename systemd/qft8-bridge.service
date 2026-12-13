@@ -27,6 +27,8 @@
 # =============================================================================
 
 [Unit]
+Requires=qft8-install-recovery.service
+After=qft8-install-recovery.service
 Description=Official qFT8 bridge
 After=network.target systemd-user-sessions.service
 StartLimitIntervalSec=120

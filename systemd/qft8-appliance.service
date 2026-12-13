@@ -27,6 +27,8 @@
 # =============================================================================
 
 [Unit]
+Requires=qft8-install-recovery.service
+After=qft8-install-recovery.service
 Description=qFT8 appliance console
 After=network.target
 

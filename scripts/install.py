@@ -54,6 +54,7 @@ URL = "https://github.com/lquesada/qFT8/releases/download/v3.46/" + PACKAGE
 DIGEST = "7d6d396d7da368799cc070574a32482ef4f51614dd9dab81f4a5ae5ae80ab91a"
 SERVICES = ("qft8-bridge.service", "qft8-appliance.service")
 RECOVERY_UNITS = ("qft8-network.service", "qft8-network.timer")
+BOOT_RECOVERY = "qft8-install-recovery.service"
 SOURCES = ("VERSION", "src", "web", "assets/brand", "docs/manual", "LICENSE")
 DEPS = ("ca-certificates", "pipewire", "pipewire-pulse", "wireplumber",
         "pulseaudio-utils", "alsa-utils", "iproute2", "avahi-daemon",
@@ -281,7 +282,7 @@ def install():
     recover_pending()
     current = APP / "current"
     old = str(current.resolve()) if current.is_symlink() else None
-    for service in (*SERVICES, *RECOVERY_UNITS):
+    for service in (*SERVICES, *RECOVERY_UNITS, BOOT_RECOVERY):
         target = UNITS / service
         if target.exists() and target.read_bytes() != (ROOT / "systemd" / service).read_bytes():
             raise RuntimeError("Existing service differs: " + service +
@@ -317,10 +318,13 @@ def install():
         atomic_text(config, 'BRIDGE_NAME="' + name + '"\nTX_VOLUME=' +
                     volume + "\nXDG_RUNTIME_DIR=/run/user/" + uid +
                     "\nPULSE_SERVER=unix:/run/user/" + uid + "/pulse/native\n")
-    for service in (*SERVICES, *RECOVERY_UNITS):
+    for service in (*SERVICES, *RECOVERY_UNITS, BOOT_RECOVERY):
         atomic_text(UNITS / service, (ROOT / "systemd" / service).read_text(), 0o644)
+    boot_helper = Path("/usr/local/lib/qft8-install-recovery.py")
+    boot_helper.parent.mkdir(parents=True, exist_ok=True)
+    atomic_text(boot_helper, (ROOT / "scripts/recover_install.py").read_text(), 0o644)
     run("systemctl", "daemon-reload")
-    run("systemd-analyze", "verify", *(str(UNITS / s) for s in (*SERVICES, *RECOVERY_UNITS)))
+    run("systemd-analyze", "verify", *(str(UNITS / s) for s in (*SERVICES, *RECOVERY_UNITS, BOOT_RECOVERY)))
     recovery = Path("/usr/local/lib/qft8-network-recovery.py")
     recovery.parent.mkdir(parents=True, exist_ok=True)
     atomic_text(recovery, (ROOT / "src/qft8_appliance/network.py").read_text(), 0o644)
@@ -328,6 +332,7 @@ def install():
     if (ETC / "recovery.json").exists():
         run("systemctl", "enable", "--now", "qft8-network.timer")
         run("systemctl", "is-active", "qft8-network.timer")
+    run("systemctl", "start", BOOT_RECOVERY)
     pending = STATE / "pending.json"
     atomic_text(pending, json.dumps({"previous": old, "target": str(target)}))
     try:
@@ -354,9 +359,18 @@ def install():
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--check", action="store_true", help="Check OS and board only")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--check", action="store_true", help="Check OS and board only")
+    mode.add_argument("--verify", action="store_true", help="Check running services and listener only")
     args = parser.parse_args()
     try:
-        preflight() if args.check else install()
+        if args.check:
+            preflight()
+        elif args.verify:
+            preflight()
+            verify()
+            print("Software services and service-owned listener verified. Radio commissioning is separate.")
+        else:
+            install()
     except (OSError, RuntimeError, ValueError, subprocess.SubprocessError) as exc:
         raise SystemExit("Installation stopped: " + str(exc)) from None

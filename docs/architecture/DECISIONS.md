@@ -9,3 +9,5 @@ First increment: stdlib Python read-only HTTP console (no external runtime web d
 Use the existing brand tokens, source headers and CI. Main only permanent branch. Begin at 0.1.0 development; no publication without authorisation. No mandatory reboot for software-only changes.
 
 The first display increment has a shared image renderer, image-file backend and native desktop HDMI backend; hardware-specific drivers and automatic kiosk startup are pending. The initial manual uses one HTML source, served offline and converted by CI into PDF and EPUB. Source and manual artifacts are dry-run outputs; publication and deployable release bundles remain pending.
+
+Boot activation recovery uses a stable root helper independent of the application and networking. A pending upgrade selects the previous release before runtime services start; an interrupted first installation fails closed until rerun. Unit-definition changes are refused by this initial installer rather than applied without a migration transaction.

@@ -73,7 +73,7 @@ def addresses():
         if item["ifname"] == "lo":
             continue
         for entry in item.get("addr_info", []):
-            if entry.get("family") != "inet" or entry.get("scope") != "global":
+            if entry.get("family") not in ("inet", "inet6") or entry.get("scope") != "global":
                 continue
             address = ipaddress.ip_address(entry["local"])
             if not (address.is_link_local or address.is_loopback or
