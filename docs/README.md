@@ -1,6 +1,6 @@
 # Documentation
 
-This directory is the home of the project's documentation. There are no installation commands or supported hardware claims yet.
+This directory is the home of the project's documentation. The [development manual](manual/index.html) describes the first increment. No hardware configuration is physically qualified yet.
 
 As implementation progresses, organise operator guides around these tasks: understand the system, select compatible hardware, install and verify the appliance, operate it, update and recover it, and troubleshoot faults. Developer documentation should explain design decisions, interfaces and tests.
 

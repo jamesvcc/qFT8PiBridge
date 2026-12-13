@@ -28,7 +28,7 @@
 
 [Unit]
 Description=Official qFT8 bridge
-After=network.target
+After=network.target systemd-user-sessions.service
 StartLimitIntervalSec=120
 StartLimitBurst=5
 
@@ -40,6 +40,7 @@ SupplementaryGroups=audio dialout
 Environment=HOME=/var/lib/qft8-bridge
 EnvironmentFile=/etc/qft8-appliance/bridge.env
 WorkingDirectory=/var/lib/qft8-bridge
+ExecStartPre=/usr/bin/pactl info
 ExecStart=/opt/qft8/current/qFT8 --bridge --name ${BRIDGE_NAME} --tx-volume ${TX_VOLUME}
 Restart=on-failure
 RestartSec=5

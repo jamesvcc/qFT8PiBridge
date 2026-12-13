@@ -2,4 +2,4 @@
 
 Record agreed decisions here before introducing substantial implementation complexity. Include context, alternatives, the selected design and consequences.
 
-The initial scope is a Raspberry Pi appliance that integrates with the upstream qFT8 Bridge. The exact software architecture, hardware support, installation method and interfaces are not yet selected.
+The initial scope is a Raspberry Pi appliance that integrates with the upstream qFT8 Bridge. The [approved baseline](DECISIONS.md) records the implementation decisions and target hardware; physical qualification remains open.
