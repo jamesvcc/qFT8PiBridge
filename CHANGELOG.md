@@ -26,3 +26,5 @@ Record user-facing changes under Unreleased. Move them into a versioned section 
 - Add dedicated Power and System console views and a shared live UPS voltage/direction display indicator, without speculative battery percentages or runtime.
 
 - Add protected local display preference transactions, browser settings preview, revision checks, private backup and failed-activation rollback; retain the read-only HTTP boundary.
+
+- Honour the no-authentication appliance decision: optional direct browser display preferences, persistent atomic storage, previous-version restore, scoped LAN requests and live display updates; no privileged endpoint.

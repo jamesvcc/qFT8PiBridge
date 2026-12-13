@@ -80,46 +80,83 @@ function renderSystem(s) {
   for (const [name,key,digits,unit,detail] of fields)
     cards.append(item(name, numeric(known(s.system?.[key]),digits,unit),detail));
 }
-let settingsRevision = null;
-let settingsDirty = false;
+let settingsRevision = null, settingsDirty = false, settingsWritable = false;
+let settingsBusy = false, settingsCanRestore = false, pending = null;
 const pages = ['auto','overview','radio','network','system','power'];
+function buttons() {
+  byId('settings-apply').disabled = !pending || !settingsWritable || settingsBusy;
+  byId('settings-restore').disabled = !settingsCanRestore || !settingsWritable || settingsBusy;
+}
 for (const id of ['display-page','display-interval'])
   byId(id).addEventListener('input', () => {
-    settingsDirty = true;
+    settingsDirty = true; pending = null; buttons();
     byId('settings-command').textContent = '';
     byId('settings-result').textContent = '';
   });
 function renderSettings(s) {
+  if (settingsBusy) return;
   const cfg = s.availability === 'current' ? s.display_settings : null;
   const valid = cfg?.state === 'known' && /^[0-9a-f]{16}$/.test(cfg.revision)
     && pages.includes(cfg.page) && Number.isInteger(cfg.interval) && cfg.interval >= 3 && cfg.interval <= 60;
   for (const id of ['display-page','display-interval','settings-preview']) byId(id).disabled = !valid;
+  settingsWritable = valid && cfg.browser_write === true;
+  settingsCanRestore = valid && cfg.can_restore === true;
   if (!valid) {
-    settingsRevision = null; settingsDirty = false;
+    settingsRevision = null; settingsDirty = false; pending = null; buttons();
     byId('settings-command').textContent = '';
     byId('settings-result').textContent = '';
     byId('settings-summary').textContent = cfg?.state === 'not_configured'
       ? 'No local display preference file configured.' : 'Current settings unavailable.';
     return;
   }
-  byId('settings-summary').textContent = 'Current: ' + cfg.page + ' · ' + cfg.interval + ' seconds';
+  byId('settings-summary').textContent = 'Current: ' + cfg.page + ' · ' + cfg.interval + ' seconds'
+    + (settingsWritable ? '' : ' · Browser changes not enabled');
   if (settingsRevision !== cfg.revision || !settingsDirty) {
     byId('display-page').value = cfg.page;
     byId('display-interval').value = cfg.interval;
     if (settingsRevision !== cfg.revision) {
-      settingsDirty = false;
+      settingsDirty = false; pending = null;
       byId('settings-command').textContent = '';
       byId('settings-result').textContent = '';
     }
   }
   settingsRevision = cfg.revision;
+  buttons();
 }
 byId('display-form').addEventListener('submit', event => {
   event.preventDefault();
   const page = byId('display-page').value, interval = Number(byId('display-interval').value);
   if (!settingsRevision || !pages.includes(page) || !Number.isInteger(interval) || interval < 3 || interval > 60) return;
-  byId('settings-result').textContent = 'Proposed: ' + page + ' · ' + interval + ' seconds. Run the command over SSH to apply.';
-  byId('settings-command').textContent = 'sudo python3 -I /opt/qft8-appliance/current/src/qft8_appliance/settings.py apply --page ' + page + ' --interval ' + interval + ' --expect ' + settingsRevision;
+  pending = {action:'apply', revision:settingsRevision, page, interval};
+  byId('settings-result').textContent = 'Proposed: ' + page + ' · ' + interval + ' seconds.';
+  if (!settingsWritable)
+    byId('settings-command').textContent = 'Browser changes not enabled; see the settings guide.';
+  buttons();
+});
+async function saveSettings(payload) {
+  if (settingsBusy || !settingsWritable || !payload) return;
+  settingsBusy = true; buttons();
+  let message, cfg;
+  try {
+    const r = await fetch('/api/settings/display', {method:'POST',
+      headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload),
+      signal:AbortSignal.timeout(5000)});
+    if (!r.ok) throw Error(r.status === 409 ? 'Settings changed; refresh and try again.' : 'Could not save settings.');
+    cfg = await r.json();
+    message = 'Preferences saved. A running display will pick them up on its next status refresh.';
+    pending = null; settingsDirty = false;
+  } catch (e) { message = e.message; }
+  finally {
+    settingsBusy = false;
+    if (cfg) renderSettings({availability:'current',display_settings:cfg});
+    buttons();
+    byId('settings-result').textContent = message;
+  }
+}
+byId('settings-apply').addEventListener('click', () => saveSettings(pending));
+byId('settings-restore').addEventListener('click', () => {
+  if (settingsCanRestore && confirm('Restore the previous display preferences?'))
+    saveSettings({action:'restore',revision:settingsRevision});
 });
 function render(s) {
   renderSettings(s);

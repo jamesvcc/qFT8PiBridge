@@ -342,6 +342,7 @@ def run(driver, once=False, splash_only=False, page="auto", interval=8, buttons=
         nav = Navigation(pages, "overview" if once and page == "auto" else page,
                          interval, time.monotonic())
         next_read = 0
+        applied_revision = None
         last_sleep = False
         can_sleep = getattr(driver, "can_sleep", False)
         while True:
@@ -358,6 +359,21 @@ def run(driver, once=False, splash_only=False, page="auto", interval=8, buttons=
                     nav.sleeping = False
             if now >= next_read:
                 status = read_snapshot()
+                cfg = status.get("display_settings", {})
+                if (not once and cfg.get("browser_write") and cfg.get("state") == "known"
+                        and cfg.get("revision") != applied_revision):
+                    from .settings import validate
+                    try:
+                        prefs = validate(cfg.get("page"), cfg.get("interval"))
+                    except ValueError:
+                        pass
+                    else:
+                        page, interval = prefs["page"], prefs["interval"]
+                        pages = available_pages(status)
+                        if page == "power" and page not in pages:
+                            pages = PAGES
+                        nav = Navigation(pages, page, interval, now)
+                        applied_revision = cfg["revision"]
                 pages = available_pages(status)
                 if page == "power" and page not in pages:
                     pages = PAGES

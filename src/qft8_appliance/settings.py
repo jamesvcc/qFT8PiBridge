@@ -167,6 +167,8 @@ def main():
             print(json.dumps({"current": preferences(old), "proposed": values,
                               "revision": revision(preferences(old))}, indent=2))
             return
+        if Path('/var/lib/qft8-display-preferences/preferences.json').exists():
+            raise ValueError("Browser preferences take precedence; use the console to change or restore them.")
         if os.geteuid() != 0:
             raise ValueError("Apply and restore require a local administrator.")
         secure_path(ENV.parent, directory=True)

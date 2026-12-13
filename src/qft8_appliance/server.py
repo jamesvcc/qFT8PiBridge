@@ -22,11 +22,13 @@
 #  Author:      James Currie-Cathey (G5JCC)
 #  Maintainer:  James Currie-Cathey (G5JCC)
 #
-#  Purpose:     Serve a small read-only console and shared snapshot.
+#  Purpose:     Serve the console, bounded preferences and shared snapshot.
 #
 # =============================================================================
 
 import json
+import ipaddress
+import socket
 import os
 import tempfile
 import threading
@@ -36,6 +38,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from .status import ROOT, collect
+from . import browser_settings
 
 FILES = {
     "/": ("web/index.html", "text/html; charset=utf-8"),
@@ -80,7 +83,69 @@ def current():
                 age_seconds=round(time.monotonic() - item[0], 1))
 
 
+def allowed_origin(host, origin, local, peer):
+    """Reject cross-site browser writes and arbitrary DNS-rebinding hostnames."""
+    if not host or not origin or origin.lower() != "http://" + host.lower():
+        return False
+    address, port = local[:2]
+    name = socket.gethostname().lower().rstrip(".")
+    hosts = {f"{address}:{port}", f"{name}:{port}", f"{name}.local:{port}"}
+    if address == "127.0.0.1":
+        hosts.add(f"localhost:{port}")
+    if host.lower() not in hosts:
+        return False
+    try:
+        ip = ipaddress.IPv4Address(peer[0])
+        return any(ip in ipaddress.IPv4Network(net) for net in
+                   ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16",
+                    "169.254.0.0/16", "127.0.0.0/8"))
+    except ValueError:
+        return False
+
+
 class Handler(BaseHTTPRequestHandler):
+    def do_POST(self):
+        if self.path != "/api/settings/display":
+            self.send_error(501)
+            return
+        if not browser_settings.enabled():
+            self.send_error(403)
+            return
+        if (len(self.headers.get_all("Host", [])) != 1
+                or len(self.headers.get_all("Origin", [])) != 1
+                or not allowed_origin(self.headers.get("Host"), self.headers.get("Origin"),
+                                      self.connection.getsockname(), self.client_address)):
+            self.send_error(403)
+            return
+        if (self.headers.get("Content-Type") != "application/json"
+                or self.headers.get("Transfer-Encoding")
+                or len(self.headers.get_all("Content-Length", [])) != 1):
+            self.send_error(415)
+            return
+        try:
+            length = int(self.headers["Content-Length"])
+            if not 0 < length <= 512:
+                self.send_error(413)
+                return
+            payload = json.loads(self.rfile.read(length))
+            result = browser_settings.change(payload)
+        except browser_settings.Conflict as exc:
+            self.send_data(json.dumps({"error": str(exc)}).encode(), "application/json", 409)
+            return
+        except browser_settings.TooSoon as exc:
+            self.send_data(json.dumps({"error": str(exc)}).encode(), "application/json", 429)
+            return
+        except (ValueError, TypeError, KeyError, UnicodeError):
+            self.send_data(b'{"error":"Invalid settings or unavailable configuration"}',
+                           "application/json", 400)
+            return
+        except OSError:
+            self.send_data(b'{"error":"Settings could not be saved"}', "application/json", 503)
+            return
+        print("Display preferences saved:", self.client_address[0],
+              result["page"], result["interval"], flush=True)
+        self.send_data(json.dumps(result).encode(), "application/json")
+
     def do_GET(self):
         if self.path == "/api/status":
             self.send_data(json.dumps(current()).encode(), "application/json")

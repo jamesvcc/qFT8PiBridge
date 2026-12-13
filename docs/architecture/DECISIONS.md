@@ -25,3 +25,5 @@ The Waveshare C documentation gives conflicting shunt values (FAQ 0.1 ohm, schem
 Power and host health have dedicated read-only console views. The physical display header indicates voltage and charge direction (not state of charge). All views consume the existing shared snapshot; browser management writes remain deferred to a protected configuration boundary.
 
 The [protected configuration boundary](SETTINGS.md) starts with a read-only browser preview and local administrator transaction for display preferences. No remote privileged action is available. The installer lock, optimistic preference revision, private backup and failed-restart rollback protect the existing setup; full boot transaction and physical acceptance remain future work.
+
+Owner decision: no authentication or login, no management token, one port. The optional browser-write increment permits only unprivileged display preference updates, with validated payload, same-origin/Host checks, private-LAN peer restriction, revision checks, one-version restore and atomic persistence. These controls do not authenticate LAN users. Hardware, radio, network and privileged operations remain outside scope.
