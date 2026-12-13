@@ -316,6 +316,87 @@ class HDMIDriver:
                    for event in self.pygame.event.get())
 
 
+class NullDriver:
+    width = height = 128
+
+    def present(self, image):
+        pass
+
+    def close(self):
+        pass
+
+
+class ManagedOutput:
+    """Switch between local hardware, image and null without changing wiring."""
+
+    def __init__(self, factory, output, backend):
+        self.factory, self.output, self.local_backend = factory, output, backend
+        self.driver = None
+        self.revision = None
+        self.mode = "configured"
+        self.backend = backend
+        self.state = "active"
+        self.configure({"mode": "configured", "rotation": -1, "width": 240, "height": 240}, None)
+
+    @property
+    def width(self):
+        return self.driver.width
+
+    @property
+    def height(self):
+        return self.driver.height
+
+    @property
+    def can_sleep(self):
+        return getattr(self.driver, "can_sleep", False)
+
+    def set_sleep(self, sleeping):
+        if self.can_sleep:
+            self.driver.set_sleep(sleeping)
+
+    def should_exit(self):
+        return getattr(self.driver, "should_exit", lambda: False)()
+
+    def present(self, image):
+        self.driver.present(image)
+
+    def close(self):
+        if self.driver is not None:
+            driver, self.driver = self.driver, None
+            driver.close()
+
+    def configure(self, prefs, revision):
+        self.close()
+        self.mode = prefs["mode"]
+        self.revision = revision
+        self.state = "active"
+        try:
+            Path(self.output).unlink(missing_ok=True)
+            if self.mode == "configured":
+                self.driver = self.factory(prefs["rotation"])
+                self.backend = self.local_backend
+            elif self.mode == "image":
+                self.driver = ImageDriver(self.output, prefs["width"], prefs["height"])
+                self.backend = "image"
+            else:
+                self.driver = NullDriver()
+                self.backend = "none"
+        except (OSError, ValueError, RuntimeError, ImportError) as exc:
+            print("Display selection failed; virtual fallback:", str(exc), file=sys.stderr)
+            self.driver = ImageDriver(self.output, 240, 240)
+            self.backend = "image"
+            self.state = "fallback"
+
+    def report(self, path=Path("/run/qft8-display/hardware.json")):
+        from .settings import atomic
+        try:
+            atomic(path, json.dumps({"monotonic": time.monotonic(), "mode": self.mode,
+                    "backend": self.backend, "revision": self.revision,
+                    "state": self.state}) + "\n", 0o644)
+        except OSError:
+            pass
+
+
 def run(driver, once=False, splash_only=False, page="auto", interval=8, buttons=None):
     previous = None
     previous_model = None
@@ -343,6 +424,9 @@ def run(driver, once=False, splash_only=False, page="auto", interval=8, buttons=
                          interval, time.monotonic())
         next_read = 0
         applied_revision = None
+        hardware_revision = None
+        original_actions = dict(buttons.gestures.actions) if buttons is not None else None
+        last_report = 0
         last_sleep = False
         can_sleep = getattr(driver, "can_sleep", False)
         while True:
@@ -359,6 +443,26 @@ def run(driver, once=False, splash_only=False, page="auto", interval=8, buttons=
                     nav.sleeping = False
             if now >= next_read:
                 status = read_snapshot()
+                if isinstance(driver, ManagedOutput):
+                    from .hardware_settings import validate, DEFAULT
+                    hw = status.get("hardware_settings", {})
+                    if hw.get("state") == "known" and hw.get("browser_write"):
+                        try:
+                            prefs = validate(**{key: hw[key] for key in DEFAULT})
+                        except (ValueError, KeyError, TypeError):
+                            pass
+                        else:
+                            if hw["revision"] != hardware_revision:
+                                driver.configure(prefs, hw["revision"])
+                                hardware_revision = hw["revision"]
+                                previous = previous_model = None
+                                nav.sleeping = last_sleep = False
+                                can_sleep = driver.can_sleep
+                                if buttons is not None:
+                                    buttons.gestures.actions = prefs["actions"] or original_actions
+                    if now - last_report >= 3:
+                        driver.report()
+                        last_report = now
                 cfg = status.get("display_settings", {})
                 if (not once and cfg.get("browser_write") and cfg.get("state") == "known"
                         and cfg.get("revision") != applied_revision):
@@ -441,21 +545,30 @@ def main():
     args = parser.parse_args()
     if not 3 <= args.interval <= 60:
         parser.error("--interval must be 3-60 seconds")
-    if args.backend == "image":
-        driver = ImageDriver(args.output, args.width, args.height)
-    elif args.backend == "hdmi":
-        driver = HDMIDriver()
-    else:
+    def factory(rotation=-1):
+        if args.backend == "image":
+            return ImageDriver(args.output, args.width, args.height)
+        if args.backend == "hdmi":
+            return HDMIDriver()
         from .st7789 import ST7789Driver, profile
         if not args.profile:
             parser.error("--profile is required for ST7789; no GPIO defaults are assumed")
-        driver = ST7789Driver(profile(args.profile))
+        config = profile(args.profile)
+        if rotation != -1:
+            config["rotation"] = rotation
+        return ST7789Driver(config)
+
+    managed = (os.environ.get("DISPLAY_MANAGED") == "1" and not args.once and not args.splash)
+    driver = ManagedOutput(factory, args.output, args.backend) if managed else factory()
     buttons = None
     if args.input_profile and not args.once and not args.splash:
         try:
             config = input_profile(args.input_profile)
-            if args.backend == "st7789" and config["gpiochip"] == driver.config["gpiochip"]:
-                outputs = {driver.config[k] for k in ("dc", "reset", "backlight")}
+            if args.backend == "st7789":
+                from .st7789 import profile
+                panel = profile(args.profile)
+                outputs = ({panel[k] for k in ("dc", "reset", "backlight")}
+                           if config["gpiochip"] == panel["gpiochip"] else set())
                 if outputs.intersection((config["a"], config["b"])):
                     raise ValueError("Input profile conflicts with display outputs.")
             buttons = GPIOButtons(config)

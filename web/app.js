@@ -232,9 +232,81 @@ function renderHardware(s) {
     item('I²C',(h.interfaces?.i2c || []).join(', ') || 'None detected','Device nodes only'),
     item('GPIO',(h.interfaces?.gpio || []).join(', ') || 'None detected','Device nodes only'));
 }
+const gestures = [['a_short','A short'],['b_short','B short'],['a_long','A hold'],['b_long','B hold'],['both','Both held']];
+const actions = ['previous','next','pause','sleep','overview','none'];
+const defaultActions = {a_short:'previous',b_short:'next',a_long:'pause',b_long:'sleep',both:'overview'};
+for (const [key,label] of gestures) {
+  const l = document.createElement('label'); l.htmlFor = 'hw-' + key; l.textContent = label;
+  const select = document.createElement('select'); select.id = 'hw-' + key;
+  for (const action of actions) {
+    const option = document.createElement('option'); option.value = option.textContent = action; select.append(option);
+  }
+  byId('hw-actions').append(l,select);
+}
+let hwRevision = null, hwDirty = false, hwBusy = false, hwWritable = false;
+const hwIds = ['hw-mode','hw-rotation','hw-width','hw-height','hw-custom',...gestures.map(([key])=>'hw-'+key)];
+function hwControls() {
+  for (const id of hwIds) byId(id).disabled = !hwWritable || hwBusy;
+  byId('hw-rotation').disabled ||= byId('hw-mode').value !== 'configured';
+  for (const id of ['hw-width','hw-height']) byId(id).disabled ||= byId('hw-mode').value !== 'image';
+  byId('hw-actions').hidden = !byId('hw-custom').checked;
+  byId('hw-save').disabled = !hwWritable || hwBusy;
+}
+for (const id of hwIds) byId(id).addEventListener('input', () => {
+  hwDirty = true; hwControls(); byId('hw-result').textContent = '';
+});
+function renderHardwareSettings(s) {
+  if (hwBusy) return;
+  const cfg = s.availability === 'current' ? s.hardware_settings : null;
+  const valid = cfg?.state === 'known' && /^[0-9a-f]{16}$/.test(cfg.revision);
+  hwWritable = valid && cfg.browser_write === true;
+  const out = s.display_output;
+  const active = out && out.state !== 'unavailable';
+  byId('hardware-config-status').textContent = !valid ? 'Configuration unavailable' :
+    'Requested: ' + cfg.mode + ' · ' + (active ? 'Output: ' + out.backend +
+      (out.state === 'fallback' ? ' (fallback)' : '') +
+      (out.revision !== cfg.revision ? ' · Change not yet reported' : '') : 'Display runtime not reporting');
+  if (valid && (hwRevision !== cfg.revision || !hwDirty)) {
+    byId('hw-mode').value = cfg.mode;
+    byId('hw-rotation').value = cfg.rotation;
+    byId('hw-width').value = cfg.width;
+    byId('hw-height').value = cfg.height;
+    byId('hw-custom').checked = cfg.actions !== null;
+    for (const [key] of gestures) byId('hw-'+key).value = (cfg.actions || defaultActions)[key];
+    hwDirty = false;
+  }
+  hwRevision = valid ? cfg.revision : null;
+  byId('hw-restore').disabled = !hwWritable || !cfg.can_restore;
+  hwControls();
+}
+async function saveHardware(payload) {
+  if (hwBusy || !hwWritable) return;
+  hwBusy = true; hwControls(); byId('hw-restore').disabled = true;
+  try {
+    const r = await fetch('/api/settings/hardware', {method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify(payload),signal:AbortSignal.timeout(5000)});
+    if (!r.ok) throw Error(r.status === 409 ? 'Settings changed; refresh.' : 'Unable to save. Check the geometry and choices.');
+    hwDirty = false;
+    byId('hw-result').textContent = 'Configuration saved; awaiting display runtime confirmation.';
+  } catch(e) { byId('hw-result').textContent = e.message; }
+  finally { hwBusy = false; hwControls(); poll(); }
+}
+byId('hardware-form').addEventListener('submit', e => {
+  e.preventDefault();
+  if (!hwRevision || !confirm('Apply display output changes? The radio and network will remain unchanged.')) return;
+  const mapping = byId('hw-custom').checked ? Object.fromEntries(gestures.map(([k])=>[k,byId('hw-'+k).value])) : null;
+  saveHardware({action:'apply',revision:hwRevision,mode:byId('hw-mode').value,
+    rotation:Number(byId('hw-rotation').value),width:Number(byId('hw-width').value),
+    height:Number(byId('hw-height').value),actions:mapping});
+});
+byId('hw-restore').addEventListener('click', () => {
+  if (hwRevision && confirm('Restore previous display configuration?'))
+    saveHardware({action:'restore',revision:hwRevision});
+});
 function render(s) {
   renderIdentity(s);
   renderHardware(s);
+  renderHardwareSettings(s);
   renderSettings(s);
   renderPower(s);
   renderSystem(s);

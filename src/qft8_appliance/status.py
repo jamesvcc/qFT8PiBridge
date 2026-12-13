@@ -37,6 +37,7 @@ from .power import power_status
 from .browser_settings import current as display_settings
 from .identity import current as appliance_identity
 from .hardware import inventory
+from . import hardware_settings
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -147,5 +148,7 @@ def collect():
         "display_settings": display_settings(),
         "identity": appliance_identity(),
         "hardware": inventory(),
+        "hardware_settings": hardware_settings.current(),
+        "display_output": hardware_settings.report(),
         "information_server": "Not enabled: upstream contract unverified",
     }

@@ -30,3 +30,5 @@ Record user-facing changes under Unreleased. Move them into a versioned section 
 - Honour the no-authentication appliance decision: optional direct browser display preferences, persistent atomic storage, previous-version restore, scoped LAN requests and live display updates; no privileged endpoint.
 
 - Add persistent browser appliance identity and passive hardware inventory, without hostname, radio, wiring or network changes.
+
+- Add browser display output catalogue, managed local/virtual/headless switching, ST7789 orientation, existing input mapping and runtime fallback reporting.

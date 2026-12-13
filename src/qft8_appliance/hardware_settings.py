@@ -1,0 +1,144 @@
+# =============================================================================
+#  qFT8PiBridge
+#  Raspberry Pi Appliance for qFT8 Bridge
+# =============================================================================
+#
+#  Copyright (C) 2026 James Currie-Cathey (G5JCC)
+#
+#  SPDX-License-Identifier: GPL-3.0-or-later
+#
+#  This program is free software: you can redistribute it and/or modify
+#  it under the terms of the GNU General Public License as published by
+#  the Free Software Foundation, either version 3 of the License, or
+#  (at your option) any later version.
+#
+#  This program is distributed in the hope that it will be useful,
+#  but WITHOUT ANY WARRANTY; without even the implied warranty of
+#  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+#
+#  See the LICENSE file for the full licence terms.
+#
+#  Project:     https://github.com/jamesvcc/qFT8PiBridge
+#  Author:      James Currie-Cathey (G5JCC)
+#  Maintainer:  James Currie-Cathey (G5JCC)
+#
+#  Purpose:     Manage bounded display hardware presentation choices.
+#
+# =============================================================================
+
+"""Select only existing local wiring or software-only display modes."""
+
+import json
+import re
+import threading
+import time
+import uuid
+from pathlib import Path
+
+from .browser_settings import enabled, Conflict, TooSoon
+from .settings import atomic, revision
+from .display_input import ACTIONS
+
+PATH = Path("/var/lib/qft8-display-preferences/hardware.json")
+REPORT = Path("/run/qft8-display/hardware.json")
+LOCK = threading.Lock()
+LAST_WRITE = 0.0
+GESTURES = ("a_short", "b_short", "a_long", "b_long", "both")
+DEFAULT = {"mode": "configured", "rotation": -1, "width": 240, "height": 240,
+           "actions": None}
+CATALOGUE = [
+    {"id": "configured", "name": "Locally configured display",
+     "description": "Use the existing hardware profile (ST7789, HDMI or image)."},
+    {"id": "image", "name": "Virtual image", "description": "Software-only PNG preview."},
+    {"id": "headless", "name": "Headless", "description": "No physical or preview output."},
+]
+
+
+def validate(mode, rotation, width, height, actions):
+    if mode not in ("configured", "image", "headless"):
+        raise ValueError("Unknown display mode.")
+    if type(rotation) is not int or rotation not in (-1, 0, 90, 180, 270):
+        raise ValueError("Invalid rotation.")
+    if (type(width) is not int or type(height) is not int or
+            not 128 <= width <= 800 or not 128 <= height <= 800 or width * height > 384000):
+        raise ValueError("Preview geometry must be 128-800 pixels and at most 384000 pixels.")
+    if actions is not None and (not isinstance(actions, dict) or
+            set(actions) != set(GESTURES) or any(a not in ACTIONS for a in actions.values())):
+        raise ValueError("Invalid button mappings.")
+    return {"mode": mode, "rotation": rotation, "width": width, "height": height,
+            "actions": actions}
+
+
+def load(path):
+    try:
+        text = path.read_text()
+    except FileNotFoundError:
+        return None
+    if len(text) > 4096:
+        raise ValueError("Hardware preferences too large.")
+    record = json.loads(text)
+    if not isinstance(record, dict) or set(record) != {"current", "previous", "revision"}:
+        raise ValueError("Invalid hardware preference record.")
+    for key in ("current", "previous"):
+        if not isinstance(record[key], dict) or set(record[key]) != set(DEFAULT):
+            raise ValueError("Invalid hardware preferences.")
+        validate(**record[key])
+    if not isinstance(record["revision"], str) or not re.fullmatch("[0-9a-f]{16}", record["revision"]):
+        raise ValueError("Invalid hardware preference revision.")
+    return record
+
+
+def report(path=REPORT, now=None):
+    try:
+        record = json.loads(path.read_text())
+        age = (time.monotonic() if now is None else now) - record["monotonic"]
+        if 0 <= age <= 12:
+            return {k: record[k] for k in ("mode", "backend", "revision", "state")}
+    except (OSError, ValueError, TypeError, KeyError):
+        pass
+    return {"state": "unavailable"}
+
+
+def current(path=PATH, writable=None):
+    writable = enabled() if writable is None else writable
+    try:
+        record = load(path) if writable else None
+        if record is None:
+            return {"state": "known", **DEFAULT, "revision": revision(DEFAULT),
+                    "browser_write": writable, "can_restore": False}
+        return {"state": "known", **record["current"], "revision": record["revision"],
+                "browser_write": writable, "can_restore": True}
+    except (OSError, ValueError, TypeError, KeyError):
+        return {"state": "unavailable", "browser_write": False, "can_restore": False}
+
+
+def change(payload, path=PATH, throttle=True):
+    global LAST_WRITE
+    if not isinstance(payload, dict):
+        raise ValueError("Expected object.")
+    action = payload.get("action")
+    keys = {"action", "revision"} | (set(DEFAULT) if action == "apply" else set())
+    if action not in ("apply", "restore") or set(payload) != keys:
+        raise ValueError("Unsupported hardware action.")
+    if action == "apply":
+        new = validate(**{k: payload[k] for k in DEFAULT})
+    with LOCK:
+        old = current(path, True)
+        if old.get("state") != "known":
+            raise ValueError("Hardware preferences unavailable.")
+        if payload["revision"] != old["revision"]:
+            raise Conflict("Hardware preferences changed; refresh.")
+        if action == "restore":
+            record = load(path)
+            if record is None:
+                raise ValueError("No previous preferences.")
+            new = record["previous"]
+        previous = {k: old[k] for k in DEFAULT}
+        if new == previous:
+            return old
+        if throttle and time.monotonic() - LAST_WRITE < 1:
+            raise TooSoon("Wait before changing hardware preferences.")
+        atomic(path, json.dumps({"current": new, "previous": previous,
+                                 "revision": uuid.uuid4().hex[:16]}) + "\n", 0o600)
+        LAST_WRITE = time.monotonic()
+        return current(path, True)

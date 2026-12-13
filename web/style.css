@@ -59,3 +59,10 @@ a { color: var(--theme-link); }
 #identity-form button { background: var(--theme-button); color: var(--theme-button-text); border-radius: var(--radius-small); justify-self: start; }
 #identity-form :disabled { opacity: .55; cursor: not-allowed; }
 #settings > .item + .item { margin-top: 16px; }
+
+.hardware-config { margin-top: 16px; }
+#hardware-form, #hw-actions { display: grid; gap: 8px; max-width: 30rem; }
+#hw-actions[hidden] { display: none; }
+#hardware-form select, #hardware-form input:not([type=checkbox]) { font: inherit; color: var(--theme-text); background: var(--theme-panel); border: 1px solid var(--theme-border); border-radius: var(--radius-small); padding: 10px; }
+#hardware-form button { background: var(--theme-button); color: var(--theme-button-text); border-radius: var(--radius-small); justify-self: start; }
+#hardware-form :disabled { opacity: .55; cursor: not-allowed; }
