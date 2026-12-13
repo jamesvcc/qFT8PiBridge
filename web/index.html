@@ -35,15 +35,16 @@
 <section id="overview"><h1 id="headline">Starting</h1><p id="summary" role="status">Waiting for appliance observations.</p><div class="grid" id="cards"></div><p class="note">Linux device detection does not establish CAT, audio opening or RF readiness. Operate the radio in qFT8.</p></section>
 <section id="bridge" hidden><h1>qFT8 bridge</h1><p>Transport evidence is not proof of CAT, audio, session or RF readiness.</p><div class="grid" id="bridge-cards"></div><div class="item radio-diagnostics"><h2>Radio and audio diagnostics</h2><p id="radio-summary" role="status">Waiting for observations.</p><div class="grid" id="radio-cards"></div><p class="note">USB device association and audio server endpoints are passive observations, not proof of CAT, actual capture, playback or RF operation. No device selection is sent to qFT8.</p></div><div class="item bridge-config"><h2>Proposed bridge configuration</h2><p>These settings are staged only. No browser operation restarts qFT8 or changes TX audio. Use local maintenance with the radio physically inhibited and clients disconnected.</p><form id="bridge-form"><label for="bridge-name">Bridge name</label><input id="bridge-name" maxlength="64" required disabled><label for="bridge-volume">TX audio level (1–100, not RF watts)</label><input id="bridge-volume" type="number" min="1" max="100" step="1" required disabled><button id="bridge-save" type="submit" disabled>Save proposal</button><button id="bridge-restore" type="button" disabled>Restore previous proposal</button></form><p id="bridge-result" role="status"></p><pre id="bridge-command"></pre></div></section>
 <section id="power" hidden><h1>Power</h1><p id="power-summary" role="status">Waiting for appliance observations.</p>
-<div id="battery-session" class="item" hidden>
-  <div class="battery-stats">
+<div id="battery-session" class="item">
+  <h2>Battery estimate</h2>
+  <div id="battery-stats" class="battery-stats" hidden>
     <div><small>Estimated charge</small><strong id="battery-charge"></strong></div>
     <div><small>Estimated runtime</small><strong id="battery-time"></strong></div>
     <div><small>Charge used</small><strong id="battery-used"></strong></div>
     <div><small>Average draw</small><strong id="battery-draw"></strong></div>
   </div>
-  <p id="battery-state" role="status"></p>
-  <button id="battery-full" type="button" hidden>Start from full</button>
+  <button id="battery-full" type="button" disabled aria-describedby="battery-state battery-result">Start from full</button>
+  <p id="battery-state" role="status">Waiting for a live UPS reading.</p>
   <p id="battery-result" role="status" class="note"></p>
 </div>
 <div id="battery-events" class="item" hidden>
