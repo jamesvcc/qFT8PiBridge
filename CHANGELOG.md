@@ -20,3 +20,5 @@ Record user-facing changes under Unreleased. Move them into a versioned section 
 - Add optional configurable GPIO button gestures, navigation, pause and backlight sleep/wake; handle SIGTERM and Ctrl+C cleanly. Hardware input qualification remains pending.
 
 - Add an opt-in Waveshare UPS HAT (C) INA219 measurement probe and decoding tests; no automatic shutdown or estimated charge/runtime yet.
+
+- Add opt-in live UPS service, explicit shunt calibration, expiry-aware power status, display page and console cards; no automatic shutdown.

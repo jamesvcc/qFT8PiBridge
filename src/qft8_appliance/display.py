@@ -86,7 +86,7 @@ def rows(status):
     ], note
 
 
-PAGES = ("overview", "radio", "network", "system")
+PAGES = ("overview", "radio", "network", "system", "power")
 
 
 def value(status, *keys):
@@ -106,7 +106,12 @@ def page_for(status, elapsed, interval=8, requested="auto"):
     recovery = value(status, "recovery") or {}
     if recovery.get("mode") == "hotspot" or value(status, "network") == []:
         return "network"
-    return PAGES[int(max(0, elapsed) // interval) % len(PAGES)] if requested == "auto" else requested
+    pages = available_pages(status)
+    return pages[int(max(0, elapsed) // interval) % len(pages)] if requested == "auto" else requested
+
+
+def available_pages(status):
+    return PAGES if status.get("power", {}).get("state") in ("known", "unavailable") else PAGES[:-1]
 
 
 def page_rows(status, page):
@@ -139,6 +144,17 @@ def page_rows(status, page):
             ("Console", (addresses[0] + ":8080") if addresses else "Unavailable"),
             ("UTC sync", fmt(value(status, "clock"))),
         ], "Hotspot join not verified." if hotspot else "Console uses HTTP port 8080."
+    if page == "power":
+        power = value(status, "power") or {}
+        direction = {"near_zero": "Near zero", "charging": "Charging",
+                     "discharging": "Discharging"}.get(power.get("direction"), "Unavailable")
+        return "Power status", [
+            ("Voltage", fmt(power.get("bus_voltage_v"), " V")),
+            ("Direction", direction),
+            ("Current", fmt(power.get("battery_current_ma"), " mA")),
+            ("Shunt", fmt(power.get("shunt_ohms"), " ohm")),
+            ("Runtime", "Unavailable"),
+        ], "Confirm shunt calibration." if power and power.get("shunt_ohms") is None else "No automatic shutdown."
     system = status.get("system", {})
     def metric(key, suffix=""):
         return fmt(value(system, key), suffix)
@@ -294,9 +310,12 @@ def run(driver, once=False, splash_only=False, page="auto", interval=8, buttons=
                         read_snapshot().get("availability") == "current"):
                     break
                 time.sleep(.25)
-        nav = Navigation(PAGES, "overview" if once and page == "auto" else page,
-                         interval, time.monotonic())
         status = read_snapshot()
+        pages = available_pages(status)
+        if page == "power" and page not in pages:
+            pages = PAGES
+        nav = Navigation(pages, "overview" if once and page == "auto" else page,
+                         interval, time.monotonic())
         next_read = 0
         last_sleep = False
         can_sleep = getattr(driver, "can_sleep", False)
@@ -314,6 +333,13 @@ def run(driver, once=False, splash_only=False, page="auto", interval=8, buttons=
                     nav.sleeping = False
             if now >= next_read:
                 status = read_snapshot()
+                pages = available_pages(status)
+                if page == "power" and page not in pages:
+                    pages = PAGES
+                if status.get("availability") == "current" and pages != nav.pages:
+                    old_page = nav.page
+                    nav.pages = pages
+                    nav.index = pages.index(old_page) if old_page in pages else 0
                 next_read = now + 1
             nav.tick(now)
             selected = page_for(status, 0, interval, nav.page)

@@ -59,6 +59,13 @@ function render(s) {
     item('Network', s.network.value?.join(', ') || 'No address reported', s.recovery.value?.mode === 'hotspot' ? 'Maintenance hotspot: ' + s.recovery.value.ssid : 'Local IPv4 inventory'),
     item('UTC', s.clock.value === 'yes' ? 'OS synchronised' : 'Not verified', 'Not a measurement of radio timing'),
     item('Software', s.appliance_version + ' / qFT8 ' + s.qft8_version, 'Appliance / upstream'));
+  if (s.power?.state && s.power.state !== 'not_configured') {
+    const p = s.power.state === 'known' ? s.power.value : null;
+    cards.append(item('UPS voltage', p ? p.bus_voltage_v.toFixed(3) + ' V' : 'Unavailable',
+      p ? 'INA219 bus voltage; ' + p.direction.replace('_', ' ') : 'No fresh UPS sample'),
+      item('Battery current', p?.battery_current_ma != null ? p.battery_current_ma + ' mA' : 'Unavailable',
+      p?.shunt_ohms != null ? 'Configured shunt: ' + p.shunt_ohms + ' ohm' : 'Shunt calibration not confirmed'));
+  }
   byId('details').textContent = JSON.stringify(s, null, 2);
 }
 let busy = false;

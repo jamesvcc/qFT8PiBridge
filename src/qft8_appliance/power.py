@@ -30,13 +30,18 @@
 
 import argparse
 import json
+import os
+from pathlib import Path
 import time
 
 
 class WaveshareC:
-    """INA219 at the documented Waveshare HAT (C) shunt of 0.1 ohm."""
+    """INA219 with explicit shunt calibration; never assume the board revision."""
 
-    def __init__(self, bus, address=0x43):
+    def __init__(self, bus, address=0x43, shunt_ohms=None):
+        if shunt_ohms is not None and shunt_ohms not in (.01, .1):
+            raise ValueError("Select a verified 0.01 or 0.1 ohm shunt.")
+        self.shunt_ohms = shunt_ohms
         self.bus = bus
         self.address = address
 
@@ -64,15 +69,20 @@ class WaveshareC:
         # Derive signed current from shunt voltage rather than relying on
         # the INA219 current register, which requires calibration writes.
         shunt_v = signed * .00001
-        current_ma = round(shunt_v / .1 * 1000, 1)
-        direction = ("charging" if current_ma > 20 else
-                     "discharging" if current_ma < -20 else "near_zero")
+        current_ma = (round(shunt_v / self.shunt_ohms * 1000, 1)
+                      if self.shunt_ohms is not None else None)
+        # Use a conservative raw threshold when resistance is not confirmed.
+        threshold = .002 if self.shunt_ohms is None else self.shunt_ohms * .020
+        direction = ("charging" if shunt_v > threshold else
+                     "discharging" if shunt_v < -threshold else "near_zero")
         return {
             "backend": "waveshare-c",
             "bus_voltage_v": round(voltage, 3),
             "shunt_voltage_mv": round(shunt_v * 1000, 3),
             "battery_current_ma": current_ma,
-            "battery_power_w_estimate": round(voltage * current_ma / 1000, 3),
+            "battery_power_w_estimate": (round(voltage * current_ma / 1000, 3)
+                                         if current_ma is not None else None),
+            "shunt_ohms": self.shunt_ohms,
             "direction": direction,
             "configuration_hex": f"0x{config:04x}",
             "external_power": None,
@@ -81,13 +91,73 @@ class WaveshareC:
         }
 
 
+PROFILE = Path("/etc/qft8-power/profile.json")
+SNAPSHOT = Path("/run/qft8-power/status.json")
+
+
+def load_profile(path):
+    data = json.loads(path.read_text())
+    if set(data) != {"backend", "bus", "address", "shunt_ohms"}:
+        raise ValueError("Invalid power profile fields.")
+    if (data["backend"] != "waveshare-c" or type(data["bus"]) is not int
+            or not 0 <= data["bus"] <= 255 or type(data["address"]) is not int
+            or not 0x40 <= data["address"] <= 0x4f
+            or (data["shunt_ohms"] is not None and data["shunt_ohms"] not in (.01, .1))):
+        raise ValueError("Invalid power hardware profile.")
+    return data
+
+
+def monitor(profile_path=PROFILE, snapshot=SNAPSHOT):
+    from smbus import SMBus
+    config = load_profile(profile_path)
+    while True:
+        try:
+            bus = SMBus(config["bus"])
+            try:
+                sample = WaveshareC(bus, config["address"], config["shunt_ohms"]).sample()
+            finally:
+                bus.close()
+            record = {"monotonic": time.monotonic(), "state": "known", "value": sample}
+        except (OSError, ValueError) as exc:
+            record = {"monotonic": time.monotonic(), "state": "unavailable",
+                      "value": None, "error": str(exc)}
+        tmp = snapshot.with_suffix(".tmp")
+        tmp.write_text(json.dumps(record))
+        os.replace(tmp, snapshot)
+        time.sleep(3)
+
+
+def power_status(profile_path=PROFILE, snapshot=SNAPSHOT, now=None):
+    source = "Independent UPS monitor"
+    if not profile_path.is_file():
+        return {"state": "not_configured", "value": None, "source": source}
+    try:
+        record = json.loads(snapshot.read_text())
+        age = (time.monotonic() if now is None else now) - record["monotonic"]
+        if 0 <= age <= 12 and record["state"] == "known" and isinstance(record["value"], dict):
+            return {"state": "known", "value": record["value"], "source": source}
+    except (OSError, ValueError, KeyError, TypeError):
+        pass
+    return {"state": "unavailable", "value": None, "source": source}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--backend", choices=("waveshare-c",), required=True)
-    parser.add_argument("--bus", type=int, required=True)
-    parser.add_argument("--address", type=lambda text: int(text, 0), required=True)
+    parser.add_argument("--monitor", action="store_true")
+    parser.add_argument("--backend", choices=("waveshare-c",))
+    parser.add_argument("--bus", type=int)
+    parser.add_argument("--address", type=lambda text: int(text, 0))
+    parser.add_argument("--shunt-ohms", type=float, choices=(.01, .1))
     parser.add_argument("--samples", type=int, default=5)
     args = parser.parse_args()
+    if args.monitor:
+        try:
+            monitor()
+        except (ImportError, OSError, ValueError) as exc:
+            raise SystemExit("UPS monitor unavailable: " + str(exc)) from None
+        return
+    if args.backend is None or args.bus is None or args.address is None:
+        parser.error("Explicit backend, bus and address required.")
     if not 0 <= args.bus <= 255 or not 0x40 <= args.address <= 0x4f:
         parser.error("Select the explicit INA219 bus and 7-bit address.")
     if not 1 <= args.samples <= 60:
@@ -96,7 +166,7 @@ def main():
         from smbus import SMBus
         bus = SMBus(args.bus)
         try:
-            driver = WaveshareC(bus, args.address)
+            driver = WaveshareC(bus, args.address, args.shunt_ohms)
             for index in range(args.samples):
                 print(json.dumps(driver.sample()), flush=True)
                 if index + 1 < args.samples:

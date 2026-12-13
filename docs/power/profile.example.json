@@ -1,0 +1,6 @@
+{
+  "backend": "waveshare-c",
+  "bus": 1,
+  "address": 67,
+  "shunt_ohms": null
+}

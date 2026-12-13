@@ -27,11 +27,13 @@
 # =============================================================================
 
 import sys
+import tempfile
+import json
 import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
-from qft8_appliance.power import WaveshareC
+from qft8_appliance.power import WaveshareC, power_status
 
 
 class FakeBus:
@@ -46,11 +48,11 @@ class FakeBus:
 
 class PowerTests(unittest.TestCase):
     def test_charging_and_discharging(self):
-        positive = WaveshareC(FakeBus()).sample()
+        positive = WaveshareC(FakeBus(), shunt_ohms=.1).sample()
         self.assertEqual(positive["bus_voltage_v"], 4.0)
         self.assertEqual(positive["battery_current_ma"], 250.0)
         self.assertEqual(positive["direction"], "charging")
-        negative = WaveshareC(FakeBus(shunt=-2500)).sample()
+        negative = WaveshareC(FakeBus(shunt=-2500), shunt_ohms=.1).sample()
         self.assertEqual(negative["battery_current_ma"], -250.0)
         self.assertEqual(negative["direction"], "discharging")
         self.assertEqual(negative["battery_power_w_estimate"], -1.0)
@@ -69,3 +71,23 @@ class PowerTests(unittest.TestCase):
         reading = WaveshareC(FakeBus(shunt=-1)).sample()
         self.assertEqual(reading["direction"], "near_zero")
         self.assertIsNone(reading["external_power"])
+
+    def test_shunt_calibration_is_explicit(self):
+        unknown = WaveshareC(FakeBus(shunt=-358)).sample()
+        self.assertIsNone(unknown["battery_current_ma"])
+        self.assertIsNone(unknown["battery_power_w_estimate"])
+        self.assertEqual(unknown["direction"], "discharging")
+        for resistance, expected in ((.1, -35.8), (.01, -358.0)):
+            sample = WaveshareC(FakeBus(shunt=-358), shunt_ohms=resistance).sample()
+            self.assertEqual(sample["battery_current_ma"], expected)
+
+    def test_snapshot_freshness(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            profile, snapshot = Path(tmp) / "profile", Path(tmp) / "status"
+            self.assertEqual(power_status(profile, snapshot, 100)["state"], "not_configured")
+            profile.touch()
+            self.assertEqual(power_status(profile, snapshot, 100)["state"], "unavailable")
+            snapshot.write_text(json.dumps({"monotonic": 95, "state": "known",
+                                            "value": {"bus_voltage_v": 4.1}}))
+            self.assertEqual(power_status(profile, snapshot, 100)["state"], "known")
+            self.assertEqual(power_status(profile, snapshot, 110)["state"], "unavailable")

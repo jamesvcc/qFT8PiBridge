@@ -33,6 +33,8 @@ import subprocess
 import time
 from pathlib import Path
 
+from .power import power_status
+
 ROOT = Path(__file__).resolve().parents[2]
 
 
@@ -138,5 +140,6 @@ def collect():
         "clock": reading(command("timedatectl", "show", "-p",
                                  "NTPSynchronized", "--value"), "systemd"),
         "system": system_readings(),
+        "power": power_status(),
         "information_server": "Not enabled: upstream contract unverified",
     }
