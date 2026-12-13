@@ -47,6 +47,7 @@ ProtectSystem=strict
 ProtectHome=true
 PrivateTmp=true
 RuntimeDirectory=qft8-power
+RuntimeDirectoryPreserve=restart
 RuntimeDirectoryMode=0755
 
 [Install]

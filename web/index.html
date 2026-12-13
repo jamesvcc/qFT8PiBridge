@@ -46,8 +46,16 @@
   <button id="battery-full" type="button" hidden>Start from full</button>
   <p id="battery-result" role="status" class="note"></p>
 </div>
+<div id="battery-events" class="item" hidden>
+  <h2>Estimate diagnostics</h2>
+  <p id="battery-reset"></p>
+  <p id="battery-interruption"></p>
+  <small id="battery-missed"></small>
+</div>
 <div id="power-trends" class="item" hidden>
   <h2>Recent measurements</h2>
+  <label for="trend-window">Time range</label>
+  <select id="trend-window"><option value="recent">15 minutes</option><option value="long">4 hours</option></select>
   <div class="grid">
     <div><strong>Bus voltage</strong><canvas id="voltage-trend" width="720" height="150" aria-hidden="true"></canvas><small id="voltage-range"></small></div>
     <div><strong>Battery power</strong><canvas id="watt-trend" width="720" height="150" aria-hidden="true"></canvas><small id="watt-range"></small></div>

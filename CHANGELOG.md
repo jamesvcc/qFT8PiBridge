@@ -4,6 +4,8 @@ Record user-facing changes under Unreleased. Move them into a versioned section 
 
 ## Unreleased
 
+- Retain UPS discharge estimates through brief charging readings, short gaps and eligible same-boot monitor restarts. Add dated diagnostics, recent load confidence and a four-hour trend. Update the optional [power service unit](docs/power/COMMISSIONING.md) for restart recovery.
+
 - Keep the new recovery hotspot password out of rotation command output. Use the existing private recovery file to retrieve it.
 
 - Add a user-confirmed full-charge reference, estimated charge and runtime on the console and display, and 15 minutes of UPS trends. Restart the optional power and display services after upgrading.

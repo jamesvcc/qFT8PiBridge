@@ -30,6 +30,7 @@
 
 import argparse
 import json
+import logging
 import os
 from pathlib import Path
 import time
@@ -123,23 +124,60 @@ class Advisory:
         return self.count >= 3
 
 
+def resume(snapshot, identity, now):
+    """Only a matching, recent checkpoint from this boot can resume discharge."""
+    from .battery import BatteryTracker, event
+    from .settings import revision
+    tracker = BatteryTracker()
+    try:
+        record = json.loads(snapshot.read_text())
+        previous = record.get("diagnostics", {}).get("last_reset")
+        if isinstance(previous, dict) and all(isinstance(previous.get(k), str)
+                                              for k in ("reason", "at")):
+            tracker.last_reset = previous
+        saved = record.get("checkpoint")
+        if saved is None:
+            return tracker
+        if not identity or record["identity"] != identity:
+            tracker.last_reset = event("configuration_changed")
+        elif record["checksum"] != revision([identity, saved]):
+            tracker.last_reset = event("invalid_checkpoint")
+        else:
+            tracker.restore(saved, now)
+    except FileNotFoundError:
+        return tracker
+    except (OSError, KeyError, TypeError, ValueError, OverflowError, AttributeError):
+        tracker.last_reset = event("invalid_checkpoint")
+    return tracker
+
+
 def monitor(profile_path=PROFILE, snapshot=SNAPSHOT):
     from smbus import SMBus
     from . import power_settings
     from .battery import BatteryTracker
+    from .settings import revision
     config = load_profile(profile_path)
     managed = os.environ.get("POWER_MANAGED") == "1"
     advisory = Advisory()
-    tracker = BatteryTracker()
-    previous_revision = None
+    try:
+        boot = Path("/proc/sys/kernel/random/boot_id").read_text().strip()
+    except OSError:
+        boot = None
+    tracker = None
+    previous_identity = None
+    logged = {}
     while True:
         prefs = power_settings.current(writable=True) if managed else {
             **power_settings.DEFAULT, "state": "known", "revision": None}
         rev = prefs.get("revision")
-        if rev != previous_revision:
+        identity = revision([1, boot, config, prefs]) if boot else None
+        if tracker is None:
+            tracker = resume(snapshot, identity, time.monotonic())
+        elif previous_identity != (identity, rev):
             advisory = Advisory()
-            tracker = BatteryTracker()
-            previous_revision = rev
+            tracker.reset("settings_changed" if prefs["state"] == "known" else "settings_unavailable")
+            tracker = BatteryTracker(last_reset=tracker.last_reset)
+        previous_identity = (identity, rev)
         record = {"monotonic": time.monotonic(), "state": "unavailable",
                   "value": None, "revision": rev}
         interval = 3
@@ -167,8 +205,17 @@ def monitor(profile_path=PROFILE, snapshot=SNAPSHOT):
                 record.update(state="known", value=sample)
         except (OSError, ValueError) as exc:
             advisory.sample(None, None)
-            tracker = BatteryTracker()
+            tracker.interrupt(time.monotonic())
             record["error"] = str(exc)
+        record["diagnostics"] = tracker.diagnostics()
+        for key in ("last_reset", "last_interruption"):
+            detail = record["diagnostics"][key]
+            if detail and detail != logged.get(key):
+                logging.warning("UPS %s at %s (%s)", key, detail["at"], detail["reason"])
+            logged[key] = detail
+        saved = tracker.checkpoint()
+        if saved is not None and identity:
+            record.update(checkpoint=saved, identity=identity, checksum=revision([identity, saved]))
         record["monotonic"] = time.monotonic()
         tmp = snapshot.with_suffix(".tmp")
         tmp.write_text(json.dumps(record))
@@ -189,7 +236,7 @@ def power_status(profile_path=PROFILE, snapshot=SNAPSHOT, now=None):
                         "revision": record.get("revision")}
             if record["state"] in ("disabled", "unavailable"):
                 return {"state": record["state"], "value": None, "source": source,
-                        "revision": record.get("revision")}
+                        "diagnostics": record.get("diagnostics"), "revision": record.get("revision")}
     except (OSError, ValueError, KeyError, TypeError):
         pass
     return {"state": "unavailable", "value": None, "source": source}

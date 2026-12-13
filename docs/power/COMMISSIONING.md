@@ -29,7 +29,7 @@ sudo systemctl restart qft8-display.service
 
 The service publishes samples every three seconds. The console and display read the same snapshot; stale readings expire after twelve seconds. The default example leaves current and power unavailable until the actual shunt is confirmed. Set shunt_ohms only after verifying the hardware (0.01 or 0.1); restart only qft8-power.service. The power page is included when the monitor is configured, and omitted on installations without a UPS profile. Stop and disable the service if necessary; no radio operation or shutdown is controlled. Avoid running the manual probe concurrently with the monitor.
 
-The Power view shows voltage and signed power trends for up to 15 minutes. Each point averages a window of about 15 seconds, followed by the latest reading. Minima and maxima describe the plotted points. The display header shows measured bus voltage with a direction marker (+ charging, − discharging). A percentage prefixed with ~ is an estimate. Unavailable UPS data shows UPS ?. Headless configurations without UPS omit the indicator.
+The Power view shows voltage and signed power trends for 15 minutes or four hours. The graphs average about 15 seconds or two minutes per point, respectively, and end with the latest reading. The longer range becomes available after its first complete window. Breaks indicate interruptions. Brief changes can disappear in averages. Minima and maxima describe the plotted points. The display header shows measured bus voltage with a direction marker (+ charging, − discharging). A percentage prefixed with ~ is an estimate. Unavailable UPS data shows UPS ?. Headless configurations without UPS omit the indicator.
 
 ## Browser power preferences
 
@@ -38,11 +38,13 @@ After updating, install `systemd/qft8-power.service.d/management.conf` under `/e
 
 ## Estimate charge and runtime
 
-On an existing managed installation, update with the station idle, TX disabled and operating clients disconnected. Run the following from the checkout. The installer refreshes the console. The two optional services need a restart to load the new code. Omit the display restart on a headless installation.
+On an existing managed installation, update with the station idle, TX disabled and operating clients disconnected. Run the following from the checkout. The installer refreshes the console. Update the optional unit below to retain the runtime directory on restart. Keep the existing hardware profile and management drop-in. If you customised the unit, merge the RuntimeDirectoryPreserve setting into it before reloading. Omit the display restart on a headless installation. An older monitor has no checkpoint to restore.
 
 ```bash
 git pull --ff-only
 ./install.sh
+sudo install -m 0644 systemd/qft8-power.service /etc/systemd/system/qft8-power.service
+sudo systemctl daemon-reload
 sudo systemctl restart qft8-power.service
 sudo systemctl restart qft8-display.service
 ```
@@ -52,6 +54,16 @@ sudo systemctl restart qft8-display.service
 3. Check that the estimate starts at 100%. With the appliance running on battery, allow at least 30 seconds of continuous discharge for a runtime estimate. Compare the console with the local Power page. The header uses ~ for an estimate.
 4. To refine capacity, use **Charge used** from a representative full session ending at your normal stopping point. Enter that measured usable capacity for a future session under similar load. Avoid running the battery down to cutoff. Restore the previous preference if needed.
 
-The monitor sums discharge current over elapsed time. Estimated percentage uses the remaining fraction of configured capacity. Runtime divides the remaining mAh by the time-weighted average draw over approximately the last minute. Near-zero readings pause the counter and clear the rolling load. A new discharge needs another 30 seconds. Estimates have low confidence because of load changes, battery condition and sampling limits. Zero means the configured budget is spent. The battery may stop supplying power sooner or later.
+The monitor integrates discharge current over elapsed time. Runtime divides remaining mAh by the time-weighted draw over roughly the last minute. Near-zero current pauses counting. After any interruption allow at least 30 seconds of continuous discharge for a new forecast. Zero means the configured budget is spent. Actual battery life depends on load, ageing and usable capacity. Shutdown remains manual.
 
-Charging, a low-voltage advisory, a missed measurement beyond the allowed gap, a read failure, a monitor restart or changed UPS preferences clear the estimate. Start again only with a confirmed full battery. An expired confirmation can be retried after the next live reading. History is local to the current monitor session and resets on faults, long gaps and settings changes. The advisory still requires three consecutive low discharging readings. Shutdown remains manual.
+## Understand interruptions
+
+- During a positive reading the direction changes immediately and the forecast pauses. Charging for at least 15 consecutive seconds clears the session. Shorter pulses never increase the remaining capacity.
+- A failed read hides live values. Failed reads and intervals longer than 1.5 times the configured sample period break the graph. The monitor excludes the entire time between valid samples, so remaining capacity can be overstated. One gap over 15 seconds or cumulative gaps over 30 seconds clear the estimate.
+- A low-voltage advisory, lost calibration, changed preferences or a clock discontinuity invalidate tracking. Three consecutive low discharging readings are still required for an advisory.
+- A short service restart on the same boot can recover the counter with matching hardware and preferences. It counts as a gap. The graph starts again. A reboot or a separate stop and start requires a fresh confirmation.
+- Load confidence starts low. A continuous 45-second window within 25% of its mean can reach medium. A 60-second window within 10% can reach high. Gaps, restarts or a charging pulse cap confidence at low for the session. This rating cannot verify the battery capacity. A missing estimate has no confidence rating.
+
+In **Power**, check **Estimate diagnostics** for the last reset, interruption and excluded time. Timestamps use the Pi’s clock and appear in the browser’s local time zone. For earlier events, run `journalctl -u qft8-power.service -b --no-pager`. The monitor logs transitions, so it does not print each sample.
+
+To test recovery with a confirmed session and a stable power source, note **Charge used** and run `sudo systemctl restart qft8-power.service`. If the next valid reading arrives within the gap limits, **Charge used** should resume near its previous value. Check for the restart event and wait for a fresh forecast. If the estimate was cleared, wait for independently verified full charge before starting again. Do not drain the battery to cutoff.

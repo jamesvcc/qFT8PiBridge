@@ -49,6 +49,7 @@ const known = r => r?.state === 'known' ? r.value : null;
 let fullReference = null;
 const estimateMessages = {
   setup: 'Set battery capacity and confirm the shunt resistance in UPS preferences.',
+  checking_charge: 'Checking for sustained charging. The estimate is paused for up to 15 seconds.',
   charging: 'Charging. Wait for the battery to finish charging before starting a new estimate.',
   low: 'Low voltage. The monitor has cleared the estimate. Shutdown is manual.',
   awaiting_charge: 'Waiting for a full battery. Charge it before starting an estimate.',
@@ -57,6 +58,39 @@ const estimateMessages = {
   sampling: 'Measuring the load. Allow 30 seconds of continuous discharge.',
   tracking: 'Runtime uses up to one minute of recent discharge.'
 };
+
+const eventReasons = {
+  measurement_gap: 'More than 15 seconds without a valid sample',
+  repeated_gaps: 'More than 30 seconds missed across the session',
+  clock_change: 'Measurement clock changed',
+  setup: 'Capacity or current calibration unavailable',
+  low_voltage: 'Low-voltage advisory',
+  sustained_charge: 'Charging for at least 15 seconds',
+  settings_changed: 'UPS preferences changed',
+  settings_unavailable: 'UPS preferences unavailable',
+  configuration_changed: 'Boot or UPS configuration changed',
+  invalid_checkpoint: 'Saved estimate could not be verified',
+  read_error: 'Measurement unavailable',
+  monitor_restart: 'Monitor restarted',
+  sample_delay: 'Delayed sample',
+  charge_pulse: 'Brief charging reading'
+};
+
+function renderEvents(data) {
+  const panel = byId('battery-events');
+  panel.hidden = !data?.last_reset && !data?.last_interruption && !data?.unmeasured_seconds;
+  const describe = (label, event) => event
+    ? label + ' · ' + (eventReasons[event.reason] || 'Unknown reason') + ' · '
+      + new Date(event.at).toLocaleString('en-GB', {timeZoneName:'short'})
+    : '';
+  byId('battery-reset').textContent = describe('Last reset', data?.last_reset);
+  byId('battery-interruption').textContent = describe('Last interruption', data?.last_interruption);
+  byId('battery-missed').textContent = data?.unmeasured_seconds
+    ? numeric(data.unmeasured_seconds, 1, ' s') + ' excluded from this estimate. Remaining charge may be overstated.'
+    : '';
+}
+
+const confidence = p => ({low:'Low', medium:'Medium', high:'High'}[p?.estimate_confidence]);
 
 function renderBattery(s, p) {
   const panel = byId('battery-session');
@@ -76,7 +110,7 @@ function renderBattery(s, p) {
   byId('battery-draw').textContent = numeric(p.average_draw_ma, 0, ' mA');
   let message = estimateMessages[p.estimate_state] || 'Estimate unavailable.';
   if (p.estimate_state === 'confirm' && !ready) message = 'Waiting for managed UPS preferences.';
-  if (p.estimate_confidence === 'low') message += ' Low confidence. Load and usable capacity can vary.';
+  if (confidence(p)) message += ' ' + confidence(p) + ' confidence in recent load. Usable capacity can vary.';
   byId('battery-state').textContent = message;
   if (!fullReference) byId('battery-result').textContent = '';
 }
@@ -111,17 +145,27 @@ function drawTrend(id, points, field, unit) {
   ctx.strokeStyle = theme.getPropertyValue(field === 'voltage_v' ? '--theme-accent' : '--theme-link');
   points.forEach((point, i) => {
     const x = canvas.width * (1 - point.age_s / points[0].age_s);
-    ctx.lineTo(x, y(values[i]));
+    if (!i || point.break_before) ctx.moveTo(x, y(values[i]));
+    else ctx.lineTo(x, y(values[i]));
   });
   ctx.stroke();
 }
 
-function renderTrends(points) {
+let recentPower = null;
+byId('trend-window').addEventListener('change', () => renderTrends(recentPower));
+
+function renderTrends(p) {
+  recentPower = p;
+  const selector = byId('trend-window');
+  const longReady = p?.history_4h?.length >= 2;
+  selector.options[1].disabled = !longReady;
+  const points = longReady && selector.value === 'long' ? p.history_4h : p?.history;
   const panel = byId('power-trends');
   panel.hidden = !Array.isArray(points) || points.length < 2 || !points[0].age_s;
   if (panel.hidden) return;
   drawTrend('voltage', points, 'voltage_v', ' V');
   drawTrend('watt', points, 'power_w', ' W');
+  if (!longReady && selector.value === 'long') selector.value = 'recent';
   const seconds = Math.round(points[0].age_s);
   const span = seconds < 60 ? seconds + ' s' : Math.round(seconds / 60) + ' min';
   byId('trend-period').textContent = 'Last ' + span + ' · Interval averages followed by the latest reading. Negative power means discharge.';
@@ -130,7 +174,8 @@ function renderTrends(points) {
 function renderPower(s) {
   const p = s.availability === 'current' ? known(s.power) : null;
   renderBattery(s, p);
-  renderTrends(p?.history);
+  renderEvents(s.availability === 'current' ? p || s.power?.diagnostics : null);
+  renderTrends(p);
   const cards = byId('power-cards'); cards.replaceChildren();
   const summary = byId('power-summary');
   if (s.availability !== 'current') { summary.textContent = 'Information unavailable'; return; }
@@ -561,7 +606,7 @@ function render(s) {
     const p = s.power.state === 'known' ? s.power.value : null;
     if (p?.battery_percent != null) {
       cards.append(item('Estimated charge', numeric(p.battery_percent, 0, '%'),
-        'Low confidence · ' + (p.runtime_minutes == null ? direction(p) : p.runtime_minutes + ' min estimated')));
+        (confidence(p) || 'Unknown') + ' load confidence · ' + (p.runtime_minutes == null ? direction(p) : p.runtime_minutes + ' min estimated')));
     }
     cards.append(item('UPS voltage', numeric(p?.bus_voltage_v, 3, ' V'),
       p ? 'INA219 bus voltage; ' + direction(p) + (p.low_voltage_warning ? ' · Low voltage advisory' : '') : 'No fresh UPS sample'),
