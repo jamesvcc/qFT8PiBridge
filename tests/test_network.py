@@ -28,9 +28,11 @@
 
 import sys
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+from qft8_appliance import network
 from qft8_appliance.network import decision, choose_subnet
 
 
@@ -50,3 +52,26 @@ class NetworkTests(unittest.TestCase):
                          "192.168.51.1")
         with self.assertRaises(RuntimeError):
             choose_subnet([{"dst": "192.168.0.0/16"}])
+
+    def test_password_format(self):
+        for _ in range(20):
+            password = network.new_password()
+            self.assertEqual(len(password), 12)
+            self.assertTrue(set(password) <= set(network.PASSWORD_ALPHABET))
+
+    def test_loaded_password_must_match(self):
+        info = {"uuid": "fixture", "password": "exampleabc23"}
+        with patch.object(network, "cmd", side_effect=["fixture", info["password"]]):
+            network.verify_profile(info)
+        with patch.object(network, "cmd", side_effect=["fixture", "different"]):
+            with self.assertRaisesRegex(RuntimeError, "differs") as error:
+                network.verify_profile(info)
+            self.assertNotIn(info["password"], str(error.exception))
+
+    def test_explicit_recovery_security(self):
+        info = {"uuid": "fixture", "device": "wlan0", "ssid": "Example",
+                "password": "exampleabc23", "address": "192.168.50.1"}
+        profile = network.profile_text(info)
+        for setting in ("autoconnect=false", "band=bg", "proto=rsn;",
+                        "key-mgmt=wpa-psk", "pmf=2", "psk-flags=0"):
+            self.assertIn(setting, profile)

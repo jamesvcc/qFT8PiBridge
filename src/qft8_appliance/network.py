@@ -101,6 +101,70 @@ def choose_subnet(routes):
     raise RuntimeError("No free recovery subnet in the reserved candidate range.")
 
 
+PASSWORD_ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789"
+
+
+def new_password():
+    return "".join(secrets.choice(PASSWORD_ALPHABET) for _ in range(12))
+
+
+def profile_path(info):
+    uid = str(uuid.UUID(info["uuid"]))
+    return KEYFILES / ("qft8-recovery-" + uid + ".nmconnection")
+
+
+def profile_text(info):
+    return (
+        "[connection]\nid=qft8-recovery-" + info["uuid"] +
+        "\nuuid=" + info["uuid"] + "\ntype=wifi\ninterface-name=" +
+        info["device"] + "\nautoconnect=false\n\n[wifi]\nmode=ap\nssid=" +
+        info["ssid"] + "\nband=bg\n\n[wifi-security]\nkey-mgmt=wpa-psk\n"
+        "proto=rsn;\npmf=2\npsk-flags=0\npsk=" + info["password"] +
+        "\n\n[ipv4]\nmethod=shared\naddress1=" +
+        info["address"] + "/24\n\n[ipv6]\nmethod=disabled\n"
+    )
+
+
+def verify_profile(info):
+    if cmd("nmcli", "-g", "connection.uuid", "connection", "show",
+           "uuid", info["uuid"]) != info["uuid"]:
+        raise RuntimeError("Recovery profile could not be loaded.")
+    # Read the loaded secret privately, never print it or include it in errors.
+    actual = cmd("nmcli", "--show-secrets", "-g",
+                 "802-11-wireless-security.psk", "connection", "show",
+                 "uuid", info["uuid"])
+    if not secrets.compare_digest(actual, info["password"]):
+        raise RuntimeError("Recovery password differs from the loaded NetworkManager profile.")
+
+
+def rotate_password():
+    if os.geteuid() != 0:
+        raise RuntimeError("Run with sudo from the home LAN or local console.")
+    with LOCK.open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        if MARKER.exists():
+            raise RuntimeError("Remove the force-hotspot marker and return to the home LAN first.")
+        info = json.loads(CONFIG.read_text())
+        if active_uuid(info["device"]) == info["uuid"]:
+            raise RuntimeError("Recovery hotspot is active; return to the home LAN first.")
+        path = profile_path(info)
+        previous = path.read_text()
+        updated = dict(info, password=new_password())
+        try:
+            write(path, profile_text(updated), 0o600)
+            cmd("nmcli", "connection", "load", str(path))
+            verify_profile(updated)
+            write(CONFIG, json.dumps(updated) + "\n", 0o600)
+        except BaseException:
+            write(path, previous, 0o600)
+            cmd("nmcli", "connection", "load", str(path))
+            raise
+        print("Recovery password changed and verified against NetworkManager.")
+        print("SSID:", updated["ssid"])
+        print("New password:", updated["password"])
+        print("Keep it private. Existing network connections were not restarted.")
+
+
 def provision():
     if not CONFIG.exists():
         try:
@@ -122,27 +186,16 @@ def provision():
         uid = str(uuid.uuid4())
         info = {"uuid": uid, "device": wifi[0],
                 "ssid": "qFT8-Station-" + uid[:4].upper(),
-                "password": secrets.token_hex(10),
+                "password": new_password(),
                 "address": choose_subnet(json.loads(cmd(
                     "ip", "-j", "route", "show", "table", "all")))}
         write(CONFIG, json.dumps(info) + "\n", 0o600)
     info = json.loads(CONFIG.read_text())
-    path = KEYFILES / ("qft8-recovery-" + info["uuid"] + ".nmconnection")
+    path = profile_path(info)
     if not path.exists():
-        content = (
-            "[connection]\nid=qft8-recovery-" + info["uuid"] +
-            "\nuuid=" + info["uuid"] + "\ntype=wifi\ninterface-name=" +
-            info["device"] + "\nautoconnect=false\n\n[wifi]\nmode=ap\nssid=" +
-            info["ssid"] + "\n\n[wifi-security]\nkey-mgmt=wpa-psk\npsk=" +
-            info["password"] + "\n\n[ipv4]\nmethod=shared\naddress1=" +
-            info["address"] + "/24\n\n[ipv6]\nmethod=disabled\n"
-        )
-        write(path, content, 0o600)
+        write(path, profile_text(info), 0o600)
     cmd("nmcli", "connection", "load", str(path))
-    # Confirm identity, never activate during provisioning.
-    if cmd("nmcli", "-g", "connection.uuid", "connection", "show",
-           "uuid", info["uuid"]) != info["uuid"]:
-        raise RuntimeError("Recovery profile could not be loaded.")
+    verify_profile(info)
     return True
 
 
@@ -224,9 +277,17 @@ def recover():
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--provision", action="store_true")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--provision", action="store_true")
+    mode.add_argument("--rotate-password", action="store_true",
+                      help="Generate a new password while on the home LAN")
     args = parser.parse_args()
-    if args.provision:
+    if args.rotate_password:
+        try:
+            rotate_password()
+        except (OSError, RuntimeError, ValueError, subprocess.SubprocessError) as exc:
+            raise SystemExit("Recovery password change stopped: " + str(exc)) from None
+    elif args.provision:
         print("Recovery profile provisioned" if provision() else
               "Recovery unavailable: no supported NetworkManager Wi-Fi adapter")
     else:

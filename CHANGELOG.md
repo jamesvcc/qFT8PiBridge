@@ -11,3 +11,4 @@ Record user-facing changes under Unreleased. Move them into a versioned section 
 - Begin 0.1.0 development: supervised bridge, pinned upstream download, passive console and a single installer; physical qualification outstanding.
 - Add independent hotspot recovery, shared display renderer and manual build-only workflow.
 - Fix upstream launcher permissions for the dedicated bridge account on fresh and repeated installs; reset failed services and report verification evidence before rollback.
+- Generate shorter unambiguous recovery passwords, verify the loaded NetworkManager secret, and add explicit offline-profile password rotation.
