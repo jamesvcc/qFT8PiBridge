@@ -26,3 +26,7 @@ Use British English in user documentation. Explain prerequisites, commands, expe
 By contributing, you agree that your original contributions are provided under the project's [GNU General Public License, version 3 or later](LICENSE) (`GPL-3.0-or-later`). Follow the mandatory [source file header standard](docs/development/SOURCE_HEADERS.md) and use the supplied language templates. The project owner's original files carry James Currie-Cathey (G5JCC)'s copyright notice; other contributors retain their own copyright unless formally assigned. Preserve the notices and terms of any third-party material; discuss new dependencies and check licence compatibility before introducing them.
 
 See the [community code of conduct](CODE_OF_CONDUCT.md) and [security policy](SECURITY.md).
+
+## Visual identity
+
+Follow the [G5JCC brand standard](docs/brand/README.md) for project visuals, interface design and documentation. Reuse the local assets and design tokens. Check normal-text contrast, keyboard focus, responsive layout and light/dark behaviour for interface changes. Do not reintroduce previous club branding.

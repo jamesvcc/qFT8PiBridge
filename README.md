@@ -1,5 +1,10 @@
 # qFT8PiBridge
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/brand/qft8pibridge-dark.svg">
+  <img src="assets/brand/qft8pibridge-light.svg" alt="qFT8PiBridge by James Currie-Cathey (G5JCC)" width="760">
+</picture>
+
 An open-source project to build a Raspberry Pi appliance for the official qFT8 Bridge, aimed at amateur radio operators using FT8.
 
 **Project status:** new development. This repository contains the project foundation, not an installable appliance. Hardware, installation and release instructions will be added when the implementation is available and verified.
@@ -13,6 +18,7 @@ The intended appliance will manage the Raspberry Pi and its local interfaces, wh
 - [Project documentation](docs/README.md)
 - [Contributing](CONTRIBUTING.md)
 - [Source file standard](docs/development/SOURCE_HEADERS.md)
+- [Brand identity](docs/brand/README.md)
 - [Report a problem](https://github.com/jamesvcc/qFT8PiBridge/issues/new/choose)
 - [Security policy](SECURITY.md)
 - [Changelog](CHANGELOG.md)

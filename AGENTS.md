@@ -11,3 +11,7 @@ These repository-wide instructions apply to automated contributors as well as hu
 - Keep implementation simple. Avoid speculative dependencies and hardware claims. Preserve headless management access, credentials and transmit safeguards.
 - Run `python3 -m unittest discover -s tests -v` before submitting changes, and inspect the actual CI result on the proposed revision. Describe unperformed hardware or software checks honestly.
 - Write clear British English for users. Keep commands, expected results and recovery steps aligned with implementation.
+
+## Brand and interface standards
+
+Use the [G5JCC brand standard](docs/brand/README.md), [local brand assets](assets/brand/README.md) and [design tokens](assets/brand/tokens.json) in new user interfaces, documentation and release materials. Do not introduce HADARS or other unrelated branding. Preserve the exact approved palette, use semantic accessible colours, keep typography local, and use the correct light/dark SVG variant. Do not invent logos or claim upstream affiliation. Prioritise operator legibility over decorative branding. Update the brand tokens and tests together when a maintainer approves a change.

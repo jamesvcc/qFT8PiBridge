@@ -9,3 +9,5 @@ Record prerequisites, expected results and recovery next to the relevant procedu
 See [architecture](architecture/README.md) for design records and the [contribution guide](../CONTRIBUTING.md) for changes.
 
 Developer standards: [source headers, licensing and attribution](development/SOURCE_HEADERS.md).
+
+Project visual identity: [G5JCC branding and design standard](brand/README.md).
