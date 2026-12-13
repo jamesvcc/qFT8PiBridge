@@ -18,3 +18,5 @@ Record user-facing changes under Unreleased. Move them into a versioned section 
 - Add rotating live display pages, passive host metrics, fault/recovery priority, model-based redraw suppression and an opt-in independent boot display service. Physical drivers remain unqualified.
 
 - Add optional configurable GPIO button gestures, navigation, pause and backlight sleep/wake; handle SIGTERM and Ctrl+C cleanly. Hardware input qualification remains pending.
+
+- Add an opt-in Waveshare UPS HAT (C) INA219 measurement probe and decoding tests; no automatic shutdown or estimated charge/runtime yet.
