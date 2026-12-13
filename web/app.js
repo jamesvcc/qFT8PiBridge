@@ -49,7 +49,7 @@ const known = r => r?.state === 'known' ? r.value : null;
 let fullReference = null;
 const estimateMessages = {
   setup: 'Set battery capacity and confirm the shunt resistance in UPS preferences.',
-  checking_charge: 'Checking for sustained charging. The estimate is paused for up to 15 seconds.',
+  checking_charge: 'Checking for sustained charging. The estimate resets once readings confirm at least 15 seconds of charging.',
   charging: 'Charging. Wait for the battery to finish charging before starting a new estimate.',
   low: 'Low voltage. The monitor has cleared the estimate. Shutdown is manual.',
   awaiting_charge: 'Waiting for a full battery. Charge it before starting an estimate.',

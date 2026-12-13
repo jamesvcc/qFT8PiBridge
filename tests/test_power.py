@@ -173,6 +173,19 @@ class BatteryTrackerTests(unittest.TestCase):
         self.tracker = BatteryTracker()
         self.assertIsNone(self.sample(66, request=gap["full_reference"])["battery_percent"])
 
+    def test_first_qualifying_charge_sample_at_each_interval(self):
+        for interval in range(2, 9):
+            with self.subTest(interval=interval):
+                self.tracker = BatteryTracker()
+                first = self.sample(0, sampling_interval=interval)
+                self.sample(interval, sampling_interval=interval, request=first["full_reference"])
+                start = 2 * interval
+                for seconds in range(0, 15, interval):
+                    sample = self.sample(start + seconds, 338, sampling_interval=interval)
+                    self.assertEqual(sample["estimate_state"], "checking_charge")
+                result = self.sample(start + seconds + interval, 338, sampling_interval=interval)
+                self.assertEqual(result["last_reset"]["reason"], "sustained_charge")
+
     def test_confidence_depends_on_continuous_load(self):
         self.start()
         for t in range(6, 64, 3):
