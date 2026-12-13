@@ -1,0 +1,37 @@
+<!--
+  =============================================================================
+   qFT8PiBridge
+   Raspberry Pi Appliance for qFT8 Bridge
+  =============================================================================
+
+   Copyright (C) 2026 James Currie-Cathey (G5JCC)
+
+   SPDX-License-Identifier: GPL-3.0-or-later
+
+   This program is free software: you can redistribute it and/or modify
+   it under the terms of the GNU General Public License as published by
+   the Free Software Foundation, either version 3 of the License, or
+   (at your option) any later version.
+
+   This program is distributed in the hope that it will be useful,
+   but WITHOUT ANY WARRANTY; without even the implied warranty of
+   MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+
+   See the LICENSE file for the full licence terms.
+
+   Project:     https://github.com/jamesvcc/qFT8PiBridge
+   Author:      James Currie-Cathey (G5JCC)
+   Maintainer:  James Currie-Cathey (G5JCC)
+
+   Purpose:     Present the first read-only appliance console.
+
+  =============================================================================
+-->
+
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>qFT8PiBridge</title><link rel="icon" href="/icon.svg"><link rel="stylesheet" href="/tokens.css"><link rel="stylesheet" href="/style.css"><script defer src="/app.js"></script></head>
+<body><header><img src="/icon.svg" alt="" width="42" height="42"><div><strong>qFT8PiBridge</strong><small>G5JCC · Appliance</small></div><a href="/manual">User manual</a></header>
+<main><nav aria-label="Console"><button aria-current="page" data-view="overview">Overview</button><button data-view="diagnostics">Diagnostics</button></nav>
+<section id="overview"><h1 id="headline">Starting</h1><p id="summary" role="status">Waiting for appliance observations.</p><div class="grid" id="cards"></div><p class="note">Linux device detection does not establish CAT, audio opening or RF readiness. Operate the radio in qFT8.</p></section>
+<section id="diagnostics" hidden><h1>Diagnostics</h1><p>Passive host observations. No radio commands are sent.</p><pre id="details">Waiting for information.</pre></section>
+<footer>Development build · Read-only · Trusted private LAN only</footer></main></body></html>

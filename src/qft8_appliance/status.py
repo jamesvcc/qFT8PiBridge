@@ -1,0 +1,99 @@
+# =============================================================================
+#  qFT8PiBridge
+#  Raspberry Pi Appliance for qFT8 Bridge
+# =============================================================================
+#
+#  Copyright (C) 2026 James Currie-Cathey (G5JCC)
+#
+#  SPDX-License-Identifier: GPL-3.0-or-later
+#
+#  This program is free software: you can redistribute it and/or modify
+#  it under the terms of the GNU General Public License as published by
+#  the Free Software Foundation, either version 3 of the License, or
+#  (at your option) any later version.
+#
+#  This program is distributed in the hope that it will be useful,
+#  but WITHOUT ANY WARRANTY; without even the implied warranty of
+#  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+#
+#  See the LICENSE file for the full licence terms.
+#
+#  Project:     https://github.com/jamesvcc/qFT8PiBridge
+#  Author:      James Currie-Cathey (G5JCC)
+#  Maintainer:  James Currie-Cathey (G5JCC)
+#
+#  Purpose:     Collect passive host evidence with explicit unknown states.
+#
+# =============================================================================
+
+import json
+import subprocess
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def command(*args):
+    try:
+        result = subprocess.run(args, capture_output=True, text=True,
+                                timeout=2, check=True)
+        return result.stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        return None
+
+
+def reading(value, source, state=None):
+    return {"value": value, "source": source,
+            "state": state or ("known" if value is not None else "unavailable")}
+
+
+def collect():
+    service = command("systemctl", "show", "qft8-bridge.service",
+                      "--property=ActiveState", "--value")
+    serial = sorted(p.name for p in Path("/dev").glob("ttyACM*"))
+    serial += sorted(p.name for p in Path("/dev").glob("ttyUSB*"))
+    pcm = sorted(p.name for p in Path("/dev/snd").glob("pcmC*D*"))
+    usb_audio = []
+    for card in Path("/sys/class/sound").glob("card[0-9]*"):
+        try:
+            if "/usb" in str(card.resolve(strict=True)):
+                number = card.name[4:]
+                usb_audio.append({
+                    "card": card.name,
+                    "capture": any(p.startswith("pcmC"+number+"D") and
+                                   p.endswith("c") for p in pcm),
+                    "playback": any(p.startswith("pcmC"+number+"D") and
+                                    p.endswith("p") for p in pcm),
+                })
+        except OSError:
+            continue
+    raw = command("ip", "-j", "address", "show", "up")
+    addresses = []
+    if raw:
+        try:
+            addresses = [a["local"] for i in json.loads(raw)
+                         if i["ifname"] != "lo" for a in i.get("addr_info", [])
+                         if a.get("family") == "inet" and a.get("scope") == "global"
+                         and not a["local"].startswith("169.254.")]
+        except (ValueError, KeyError, TypeError):
+            raw = None
+    unknown = lambda: reading(None, "qFT8", "unsupported")
+    return {
+        "schema": 1, "observed_at": time.time(),
+        "appliance_version": (ROOT / "VERSION").read_text().strip(),
+        "qft8_version": "3.46",
+        "bridge": {"process": reading(service, "systemd"),
+                   "listener": unknown(), "client": unknown()},
+        "radio": {"serial_candidates": reading(serial, "Linux inventory"),
+                  "cat": unknown(), "model": unknown(), "frequency": unknown(),
+                  "band": unknown(), "mode": unknown()},
+        "audio": {"usb_cards": reading(usb_audio, "Linux inventory"),
+                  "input": unknown(), "output": unknown(),
+                  "level": unknown(), "silence": unknown()},
+        "activity": unknown(), "last_decode": unknown(),
+        "network": reading(addresses if raw else None, "Linux IP inventory"),
+        "clock": reading(command("timedatectl", "show", "-p",
+                                 "NTPSynchronized", "--value"), "systemd"),
+        "information_server": "Not enabled: upstream contract unverified",
+    }
