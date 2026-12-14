@@ -265,3 +265,14 @@ section input, section select, section form, #settings .item { min-width: 0; max
 #working { width: 100%; accent-color: var(--theme-accent); }
 .tools p:empty, #notice:empty { display:none; }
 #settings .tools { margin: 0; }
+.client-line { display:flex; align-items:center; gap:.45rem; margin-top:.85rem; }
+.client-line .glyph { width:1.1rem; height:1.1rem; }
+.slot-lane { display:flex; align-items:center; gap:12px; margin-top:14px; font-size:.86rem; font-variant-numeric:tabular-nums; }
+.slot-lane svg { height:8px; min-width:20px; flex:1; color:var(--brand-copper); }
+.slot-lane span { min-width:7.3rem; text-align:right; }
+.strength { height:.75em; margin-right:.35em; color:#5DD5CB; }
+.operating strong { display:block; margin-top:4px; font-variant-numeric:tabular-nums; }
+@media(max-width:540px) {
+  .slot-lane { font-size:.78rem; gap:6px; }
+  .operating > :last-child:nth-child(5) { grid-column:span 2; display:flex; align-items:center; gap:.65rem; }
+}

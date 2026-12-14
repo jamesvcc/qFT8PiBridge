@@ -2,7 +2,9 @@
 
 Record user-facing changes under Unreleased. Move them into a versioned section only when preparing an approved release. Version numbers and release dates will follow the chosen release policy once development begins.
 
-## 0.9.0-beta.1
+## 0.9.0-beta.1 · 14 December 2026
+
+- Keep the radio and client summary visible on Overview. Show live receive level, FT8 slot timing, Wi-Fi strength, decodes and TX state when available.
 
 - Collect a filtered, local support ZIP from Station. Add portable Wi-Fi, QR codes, clock correction and station controls.
 - Discover the latest stable upstream ARM64 package, require user-selected credentials on setup and offer Stable, Beta and Development appliance channels.

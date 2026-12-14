@@ -33,6 +33,11 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      publish_tag:
+        description: 'Optional approved beta tag matching VERSION. Leave blank to rebuild only.'
+        required: false
+        type: string
 permissions:
   contents: read
 concurrency:
@@ -57,9 +62,10 @@ jobs:
           python3 scripts/build_manual.py dist
           git archive --format=tar.gz --output=dist/qft8pibridge-source.tar.gz HEAD
           mkdir public
-          cp docs/manual/index.html docs/manual/guide.css dist/*.pdf dist/*.epub public/
+          cp docs/manual/*.png docs/manual/index.html docs/manual/guide.css dist/*.pdf dist/*.epub public/
+          cp VERSION dist/VERSION
           cd dist
-          sha256sum qFT8PiBridge-manual-*.pdf qFT8PiBridge-manual.epub qft8pibridge-source.tar.gz > SHA256SUMS
+          sha256sum qFT8PiBridge-manual-*.pdf qFT8PiBridge-manual.epub qft8pibridge-source.tar.gz RELEASE.md > SHA256SUMS
           sha256sum -c SHA256SUMS
       - name: Retain validated main builds
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
@@ -90,3 +96,34 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346
+  prerelease:
+    name: Publish approved beta
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.publish_tag != ''
+    needs: [manual, deploy]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5
+        with:
+          name: manual-and-source
+      - name: Publish verified documents, release notes and source
+        env:
+          TAG: ${{ inputs.publish_tag }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+-beta\.[0-9]+$ ]]
+          [[ "$TAG" == "v$(cat VERSION)" ]]
+          [[ "$GITHUB_SHA" == "$(gh api "repos/$GH_REPO/commits/main" --jq .sha)" ]]
+          sha256sum -c SHA256SUMS
+          title="${TAG#v}"
+          title="${title/.0-beta./ Beta }"
+          title="${title/-beta./ Beta }"
+          gh release create "$TAG" --prerelease --target "$GITHUB_SHA" \
+            --title "qFT8PiBridge $title" --notes-file RELEASE.md \
+            qFT8PiBridge-manual-*.pdf qFT8PiBridge-manual.epub \
+            qft8pibridge-source.tar.gz RELEASE.md SHA256SUMS

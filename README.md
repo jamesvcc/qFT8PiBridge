@@ -5,24 +5,48 @@
   <img src="assets/brand/qft8pibridge-light.svg" alt="qFT8PiBridge by James Currie-Cathey (G5JCC)" width="760">
 </picture>
 
-An open-source project to build a Raspberry Pi appliance for the official qFT8 Bridge, aimed at amateur radio operators using FT8.
+[![Repository checks](https://github.com/jamesvcc/qFT8PiBridge/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/jamesvcc/qFT8PiBridge/actions/workflows/ci.yml)
+[![Manual and Pages](https://github.com/jamesvcc/qFT8PiBridge/actions/workflows/manual.yml/badge.svg?branch=main)](https://github.com/jamesvcc/qFT8PiBridge/actions/workflows/manual.yml)
+[![Latest release including betas](https://img.shields.io/github/v/release/jamesvcc/qFT8PiBridge?include_prereleases&sort=semver&color=0F7C7B)](https://github.com/jamesvcc/qFT8PiBridge/releases)
+[![Licence](https://img.shields.io/github/license/jamesvcc/qFT8PiBridge?color=185CC5)](LICENSE)
+[![Open issues](https://img.shields.io/github/issues/jamesvcc/qFT8PiBridge?color=0B1E34)](https://github.com/jamesvcc/qFT8PiBridge/issues)
 
-## 0.9 Beta 1
+**Run qFT8 Bridge on a Raspberry Pi beside your radio.** Connect from your phone, tablet or laptop, watch the receiver in a browser and take the same setup into the field.
 
-[Operator manual](https://jamesvcc.github.io/qFT8PiBridge/) · [A4 PDF](docs/manual/qFT8PiBridge-manual-A4.pdf) · [US Letter PDF](docs/manual/qFT8PiBridge-manual-Letter.pdf) · [EPUB](docs/manual/qFT8PiBridge-manual.epub)
+[Operator manual](https://jamesvcc.github.io/qFT8PiBridge/) · [Releases](https://github.com/jamesvcc/qFT8PiBridge/releases) · [Roadmap](ROADMAP.md) · [Report a problem](https://github.com/jamesvcc/qFT8PiBridge/issues/new/choose)
 
-The same manual is available offline on the Pi at **Station → About qFT8PiBridge**. For help, choose **Station → Report a problem → Collect support bundle** and save the ZIP. Review it before sharing privately.
+![Example receiver panel showing audio, FT8 slot timing, Wi-Fi, decodes and TX state](docs/manual/instruments.png)
 
+## What you can see
 
-The installer sets up a supervised bridge and a management console on port 8080. The console shows host, network, USB and audio observations. Optional services support local displays, UPS monitoring and hotspot recovery. Radio operation stays in the [upstream qFT8 application](https://github.com/lquesada/qFT8).
+Overview shows the radio and client together. A sharing client supplies the frequency, mode, receive audio and decode counts. Bridge-only connections retain port and audio status. Radio follows the USB and audio path. Power tracks a supported UPS. Station collects diagnostics and provides portable controls.
 
-Use a spare SD card and keep SSH available. The console uses a trusted private LAN with no login. Read the [configuration guide](docs/architecture/SETTINGS.md) before enabling browser changes. Hardware qualification is ongoing.
-Use **Overview** for radio activity, **Radio** for connections, **Power** for battery life and **Station** for the hotspot and equipment checks. **Settings** groups preferences and [password changes](docs/architecture/SETTINGS.md#passwords). **Update** groups all three software checks.
+Use Settings for passwords, networks and the optional screen. Update checks the appliance, upstream qFT8 and OS packages separately. Operation stays in the [qFT8 client](https://github.com/lquesada/qFT8).
 
-Anyone on the trusted LAN can confirm [software updates](docs/UPDATES.md) from the console. The installer enables this feature. Keep the console off untrusted networks.
+**Beta software for a trusted network.** The console uses HTTP without a login. Anyone who can reach it on the LAN can change passwords, install updates and shut down the Pi. Keep SSH access and a spare SD card. [Read the security guidance](SECURITY.md).
 
+## Take the handbook with you
 
-[Repository checks](https://github.com/jamesvcc/qFT8PiBridge/actions/workflows/ci.yml) · [Manual builds](https://github.com/jamesvcc/qFT8PiBridge/actions/workflows/manual.yml)
+[Web edition](https://jamesvcc.github.io/qFT8PiBridge/) · [A4 PDF](https://jamesvcc.github.io/qFT8PiBridge/qFT8PiBridge-manual-A4.pdf) · [US Letter PDF](https://jamesvcc.github.io/qFT8PiBridge/qFT8PiBridge-manual-Letter.pdf) · [EPUB](https://jamesvcc.github.io/qFT8PiBridge/qFT8PiBridge-manual.epub)
+
+All editions are on the appliance under **Station → About qFT8PiBridge**. To report a fault, choose **Station → Report a problem → Collect support bundle**. Save and review the ZIP before sending it privately.
+
+## Installation
+
+On a recoverable Raspberry Pi OS Trixie ARM64 test installation, with the radio idle or disconnected:
+
+```bash
+sudo apt update
+sudo apt install -y git
+git clone https://github.com/jamesvcc/qFT8PiBridge.git
+cd qFT8PiBridge
+./install.sh
+./install.sh --verify
+```
+
+The installer preserves the current network and installs the latest stable qFT8 ARM64 build with its published SHA-256. Choose your bridge and hotspot passwords. The Waveshare C preset uses 1,000 mAh. Read the [operator manual](https://jamesvcc.github.io/qFT8PiBridge/#install) and [approved design baseline](docs/architecture/DECISIONS.md). Zero 2 W is the minimum target, not yet physically qualified. Open the console at port 8080 on a trusted LAN. Do not expose it to the Internet. Use the same command after pulling reviewed main changes.
+
+For a dedicated SPI panel see the [experimental ST7789 guide](docs/display/ST7789.md). Do not use an unverified pin configuration.
 
 ## Get involved
 
@@ -41,19 +65,3 @@ Copyright (C) 2026 James Currie-Cathey (G5JCC).
 qFT8PiBridge is free software: you may redistribute it and/or modify it under the terms of the [GNU General Public License](LICENSE) as published by the Free Software Foundation, either version 3 of the License or (at your option) any later version. SPDX identifier: `GPL-3.0-or-later`.
 
 This software is provided without warranty. Upstream software remains subject to its own licence; this project is independent of the qFT8 authors.
-
-## Installation
-
-On a recoverable Raspberry Pi OS Trixie ARM64 test installation, with the radio idle or disconnected:
-
-```bash
-sudo apt update
-sudo apt install -y git
-git clone https://github.com/jamesvcc/qFT8PiBridge.git
-cd qFT8PiBridge
-./install.sh
-```
-
-The installer preserves the current network and installs the latest stable qFT8 ARM64 build with its published SHA-256. Choose your bridge and hotspot passwords. The Waveshare C preset uses 1,000 mAh. Read the [operator manual](docs/manual/index.html) and [approved design baseline](docs/architecture/DECISIONS.md). Zero 2 W is the minimum target, not yet physically qualified. Open the console at port 8080 on a trusted LAN. Do not expose it to the Internet. Use the same command after pulling reviewed main changes.
-
-For a dedicated SPI panel see the [experimental ST7789 guide](docs/display/ST7789.md). Do not use an unverified pin configuration.

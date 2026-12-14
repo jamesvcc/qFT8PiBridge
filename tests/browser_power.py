@@ -22,7 +22,7 @@
 #  Author:      James Currie-Cathey (G5JCC)
 #  Maintainer:  James Currie-Cathey (G5JCC)
 #
-#  Purpose:     Check the full-charge control in a simulated browser session.
+#  Purpose:     Exercise console controls and radio telemetry in a browser.
 #
 # =============================================================================
 
@@ -157,6 +157,8 @@ def check(page):
     station.pop("information_server")
     update(station)
     expect(session).to_be_hidden()
+    expect(page.locator("#session-overview")).to_contain_text("No reading")
+    expect(page.locator("#session-overview")).not_to_contain_text("21.074")
     station["updates"] = dict(enabled=True, os_name="Trixie", commit="e7ec9bb3", jobs={
         key:dict(state="ready",label="3.47",revision="checked")
         for key in ("os","bridge","appliance")})

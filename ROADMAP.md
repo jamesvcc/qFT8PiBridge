@@ -1,0 +1,21 @@
+# qFT8PiBridge roadmap
+
+[Beta 1 release notes](https://jamesvcc.github.io/qFT8PiBridge/#release-090-beta1) · [Operator manual](https://jamesvcc.github.io/qFT8PiBridge/) · [Report a problem](https://github.com/jamesvcc/qFT8PiBridge/issues/new/choose)
+
+The first release is for a portable operator with a Pi beside the radio. Our next milestone is a full day away from home with no Internet connection. The stages below are proposals. Field evidence determines when each is ready.
+
+| Milestone | Operator outcome | Evidence needed to move on |
+| --- | --- | --- |
+| 0.9 Beta 1 | Install a station, see live radio status, manage it locally and collect diagnostics. | Reproducible software checks, offline handbook and downloadable release assets. |
+| Next beta | Arrive on site, power up, join the hotspot, operate and reconnect at home. | Clean Zero 2 W installation, offline boot, failed Wi-Fi trial and recovery, both sharing and bridge-only clients, offline ZIP and manual checks. |
+| Equipment beta | Know which combinations have been tried and how long the station will run. | Published hardware matrix, measured UPS endurance, USB reconnects, outdoor screen and button checks and interrupted updates on spare media. |
+| Release candidate | Upgrade from Beta 1 without losing a working station. | Clean install and upgrade rehearsals, credential and profile retention, rollback, privacy review and handbook checks against shipped controls. |
+| 1.0 | Choose a supported configuration with a documented recovery path. | Resolve release blockers and publish tested combinations, remaining restrictions and repeatable recovery results. |
+
+## What to record in the field
+
+Include the Pi model, OS, appliance and qFT8 versions, radio, USB arrangement, screen and power supply. Describe the expected result, what happened and whether you could reproduce it. Check the support ZIP before sending it privately. Keep passwords, locations and station records out of public reports.
+
+## Scope
+
+The operating client owns contacts and transmission. The appliance provides connectivity, status, configuration and recovery. New display drivers and other UPS profiles need verified hardware data before joining the supported list.

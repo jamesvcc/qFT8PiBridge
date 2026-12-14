@@ -584,38 +584,94 @@ function sessionLabel(info) {
   return info.sharing === false ? 'Bridge only' : 'Connected';
 }
 
-function renderInstruments(strip, data) {
-  if (data.clients !== 1 || !data.sharing) return;
-  if (Number.isFinite(data.level_dbfs)) {
-    const signal = document.createElement('div');
-    signal.className = 'signal-meter';
-    const bars = svgNode('svg',{viewBox:'0 0 319 16',preserveAspectRatio:'none','aria-hidden':true});
-    const count = Math.round((90 + data.level_dbfs) * 32 / 90);
-    for (let i=0; i<32; i++) {
-      bars.append(svgNode('rect',{x:i*10,y:0,width:8,height:16,rx:2,
-        fill:i<27?'currentColor':'var(--brand-copper)',opacity:i<count?1:.19}));
-    }
-    signal.append('Audio in',bars,data.clipping ? 'Clipping' : numeric(data.level_dbfs,1,' dBFS'));
-    strip.append(signal);
+let slotClock = null;
+function tickSlot() {
+  if (!slotClock || document.hidden) return;
+  const {start, utc, bar, label} = slotClock;
+  const elapsed = performance.now() - start;
+  if (elapsed > 12000) {
+    bar.setAttribute('width',0);
+    label.textContent = 'Waiting';
+    slotClock = null;
+    return;
+  }
+  const time = utc + elapsed;
+  const phase = (time % 15000) / 1000;
+  bar.setAttribute('width', phase * 20);
+  label.textContent = (Math.floor(time/15000)%2 ? 'Odd' : 'Even')+' · '+Math.floor(phase)+' / 15 s';
+}
+setInterval(tickSlot,200);
+
+function renderInstruments(strip,data,s) {
+  slotClock = null;
+  const sharing = data?.clients === 1 && data.sharing;
+  const level = sharing && Number.isFinite(data.level_dbfs) ? data.level_dbfs : null;
+  const client = document.createElement('small');
+  client.className = 'client-line';
+  const live = s.availability === 'current';
+  const tcp = live ? known(s.bridge?.tcp_connections) : null;
+  const connection = !live ? 'Waiting for station' : !data ?
+    (tcp > 0 ? 'TCP connected · No qFT8 status' : known(s.bridge?.tcp_listener) ? 'Listening · No qFT8 status' : 'Check bridge') :
+    data.clients === 1 ? ['Client',data.client_version,sharing ? '· Live status' : '· No shared readings'].filter(Boolean).join(' ') :
+    data.clients === 0 ? 'No client' : 'Client unknown';
+  client.append(icon('clients'),connection);
+  if (data?.encryption === 'on') client.append(' · Encrypted');
+  strip.append(client);
+  const signal = document.createElement('div');
+  signal.className = 'signal-meter';
+  const bars = svgNode('svg',{viewBox:'0 0 319 16',preserveAspectRatio:'none','aria-hidden':true});
+  const count = level == null ? 0 : Math.round((90 + level) * 32 / 90);
+  for (let i=0; i<32; i++) {
+    bars.append(svgNode('rect',{x:i*10,y:0,width:8,height:16,rx:2,
+      fill:i<27?'currentColor':'var(--brand-copper)',opacity:i<count?1:.19}));
+  }
+  signal.append('Audio in',bars,level == null ? 'No reading' : data.clipping ? 'Clipping' : numeric(level,1,' dBFS'));
+  if (sharing && data.clipping) signal.classList.add('armed');
+  strip.append(signal);
+  if (sharing && data.mode === 'FT8' && Number.isFinite(s.observed_at) && known(s.clock)==='yes') {
+    const lane = document.createElement('div'), label = document.createElement('span');
+    lane.className = 'slot-lane';
+    const track = svgNode('svg',{viewBox:'0 0 300 8',preserveAspectRatio:'none','aria-hidden':true});
+    const bar = svgNode('rect',{width:0,height:8,rx:4,fill:'currentColor'});
+    track.append(svgNode('rect',{width:300,height:8,rx:4,fill:'currentColor',opacity:.18}),bar);
+    lane.append('FT8 slot',track,label);
+    strip.append(lane);
+    slotClock = {start:performance.now(),utc:(s.observed_at+(s.age_seconds||0))*1000,bar,label};
+    tickSlot();
   }
   const stats = document.createElement('div');
   stats.className = 'operating';
-  for (const [symbol,label,value] of [
-    ['audio','Last slot',data.slot_decodes],['pulse','10 min',data.recent_decodes],
-    ['clock','Clock offset',data.offset_ms == null ? null : data.offset_ms+' ms'],
-    ['power','TX armed',data.tx_armed == null ? null : data.tx_armed ? 'Yes' : 'No']]) {
-    if (value == null) continue;
-    const tile = document.createElement('div'), title = document.createElement('small');
+  function tile(symbol,label,value) {
+    const box = document.createElement('div'), title = document.createElement('small');
     title.append(icon(symbol),label);
     const reading = document.createElement('strong');
-    reading.textContent = symbol === 'audio' || symbol === 'pulse' ? value + (value === 1 ? ' decode' : ' decodes') : value;
-    if (symbol === 'power' && data.tx_armed) reading.className = 'armed';
-    tile.append(title,reading);
-    stats.append(tile);
+    reading.textContent = value;
+    box.append(title,reading);
+    stats.append(box);
+    return box;
   }
-  if (stats.childElementCount) strip.append(stats);
+  const signalDb = live && known(s.recovery)?.mode !== 'hotspot' ? known(s.wifi_dbm) : null;
+  const wifi = tile('network','Wi-Fi',Number.isFinite(signalDb) ? signalDb+' dBm' :
+    live && known(s.recovery)?.mode === 'hotspot' ? 'Hotspot' : '—');
+  const strength = svgNode('svg',{class:'strength',viewBox:'0 0 32 20','aria-hidden':true});
+  [-100,-80,-70,-60].forEach((threshold,i)=>strength.append(svgNode('rect',{
+    x:i*8,y:15-5*i,width:6,height:5+5*i,rx:1,fill:'currentColor',
+    opacity:Number.isFinite(signalDb) && signalDb>=threshold ? 1 : .2})));
+  wifi.lastChild.prepend(strength);
+  const decodes = n=>Number.isFinite(n) ? n+(n===1?' decode':' decodes') : '—';
+  if (sharing) {
+    tile('audio','Last slot',decodes(data.slot_decodes));
+    tile('pulse','10 min',decodes(data.recent_decodes));
+    tile('clock','Client offset',data.offset_ms==null?'—':data.offset_ms+' ms');
+  } else {
+    tile('clock','Pi clock',!live || !known(s.clock) ? '—' : known(s.clock)==='yes'?'In sync':'Out of sync');
+  }
+  const tx = data?.keyed || data?.activity==='transmitting' ? 'On air' :
+    !sharing || data.tx_armed==null ? '—' : data.tx_armed ? 'Armed' : 'Disarmed';
+  const state = tile('power','TX',tx);
+  if (tx==='On air'||tx==='Armed') state.className='armed';
+  strip.append(stats);
 }
-
 const access = byId('password-form'), target = byId('target'), result = byId('password-result');
 let accessBusy = false;
 function renderAccess(s) {
@@ -673,8 +729,18 @@ function renderSession(s) {
   const panel = byId('session'), strip = byId('session-overview');
   panel.replaceChildren();
   strip.replaceChildren();
-  panel.hidden = strip.hidden = !data;
-  if (!data) return;
+  panel.hidden = !data;
+  strip.hidden = false;
+  if (!data) {
+    const title = document.createElement('div');
+    title.className = 'on-air';
+    const name = document.createElement('strong');
+    name.textContent = 'qFT8 bridge';
+    title.append(name);
+    strip.append(title);
+    renderInstruments(strip,null,s);
+    return;
+  }
   const label = sessionLabel(data);
   const frequency = data.frequency_hz == null ? '' : (data.frequency_hz/1e6).toFixed(6).replace(/0{1,3}$/, '')+' MHz';
   const mode = [data.band,data.mode,data.radio_mode].filter(Boolean).join(' · ');
@@ -692,7 +758,7 @@ function renderSession(s) {
     headline.append(detail);
   }
   strip.append(headline.cloneNode(true));
-  renderInstruments(strip,data);
+  renderInstruments(strip,data,s);
   panel.append(headline);
   const grid = document.createElement('div');
   grid.className = 'grid streams';
