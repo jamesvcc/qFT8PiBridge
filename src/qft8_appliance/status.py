@@ -59,6 +59,37 @@ def reading(value, source, state=None):
             "state": state or ("known" if value is not None else "unavailable")}
 
 
+_previous_cpu = None
+
+
+def cpu_usage():
+    """Compute busy time between successive samples in the status collector."""
+    global _previous_cpu
+    fields = Path("/proc/stat").read_text().splitlines()[0].split()
+    if fields[0] != "cpu" or len(fields) < 9:
+        _previous_cpu = None
+        return None
+    ticks = list(map(int, fields[1:9]))
+    total, idle = sum(ticks), ticks[3] + ticks[4]
+    old, _previous_cpu = _previous_cpu, (total, idle)
+    if old and total > old[0] and 0 <= idle - old[1] <= total - old[0]:
+        return round(100 * (1 - (idle - old[1]) / (total - old[0])), 1)
+    return None
+
+
+def wifi_level():
+    """Show dBm only for an unambiguous single wireless interface."""
+    try:
+        lines = Path("/proc/net/wireless").read_text().splitlines()[2:]
+        if len(lines) == 1:
+            level = int(lines[0].split()[3].rstrip("."))
+            if -127 <= level < 0:
+                return level
+    except (OSError, ValueError, IndexError):
+        pass
+    return None
+
+
 def system_readings():
     def safe(fn, source):
         try:
@@ -66,10 +97,22 @@ def system_readings():
         except (OSError, ValueError, KeyError, IndexError, OverflowError):
             return reading(None, source)
 
-    def memory():
+    def memory(used=False):
         fields = dict(line.split(":", 1) for line in
                       Path("/proc/meminfo").read_text().splitlines() if ":" in line)
-        return round(int(fields["MemAvailable"].split()[0]) / 1024)
+        available = int(fields["MemAvailable"].split()[0])
+        if not used:
+            return round(available / 1024)
+        total = int(fields["MemTotal"].split()[0])
+        if total > 0 and 0 <= available <= total:
+            return round(100 * (1 - available / total), 1)
+        return None
+
+    def disk_used():
+        disk = shutil.disk_usage("/")
+        if disk.total > 0:
+            return round(100 * disk.used / disk.total, 1)
+        return None
 
     def temperature():
         for zone in sorted(Path("/sys/class/thermal").glob("thermal_zone*")):
@@ -81,6 +124,9 @@ def system_readings():
         return None
 
     return {
+        "cpu_percent": safe(cpu_usage, "/proc/stat"),
+        "memory_used_percent": safe(lambda: memory(True), "/proc/meminfo"),
+        "disk_used_percent": safe(disk_used, "Linux root filesystem"),
         "temperature_c": safe(temperature, "Linux CPU thermal zone"),
         "memory_available_mib": safe(memory, "/proc/meminfo"),
         "load_1m": safe(lambda: round(os.getloadavg()[0], 2), "Linux load average"),
@@ -134,6 +180,7 @@ def collect():
         "activity": unknown(), "last_decode": unknown(),
         "radio_diagnostics": {"devices": devices,
                               "bridge_audio": radio_diagnostics.audio_status()},
+        "wifi_dbm": reading(wifi_level(), "/proc/net/wireless"),
         "network": reading(addresses if raw else None, "Linux IP inventory"),
         "recovery": reading(recovery, "Independent network recovery"),
         "clock": reading(command("timedatectl", "show", "-p",

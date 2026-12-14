@@ -188,7 +188,7 @@ def page_rows(status, page):
         ("Load 1m", metric("load_1m")),
         ("Disk free", metric("disk_available_gib", " GiB")),
         ("Uptime", metric("uptime_minutes", " min")),
-    ], "Passive Linux host readings."
+    ], ""
 
 
 def splash_asset(width, height):
@@ -325,11 +325,44 @@ def render(status, width, height, page="overview", phase=0):
         draw.text((cx, cy+round(62*scale)), detail, anchor="mm",
                   font=font(17), fill=palette["text"])
         return image
+    if status.get("availability") == "current":
+        pages = available_pages(status)
+        dot = max(1, round(2.5*scale))
+        for index, name in enumerate(pages):
+            cx = round(width/2 + (index-(len(pages)-1)/2)*13*scale)
+            cy = height-pad
+            draw.ellipse((cx-dot, cy-dot, cx+dot, cy+dot),
+                         fill=palette["accent" if page == name else "border"])
+        if page == "system":
+            for i, (label, key) in enumerate((("CPU", "cpu_percent"), ("RAM", "memory_used_percent"),
+                                             ("Disk", "disk_used_percent"), ("Temp", "temperature_c"))):
+                level = value(status, "system", key)
+                top = y + round((19+i*42)*scale)
+                text_line(pad, top, label, 14, palette["heading"], True)
+                reading = "-" if level is None else f"{level:.0f}" + (" C" if i == 3 else "%")
+                draw.text((width-pad, top), reading, font=font(14), anchor="ra", fill=palette["text"])
+                top += round(23*scale)
+                bar = max(2, round(6*scale))
+                if level is None:
+                    continue
+                draw.rounded_rectangle((pad, top, width-pad, top+bar), bar//2, fill=palette["border"])
+                if level > 0:
+                    end = pad + round((width-2*pad)*min(1,level/100))
+                    draw.rounded_rectangle((pad, top, end, top+bar), bar//2, fill=palette["accent"])
+            return image
     y += round(9 * scale)
     text_line(pad, y, title, 15, palette["heading"], True)
     y += round(28 * scale)
     for label, reading in values:
-        text_line(pad, y, label, 11, palette["muted"], max_width=width * .42)
+        left = pad
+        if label in ("Bridge", "USB serial", "USB audio", "Capture", "Playback", "UTC sync"):
+            ok = reading in ("active", "Detected", "yes")
+            colour = "muted" if reading in ("Unavailable", "Unknown") else "success" if ok else "warning"
+            r = max(2, round(4*scale))
+            cy = y + round(7*scale)
+            draw.ellipse((pad, cy-r, pad+2*r, cy+r), fill=palette[colour])
+            left += 3*r
+        text_line(left, y, label, 11, palette["muted"], max_width=width * .46-left)
         text_line(round(width * .48), y, reading, 11, palette["text"])
         y += round(22 * scale)
     text_line(pad, min(y + pad, height - round(21 * scale)), note, 10,
@@ -573,7 +606,8 @@ def run(driver, once=False, splash_only=False, page="auto", interval=8, buttons=
             try:
                 charging = (value(status, "power") or {}).get("direction") == "charging"
                 phase = int(now) % 3 if selected == "power" and charging else 0
-                model = (selected, page_rows(status, selected), power_indicator(status), phase)
+                metrics = status.get("system") if selected == "system" else None
+                model = (selected, page_rows(status, selected), power_indicator(status), phase, metrics)
             except (KeyError, TypeError, ValueError, AttributeError, IndexError):
                 phase = 0
                 status, selected = {"availability": "unavailable"}, "overview"

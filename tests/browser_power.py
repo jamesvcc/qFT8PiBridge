@@ -143,6 +143,38 @@ def check(page):
     expect(page.locator("#battery-report a")).to_be_visible()
     disabled("running")
     expect(page.locator("#battery-charge")).to_have_text("98%")
+
+    def sample(v):
+        return {"state":"known","value":v}
+    station = snapshot()
+    station.update(bridge=dict(process=sample("active"),tcp_listener=sample(True),tcp_connections=sample(2)),
+                   network=sample(["192.168.1.15"]),wifi_dbm=sample(-66),clock=sample("yes"),
+                   recovery=sample({"mode":"lan","address":"192.168.50.1","ssid":"qFT8-Station"}),
+                   audio={"usb_cards":sample([dict(capture=True,playback=True)])},
+                   radio={"serial_candidates":sample(["ttyACM0"])},
+                   system={k:sample(v) for k,v in dict(temperature_c=49.2,cpu_percent=23,
+                           memory_used_percent=57,disk_used_percent=11,uptime_minutes=85,
+                           memory_available_mib=209,disk_available_gib=15,load_1m=.56).items()})
+    station["hardware"] = dict(board="Zero 2 W", interfaces={"i2c":["i2c-1"]})
+    station["radio_diagnostics"] = dict(
+        devices=dict(serial=[dict(node="ttyACM0",usb=None)],audio=[]),
+        bridge_audio=dict(state="known",sinks=[dict(name="auto_null",null=True,
+                          description="Dummy Output",state="IDLE")],
+                          sources=[],default_sink="auto_null",default_source=None))
+    update(station)
+    for width in (320,375,768,1080):
+        page.set_viewport_size({"width":width,"height":800})
+        for view in ("overview","bridge","network","hardware","settings","diagnostics","system"):
+            page.locator('[data-view="'+view+'"]').click()
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), (width,view)
+    expect(page.locator("#audio-alert")).to_contain_text("null device")
+    expect(page.locator("#devices")).to_contain_text("ttyACM0")
+    expect(page.locator(".meter")).to_have_count(4)
+    expect(page.locator("#interfaces")).to_contain_text("-66 dBm")
+    expect(page.locator("#checks .ok")).to_have_count(7)
+    update({"availability":"unavailable"})
+    expect(page.locator(".meter")).to_have_count(0)
+    expect(page.locator("#checks .ok")).to_have_count(0)
     assert not errors, errors
 
 

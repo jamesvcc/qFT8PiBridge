@@ -41,6 +41,17 @@ from qft8_appliance.st7789 import profile, rgb565
 
 
 class DisplayTests(unittest.TestCase):
+    def test_system_instruments_distinguish_missing_and_zero(self):
+        from qft8_appliance.display import render
+        for width, height in [(128, 128), (240, 240), (320, 240)]:
+            system = {}
+            status = dict(availability="current", system=system)
+            frames = set()
+            for level in (None, 0, 50, 100):
+                system["cpu_percent"] = dict(value=level)
+                frames.add(render(status, width, height, "system").tobytes())
+            self.assertEqual(len(frames), 4)
+
     def test_battery_graphic(self):
         from qft8_appliance.display import render
         power = dict(bus_voltage_v=4.016, direction="charging")
