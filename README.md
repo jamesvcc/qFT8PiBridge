@@ -12,6 +12,8 @@ An open-source project to build a Raspberry Pi appliance for the official qFT8 B
 The development installer sets up a supervised bridge and a management console on port 8080. The console shows host, network, USB and audio observations. Optional services support local displays, UPS monitoring and hotspot recovery. Radio operation stays in the [upstream qFT8 application](https://github.com/lquesada/qFT8).
 
 Use a spare SD card and keep SSH available. The console uses a trusted private LAN with no login. Read the [configuration guide](docs/architecture/SETTINGS.md) before enabling browser changes. Hardware qualification is ongoing.
+Use **Overview** for radio activity, **Radio** for connections, **Power** for battery life and **Station** for the hotspot and equipment checks. **Settings** groups preferences and [password changes](docs/architecture/SETTINGS.md#passwords). **Update** groups all three software checks.
+
 Anyone on the trusted LAN can confirm [software updates](docs/UPDATES.md) from the console. The installer enables this feature. Keep the console off untrusted networks.
 
 

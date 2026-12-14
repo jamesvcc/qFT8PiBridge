@@ -51,6 +51,57 @@ class UpdateTests(unittest.TestCase):
             context.start()
             self.addCleanup(context.stop)
 
+    def test_password_changes_are_scoped_and_write_only(self):
+        from src.qft8_appliance import network, server
+        request = dict(action="password", target="hotspot", password="Example.2026")
+        replies = []
+        with patch.object(network, "rotate_password") as change:
+            for altered in [dict(target="os"), dict(password="weak"), dict(password="bad\nentry"),
+                            dict(password="x"*64), dict(component="os")]:
+                with self.assertRaises(updates.Refused):
+                    updates.process({**request, **altered}, replies.append)
+            change.assert_not_called()
+            updates.process(request, replies.append)
+            change.assert_called_once_with(request["password"])
+        self.assertEqual(list(replies[0]), ["revision"])
+        self.assertNotIn(request["password"], str(replies))
+        with self.assertRaises(ValueError):
+            server.maintenance(dict(request, component="bridge"))
+        with self.assertRaises(ValueError):
+            server.password(request)
+        with patch.object(network, "rotate_password", side_effect=RuntimeError(request["password"])):
+            with self.assertRaises(updates.Refused) as error:
+                updates.process(request, replies.append)
+            self.assertNotIn(request["password"], str(error.exception))
+
+    def test_private_bridge_override_and_rollback(self):
+        host = updates.host
+        folder = host.UPSTREAM / "versions" / "3.47"
+        folder.mkdir(parents=True)
+        (host.UPSTREAM / "current").symlink_to(folder)
+        with patch.object(host, "ETC", self.root), patch.object(host, "UNITS", self.root), \
+                patch.object(updates, "require_idle") as idle, patch.object(host, "run") as run, \
+                patch.object(host, "verify") as verify:
+            env = self.root / "bridge-password.env"
+            idle.side_effect = updates.Refused("Busy")
+            with self.assertRaises(updates.Refused):
+                updates.bridge_password("Test-pass1")
+            self.assertFalse(env.exists())
+            idle.side_effect = None
+            verify.side_effect = [RuntimeError(), None]
+            with self.assertRaisesRegex(updates.Refused, "restored"):
+                updates.bridge_password("Test-pass1")
+            self.assertFalse(env.exists())
+            verify.side_effect = None
+            updates.process(dict(action="password", target="bridge", password="Test-pass1"), lambda _: None)
+            self.assertEqual(env.stat().st_mode & 0o777, 0o600)
+            self.assertEqual(env.read_text(), 'QFT8_BRIDGE_PASSWORD="Test-pass1"\n')
+            self.assertNotIn("Test-pass1", str(run.call_args_list))
+            verify.side_effect = [RuntimeError(), None]
+            with self.assertRaisesRegex(updates.Refused, "restored"):
+                updates.bridge_password("Test-pass2")
+            self.assertIn("Test-pass1", env.read_text())
+
     def test_fixed_actions_and_confirmation(self):
         request = dict(action="install", component="os", confirmed=True, revision="checked")
         jobs = dict(os=dict(state="ready", revision="checked", checked=50))

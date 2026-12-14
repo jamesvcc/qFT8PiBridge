@@ -31,10 +31,12 @@ for (const button of document.querySelectorAll('[data-view]')) {
   button.addEventListener('click', () => {
     for (const b of document.querySelectorAll('[data-view]')) b.removeAttribute('aria-current');
     button.setAttribute('aria-current', 'page');
-    for (const name of ['overview', 'bridge', 'power', 'system', 'network', 'hardware', 'settings', 'diagnostics']) byId(name).hidden = name !== button.dataset.view;
+    if (button.dataset.view !== 'settings') byId('secret').value = byId('repeat').value = '';
+    for (const name of ['overview','bridge','power','network','update','settings']) byId(name).hidden = name !== button.dataset.view;
   });
 }
 const icons = {
+  update:'M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5',
   overview:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
   settings:'M3 7h4m4 0h10M3 17h10m4 0h4M7 5h4v4H7zM13 15h4v4h-4z',
   ok:'M4 12l5 5L20 6', missing:'M12 4v10m0 5v1', unknown:'M7 8a5 5 0 1 1 7 5q-2 1-2 3m0 4h.1',
@@ -54,10 +56,11 @@ const icons = {
   link:'M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-2 2M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l2-2'
 };
 const cardIcons = {
-  'Bridge process':'bridge', Process:'bridge', 'USB serial':'usb', 'USB audio':'audio',
+  Battery:'power', Current:'pulse', Power:'power', Station:'temperature', Temperature:'temperature', 'Free space':'storage', 'Radio computer':'chip',
+  'Bridge process':'bridge', Process:'bridge', 'Radio control':'usb', 'USB audio':'audio',
   Network:'network', UTC:'clock', Software:'chip', Uptime:'clock', 'CPU temperature':'temperature',
   'Available RAM':'chip', 'Load average':'pulse', 'Available disk':'storage',
-  'TCP listener':'network', 'Established connections':'link', Display:'screen', Board:'chip',
+  'Bridge link':'network', 'Established connections':'link', Display:'screen', Board:'chip',
   Architecture:'chip', Buttons:'settings', Recovery:'network', Address:'port', Capture:'audio', Playback:'audio',
   UPS:'power', Panel:'screen', Hostname:'network', SPI:'link', 'I²C':'link', GPIO:'chip'
 };
@@ -130,15 +133,6 @@ function renderGauge(s, p) {
   const timer = byId('battery-time');
   timer.replaceChildren();
   if (time) timer.append(icon('clock'), time + ' left');
-  const quality = byId('battery-quality');
-  quality.replaceChildren();
-  if (time && confidence(p)) {
-    const bars = svgNode('svg', {viewBox:'0 0 26 20', width:26, height:20, 'aria-hidden':true});
-    const level = ['low','medium','high'].indexOf(p.estimate_confidence);
-    for (let i=0; i<3; i++) bars.append(svgNode('rect', {x:1+9*i,y:13-i*6,
-      width:6,height:6+i*6,rx:1,fill:'currentColor',opacity:i<=level?1:.2}));
-    quality.append(bars, confidence(p) + ' runtime confidence');
-  }
   const overview = byId('overview-power');
   overview.hidden = s.availability !== 'current' || !['known','unavailable'].includes(s.power?.state);
   overview.replaceChildren();
@@ -146,11 +140,6 @@ function renderGauge(s, p) {
     const state = p?.low_voltage_warning ? 'Low voltage' : estimate ? direction(p) : 'Battery';
     overview.append(graphic.firstChild.cloneNode(true), [state,label,time].filter(Boolean).join(' · '));
   }
-  const report = s.availability === 'current' && s.power?.report;
-  const labels = {recording:'Recording', complete:'Last run · Save before next start', full:'Recording limit reached', error:'Recording failed'};
-  byId('battery-report').hidden = !labels[report];
-  byId('battery-report').querySelector('a').hidden = report === 'error';
-  byId('report-state').textContent = report ? labels[report] : '';
 }
 byId('overview-power').addEventListener('click', event => {
   event.preventDefault();
@@ -170,7 +159,7 @@ function item(name, value, detail) {
 }
 const numeric = (v, digits, unit) => typeof v === 'number' && Number.isFinite(v)
   ? v.toFixed(digits) + unit : 'Unavailable';
-const direction = p => ({charging:'Charging', discharging:'Discharging', near_zero:'Near-zero current'}[p?.direction] || 'Unavailable');
+const direction = p => ({charging:'Charging', discharging:'Discharging', near_zero:'Idle'}[p?.direction] || 'Unavailable');
 const known = r => r?.state === 'known' ? r.value : null;
 
 let fullReference = null;
@@ -184,39 +173,6 @@ const estimateMessages = {
   sampling: 'Measuring load…',
   tracking: 'Estimate running'
 };
-
-const eventReasons = {
-  measurement_gap: 'More than 15 seconds without a valid sample',
-  repeated_gaps: 'More than 30 seconds missed across the session',
-  clock_change: 'Measurement clock changed',
-  setup: 'Capacity or current calibration unavailable',
-  low_voltage: 'Low-voltage advisory',
-  sustained_charge: 'Charging for at least 15 seconds',
-  settings_changed: 'UPS preferences changed',
-  settings_unavailable: 'UPS preferences unavailable',
-  configuration_changed: 'Boot or UPS configuration changed',
-  invalid_checkpoint: 'Saved estimate could not be verified',
-  read_error: 'Measurement unavailable',
-  monitor_restart: 'Monitor restarted',
-  sample_delay: 'Delayed sample',
-  charge_pulse: 'Brief charging reading'
-};
-
-function renderEvents(data) {
-  const panel = byId('battery-events');
-  panel.hidden = !data?.last_reset && !data?.last_interruption && !data?.unmeasured_seconds;
-  const describe = (label, event) => event
-    ? label + ' · ' + (eventReasons[event.reason] || 'Unknown reason') + ' · '
-      + new Date(event.at).toLocaleString('en-GB', {timeZoneName:'short'})
-    : '';
-  byId('battery-reset').textContent = describe('Last reset', data?.last_reset);
-  byId('battery-interruption').textContent = describe('Last interruption', data?.last_interruption);
-  byId('battery-missed').textContent = data?.unmeasured_seconds
-    ? numeric(data.unmeasured_seconds, 1, ' s') + ' missed'
-    : '';
-}
-
-const confidence = p => ({low:'Low', medium:'Medium', high:'High'}[p?.estimate_confidence]);
 
 let pendingFull = null;
 const unsavedPower = 'Apply your UPS preferences first.';
@@ -249,87 +205,18 @@ function renderBattery(s, p) {
   fullReference = reason ? null : p.full_reference;
   byId('battery-full').disabled = !fullReference;
   renderGauge(s, p);
-  const message = reason || estimateMessages.confirm;
+  const tracking = p?.estimate_state === 'tracking' && !p.low_voltage_warning;
+  byId('battery-full').hidden = !fullReference && !powerDirty;
+  const message = tracking ? '' : reason || estimateMessages.confirm;
   const state = byId('battery-state');
+  state.parentElement.hidden = !message;
   if (state.textContent !== message) state.textContent = message;
   if (!fullReference) byId('battery-result').textContent = '';
-}
-
-function drawTrend(id, points, field, unit) {
-  const canvas = byId(id + '-trend');
-  const range = byId(id + '-range');
-  const values = points.map(point => point[field]);
-  canvas.hidden = !values.every(Number.isFinite);
-  if (canvas.hidden) {
-    range.textContent = 'Confirm shunt calibration to see power.';
-    return;
-  }
-  const low = Math.min(...values), high = Math.max(...values);
-  range.textContent = 'Min ' + numeric(low, 3, unit) + ' · Max ' + numeric(high, 3, unit)
-    + ' · Latest ' + numeric(values.at(-1), 3, unit);
-  const ctx = canvas.getContext('2d');
-  const theme = getComputedStyle(canvas);
-  ctx.clearRect(0, 0, canvas.width, canvas.height);
-  const y = value => high === low ? 75 : 138 - 126 * (value - low) / (high - low);
-  for (const level of [12,75,138]) {
-    ctx.beginPath();
-    ctx.strokeStyle = theme.getPropertyValue('--theme-border');
-    ctx.globalAlpha = .22;
-    ctx.lineWidth = 1;
-    ctx.moveTo(0,level);
-    ctx.lineTo(canvas.width,level);
-    ctx.stroke();
-  }
-  ctx.globalAlpha = 1;
-  ctx.strokeStyle = theme.getPropertyValue('--theme-border');
-  ctx.lineWidth = 2;
-  if (low < 0 && high > 0) {
-    ctx.beginPath();
-    ctx.moveTo(0, y(0));
-    ctx.lineTo(canvas.width, y(0));
-    ctx.stroke();
-  }
-  ctx.beginPath();
-  ctx.lineWidth = 5;
-  ctx.lineJoin = 'round';
-  ctx.strokeStyle = theme.getPropertyValue(field === 'voltage_v' ? '--theme-accent' : '--theme-link');
-  points.forEach((point, i) => {
-    const x = 9 + (canvas.width - 18) * (1 - point.age_s / points[0].age_s);
-    if (!i || point.break_before) ctx.moveTo(x, y(values[i]));
-    else ctx.lineTo(x, y(values[i]));
-  });
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.arc(canvas.width-9, y(values.at(-1)), 8, 0, Math.PI*2);
-  ctx.fillStyle = ctx.strokeStyle;
-  ctx.fill();
-}
-
-let recentPower = null;
-byId('trend-window').addEventListener('change', () => renderTrends(recentPower));
-
-function renderTrends(p) {
-  recentPower = p;
-  const selector = byId('trend-window');
-  const longReady = p?.history_4h?.length >= 2;
-  selector.options[1].disabled = !longReady;
-  const points = longReady && selector.value === 'long' ? p.history_4h : p?.history;
-  const panel = byId('power-trends');
-  panel.hidden = !Array.isArray(points) || points.length < 2 || !points[0].age_s;
-  if (panel.hidden) return;
-  drawTrend('voltage', points, 'voltage_v', ' V');
-  drawTrend('watt', points, 'power_w', ' W');
-  if (!longReady && selector.value === 'long') selector.value = 'recent';
-  const seconds = Math.round(points[0].age_s);
-  const span = seconds < 60 ? seconds + ' s' : Math.round(seconds / 60) + ' min';
-  byId('trend-period').textContent = 'Last ' + span;
 }
 
 function renderPower(s) {
   const p = s.availability === 'current' ? known(s.power) : null;
   renderBattery(s, p);
-  renderEvents(s.availability === 'current' ? p || s.power?.diagnostics : null);
-  renderTrends(p);
   const cards = byId('power-cards'); cards.replaceChildren();
   const summary = byId('power-summary');
   byId('power-details').hidden = !p;
@@ -338,20 +225,13 @@ function renderPower(s) {
   summary.classList.toggle('alert', Boolean(p?.low_voltage_warning));
   if (!p) return;
   cards.append(
-    item('Bus voltage', numeric(p.bus_voltage_v, 3, ' V')),
-    item('Current', numeric(p.battery_current_ma, 1, ' mA')),
-    item('Power', numeric(p.battery_power_w_estimate, 3, ' W')),
-    item('Charge used', numeric(p.discharge_mah, 2, ' mAh')),
-    item('Average draw', numeric(p.average_draw_ma, 1, ' mA')),
-    item('Capacity', numeric(p.capacity_mah, 0, ' mAh')),
-    item('Shunt voltage', numeric(p.shunt_voltage_mv, 2, ' mV')),
-    item('Shunt resistance', numeric(p.shunt_ohms, 2, ' Ω')),
-    item('Low voltage alert', p.low_voltage_warning ? 'Active' :
-      p.warning_mv == null ? 'Off' : numeric(p.warning_mv, 0, ' mV')));
+    item('Battery', numeric(p.bus_voltage_v, 2, ' V')),
+    item(p.direction === 'charging' ? 'Charging at' : 'Current', numeric(Math.abs(p.battery_current_ma ?? NaN), 0, ' mA')),
+    item('Power', numeric(Math.abs(p.battery_power_w_estimate ?? NaN), 2, ' W')));
 }
 
 const navIcons = {overview:'overview',bridge:'bridge',network:'network',power:'power',
-  system:'pulse',hardware:'chip',settings:'settings',diagnostics:'audio'};
+  update:'update',settings:'settings'};
 for (const button of document.querySelectorAll('[data-view]'))
   button.prepend(icon(navIcons[button.dataset.view]));
 
@@ -366,42 +246,13 @@ function indicator(symbol, label, actual, expected) {
   return card;
 }
 
-function gauge(name, reading, unit, fraction) {
-  const card = item(name, numeric(reading, unit === ' °C' ? 1 : 0, unit));
-  const dial = svgNode('svg', {viewBox:'0 0 110 92',class:'dial','aria-hidden':true});
-  if (!Number.isFinite(fraction)) card.classList.add('no-data');
-  const arc = {d:'M19 81 A46 46 0 1 1 91 81',pathLength:100,fill:'none',
-    stroke:'currentColor','stroke-width':9,'stroke-linecap':'round'};
-  dial.append(svgNode('path',{...arc,opacity:.15}));
-  if (Number.isFinite(fraction) && fraction > 0)
-    dial.append(svgNode('path',{...arc,'stroke-dasharray':Math.min(100,fraction)+' 100'}));
-  card.classList.add('meter');
-  card.prepend(dial);
-  return card;
-}
-
-function renderSystem(s) {
-  const cards = byId('system-cards'); cards.replaceChildren();
-  const summary = byId('system-summary');
-  if (s.availability !== 'current') { summary.textContent = 'No current readings'; return; }
-  const metric = key => known(s.system?.[key]);
-  const temp = metric('temperature_c'), cpu = metric('cpu_percent');
-  const ram = metric('memory_used_percent'), disk = metric('disk_used_percent');
-  const up = metric('uptime_minutes');
-  summary.textContent = up == null ? '' : 'Up ' + Math.floor(up/60) + ' h ' + up%60 + ' min';
-  cards.append(gauge('CPU',cpu,'%',cpu), gauge('Temperature',temp,' °C',temp),
-    gauge('RAM used',ram,'%',ram), gauge('Disk used',disk,'%',disk),
-    item('Load average',numeric(metric('load_1m'),2,''),'1 minute'),
-    item('Available RAM',numeric(metric('memory_available_mib'),0,' MiB')),
-    item('Available disk',numeric(metric('disk_available_gib'),1,' GiB')));
-}
-
 function dashboard(s) {
   const live = s.availability === 'current';
   const station = byId('station'), cards = byId('cards'), checks = byId('checks');
   const interfaces = byId('interfaces'), addresses = byId('addresses');
   for (const target of [station,cards,checks,interfaces,addresses]) target.replaceChildren();
   byId('fallback').textContent = '';
+  byId('system-cards').replaceChildren();
   byId('summary').textContent = '';
   if (!live) {
     byId('headline').textContent = 'Waiting for station';
@@ -417,29 +268,40 @@ function dashboard(s) {
   const detected = list => list == null ? null : list.length ? 'Detected' : 'Missing';
   const sync = clock == null ? null : clock === 'yes' ? 'In sync' : 'Out of sync';
   const link = ips == null ? null : ips.length ? 'Connected' : 'No address';
-  byId('headline').textContent = hotspot ? 'Recovery hotspot' :
-    process === 'active' ? 'Bridge running' : process ? 'Bridge · ' + process : 'Bridge unknown';
-  byId('summary').textContent = [s.appliance_version,s.qft8_version && 'qFT8 '+s.qft8_version].filter(Boolean).join(' · ');
-  station.append(indicator('usb','USB serial',detected(ports),'Detected'),
-    indicator('bridge','Bridge',process,'active'),indicator('audio','USB audio',detected(audio),'Detected'));
-  cards.append(item('Network',ips?.join(', ') || link || 'Unknown',hotspot ? recovery.ssid : ''),
-    indicator('clock','UTC',sync,'In sync'),item('CPU temperature',numeric(known(s.system?.temperature_c),1,' °C')));
+  const info = known(s.information_server);
+  byId('headline').textContent = info?.model || (process === 'active' ? 'Station overview' : 'Check bridge');
+  byId('summary').textContent = hotspot ? recovery.ssid : ips?.[0] || '';
+  const open = v => v == null ? null : v ? 'Open' : 'Closed';
+  if (info?.clients === 1) {
+    station.append(info.cat ? indicator('link','CAT',info.cat === 'ok' ? 'Connected' : info.cat,'Connected')
+      : indicator('usb','Radio',open(info.serial_open),'Open'),
+      indicator('audio','Audio in',open(info.input_open),'Open'),
+      indicator('audio','Audio out',open(info.output_open),'Open'));
+  } else {
+    station.append(indicator('usb','Radio',detected(ports),'Detected'),
+      indicator('bridge','Bridge',process === 'active' ? 'Running' : process,'Running'),
+      indicator('audio','Audio',detected(audio),'Detected'));
+  }
+  cards.append(indicator('clock','Pi clock',sync,'In sync'),item('Network',hotspot ? 'Hotspot' : link),
+    item('Temperature',numeric(known(s.system?.temperature_c),0,' °C')));
   const listening = known(s.bridge?.tcp_listener);
   const tests = [
     ['bridge','Bridge',process,'active'],
-    ['port','TCP listener',listening == null ? null : listening ? 'Listening' : 'Closed','Listening'],
+    ['port','Bridge link',listening == null ? null : listening ? 'Listening' : 'Closed','Listening'],
     ['network','Network',link,'Connected'], ['clock','UTC',sync,'In sync'],
-    ['usb','USB serial',detected(ports),'Detected'],
-    ...['capture','playback'].map(key=>['audio',key === 'capture' ? 'Capture' : 'Playback',
+    ['usb','Radio control',detected(ports),'Detected'],
+    ...['capture','playback'].map(key=>['audio',key === 'capture' ? 'Audio in' : 'Audio out',
       detected(audio?.filter(card=>card[key])),'Detected'])
   ];
-  const info = known(s.information_server);
   if (info) {
     tests.push(['pulse','qFT8 health',info.health,'ok']);
     if (info.sharing) tests.push(['link','CAT',info.cat,'ok']);
   }
   tests.sort((a,b)=>Number(a[2]===a[3])-Number(b[2]===b[3]));
   for (const test of tests) checks.append(indicator(...test));
+  byId('system-cards').append(item('Radio computer',s.hardware?.board || 'Unknown'),
+    item('Temperature',numeric(known(s.system?.temperature_c),1,' °C')),
+    item('Free space',numeric(known(s.system?.disk_available_gib),1,' GB')));
   const signal = hotspot ? null : known(s.wifi_dbm);
   const wifi = item('Wi-Fi',hotspot ? 'Hotspot' : signal == null ? 'Unknown' : signal+' dBm');
   const bars = svgNode('svg',{class:'signal',viewBox:'0 0 50 32','aria-hidden':true});
@@ -447,8 +309,8 @@ function dashboard(s) {
     x:i*13,y:24-8*i,width:9,height:8+8*i,rx:2,fill:'currentColor',
     opacity:signal != null && signal >= threshold ? 1 : .16})));
   wifi.prepend(bars);
-  interfaces.append(indicator('port','IPv4',link,'Connected'),wifi,
-    item('Recovery',({lan:'Standby',waiting:'Waiting',hotspot:'Hotspot active'})[recovery?.mode] || 'Unavailable'));
+  interfaces.append(indicator('port','Network',link,'Connected'),wifi,
+    item('Hotspot',({lan:'Standby',waiting:'Waiting',hotspot:'Hotspot active'})[recovery?.mode] || 'Unavailable'));
   for (const ip of ips || []) addresses.append(item('Console','http://'+ip+':8080/'));
   byId('fallback').textContent = recovery?.ssid ?
     [recovery.ssid, recovery.address].filter(Boolean).join(' · ') : 'Hotspot details unavailable';
@@ -539,7 +401,7 @@ function renderIdentity(s) {
   const valid = i?.state === 'known' && typeof i.name === 'string' && typeof i.callsign === 'string';
   const writable = valid && i.browser_write === true;
   byId('appliance-label').textContent = valid
-    ? 'G5JCC · ' + i.name + (i.callsign ? ' · ' + i.callsign : '') : 'G5JCC · Appliance';
+    ? i.name + (i.callsign ? ' · ' + i.callsign : '') : 'G5JCC · Appliance';
   for (const id of ['identity-name','identity-call','identity-save']) byId(id).disabled = !writable;
   byId('identity-restore').disabled = !writable || !i.can_restore;
   if (!valid) { identityRevision = null; identityDirty = false; return; }
@@ -588,36 +450,6 @@ byId('identity-restore').addEventListener('click', () => {
   if (confirm('Restore the previous appliance identity?'))
     saveIdentity({action:'restore',revision:identityRevision});
 });
-function renderHardware(s) {
-  const cards = byId('hardware-cards'); cards.replaceChildren();
-  const devices = byId('devices'); devices.replaceChildren();
-  const h = s.availability === 'current' ? s.hardware : null;
-  if (!h) { cards.append(item('Hardware','Unavailable','No fresh inventory')); return; }
-  const inventory = s.radio_diagnostics?.devices;
-  for (const [kind,symbol] of [['serial','usb'],['audio','audio']]) {
-    for (const device of inventory?.[kind] || []) {
-      const parent = device.usb;
-      const name = [parent?.manufacturer,parent?.product].filter(Boolean).join(' ');
-      const card = item(kind === 'serial' ? 'Serial' : 'Audio',name || device.node || device.card,
-        [name && (device.node || device.card), parent?.port && 'USB '+parent.port].filter(Boolean).join(' · '));
-      card.prepend(icon(symbol));
-      devices.append(card);
-    }
-  }
-  const d = h.display || {}, u = h.ups || {}, p = d.panel;
-  const label = state => ({configured:'Configured',not_configured:'Not configured',
-    unavailable:'Unavailable',custom_profile:'Custom profile'}[state] || 'Unavailable');
-  cards.append(item('Board',h.board || 'Unavailable'),
-    item('Hostname',h.hostname || 'Unavailable'),
-    item('Architecture',h.architecture || 'Unavailable',h.kernel || 'Kernel unavailable'),
-    item('Display',d.backend || label(d.state)),
-    item('Panel',p?.state === 'configured' ? p.width + ' × ' + p.height + ' · ' + p.rotation + '°' : label(p?.state)),
-    item('Buttons',label(d.buttons?.state)),
-    item('UPS',u.backend || label(u.state),u.state === 'configured' ? 'I²C bus ' + u.bus + ' · 0x' + u.address.toString(16) : 'Optional power monitor'),
-    item('SPI',(h.interfaces?.spi || []).join(', ') || 'None detected'),
-    item('I²C',(h.interfaces?.i2c || []).join(', ') || 'None detected'),
-    item('GPIO',(h.interfaces?.gpio || []).join(', ') || 'None detected'));
-}
 const gestures = [['a_short','A short'],['b_short','B short'],['a_long','A hold'],['b_long','B hold'],['both','Both held']];
 const actions = ['previous','next','pause','sleep','overview','none'];
 const defaultActions = {a_short:'previous',b_short:'next',a_long:'pause',b_long:'sleep',both:'overview'};
@@ -635,6 +467,9 @@ function hwControls() {
   for (const id of hwIds) byId(id).disabled = !hwWritable || hwBusy;
   byId('hw-rotation').disabled ||= byId('hw-mode').value !== 'configured';
   for (const id of ['hw-width','hw-height']) byId(id).disabled ||= byId('hw-mode').value !== 'image';
+  for (const id of ['hw-width','hw-height']) {
+    byId(id).hidden = document.querySelector('label[for="'+id+'"]').hidden = byId('hw-mode').value !== 'image';
+  }
   byId('hw-actions').hidden = !byId('hw-custom').checked;
   byId('hw-save').disabled = !hwWritable || hwBusy;
 }
@@ -646,12 +481,8 @@ function renderHardwareSettings(s) {
   const cfg = s.availability === 'current' ? s.hardware_settings : null;
   const valid = cfg?.state === 'known' && /^[0-9a-f]{16}$/.test(cfg.revision);
   hwWritable = valid && cfg.browser_write === true;
-  const out = s.display_output;
-  const active = out && out.state !== 'unavailable';
-  byId('hardware-config-status').textContent = !valid ? 'Configuration unavailable' :
-    'Requested: ' + cfg.mode + ' · ' + (active ? 'Output: ' + out.backend +
-      (out.state === 'fallback' ? ' (fallback)' : '') +
-      (out.revision !== cfg.revision ? ' · Change not yet reported' : '') : 'Display runtime not reporting');
+  byId('hardware-config-status').textContent = !valid ? 'Screen unavailable' :
+    s.display_output?.state === 'fallback' ? 'Using the backup display' : '';
   if (valid && (hwRevision !== cfg.revision || !hwDirty)) {
     byId('hw-mode').value = cfg.mode;
     byId('hw-rotation').value = cfg.rotation;
@@ -763,42 +594,29 @@ byId('power-restore').addEventListener('click', () => {
 let bridgeRevision = null, bridgeDirty = false, bridgeBusy = false, bridgeWritable = false;
 const bridgeIds = ['bridge-name','bridge-volume','bridge-save','bridge-restore'];
 for (const id of bridgeIds.slice(0,2)) byId(id).addEventListener('input', () => {
-  bridgeDirty = true; byId('bridge-result').textContent = ''; byId('bridge-command').textContent = '';
+  bridgeDirty = true; byId('bridge-result').textContent = '';
 });
 function renderRadioDiagnostics(s) {
   const cards = byId('radio-cards'); cards.replaceChildren();
-  const summary = byId('radio-summary');
   const alert = byId('audio-alert'); alert.textContent = '';
   const r = s.availability === 'current' ? s.radio_diagnostics : null;
-  if (!r) { summary.textContent = 'Information unavailable'; return; }
-  const serial = r.devices?.serial || [], audio = r.devices?.audio || [];
+  if (!r) return;
   const a = r.bridge_audio;
-  summary.textContent = a?.state === 'known' ? 'Audio server connected' :
-    'Audio server unavailable';
-  if (a?.state === 'known') {
-    const issues = [];
-    for (const [name,items,selected] of [['Playback',a.sinks,a.default_sink],['Capture',a.sources,a.default_source]]) {
-      const endpoint = items?.find(device => device.name === selected);
-      if (!endpoint) issues.push(name + ' unavailable');
-      else if (endpoint.null) issues.push(name + ' uses a null device');
-      else if (endpoint.monitor) issues.push(name + ' uses a monitor');
-    }
-    alert.textContent = issues.join(' · ');
+  const issues = [];
+  for (const [key,label] of [['serial','Radio control'],['audio','USB audio']]) {
+    const devices = r.devices?.[key];
+    if (!devices) continue;
+    if (!devices.length) cards.append(item(label,'Disconnected'));
+    for (const d of devices)
+      cards.append(item(label,[d.usb?.manufacturer,d.usb?.product].filter(Boolean).join(' ') || 'Detected'));
   }
-  const deviceLabel = u => u ? [u.manufacturer,u.product].filter(Boolean).join(' ') || u.vendor_id + ':' + u.product_id : 'USB parent not established';
-  const topology = u => u ? 'USB ' + u.port + ' · ' + u.vendor_id + ':' + u.product_id : 'Association unavailable';
-  if (!serial.length) cards.append(item('Serial candidates','None detected','Linux ttyACM / ttyUSB'));
-  for (const d of serial) cards.append(item('Serial · ' + d.node,deviceLabel(d.usb),topology(d.usb)));
-  if (!audio.length) cards.append(item('USB audio','None detected','Linux USB sound cards'));
-  for (const d of audio) cards.append(item('ALSA · ' + d.card,deviceLabel(d.usb),
-    topology(d.usb) + ' · ' + (d.capture ? 'capture ' : '') + (d.playback ? 'playback' : '')));
   if (a?.state === 'known') {
-    const label = d => (d.null ? 'Null endpoint · ' : d.monitor ? 'Monitor source · ' : d.usb ? 'USB endpoint · ' : 'Endpoint · ') + d.state;
-    cards.append(item('Default playback',a.default_sink || 'Unavailable','Bridge account audio server'),
-      item('Default capture',a.default_source || 'Unavailable','Bridge account audio server'));
-    for (const d of a.sinks) cards.append(item('Playback',d.description,label(d)));
-    for (const d of a.sources) cards.append(item('Capture',d.description,label(d)));
-  } else cards.append(item('Bridge audio server','Unavailable','Optional observer not running or server unreachable'));
+    for (const [label,list,selected] of [['Output',a.sinks,a.default_sink],['Input',a.sources,a.default_source]]) {
+      const device = list?.find(d => d.name === selected);
+      if (!device || device.null || device.monitor) issues.push(label+' unavailable');
+    }
+  }
+  alert.textContent = issues.join(' · ');
 }
 function bridgePeers(bridge) {
   const peers = known(bridge?.tcp_peers);
@@ -809,12 +627,12 @@ function connectionBlock(bridge) {
   const count = known(bridge?.tcp_connections);
   if (count > 0) {
     const peers = bridgePeers(bridge);
-    return peers ? 'Close connection from ' + peers : 'Disconnect bridge clients';
+    return peers ? 'Disconnect client at ' + peers : 'Disconnect bridge clients';
   }
   if (known(bridge?.tcp_listener) === false) return 'Bridge port closed';
   if (count !== 0 || known(bridge?.tcp_listener) !== true || known(bridge?.tcp_idle) == null)
     return 'Connection status unavailable';
-  return known(bridge.tcp_idle) === true ? '' : 'TCP connection changing';
+  return known(bridge.tcp_idle) === true ? '' : 'Connection closing';
 }
 
 function sessionLabel(info) {
@@ -822,8 +640,94 @@ function sessionLabel(info) {
   if (info.clients === 0) return 'Waiting for client';
   if (info.clients !== 1) return 'Client unknown';
   if (info.activity === 'receiving') return 'Receiving';
+  if (info.activity === 'decoding') return 'Decoding';
+  if (info.activity === 'idle') return 'Idle';
   return info.sharing === false ? 'Bridge only' : 'Connected';
 }
+
+function renderInstruments(strip, data) {
+  if (data.clients !== 1 || !data.sharing) return;
+  if (Number.isFinite(data.level_dbfs)) {
+    const signal = document.createElement('div');
+    signal.className = 'signal-meter';
+    const bars = svgNode('svg',{viewBox:'0 0 319 16',preserveAspectRatio:'none','aria-hidden':true});
+    const count = Math.round((90 + data.level_dbfs) * 32 / 90);
+    for (let i=0; i<32; i++) {
+      bars.append(svgNode('rect',{x:i*10,y:0,width:8,height:16,rx:2,
+        fill:i<27?'currentColor':'var(--brand-copper)',opacity:i<count?1:.19}));
+    }
+    signal.append('Audio in',bars,data.clipping ? 'Clipping' : numeric(data.level_dbfs,1,' dBFS'));
+    strip.append(signal);
+  }
+  const stats = document.createElement('div');
+  stats.className = 'operating';
+  for (const [symbol,label,value] of [
+    ['audio','Last slot',data.slot_decodes],['pulse','10 min',data.recent_decodes],
+    ['clock','Clock offset',data.offset_ms == null ? null : data.offset_ms+' ms'],
+    ['power','TX armed',data.tx_armed == null ? null : data.tx_armed ? 'Yes' : 'No']]) {
+    if (value == null) continue;
+    const tile = document.createElement('div'), title = document.createElement('small');
+    title.append(icon(symbol),label);
+    const reading = document.createElement('strong');
+    reading.textContent = symbol === 'audio' || symbol === 'pulse' ? value + (value === 1 ? ' decode' : ' decodes') : value;
+    if (symbol === 'power' && data.tx_armed) reading.className = 'armed';
+    tile.append(title,reading);
+    stats.append(tile);
+  }
+  if (stats.childElementCount) strip.append(stats);
+}
+
+const access = byId('password-form'), target = byId('target'), result = byId('password-result');
+let accessBusy = false;
+function renderAccess(s) {
+  if (accessBusy) return;
+  const recovery = known(s.recovery);
+  const bridge = target.value === 'bridge';
+  const reason = s.availability !== 'current' || !s.updates?.enabled || !s.identity?.browser_write
+    ? 'Password changes unavailable' : bridge
+    ? (s.qft8_version === '3.47' ? connectionBlock(s.bridge) : 'Install qFT8 3.47 first')
+    : recovery?.mode === 'lan' ? '' : 'Connect the station to your home network first';
+  byId('target-hint').textContent = reason || (bridge ? 'Changing this password restarts the bridge.' : recovery.ssid);
+  byId('password-save').disabled = Boolean(reason);
+}
+target.addEventListener('change', () => {
+  byId('secret').value = byId('repeat').value = result.textContent = '';
+  renderAccess(lastUpdates);
+});
+access.addEventListener('submit', async event => {
+  event.preventDefault();
+  const save = byId('password-save');
+  if (accessBusy || save.disabled) return;
+  const secret = byId('secret').value;
+  if (!/^[A-Za-z0-9.!@#_+?=-]{8,63}$/.test(secret)) {
+    result.textContent = 'Use the characters listed above.';
+    return;
+  }
+  if (secret !== byId('repeat').value) {
+    result.textContent = 'Passwords do not match.';
+    return;
+  }
+  const bridge = target.value === 'bridge';
+  if (!confirm(bridge ? 'Confirm TX is disabled and clients are disconnected. Change the password and restart the bridge?' :
+    'Change the hotspot password? Use the new password next time you connect.')) return;
+  accessBusy = true;
+  for (const control of access.elements) control.disabled = true;
+  byId('secret').value = byId('repeat').value = '';
+  result.textContent = bridge ? 'Restarting the bridge…' : 'Saving…';
+  try {
+    const response = await fetch('/api/settings/password',{method:'POST', headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({target:target.value,password:secret}),signal:AbortSignal.timeout(215000)});
+    const data = await response.json();
+    result.textContent = response.ok && data.revision ? (bridge ? 'Bridge restarted. Reconnect with your new password.' :
+      'Hotspot password saved.') : data.error || 'Could not save the password.';
+  } catch { result.textContent = 'No confirmation received. Check the connection.'; }
+  finally {
+    accessBusy = false;
+    for (const control of access.elements) control.disabled = false;
+    renderAccess(lastUpdates);
+    poll();
+  }
+});
 
 function renderSession(s) {
   const data = s.availability === 'current' && known(s.information_server);
@@ -834,7 +738,7 @@ function renderSession(s) {
   if (!data) return;
   const label = sessionLabel(data);
   const frequency = data.frequency_hz == null ? '' : (data.frequency_hz/1e6).toFixed(6).replace(/0{1,3}$/, '')+' MHz';
-  const mode = [data.band,data.radio_mode,data.mode].filter(Boolean).join(' · ');
+  const mode = [data.band,data.mode,data.radio_mode].filter(Boolean).join(' · ');
   const headline = document.createElement('div');
   headline.className = 'on-air';
   const title = document.createElement('strong');
@@ -849,6 +753,7 @@ function renderSession(s) {
     headline.append(detail);
   }
   strip.append(headline.cloneNode(true));
+  renderInstruments(strip,data);
   panel.append(headline);
   const grid = document.createElement('div');
   grid.className = 'grid streams';
@@ -872,10 +777,10 @@ function renderSession(s) {
   }
   const stats = document.createElement('dl');
   for (const [name,value] of [
-    ['Health',data.health],['Encryption',data.encryption],['Client version',data.client_version],
+    ['Client version',data.client_version],
     ['Transceiver',data.model],['CAT',data.cat],
     ['Audio',data.sample_rate ? data.sample_rate/1000+' kHz' : null],
-    ['Last slot',data.slot_decodes],['Decodes · 10 min',data.recent_decodes],
+    ['Last slot decodes',data.slot_decodes],['Decodes · 10 min',data.recent_decodes],
     ['Clock offset',data.offset_ms == null ? null : data.offset_ms+' ms'],
     ['TX armed',data.tx_armed == null ? null : data.tx_armed ? 'Yes' : 'No']]) {
     if (value == null) continue;
@@ -893,12 +798,13 @@ function renderBridge(s) {
   const live = s.availability === 'current';
   const b = live ? s.bridge : null;
   const listening = known(b?.tcp_listener);
-  const count = known(b?.tcp_connections);
-  cards.append(indicator('bridge','Process',known(b?.process), 'active'),
-    indicator('port','Port 13498',listening === null ? null : listening ? 'Listening' : 'Closed','Listening'),
-    indicator('clients','TCP connections',count == null ? null : count || (listening ? 'Idle' : '—'),
-      count || (listening ? 'Idle' : '—')));
-  const peers = bridgePeers(b);
+  const info = live ? known(s.information_server) : null;
+  const count = info?.clients ?? known(b?.tcp_connections);
+  cards.append(indicator('bridge','Bridge',listening == null ? null : listening ? 'Ready' : 'Offline','Ready'),
+    indicator('link','Encryption',info?.encryption,'on'),
+    indicator('clients',info ? 'Client' : 'Connection',count == null ? null : count ? 'Connected' : 'Waiting',
+      count ? 'Connected' : 'Waiting'));
+  const peers = info?.clients === 0 ? '' : bridgePeers(b);
   if (peers) {
     const addresses = document.createElement('small');
     addresses.className = 'peer-address';
@@ -911,15 +817,11 @@ function renderBridge(s) {
   bridgeWritable = valid && cfg.browser_write === true;
   for (const id of bridgeIds) byId(id).disabled = !bridgeWritable;
   byId('bridge-restore').disabled = !bridgeWritable || !cfg.can_restore;
-  if (!valid) { bridgeRevision = null; bridgeDirty = false; byId('bridge-command').textContent = ''; return; }
+  if (!valid) { bridgeRevision = null; bridgeDirty = false;  return; }
   if (bridgeRevision !== cfg.revision || !bridgeDirty) {
     byId('bridge-name').value = cfg.name;
     byId('bridge-volume').value = cfg.tx_volume ?? '';
     bridgeDirty = false;
-    const cmd = 'sudo python3 -I /opt/qft8-appliance/current/src/qft8_appliance/bridge.py';
-    byId('bridge-command').textContent = cfg.name && cfg.tx_volume != null ?
-      cmd + ' show\n' + cmd + ' apply --name "' + cfg.name + '" --tx-volume ' + cfg.tx_volume +
-      ' --expect CURRENT_REVISION' : 'No proposal saved. Current bridge settings are available through local maintenance.';
   }
   bridgeRevision = cfg.revision;
 }
@@ -953,7 +855,7 @@ const software = {
   appliance: ['qFT8PiBridge','overview','Install the checked main revision? The console and active display will restart.']
 };
 let updateBusy = false;
-let lastUpdates;
+let lastUpdates = {};
 const updatePanels = {};
 for (const [key,[name,symbol]] of Object.entries(software)) {
   const panel = byId('update-' + key);
@@ -1040,18 +942,13 @@ function render(s) {
   renderBridge(s);
   renderRadioDiagnostics(s);
   renderIdentity(s);
-  renderHardware(s);
+  renderAccess(s);
   renderHardwareSettings(s);
   renderSettings(s);
   renderPowerSettings(s);
   renderPower(s);
-  renderSystem(s);
+
   dashboard(s);
-  if (s.availability !== 'current') {
-    byId('details').textContent = 'No current information.';
-    return;
-  }
-  byId('details').textContent = JSON.stringify(s, null, 2);
 }
 let busy = false;
 async function poll() {

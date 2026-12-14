@@ -10,11 +10,11 @@ sudo python3 -I /opt/qft8-appliance/current/src/qft8_appliance/bridge.py show
 
 Use the current revision printed by show in the browser-generated apply command. The command previews old and new values and requires interactive confirmation after physically inhibiting RF transmission, disabling TX and disconnecting all clients. The local tool uses the existing installer lock, validates the exact environment fields, preserves the PipeWire configuration, refuses unknown service-owned listener state or active TCP sockets, writes a private backup, restarts only the bridge and verifies its service-owned listener. A failed activation attempts rollback. For restore or restart use the same command with action restore or restart and the current --expect revision.
 
-The connection guard is a point-in-time check, not an atomic session lock or RF interlock. Keep clients disconnected throughout. A disconnected client does not establish idle RF. There is no remote restart or TX-level activation endpoint, and no new authentication mechanism. Boot-transaction recovery for bridge settings and live browser activation require further qualification. Automated tests do not transmit RF.
+The connection guard is a point-in-time check, not an atomic session lock or RF interlock. Keep clients disconnected throughout. A disconnected client does not establish idle RF. Password changes and software updates can restart the bridge. TX audio activation remains local. Boot-transaction recovery for bridge settings and live browser activation require further qualification. Automated tests do not transmit RF.
 
 ## Layered radio and audio diagnostics
 
-The Bridge view associates serial and USB ALSA candidates with their parent USB device using sysfs topology (vendor/product identifiers, manufacturer and product, not serial numbers). An optional independent observer runs as the existing qft8-bridge account and reads the PipeWire PulseAudio-compatible server's endpoint lists and defaults with pactl. It does not create streams, open serial ports, run CAT commands, set defaults, change audio levels or start qFT8. Null and monitor endpoints are distinguished from USB endpoints; suspended status alone is not failure. A snapshot expires after 35 seconds. Endpoint presence is not proof that qFT8 opened it or that audio is flowing.
+The Radio view associates serial and USB ALSA candidates with their parent USB device using sysfs topology (vendor/product identifiers, manufacturer and product, not serial numbers). An optional independent observer runs as the existing qft8-bridge account and reads the PipeWire PulseAudio-compatible server's endpoint lists and defaults with pactl. It does not create streams, open serial ports, run CAT commands, set defaults, change audio levels or start qFT8. Null and monitor endpoints are distinguished from USB endpoints; suspended status alone is not failure. A snapshot expires after 35 seconds. Endpoint presence is not proof that qFT8 opened it or that audio is flowing.
 
 After an idle-station software update, enable the optional observer:
 
@@ -24,7 +24,7 @@ sudo systemctl daemon-reload
 sudo systemctl enable --now qft8-radio-audio.service
 ```
 
-The Bridge view works with Linux-only evidence when the observer is absent. Disable the optional service with `sudo systemctl disable --now qft8-radio-audio.service`. Do not infer a specific radio model from USB product strings; multiple interfaces may share the same device parent. No upstream device selection parameters have been assumed.
+The Radio view works with Linux-only evidence when the observer is absent. Disable the optional service with `sudo systemctl disable --now qft8-radio-audio.service`. Do not infer a specific radio model from USB product strings; multiple interfaces may share the same device parent. No upstream device selection parameters have been assumed.
 
 ## Local status on qFT8 3.47
 
@@ -46,7 +46,7 @@ sudo ss -ltnp 'sport = :13502'
 curl -fsS http://127.0.0.1:13502/health
 ```
 
-Expect loopback listeners only and a health state of `ok`. Open Bridge and connect one client. In the Pi Zero 2 W and QMX captures the iPhone opened serial and both audio streams. The Mac running 3.47 also supplied frequency, CAT, audio level, decode counts and clock offset. The console follows each client's reported capabilities.
+Expect loopback listeners only and a health state of `ok`. Open Radio and connect one client. In the Pi Zero 2 W and QMX captures the iPhone opened serial and both audio streams. The Mac running 3.47 also supplied frequency, CAT, audio level, decode counts and clock offset. The console follows each client's reported capabilities.
 
 To revert or before downgrading to a version without these options, make the station idle again, remove only the drop-in created above and reload the service.
 
