@@ -16,6 +16,12 @@ Every user on the trusted LAN can request updates. There is no login. A direct H
 
 The unprivileged console validates the request origin, host and LAN peer. A root-owned, socket-activated helper accepts only a check or a revision-bound install for one of the three components. The private Unix socket grants access to the appliance group. The browser supplies no shell commands, paths, URLs, package names or service names. Checks are throttled per component. Approval expires after 15 minutes and is consumed on use. The installer and maintenance worker share a lock.
 
+## When Install update is greyed out
+
+Open **Bridge**. The TCP connections card lists up to eight distinct peer addresses on port 13498. A connected socket can belong to a background application or a device that went offline without disconnecting. Check the address against your router’s device list and close the connection on that device. The buttons refresh automatically when only the listener and any TIME-WAIT sockets remain. If the review expires, check again.
+
+To inspect a persistent connection over SSH, run `sudo ss -H -tanp "sport = :13498"`. The peer address is the remote end. A listening port alone is normal. The web console and SSH use different ports. No update disconnects a peer automatically.
+
 ## Recovery
 
 Disable TX and disconnect operating clients before confirming. The worker checks the listener and connected sockets again before activation. This cannot establish actual RF state. Keep power and SSH available. The installer refuses incompatible unit definitions. Changes to the privileged installation files require a reviewed local install. The browser cannot modify systemd units or run a downloaded installer.

@@ -30,6 +30,7 @@
 
 import argparse
 import fcntl
+import ipaddress
 import json
 import os
 import re
@@ -55,16 +56,44 @@ def run_output(*args):
     return subprocess.check_output(args, text=True, timeout=5).strip()
 
 
-def observe(command):
-    """Socket inventory only; unprivileged ss cannot establish ownership."""
+def peer_address(endpoint):
+    """Return only the numeric address, including IPv4 mapped into IPv6."""
+    host, _, port = endpoint.rpartition(":")
+    if not port.isdecimal():
+        return None
     try:
-        raw = command("ss", "-H", "-ltn", "sport = :" + str(PORT))
-        clients = command("ss", "-H", "-tn", "state", "established", "sport = :" + str(PORT))
-        return {"listener": None if raw is None else bool(raw.strip()),
-                "connections": None if clients is None else len(clients.splitlines()) if clients.strip() else 0,
-                "port": PORT}
+        address = ipaddress.ip_address(host.strip("[]").split("%", 1)[0])
+    except ValueError:
+        return None
+    return str(getattr(address, "ipv4_mapped", None) or address)
+
+
+def observe(command):
+    """Use one socket snapshot for the count, peers and maintenance decision."""
+    unknown = dict(listener=None, connections=None, peers=None, idle=None, port=PORT)
+    try:
+        raw = command("ss", "-H", "-tan", "sport = :" + str(PORT))
     except (OSError, ValueError, subprocess.SubprocessError):
-        return {"listener": None, "connections": None, "port": PORT}
+        return unknown
+    if raw is None:
+        return unknown
+    listener, clients, peers, busy = False, 0, [], False
+    for line in raw.splitlines():
+        fields = line.split()
+        if not fields:
+            continue
+        state = fields[0]
+        if state == "LISTEN":
+            listener = True
+        elif state != "TIME-WAIT":
+            busy = True
+            if state in ("ESTAB", "ESTABLISHED"):
+                clients += 1
+                address = peer_address(fields[4]) if len(fields) >= 5 else None
+                if address and address not in peers and len(peers) < 8:
+                    peers.append(address)
+    return dict(listener=listener, connections=clients, peers=peers,
+                idle=listener and not busy, port=PORT)
 
 
 def validate(name, tx_volume):

@@ -795,6 +795,23 @@ function renderRadioDiagnostics(s) {
     for (const d of a.sources) cards.append(item('Capture',d.description,label(d)));
   } else cards.append(item('Bridge audio server','Unavailable','Optional observer not running or server unreachable'));
 }
+function bridgePeers(bridge) {
+  const peers = known(bridge?.tcp_peers);
+  return Array.isArray(peers) ? peers.join(', ') : '';
+}
+
+function connectionBlock(bridge) {
+  const count = known(bridge?.tcp_connections);
+  if (count > 0) {
+    const peers = bridgePeers(bridge);
+    return peers ? 'Close connection from ' + peers : 'Disconnect bridge clients';
+  }
+  if (known(bridge?.tcp_listener) === false) return 'Bridge port closed';
+  if (count !== 0 || known(bridge?.tcp_listener) !== true || known(bridge?.tcp_idle) == null)
+    return 'Connection status unavailable';
+  return known(bridge.tcp_idle) === true ? '' : 'TCP connection changing';
+}
+
 function renderBridge(s) {
   const cards = byId('bridge-cards'); cards.replaceChildren();
   const live = s.availability === 'current';
@@ -803,7 +820,15 @@ function renderBridge(s) {
   const count = known(b?.tcp_connections);
   cards.append(indicator('bridge','Process',known(b?.process), 'active'),
     indicator('port','Port 13498',listening === null ? null : listening ? 'Listening' : 'Closed','Listening'),
-    indicator('clients','TCP clients',count === null ? null : count || 'Idle', count || 'Idle'));
+    indicator('clients','TCP connections',count == null ? null : count || (listening ? 'Idle' : '—'),
+      count || (listening ? 'Idle' : '—')));
+  const peers = bridgePeers(b);
+  if (peers) {
+    const addresses = document.createElement('small');
+    addresses.className = 'peer-address';
+    addresses.textContent = peers;
+    cards.lastElementChild.append(addresses);
+  }
   if (bridgeBusy) return;
   const cfg = live ? s.bridge_settings : null;
   const valid = cfg?.state === 'known' && /^[0-9a-f]{16}$/.test(cfg.revision);
@@ -861,9 +886,11 @@ for (const [key,[name,symbol]] of Object.entries(software)) {
   const version = document.createElement('small');
   const state = document.createElement('strong');
   state.setAttribute('role','status');
+  state.id = 'update-state-' + key;
   const check = document.createElement('button'), apply = document.createElement('button');
   check.textContent = 'Check for updates';
   apply.textContent = 'Install update';
+  apply.setAttribute('aria-describedby',state.id);
   const feedback = document.createElement('small');
   feedback.setAttribute('role','alert');
   const controls = document.createElement('div');
@@ -880,8 +907,9 @@ function renderUpdates(s) {
   const jobs = info?.jobs || {};
   if (info?.commit && !loadedRevision) loadedRevision = info.commit;
   byId('refresh-console').hidden = !info?.commit || info.commit === loadedRevision;
-  const pending = updateBusy || Object.values(jobs).some(j=>['checking','installing'].includes(j.state));
-  const clients = known(s.bridge?.tcp_connections);
+  const active = Object.keys(software).find(key=>['checking','installing'].includes(jobs[key]?.state));
+  const pending = updateBusy || Boolean(active);
+  const blocked = connectionBlock(s.bridge);
   for (const [key,view] of Object.entries(updatePanels)) {
     const job = jobs[key] || {};
     view.panel.hidden = false;
@@ -892,12 +920,15 @@ function renderUpdates(s) {
       installing:'Installing…',installed:'Installed · '+job.label,failed:job.message,expired:'Check again'};
     let status = !info ? 'Waiting for station' : !info.enabled ? 'Updates unavailable' : messages[job.state] || '';
     if (key === 'os' && info?.reboot) status = [status,'Restart required'].filter(Boolean).join(' · ');
-    if (job.state === 'ready' && clients !== 0)
-      status += clients > 0 ? ' · Disconnect bridge clients' : ' · Checking connections';
+    if (job.state === 'ready' && info.enabled) {
+      const reason = active ? software[active][0] + ' maintenance in progress' :
+        updateBusy ? 'Waiting for station' : blocked;
+      if (reason) status += ' · ' + reason;
+    }
     if (view.state.textContent !== status) view.state.textContent = status;
     view.check.disabled = !info?.enabled || pending;
     view.apply.hidden = job.state !== 'ready';
-    view.apply.disabled = view.check.disabled || clients !== 0;
+    view.apply.disabled = view.check.disabled || Boolean(blocked);
   }
 }
 
