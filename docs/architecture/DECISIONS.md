@@ -55,3 +55,13 @@ One connected client must report status sharing before operating data appears. A
 Six operator pages replace separate Linux inventory and diagnostic views. The support API remains available. The monitor retains a bounded five-minute load calculation and restart checkpoint without a discharge archive.
 
 [Password changes](SETTINGS.md#passwords) use the existing privileged socket and installer lock. The worker restricts each request to one target. NetworkManager loads the hotspot key from a private profile. The bridge uses the QFT8_BRIDGE_PASSWORD environment option documented by the 3.47 bridge help. A separate drop-in preserves the local information server and TX configuration. Neither path returns the secret or puts it in process arguments or update history.
+
+## Current precedence and governance · 14 December 2026
+
+The owner directed integration of the [permanent standard](../../PROJECT_STANDARD.md) before other changes. The historical entries above describe increments. For current operation the following takes precedence.
+
+- The installer discovers the latest eligible stable ARM64 upstream build and checks its digest. The v3.46 pin and planned API statements are historical. The v1 adapter is GET-only on device port 13502. Client telemetry is optional.
+- The trusted private console on 8080 allows the scoped confirmed operations described in UPDATES.md. It has no login. Bridge and hotspot secrets are separate. Preserve private network checks and independent worker validation.
+- The Waveshare C R010 profile uses 1,000 mAh and advisory estimates. No automatic shutdown. Estimates and partial field observations do not certify endurance.
+- The first beta is published. The later field edition lives on main. Historical downloads remain immutable. The updater recognises stable and beta versions. Publication syntax also permits dev, alpha and rc tags. Their update-channel behaviour needs a separate owner decision before use.
+- Retain both existing protected checks. Put additional validation inside them. The source fingerprint and recorded decision guard accidental drift. They cannot authenticate a reviewer. Owner dispatch remains distinct from merge. No application behaviour or new release is authorised by this governance change.

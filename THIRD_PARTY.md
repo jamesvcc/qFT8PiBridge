@@ -9,3 +9,5 @@ Record the name, version, source, licence and applicable notices for each third-
 Earlier commits were offered under MIT; that prior grant remains in effect for copies received under it. The current project and future original contributions are offered under GPL-3.0-or-later.
 
 The validation workflow uses GitHub Actions checkout. It is a development tool, not part of an appliance distribution.
+
+The publication job emits source.spdx.json, a file-level SPDX 2.3 inventory with SHA-1 and SHA-256 checksums for the exact source archive. Individual file licence conclusions are left as NOASSERTION pending review. This does not replace licence review or describe later OS packages, qFT8 downloads or the build host. The development workflow uses Playwright, Chromium, Beautiful Soup, PyYAML, Pillow, librsvg, DejaVu, Pandoc, Poppler, WeasyPrint and EPUBCheck. These are build or validation dependencies. Check embedded font terms and notices as part of the release evidence.

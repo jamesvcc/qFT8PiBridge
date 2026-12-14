@@ -23,3 +23,11 @@ Include the Pi model, OS, appliance and qFT8 versions, radio, USB arrangement, s
 ## Scope
 
 The operating client owns contacts and transmission. The appliance provides connectivity, status, configuration and recovery. New display drivers and other UPS profiles need verified hardware data before joining the supported list.
+
+## Governance remediation · 14 December 2026
+
+Use [the compliance register](docs/standards/COMPLIANCE.md) for findings, evidence and closure. The priorities below define work order, not promised release dates.
+
+1. **P0 · Before qualifying a release.** Exercise RF inhibition, late connection races, private network isolation, sensitive operations and interrupted upgrades on recoverable media. Review owner and exact-revision publication guards independently. Keep unresolved mandatory checks blocking.
+2. **P1 · Before capability claims.** Benchmark Zero 2 W and Pi 5. Qualify the hotspot round trip, USB reconnection, panels and battery endurance. Review accessibility, print, Apple Books, support redaction, upstream compatibility, dependencies and licences. Decide how non-beta prerelease tags should reach operators.
+3. **P2 · Ongoing.** Recheck live protections, authorship, historical downloads, credentials and equipment evidence after relevant changes. Record retests against the actual candidate.

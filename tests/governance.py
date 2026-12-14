@@ -1,0 +1,222 @@
+# =============================================================================
+#  qFT8PiBridge
+#  Raspberry Pi Appliance for qFT8 Bridge
+# =============================================================================
+#
+#  Copyright (C) 2026 James Currie-Cathey (G5JCC)
+#
+#  SPDX-License-Identifier: GPL-3.0-or-later
+#
+#  This program is free software: you can redistribute it and/or modify
+#  it under the terms of the GNU General Public License as published by
+#  the Free Software Foundation, either version 3 of the License, or
+#  (at your option) any later version.
+#
+#  This program is distributed in the hope that it will be useful,
+#  but WITHOUT ANY WARRANTY; without even the implied warranty of
+#  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+#
+#  See the LICENSE file for the full licence terms.
+#
+#  Project:     https://github.com/jamesvcc/qFT8PiBridge
+#  Author:      James Currie-Cathey (G5JCC)
+#  Maintainer:  James Currie-Cathey (G5JCC)
+#
+#  Purpose:     Check project controls and candidate evidence.
+#
+# =============================================================================
+
+"""Read-only repository checks. No radio, hardware, network or publication access."""
+import argparse
+import ast
+import hashlib
+import json
+import re
+import subprocess
+from collections import Counter
+from datetime import date
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+STANDARD = 'a3ed7b0122f77ff9c97e1028132e989d9e31c987e4f21829b74e22607db63367'
+GATES = {'rf_safety', 'security', 'dependencies', 'recovery', 'performance',
+         'accessibility', 'documentation', 'hardware', 'independent_review'}
+CHECKS = {'Validate repository', 'Build PDF and EPUB', 'Analyze (python)',
+          'Analyze (actions)', 'Analyze (javascript-typescript)'}
+HARDWARE = {'Zero 2 W', 'Pi 5'}
+VERSION = (ROOT/'VERSION').read_text().strip()
+RECORD = f'docs/qualification/{VERSION}.json'
+
+
+def require(condition, reason):
+    if not condition:
+        raise ValueError(reason)
+
+
+def git(*args):
+    return subprocess.check_output(['git', *args], cwd=ROOT)
+
+
+def candidate():
+    # Include modes, paths and blob IDs. Exclude only the self-referential record.
+    entries = git('ls-tree','-rz','HEAD').split(b'\0')
+    payload = b'\0'.join(row for row in entries if row.partition(b'\t')[2] != RECORD.encode())
+    return hashlib.sha256(payload).hexdigest()
+
+
+def meaningful(value):
+    return (isinstance(value, str) and len(value.strip()) >= 24
+            and not re.search(r'\b(TODO|TBD|placeholder|pending)\b', value, re.I))
+
+
+def qualification(record, expected, reports):
+    require(record.get('version') == VERSION and record.get('candidate') == expected,
+            'Qualification does not match this candidate')
+    reviewer = record.get('reviewer')
+    require(isinstance(reviewer, str) and len(reviewer.strip()) >= 3
+            and reviewer.strip().casefold() not in {'jamesvcc','g5jcc','tbd','none','todo'},
+            'Identify the independent reviewer')
+    gates = record.get('gates', {})
+    require(set(gates) == GATES, 'Missing or unexpected qualification gates')
+    for key, gate in gates.items():
+        require(gate.get('status') == 'PASS' and meaningful(gate.get('result')), key)
+        path = gate.get('evidence')
+        require(path in reports and meaningful(reports[path]), 'Missing tracked report for '+key)
+        require(key in reports[path], 'Report must identify its gate: '+key)
+        if key == 'hardware':
+            systems = gate.get('systems', [])
+            require(HARDWARE <= {s['board'] for s in systems}, 'Both reference boards required')
+            for system in systems:
+                for name in ('os','board','radio','firmware','client','cable','power','display','network'):
+                    require(isinstance(system.get(name), str) and system[name].strip(), name)
+                require(date.fromisoformat(system['date']) <= date.today(), 'Future hardware date')
+                require(meaningful(system.get('measurements')) and system.get('status') == 'PASS',
+                        'Missing station measurements')
+
+
+def successful_checks(data, sha):
+    # A partial API response cannot prove every latest run passed.
+    runs = data['check_runs']
+    require(len(runs) == data['total_count'], 'Incomplete check result')
+    for name in CHECKS:
+        matching = [x for x in runs if x['name'] == name and x['app']['id'] == 15368]
+        require(matching and all(x['head_sha'] == sha and x['conclusion'] == 'success'
+                                 for x in matching), 'Missing or unsuccessful check: '+name)
+
+
+def impact(base):
+    require(re.fullmatch('[0-9a-f]{40}', base), 'Expected base revision')
+    changed = set(git('diff','--no-renames','--name-only','-z',base,'HEAD').decode().split('\0'))
+    def touches(*paths):
+        return any(name.startswith(paths) for name in changed)
+    policy = touches('AGENTS.md','PROJECT_STANDARD.md','docs/standards/', '.github/workflows/',
+                     '.github/main.ruleset.json','tests/governance.py')
+    if policy or touches('src/', 'scripts/', 'systemd/', 'web/', 'assets/', 'install.sh', 'VERSION',
+                         'docs/display/', 'docs/power/', 'docs/architecture/'):
+        diff = git('diff','--unified=0',base,'HEAD','--','docs/author/IMPACT.md').decode()
+        notes = ' '.join(line[1:] for line in diff.splitlines() if line.startswith('+') and not line.startswith('+++'))
+        require(meaningful(notes), 'Explain operator impact or justified exclusions in IMPACT.md')
+    if policy:
+        decision = git('diff','--unified=0',base,'HEAD','--','docs/architecture/DECISIONS.md').decode()
+        require(any(line.startswith('+') and meaningful(line[1:]) for line in decision.splitlines()
+                    if not line.startswith('+++')), 'Record governance decision')
+    if touches('web/', 'assets/brand/'):
+        require(touches('docs/manual/view-', 'docs/author/views.json') or
+                'illustrations unchanged because' in notes.lower(),
+                'Recapture the console or explicitly explain why illustrations are unchanged')
+    if touches('VERSION'):
+        require({'CHANGELOG.md','docs/author/chapters.html','docs/author/cover.svg',
+                 'docs/author/ACCEPTANCE.md'} <= changed, 'Review the edition and release history')
+
+
+def matrix():
+    rows = [line.strip('|').split('|') for line in
+            (ROOT/'docs/standards/COMPLIANCE.md').read_text().splitlines()
+            if re.match(r'^\| \d',line)]
+    ids = set()
+    counts = Counter()
+    for row in rows:
+        key, requirement, component, status, evidence, control, gap, action, priority = map(str.strip,row)
+        require(key not in ids and re.fullmatch(r'\d+\.\d+',key),key)
+        ids.add(key)
+        require(status in {'Compliant','Partially compliant','Non-compliant',
+                           'Not verified','Not applicable'}, key)
+        require((ROOT/evidence).is_file() and priority in {'P0','P1','P2'}, key)
+        require(all(len(field)>3 for field in (requirement,component,control,gap,action)),key)
+        counts[status] += 1
+    require({int(k.split('.')[0]) for k in ids} == set(range(1,16)), 'Missing standard section')
+    print('Baseline', dict(counts))
+
+
+def repository():
+    require(hashlib.sha256((ROOT/'PROJECT_STANDARD.md').read_bytes()).hexdigest() == STANDARD,
+            'Standard changed. Verify owner decision and review the complete policy diff.')
+    require(re.fullmatch(r'\d+\.\d+\.\d+(?:-(?:dev|alpha|beta|rc)\.\d+)?', VERSION), 'VERSION')
+    require('## '+VERSION+' ' in (ROOT/'CHANGELOG.md').read_text(), 'Missing changelog version')
+    files = git('ls-files','-z').decode().split('\0')[:-1]
+    for name in files:
+        path = ROOT/name
+        require(not path.is_symlink(), 'Review link before distribution: '+name)
+        require(path.name.lower() != 'agents.md' or name=='AGENTS.md','Keep agent policy at root')
+        require(path.suffix.lower() not in {'.jar','.deb','.class','.so','.exe','.pem','.key','.p12'}
+                and path.name not in {'qFT8','.env','bridge.env'}, 'Review restricted file: '+name)
+        if path.suffix=='.py' and name.startswith(('src/','scripts/')):
+            for n in ast.walk(ast.parse(path.read_text())):
+                if isinstance(n,ast.Call):
+                    for arg in n.keywords:
+                        if arg.arg=='shell':
+                            require(isinstance(arg.value,ast.Constant) and arg.value.value is False,
+                                    'Review shell execution: '+name)
+    matrix()
+    policy = json.loads((ROOT/'.github/main.ruleset.json').read_text())
+    rules = {r['type']:r.get('parameters',{}) for r in policy['rules']}
+    checks = rules['required_status_checks']
+    require(policy['enforcement']=='active' and not policy['bypass_actors']
+            and policy['conditions']['ref_name']=={'include':['refs/heads/main'],'exclude':[]}
+            and {'pull_request','deletion','non_fast_forward','required_linear_history'} <= rules.keys()
+            and rules['pull_request']['required_review_thread_resolution']
+            and checks['strict_required_status_checks_policy']
+            and {'Validate repository','Build PDF and EPUB'} <= {
+                x['context'] for x in checks['required_status_checks'] if x['integration_id']==15368},
+            'Do not weaken the main ruleset')
+    groups = {'bridge':'bridge','radio-audio':'bridge','appliance':'appliance',
+              'display':'appliance','power':'appliance'}
+    for unit, account in groups.items():
+        unit_path = ROOT/'systemd'/f'qft8-{unit}.service'
+        sources = [unit_path, *sorted(Path(str(unit_path)+'.d').glob('*.conf'))]
+        fields = {}
+        for source in sources:
+            for line in source.read_text().splitlines():
+                if '=' in line and not line.startswith('#'):
+                    k, _, value = line.partition('=')
+                    fields[k.strip()] = value.strip()
+        require(fields.get('User')=='qft8-'+account and fields.get('NoNewPrivileges')=='true',unit)
+        if unit=='appliance':
+            require(fields.get('ProtectSystem')=='strict' and fields.get('ProtectHome')=='true',unit)
+    print('Candidate',candidate())
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--base')
+    parser.add_argument('--qualify', action='store_true')
+    parser.add_argument('--checks',type=Path)
+    args = parser.parse_args()
+    repository()
+    if args.base:
+        impact(args.base)
+    if args.checks:
+        successful_checks(json.loads(args.checks.read_text()),git('rev-parse','HEAD').decode().strip())
+    if args.qualify:
+        require(not git('status','--porcelain','--untracked-files=no'), 'Dirty candidate')
+        require(git('ls-files', RECORD).strip(), 'No qualification record for this candidate: '+RECORD)
+        reports = {p:git('show','HEAD:'+p).decode() for p in
+                   git('ls-files','docs/qualification/*.md').decode().splitlines()}
+        qualification(json.loads(git('show','HEAD:'+RECORD)),candidate(),reports)
+
+
+if __name__ == '__main__':
+    try:
+        main()
+    except ValueError as error:
+        raise SystemExit('Governance check blocked: '+str(error)) from None

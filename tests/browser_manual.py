@@ -60,6 +60,10 @@ with sync_playwright() as pw:
             assert page.locator('#contents').is_hidden()
             assert page.locator('#menu').is_visible()
         assert page.locator('main section:visible').count()==1
+        page.keyboard.press('Tab')
+        assert page.locator('.skip').evaluate('a=>a===document.activeElement')
+        page.keyboard.press('Enter')
+        assert page.locator('#reading').evaluate('e=>e===document.activeElement')
         ids=page.locator('main h2').evaluate_all('els=>els.map(h=>h.id)')
         for key in ids:
             page.evaluate('k=>location.hash=k',key)

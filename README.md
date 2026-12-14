@@ -25,6 +25,8 @@ Use Settings for passwords, networks and the optional screen. Update checks the 
 
 **Beta software for a trusted network.** The console uses HTTP without a login. Anyone who can reach it on the LAN can change passwords, install updates and shut down the Pi. Keep SSH access and a spare SD card. [Read the security guidance](SECURITY.md).
 
+[Project standard](PROJECT_STANDARD.md) · [Quality gates](docs/standards/README.md) · [Compliance assessment](docs/standards/COMPLIANCE.md)
+
 ## Take the handbook with you
 
 [Web edition](https://jamesvcc.github.io/qFT8PiBridge/) · [A4 PDF](https://jamesvcc.github.io/qFT8PiBridge/qFT8PiBridge-manual-A4.pdf) · [US Letter PDF](https://jamesvcc.github.io/qFT8PiBridge/qFT8PiBridge-manual-Letter.pdf) · [EPUB](https://jamesvcc.github.io/qFT8PiBridge/qFT8PiBridge-manual.epub)

@@ -83,6 +83,8 @@ def check(page):
         current = data
         page.evaluate("s => render(s)", data)
 
+    assert page.locator('input,select').evaluate_all(
+        "fields=>fields.every(e=>e.labels.length || e.getAttribute('aria-label'))")
     expect(page.locator("#battery-full")).to_have_count(0)
     expect(page.locator("#battery-charge")).to_have_text("Charging")
     active = snapshot("tracking", battery_percent=98, runtime_minutes=148,
@@ -132,7 +134,11 @@ def check(page):
     page.locator('[data-view="overview"]').click()
     expect(page.locator("#session-overview")).to_contain_text("14 decodes")
     expect(page.locator("#session-overview .signal-meter")).to_contain_text("-77.8 dBFS")
-    update(dict(station, information_server=sample(dict(data,keyed=True))))
+    update(dict(station, information_server=sample(dict(data,activity="idle",tx_armed=True))))
+    expect(page.locator("#session-overview")).to_contain_text("Idle")
+    expect(page.locator("#session-overview")).to_contain_text("Armed")
+    expect(page.locator("#session-overview .transmitting")).to_have_count(0)
+    update(dict(station, information_server=sample(dict(data,keyed=True,activity="receiving"))))
     expect(page.locator("#session-overview .transmitting")).to_contain_text("Transmitting")
     update(station)
     page.locator('[data-view="bridge"]').click()
@@ -226,6 +232,11 @@ def check(page):
     update({"availability":"unavailable"})
     expect(page.locator(".meter")).to_have_count(0)
     expect(page.locator("#checks .ok")).to_have_count(0)
+    requests=[]
+    page.on("request",lambda req:requests.append(req.url))
+    page.evaluate("Object.defineProperty(document,'hidden',{value:true,configurable:true})")
+    page.evaluate("() => poll()")
+    assert not requests,requests
     assert not errors, errors
 
 

@@ -1,0 +1,95 @@
+# =============================================================================
+#  qFT8PiBridge
+#  Raspberry Pi Appliance for qFT8 Bridge
+# =============================================================================
+#
+#  Copyright (C) 2026 James Currie-Cathey (G5JCC)
+#
+#  SPDX-License-Identifier: GPL-3.0-or-later
+#
+#  This program is free software: you can redistribute it and/or modify
+#  it under the terms of the GNU General Public License as published by
+#  the Free Software Foundation, either version 3 of the License, or
+#  (at your option) any later version.
+#
+#  This program is distributed in the hope that it will be useful,
+#  but WITHOUT ANY WARRANTY; without even the implied warranty of
+#  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+#
+#  See the LICENSE file for the full licence terms.
+#
+#  Project:     https://github.com/jamesvcc/qFT8PiBridge
+#  Author:      James Currie-Cathey (G5JCC)
+#  Maintainer:  James Currie-Cathey (G5JCC)
+#
+#  Purpose:     Exercise policy and publication rejection paths.
+#
+# =============================================================================
+
+import unittest
+from unittest.mock import patch
+from copy import deepcopy
+import governance as policy
+
+
+class GovernanceTests(unittest.TestCase):
+    def test_policy_and_matrix(self):
+        policy.repository()
+
+    def test_candidate_excludes_only_current_record(self):
+        with patch.object(policy,'git',return_value=b'100644 blob a\tapp\0'):
+            original=policy.candidate()
+        with patch.object(policy,'git',return_value=b'100644 blob a\tapp\0mode hash\t'+policy.RECORD.encode()+b'\0'):
+            self.assertEqual(policy.candidate(),original)
+        with patch.object(policy,'git',return_value=b'100644 blob b\tapp\0'):
+            self.assertNotEqual(policy.candidate(),original)
+
+    def test_incomplete_wrong_or_failed_checks_block(self):
+        runs=[dict(name=name,head_sha='fixture',app={'id':15368},conclusion='success')
+              for name in sorted(policy.CHECKS)]
+        data=dict(check_runs=runs,total_count=len(runs))
+        policy.successful_checks(data,'fixture')
+        for update in [dict(head_sha='old'),dict(app={'id':1}),dict(conclusion='skipped'),
+                       dict(conclusion=None),dict(conclusion='failure')]:
+            with self.assertRaises(ValueError):
+                policy.successful_checks(dict(data,check_runs=[dict(runs[0],**update)]+runs[1:]),'fixture')
+        with self.assertRaises(ValueError):
+            policy.successful_checks(dict(data,total_count=1000),'fixture')
+        with self.assertRaises(ValueError):
+            policy.successful_checks(dict(check_runs=[],total_count=0),'fixture')
+
+    def test_synthetic_evidence_is_never_written(self):
+        reports={'fixture':'Synthetic exercise of the acceptance validator '+', '.join(policy.GATES)}
+        gates={key:dict(status='PASS',result='Synthetic values for a unit test only',evidence='fixture')
+               for key in policy.GATES}
+        gates['hardware']['systems']=[
+            dict(board=b,os='fixture',client='demo',radio='demo',firmware='demo',date='2026-01-01',
+                 cable='demo',power='demo',display='demo',network='demo',status='PASS',
+                 measurements='Synthetic unit test values only') for b in policy.HARDWARE]
+        data=dict(version=policy.VERSION,candidate='fixture',reviewer='Test reviewer',gates=gates)
+        policy.qualification(data,'fixture',reports)
+        for bad in [dict(data,candidate='stale'),dict(data,version='old'),dict(data,gates={}),
+                    dict(data,reviewer='jamesvcc')]:
+            with self.assertRaises(ValueError):
+                policy.qualification(bad,'fixture',reports)
+        with self.assertRaises(ValueError):
+            policy.qualification(data,'fixture',{})
+        for k in policy.GATES:
+            for status in ('FAIL','BLOCKED/NOT RUN','NOT APPLICABLE'):
+                bad=deepcopy(data)
+                bad['gates'][k]['status']=status
+                with self.assertRaises(ValueError):
+                    policy.qualification(bad,'fixture',reports)
+        gates['hardware']['systems'].pop()
+        with self.assertRaises(ValueError):
+            policy.qualification(data,'fixture',reports)
+
+    def test_impact_requires_reason_and_policy_decision(self):
+        base='a'*40
+        for files in (b'src/example.py',b'web/style.css',b'AGENTS.md'):
+            with patch.object(policy,'git',side_effect=[files,b'+++ impact\n+TODO']):
+                with self.assertRaises(ValueError):
+                    policy.impact(base)
+        with patch.object(policy,'git',side_effect=[b'AGENTS.md',b'+Explicit decision without log reference',b'']):
+            with self.assertRaises(ValueError):
+                policy.impact(base)

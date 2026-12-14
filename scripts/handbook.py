@@ -68,6 +68,48 @@ def check(path,content):
     require(path.read_text()==content,f'{path.name} has drifted. Review sources and regenerate.')
 
 
+def console_inventory(ui, interactive, chapters, views):
+    js=(ROOT/'web/app.js').read_text()
+    pages={'overview':'overview','bridge':'radio','network':'station',
+           'settings':'preferences','power':'power','update':'update'}
+    require({s['id'] for s in ui.select('section')}==pages.keys(),'Update page map')
+    require({a['data-view'] for a in ui.select('[data-view]')}==pages.keys(),'Update navigation')
+    warnings={'Pi clock out of sync':'field','Radio unavailable':'modes',
+              'CAT fault':'radio','Audio fault':'radio','Client clock out of sync':'field',
+              'TX armed':'modes','Bridge fault':'faults'}
+    require(set(re.findall(r"flags[.]push[(]'([^']+)'[)]",js))==warnings.keys(),
+            'Map every station warning')
+    instruments={'Audio in':'level_dbfs','FT8 slot':'observed_at','Wi-Fi':'wifi_dbm',
+                 'Last slot':'slot_decodes','10 min':'recent_decodes','Client offset':'offset_ms',
+                 'Pi clock':'clock','TX':'tx_armed'}
+    require(set(re.findall(r"tile[(]'[^']+','([^']+)'",js))==instruments.keys()-{'FT8 slot','Audio in'},
+            'Update instrument tile reference')
+    signals={'instruments':instruments,
+             'power':{'Reserve':'battery_percent','Time':'runtime_minutes','Voltage':'bus_voltage_v',
+                      'Current':'battery_current_ma','Power':'battery_power_w_estimate'},
+             'radio':{'Dial':'frequency_hz','Radio mode':'radio_mode','Key':'keyed',
+                      'Audio rate':'sample_rate','Band':'band','CAT':'cat'},
+             'station':{'Temperature':'temperature_c',
+                        'Disk':'disk_available_gib'}}
+    for ref,fields in signals.items():
+        require(all(field in js for field in fields.values()),ref+' fields changed')
+        require(any(v['chapter']==ref for v in views),ref+' has no illustration')
+    settings={}
+    for field in ui.select('input,select'):
+        name=field['id']
+        settings[name]={'chapter':interactive['#'+name],
+                        'limits':{k:field[k] for k in ('type','min','max','maxlength','minlength','step')
+                                  if field.has_attr(k)},
+                        'choices':[o.get('value',o.text) for o in field.select('option')]}
+    for gesture in re.findall(r"\['([a-z_]+)','[^']+'\]",js.split('const gestures = ')[1].split(';')[0]):
+        settings['hw-'+gesture]={'chapter':interactive['#hw-'+gesture]}
+    panels={el.get_text(strip=True):interactive['summary-'+str(i)]
+            for i,el in enumerate(ui.select('summary'))}
+    require(set(pages.values())|set(warnings.values())|set(panels.values())<=chapters.keys(),
+            'Broken panel or warning reference')
+    return dict(pages=pages,panels=panels,settings=settings,warnings=warnings,instruments=signals)
+
+
 def compile_book():
     source=(AUTHOR/'chapters.html').read_text()
     views=json.loads((AUTHOR/'views.json').read_text())
@@ -168,6 +210,11 @@ def compile_book():
             require(e.get('alt'),url)
     require(set(controls.values())|set(CLI.values())|set(paths)<=set(chapters),'Unmapped chapter')
     require(set(v['file'] for v in views)==set(p.name for p in BOOK.glob('view-*.png')),'Capture set changed')
+    for view in views:
+        img=doc.find('img',src=view['file'])
+        require(img and img.find_parent('section').h2['id']==view['chapter'],view['title'])
+        require([li.get_text() for li in img.parent.select('li')]==list(view['notes'].values()),
+                'Incorrect callout order in '+view['file'])
     for key,words in STATES.items():
         for word in words.split('|'):
             require(word.lower() in doc.find(id=key).parent.get_text().lower(),(key,word))
@@ -188,7 +235,8 @@ def compile_book():
                     require(flag in doc.find(id=ref).parent.get_text() or flag=='action',(rel,flag))
                     options.setdefault(rel,[]).append(ast.unparse(node))
     check(BOOK/'index.html',site)
-    data=dict(version=VERSION,chapters=chapters,controls=interactive,states=STATES,utilities=CLI,
+    data=dict(console=console_inventory(ui,interactive,chapters,views),
+              version=VERSION,chapters=chapters,controls=interactive,states=STATES,utilities=CLI,
               options=options,diagrams=paths,figures=views,inputs=files,
               illustrations={p.name:hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(BOOK.glob('*.png'))})
     check(AUTHOR/'coverage.json',json.dumps(data,indent=2,ensure_ascii=False)+'\n')
