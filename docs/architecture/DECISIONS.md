@@ -49,3 +49,9 @@ On 14 December 2026 the owner selected direct confirmation from the trusted LAN 
 The collector reads [local status](BRIDGE.md#local-status-on-qft8-347) from 127.0.0.1 port 13502 using GET requests to /status and /health. Responses are limited to 64 KiB and checked against the Pi clock within 15 seconds. Only API v1 bridge status for port 13498 is accepted. The console receives selected fields. Station identity, location, QSO details and raw errors stay out of this feed.
 
 One connected client must report status sharing before operating data appears. A missing server leaves the existing Linux observations available. Update eligibility still uses independent TCP checks. The optional service override keeps older bridge installations working.
+
+## Operator console and password changes
+
+Six operator pages replace separate Linux inventory and diagnostic views. The support API remains available. The monitor retains a bounded five-minute load calculation and restart checkpoint without a discharge archive.
+
+[Password changes](SETTINGS.md#passwords) use the existing privileged socket and installer lock. The worker restricts each request to one target. NetworkManager loads the hotspot key from a private profile. The bridge uses the QFT8_BRIDGE_PASSWORD environment option documented by the 3.47 bridge help. A separate drop-in preserves the local information server and TX configuration. Neither path returns the secret or puts it in process arguments or update history.

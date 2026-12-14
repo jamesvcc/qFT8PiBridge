@@ -35,7 +35,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
-from qft8_appliance import discharge, power, power_settings
+from qft8_appliance import power, power_settings
 from qft8_appliance.battery import BatteryTracker
 from qft8_appliance.display import page_rows, power_indicator
 from qft8_appliance.power import WaveshareC, power_status
@@ -128,15 +128,22 @@ class BatteryTrackerTests(unittest.TestCase):
         self.assertEqual(reading["estimate_confidence"], "low")
         for t in range(36, 94, 3):
             reading = self.sample(t, shunt=-720)
-        self.assertEqual(reading["average_draw_ma"], 720)
-        self.assertEqual(reading["runtime_minutes"], 82)
+        self.assertEqual(reading["average_draw_ma"], 600)
+        self.assertEqual(reading["runtime_minutes"], 98)
         status = {"availability": "current", "power": {"state": "known", "value": reading}}
         self.assertIn("~98%", power_indicator(status)[0])
-        self.assertIn(("Est. time", "82 min"), page_rows(status, "power")[1])
+        self.assertIn(("Est. time", "98 min"), page_rows(status, "power")[1])
         idle = self.sample(96, shunt=0)
         self.assertIsNone(idle["runtime_minutes"])
         self.assertEqual(idle["discharge_mah"], 15)
         self.assertIsNone(self.sample(99)["runtime_minutes"])
+
+    def test_five_minute_window_drops_old_load(self):
+        self.start()
+        for t in range(6, 367, 3):
+            reading = self.sample(t, shunt=-360 if t <= 66 else -720)
+        self.assertEqual(reading["average_draw_ma"], 720)
+        self.assertEqual(reading["discharge_mah"], 66.3)
 
     def test_field_pulse_does_not_lose_session_below_four_volts(self):
         self.start()
@@ -151,7 +158,6 @@ class BatteryTrackerTests(unittest.TestCase):
         self.assertEqual(reading["last_interruption"]["reason"], "charge_pulse")
         self.assertIsNone(reading["last_reset"])
         self.assertEqual(reading["discharge_mah"], round(363 * 921 / 3600, 2))
-        self.assertTrue(all(point["power_w"] < 0 for point in reading["history"]))
 
     def test_sustained_charge_needs_continuous_samples(self):
         reference = self.start()
@@ -230,7 +236,7 @@ class BatteryTrackerTests(unittest.TestCase):
         self.assertIsNone(warning["battery_percent"])
         self.assertIsNone(warning["runtime_minutes"])
 
-    def test_field_samples_and_bounded_history(self):
+    def test_field_samples_and_compact_snapshot(self):
         self.start()
         for i, shunt in enumerate((-518, -292, -287, -286, -395)):
             sample = self.sample(6 + i * 3, shunt=shunt)
@@ -239,13 +245,8 @@ class BatteryTrackerTests(unittest.TestCase):
             sample = self.sample(t, shunt=-1100)
         self.assertEqual(sample["battery_percent"], 0)
         self.assertEqual(sample["runtime_minutes"], 0)
-        self.assertLessEqual(len(sample["history"]), 61)
-        self.assertLessEqual(sample["history"][0]["age_s"], 900)
-        self.assertEqual(sample["history"][-1]["age_s"], 0)
-        self.assertLessEqual(len(sample["history_4h"]), 121)
-        self.assertTrue(14280 <= sample["history_4h"][0]["age_s"] <= 14400)
-        self.assertEqual(sample["history_4h"][-1]["age_s"], 0)
-        self.assertLess(len(json.dumps(sample)), 20000)
+        self.assertNotIn("history", sample)
+        self.assertLess(len(json.dumps(sample)), 1500)
 
 
 class MonitorTests(unittest.TestCase):
@@ -294,30 +295,6 @@ class MonitorTests(unittest.TestCase):
         self.assertEqual(len(records), len(inputs))
         return records
 
-    def test_report_restart_charge_and_limit(self):
-        import csv
-
-        path = self.snapshot.with_name("discharge.csv")
-        first = self.run_monitor([-363]*5)
-        self.assertNotIn("report", first[0])
-        report = self.run_monitor([-410]*3 + [550]*8)
-        self.assertEqual(report[-1]["report"]["state"], "complete")
-        rows = list(csv.DictReader(discharge.download(path).decode().splitlines()))
-        self.assertEqual(rows[0]["event"], "start")
-        self.assertEqual(float(rows[0]["elapsed_s"]), 0)
-        self.assertEqual(float(rows[0]["battery_current_ma"]), -363)
-        self.assertEqual(rows[4]["event"], "monitor_restart")
-        self.assertEqual(rows[-1]["event"], "sustained_charge")
-        self.assertGreater(float(rows[-1]["discharge_mah"]), 0)
-        self.run_monitor([-363]*4)
-        data = discharge.download(path)
-        self.assertNotIn(b"sustained_charge", data)
-        with patch.object(discharge, "LIMIT", len(data)):
-            for _ in range(2):
-                result = self.run_monitor([-363]*3)
-                self.assertEqual(result[-1]["report"]["state"], "full")
-                self.assertEqual(discharge.download(path), data)
-
     def test_single_read_failure_and_short_restart(self):
         with self.assertLogs(level="WARNING") as log:
             records = self.run_monitor([-363] * 8 + [None, -363])
@@ -325,7 +302,6 @@ class MonitorTests(unittest.TestCase):
             self.assertIsNone(records[-2]["value"])
             before, after = records[-3]["value"], records[-1]["value"]
             self.assertEqual(after["discharge_mah"], before["discharge_mah"])
-            self.assertTrue(after["history"][-1]["break_before"])
             self.assertEqual(after["unmeasured_seconds"], 6)
             self.assertEqual(after["last_interruption"]["reason"], "read_error")
             self.voltage = 983

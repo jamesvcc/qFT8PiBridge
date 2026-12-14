@@ -38,7 +38,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from .status import ROOT, collect
-from . import discharge, browser_settings, identity, hardware_settings, power_settings, bridge_settings
+from . import browser_settings, identity, hardware_settings, power_settings, bridge_settings
 
 FILES = {
     "/": ("web/index.html", "text/html; charset=utf-8"),
@@ -106,11 +106,25 @@ def allowed_origin(host, origin, local, peer):
 def maintenance(payload):
     if not isinstance(payload, dict) or payload.get("component") not in ("os", "bridge", "appliance"):
         raise ValueError("Invalid component")
+    if payload.get("action") not in ("check", "install"):
+        raise ValueError("Invalid action")
+    return worker(payload, 4)
+
+
+def password(payload):
+    if (not isinstance(payload, dict) or set(payload) != {"target", "password"}
+            or payload["target"] not in ("hotspot", "bridge")
+            or not isinstance(payload["password"], str)):
+        raise ValueError("Invalid password request")
+    return worker(dict(payload, action="password"), 210)
+
+
+def worker(payload, timeout):
     request = json.dumps(payload, separators=(",", ":")).encode() + b"\n"
     if len(request) > 512:
         raise ValueError("Invalid update request")
     with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as client:
-        client.settimeout(4)
+        client.settimeout(timeout)
         client.connect("/run/qft8-updates.sock")
         client.sendall(request)
         result = json.loads(client.makefile("rb").readline(512))
@@ -121,7 +135,7 @@ def maintenance(payload):
 
 class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
-        if self.path not in ("/api/settings/display", "/api/settings/identity", "/api/settings/hardware", "/api/settings/power", "/api/settings/bridge", "/api/updates"):
+        if self.path not in ("/api/settings/display", "/api/settings/identity", "/api/settings/hardware", "/api/settings/power", "/api/settings/bridge", "/api/settings/password", "/api/updates"):
             self.send_error(501)
             return
         if self.path != "/api/updates" and not browser_settings.enabled():
@@ -145,6 +159,7 @@ class Handler(BaseHTTPRequestHandler):
                 return
             payload = json.loads(self.rfile.read(length))
             result = {"/api/updates": maintenance,
+                      "/api/settings/password": password,
                       "/api/settings/identity": identity.change,
                       "/api/settings/display": browser_settings.change,
                       "/api/settings/hardware": hardware_settings.change,
@@ -170,13 +185,6 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.path == "/api/status":
             self.send_data(json.dumps(current()).encode(), "application/json")
-        elif self.path == "/api/power/discharge.csv":
-            try:
-                report = discharge.download(discharge.REPORT)
-            except (OSError, ValueError):
-                self.send_error(404, "No discharge report")
-                return
-            self.send_data(report, "text/csv; charset=utf-8", attachment=True)
         elif self.path == "/health":
             data = current()
             self.send_data(json.dumps({"status": data["availability"]}).encode(),
@@ -188,11 +196,9 @@ class Handler(BaseHTTPRequestHandler):
         else:
             self.send_error(404)
 
-    def send_data(self, data, mime, status=200, attachment=False):
+    def send_data(self, data, mime, status=200):
         self.send_response(status)
         self.send_header("Content-Type", mime)
-        if attachment:
-            self.send_header("Content-Disposition", 'attachment; filename="qft8-discharge.csv"')
         self.send_header("Content-Length", str(len(data)))
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")

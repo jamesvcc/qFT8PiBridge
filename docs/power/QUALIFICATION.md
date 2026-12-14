@@ -14,10 +14,8 @@ The counter survived the restart. The monitor excluded 2.2 seconds and reported 
 
 After power returned, three readings from +546 to +569 mA showed a charge check. The fourth captured reading (+551 mA) showed a single sustained-charge reset. The timestamp stayed unchanged for the next 20 seconds. The capture began during the check.
 
-## Automated checks
+## Replay on 14 December 2026
 
-Simulated samples exercise brief charge pulses, sustained charging, gaps, monitor restarts and CSV retention. Browser fixtures and rendered frames check the interface without a physical panel.
+A 1,476-sample capture covered 73 minutes 57 seconds, including idle time and one excluded 4.7-second delay. Replaying the current and timing data reproduced 292.70 mAh used and 71% remaining from a configured 1,000 mAh. During the final ten minutes a five-minute rolling load gave forecasts from 100 to 114 minutes, compared with 90 to 125 minutes over a one-minute window. The recording ended before discharge was complete. Usable capacity and total endurance remain unmeasured.
 
-## Still to measure
-
-Check the graphics on the fitted display and verify the shunt independently. For endurance, confirm a full charge, start a run and use a representative load. At the normal stopping point, save the [CSV](COMMISSIONING.md#save-a-discharge-run) and reconnect power. Record elapsed time, counted mAh and gaps. Compare the early forecast with the observed duration and repeat under similar conditions. Shutdown remains manual. Do not run to power loss.
+Automated tests cover charge pulses, sustained charging, gaps, restarts and the rolling forecast. The monitor keeps a short working window in memory and a restart checkpoint. It no longer creates downloadable discharge logs.

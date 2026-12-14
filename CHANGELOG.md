@@ -4,6 +4,10 @@ Record user-facing changes under Unreleased. Move them into a versioned section 
 
 ## Unreleased
 
+- Put live radio activity on Overview, combine equipment checks under Station and group software maintenance under Update.
+- Move configuration to Settings. Add hotspot and qFT8 3.47 password changes. Run the installer locally once to refresh the maintenance helper.
+- Smooth battery time over five minutes. Remove discharge recording, CSV downloads, trend buffers and session investigation panels. Restart the optional power service after installation.
+
 - Show live qFT8 sessions on Overview, Bridge and the Radio display. [Enable local status on qFT8 3.47](docs/architecture/BRIDGE.md#local-status-on-qft8-347).
 
 - Allow updates while Linux finishes closing released bridge sockets. Run the local installer once to update the maintenance worker.

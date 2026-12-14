@@ -216,7 +216,78 @@ def validate(request, data, now):
         raise Refused("Check again before installing")
 
 
+def bridge_password(secret):
+    current = (host.UPSTREAM / "current").resolve()
+    if current != host.UPSTREAM / "versions" / "3.47":
+        raise Refused("Install qFT8 3.47 first")
+    require_idle()
+    folder = host.UNITS / "qft8-bridge.service.d"
+    folder.mkdir(mode=0o755, exist_ok=True)
+    override = folder / "90-console-password.conf"
+    env = host.ETC / "bridge-password.env"
+    directive = f"[Service]\nEnvironmentFile={env}\n"
+    if override.exists() and override.read_text() != directive:
+        raise Refused("Custom bridge configuration in use")
+    previous = env.read_text() if env.exists() else None
+    installed = override.exists()
+
+    def reload_bridge():
+        host.run("systemctl", "daemon-reload")
+        host.run("systemctl", "restart", "qft8-bridge.service")
+        host.verify()
+
+    try:
+        host.atomic_text(env, 'QFT8_BRIDGE_PASSWORD="' + secret + '"\n', 0o600)
+        if not installed:
+            host.atomic_text(override, directive, 0o644)
+        reload_bridge()
+    except Exception:
+        try:
+            if not installed:
+                override.unlink(missing_ok=True)
+            if previous is None:
+                env.unlink(missing_ok=True)
+            else:
+                host.atomic_text(env, previous, 0o600)
+            reload_bridge()
+        except Exception:
+            raise Refused("Bridge recovery failed. Check the Pi locally") from None
+        raise Refused("Bridge change failed. Previous settings restored") from None
+
+
+def set_password(request):
+    if (set(request) != {"action", "target", "password"}
+            or request["target"] not in ("hotspot", "bridge")
+            or not isinstance(request["password"], str)
+            or not re.fullmatch(r"[A-Za-z0-9.!@#_+?=-]{8,63}", request["password"])):
+        raise Refused("Use 8–63 characters from the allowed list")
+    try:
+        if request["target"] == "hotspot":
+            if __package__:
+                from src.qft8_appliance import network as hotspot
+            else:
+                import hotspot
+            # The network helper takes the same installer lock and checks the active profile.
+            hotspot.rotate_password(request["password"])
+        else:
+            with (host.STATE / "install.lock").open("a") as lock:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                if any((host.STATE / name).exists() for name in ("pending.json", "bridge-pending.json")):
+                    raise Refused("Finish local recovery first")
+                bridge_password(request["password"])
+    except Refused:
+        raise
+    except BlockingIOError:
+        raise Refused("Maintenance already running") from None
+    except Exception:
+        raise Refused("Password change failed. Check the station and try again") from None
+
+
 def process(request, reply):
+    if isinstance(request, dict) and request.get("action") == "password":
+        set_password(request)
+        reply({"revision": secrets.token_hex(8)})
+        return
     with (host.STATE / "install.lock").open("a") as lock:
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)

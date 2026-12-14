@@ -12,7 +12,7 @@ A single positive reading can disappear in a graph average. The monitor therefor
 
 The monitor writes an optional checkpoint alongside the existing atomic snapshot in RAM. It records only the discharge total, last good monotonic time and skipped duration. A checksum detects accidental corruption. The identity binds the format version, Linux boot, hardware profile and effective preferences including their revision. The public API excludes these internal fields. The local service account remains trusted.
 
-The systemd unit retains its runtime directory across service restarts. A fresh matching checkpoint can resume counting at low confidence below 4 V. Reboot, ordinary stop, mismatched settings or excessive gaps require a new confirmation. The monitor never restores a pending confirmation, charge timer or runtime forecast. Bounded 15-minute and four-hour graph buffers restart empty, avoiding a persistent measurement log on the SD card. Transition events go to the service journal with UTC timestamps. See the [commissioning guide](../power/COMMISSIONING.md) for installation and verification.
+The systemd unit retains its runtime directory across service restarts. A fresh matching checkpoint can resume counting at low confidence below 4 V. Reboot, ordinary stop, mismatched settings or excessive gaps require a new confirmation. The monitor never restores a pending confirmation, charge timer or runtime forecast. A bounded five-minute load window restarts empty. Transition events go to the service journal with UTC timestamps. See the [commissioning guide](../power/COMMISSIONING.md) for installation and verification.
 
 ## Station instruments
 

@@ -108,6 +108,36 @@ class NetworkTests(unittest.TestCase):
             for secret in (info["password"], replacement):
                 self.assertNotIn(secret, output.getvalue())
 
+    def test_custom_hotspot_password_and_recovery(self):
+        info = {"uuid": "00000000-0000-4000-8000-000000000002",
+                "device": "wlan0", "ssid": "Field", "password": "Old-secret",
+                "address": "192.168.50.1"}
+        secret = "Example!+42"
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            with patch.multiple(network, CONFIG=root/"cfg", KEYFILES=root, LOCK=root/"lock", MARKER=root/"force"), \
+                    patch.object(network.os, "geteuid", return_value=0), \
+                    patch.object(network, "active_uuid", return_value=info["uuid"]) as active, \
+                    patch.object(network, "addresses", return_value=[("wlan0", "192.0.2.1")]), \
+                    patch.object(network, "cmd") as cmd:
+                network.write(network.CONFIG, json.dumps(info), 0o600)
+                profile = network.profile_path(info)
+                network.write(profile, "original", 0o600)
+                with self.assertRaises(RuntimeError):
+                    network.rotate_password(secret)
+                cmd.assert_not_called()
+                active.return_value = "home"
+                cmd.side_effect = ["", info["uuid"], "wrong", ""]
+                with self.assertRaises(RuntimeError):
+                    network.rotate_password(secret)
+                self.assertEqual(profile.read_text(), "original")
+                self.assertEqual(json.loads(network.CONFIG.read_text()), info)
+                cmd.side_effect = ["", info["uuid"], secret]
+                network.rotate_password(secret)
+                self.assertEqual(json.loads(network.CONFIG.read_text())["password"], secret)
+                self.assertIn("psk=" + secret, profile.read_text())
+                self.assertNotIn(secret, str(cmd.call_args_list))
+
     def test_loaded_password_must_match(self):
         info = {"uuid": "fixture", "password": "exampleabc23"}
         with patch.object(network, "cmd", side_effect=["fixture", info["password"]]):

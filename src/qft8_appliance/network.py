@@ -137,7 +137,9 @@ def verify_profile(info):
         raise RuntimeError("Recovery password differs from the loaded NetworkManager profile.")
 
 
-def rotate_password():
+def rotate_password(password=None):
+    if password is not None and not re.fullmatch(r"[A-Za-z0-9.!@#_+?=-]{8,63}", password):
+        raise ValueError("Invalid hotspot password")
     if os.geteuid() != 0:
         raise RuntimeError("Run with sudo from the home LAN or local console.")
     with LOCK.open("a") as lock:
@@ -147,9 +149,11 @@ def rotate_password():
         info = json.loads(CONFIG.read_text())
         if active_uuid(info["device"]) == info["uuid"]:
             raise RuntimeError("Recovery hotspot is active; return to the home LAN first.")
+        if password is not None and not addresses():
+            raise RuntimeError("Home network unavailable.")
         path = profile_path(info)
         previous = path.read_text()
-        updated = dict(info, password=new_password())
+        updated = dict(info, password=password or new_password())
         try:
             write(path, profile_text(updated), 0o600)
             cmd("nmcli", "connection", "load", str(path))
@@ -159,6 +163,8 @@ def rotate_password():
             write(path, previous, 0o600)
             cmd("nmcli", "connection", "load", str(path))
             raise
+        if password is not None:
+            return
         print("Recovery password changed and verified against NetworkManager.")
         print("SSID:", updated["ssid"])
         print(f"View the new password in a private terminal with sudo cat {CONFIG}")

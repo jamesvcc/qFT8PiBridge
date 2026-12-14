@@ -68,9 +68,9 @@ def check(page):
         elif path == "/api/updates":
             posts.append(route.request.post_data_json)
             route.fulfill(json={"revision":"accepted"})
-        elif path == "/api/settings/power":
+        elif path in ("/api/settings/power", "/api/settings/password"):
             posts.append(route.request.post_data_json)
-            route.fulfill(json={})
+            route.fulfill(json={"revision":"accepted"})
         else:
             route.abort()
 
@@ -78,11 +78,11 @@ def check(page):
     page.route("**/*", serve)
     page.goto("http://localhost/")
     page.locator('[data-view="power"]').click()
-    button = page.get_by_role("button", name="Start from full")
+    button = page.locator("#battery-full")
     reason = page.locator("#battery-state")
 
     def disabled(text):
-        expect(button).to_be_visible()
+
         expect(button).to_be_disabled()
         expect(reason).to_contain_text(text)
 
@@ -99,12 +99,12 @@ def check(page):
         disabled("487 mA")
         expect(page.locator("#battery-graphic .charging")).to_be_visible()
         expect(page.locator("#battery-charge")).to_have_text("Charging")
-        expect(page.locator("#battery-report")).to_be_hidden()
+        expect(page.locator("#battery-report")).to_have_count(0)
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
 
     for state, text in [("setup", "capacity"), ("awaiting_charge", "4.00"),
                         ("checking_charge", "sustained"), ("low", "Low voltage"),
-                        ("idle", "active"), ("sampling", "Measuring"), ("tracking", "running")]:
+                        ("idle", "active"), ("sampling", "Measuring")]:
         update(snapshot(state))
         disabled(text)
     for state, text in [("disabled", "Resume"), ("unavailable", "live UPS"),
@@ -119,8 +119,10 @@ def check(page):
         disabled(text)
     update(snapshot())
     expect(button).to_be_enabled()
+    page.locator('[data-view="settings"]').click()
     page.locator(".power-config summary").click()
     page.locator("#power-capacity").fill("1200")
+    page.locator('[data-view="power"]').click()
     disabled("Apply your UPS preferences")
     update(snapshot())
     disabled("Apply your UPS preferences")
@@ -139,12 +141,9 @@ def check(page):
     assert posts == [{"action": "full", "revision": REVISION, "reference": REFERENCE}]
     active = snapshot("tracking", battery_percent=98, runtime_minutes=148,
                       estimate_confidence="low", direction="discharging")
-    active["power"]["report"] = "recording"
     update(active)
     expect(page.locator("#battery-time")).to_have_text("2 h 28 min left")
-    expect(page.locator("#battery-report a")).to_have_attribute("href", "/api/power/discharge.csv")
-    expect(page.locator("#battery-report a")).to_be_visible()
-    disabled("running")
+    expect(button).to_be_hidden()
     expect(page.locator("#battery-charge")).to_have_text("98%")
 
     def sample(v):
@@ -169,12 +168,12 @@ def check(page):
     update(station)
     for width in (320,375,768,1080):
         page.set_viewport_size({"width":width,"height":800})
-        for view in ("overview","bridge","network","hardware","settings","diagnostics","system"):
+        for view in ("overview","bridge","network","settings","update","power"):
             page.locator('[data-view="'+view+'"]').click()
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), (width,view)
-    expect(page.locator("#audio-alert")).to_contain_text("null device")
-    expect(page.locator("#devices")).to_contain_text("ttyACM0")
-    expect(page.locator(".meter")).to_have_count(4)
+    expect(page.locator("#audio-alert")).to_contain_text("unavailable")
+    expect(page.locator("#radio-cards")).not_to_contain_text("ttyACM0")
+    expect(page.locator("#details")).to_have_count(0)
     expect(page.locator("#interfaces")).to_contain_text("-66 dBm")
     expect(page.locator("#checks .ok")).to_have_count(7)
     data = dict(clients=1, sharing=True, client_version="3.47", health="ok", mode="FT8",
@@ -183,6 +182,12 @@ def check(page):
                 level_dbfs=-77.8, encryption="on", serial_open=True, slot_decodes=14,
                 recent_decodes=14, sample_rate=48000, offset_ms=2, tx_armed=False)
     station["information_server"] = sample(data)
+    update(station)
+    page.locator('[data-view="overview"]').click()
+    expect(page.locator("#session-overview")).to_contain_text("14 decodes")
+    expect(page.locator("#session-overview .signal-meter")).to_contain_text("-77.8 dBFS")
+    update(dict(station, information_server=sample(dict(data,keyed=True))))
+    expect(page.locator("#session-overview .transmitting")).to_contain_text("Transmitting")
     update(station)
     page.locator('[data-view="bridge"]').click()
     session = page.locator("#session")
@@ -197,6 +202,7 @@ def check(page):
     update(station)
     expect(session).to_contain_text("Bridge only")
     expect(session).not_to_contain_text("21.074")
+    expect(page.locator("#session-overview")).not_to_contain_text("14 decodes")
     expect(session.locator("meter")).to_have_count(0)
     station["information_server"] = sample(dict(clients=0))
     update(station)
@@ -209,15 +215,40 @@ def check(page):
         key:dict(state="ready",label="3.47",revision="checked")
         for key in ("os","bridge","appliance")})
     update(station)
-    for view, key in [("system","os"), ("settings","appliance"), ("bridge","bridge")]:
+    for view, key in [("update","os"), ("update","appliance"), ("update","bridge")]:
         page.locator('[data-view="'+view+'"]').click()
         panel = page.locator("#update-"+key)
         expect(panel).to_be_visible()
         expect(panel.get_by_text("Install update")).to_be_disabled()
-        expect(panel).to_contain_text("Close connection from 192.0.2.2")
+        expect(panel).to_contain_text("Disconnect client at 192.0.2.2")
     expect(page.locator("#bridge-cards")).to_contain_text("192.0.2.2")
+    def change_password(target):
+        page.locator('[data-view="settings"]').click()
+        page.locator("#target").select_option(target)
+        page.locator("#secret").fill("Sample-pass17")
+        page.locator("#repeat").fill("Other-pass17")
+        page.locator("#password-save").click()
+        expect(page.locator("#password-result")).to_contain_text("match")
+        page.locator("#repeat").fill("Sample-pass17")
+        page.once("dialog", lambda dialog: dialog.accept())
+        with page.expect_request("http://localhost/api/settings/password") as sent:
+            page.locator("#password-save").click()
+        assert sent.value.post_data_json == dict(target=target,password="Sample-pass17")
+        expect(page.locator("#secret")).to_have_value("")
+        expect(page.locator("#password-result")).to_contain_text("restarted" if target == "bridge" else "saved")
+
+    station.update(identity=dict(browser_write=True), qft8_version="3.47")
+    update(station)
+    change_password("hotspot")
+    page.locator("#target").select_option("bridge")
+    expect(page.locator("#password-save")).to_be_disabled()
+    station["recovery"] = sample(dict(mode="hotspot"))
+    update(station)
+    page.locator("#target").select_option("hotspot")
+    expect(page.locator("#password-save")).to_be_disabled()
+    page.locator('[data-view="update"]').click()
     station["bridge"].update(tcp_connections=sample(0),tcp_peers=sample([]))
-    for idle, reason in [(False,"TCP connection changing"), (None,"Connection status unavailable"), (True,"")]:
+    for idle, reason in [(False,"Connection closing"), (None,"Connection status unavailable"), (True,"")]:
         station["bridge"]["tcp_idle"] = sample(idle)
         update(station)
         for key in ("os","bridge","appliance"):
@@ -230,11 +261,13 @@ def check(page):
                 expect(button).to_be_enabled()
                 expect(panel).not_to_contain_text("192.0.2.2")
     expect(page.locator("#bridge-cards")).not_to_contain_text("192.0.2.2")
+    change_password("bridge")
+    page.locator('[data-view="update"]').click()
     apply = page.locator("#update-bridge").get_by_text("Install update")
     expect(apply).to_be_enabled()
     page.once("dialog", lambda dialog: dialog.dismiss())
     apply.click()
-    assert len(posts) == 1
+    assert len(posts) == 3
     page.once("dialog", lambda dialog: dialog.accept())
     with page.expect_request("http://localhost/api/updates") as sent:
         apply.click()

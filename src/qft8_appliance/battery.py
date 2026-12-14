@@ -34,6 +34,7 @@ import math
 import uuid
 
 
+WINDOW = 300
 CHARGE_SECONDS = 15
 MAX_GAP = 15
 MAX_MISSING = 30
@@ -43,47 +44,10 @@ def event(reason):
     return {"reason": reason, "at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
 
 
-class Trend:
-    """Retain window averages and mark breaks between observations."""
-
-    def __init__(self, span, window):
-        self.span = span
-        self.window = window
-        self.points = deque(maxlen=span // window)
-        self.bucket = []
-        self.break_before = False
-
-    def interrupt(self):
-        self.bucket.clear()
-        self.break_before = True
-
-    def sample(self, now, voltage, watts):
-        if self.bucket and now - self.bucket[0][0] >= self.window:
-            count = len(self.bucket)
-            mean_voltage = sum(v for _, v, _ in self.bucket) / count
-            mean_power = None
-            if all(w is not None for _, _, w in self.bucket):
-                mean_power = round(sum(w for _, _, w in self.bucket) / count, 3)
-            self.points.append((self.bucket[0][0], round(mean_voltage, 3),
-                                mean_power, self.break_before))
-            self.bucket.clear()
-            self.break_before = False
-        self.bucket.append((now, voltage, watts))
-        while self.points and now - self.points[0][0] > self.span:
-            self.points.popleft()
-        result = [{"age_s": round(now - stamp, 1), "voltage_v": v, "power_w": w,
-                   "break_before": gap} for stamp, v, w, gap in self.points]
-        result.append({"age_s": 0, "voltage_v": voltage, "power_w": watts,
-                       "break_before": self.break_before})
-        return result
-
-
 class BatteryTracker:
     def __init__(self, last_reset=None):
-        self.history = Trend(900, 15)
-        self.long_history = Trend(14400, 120)
         self.previous_time = None
-        self.discharge = deque(maxlen=32)
+        self.discharge = deque(maxlen=WINDOW // 2 + 2)
         self.last_reset = last_reset
         self.last_interruption = None
         self.interrupted = False
@@ -107,8 +71,6 @@ class BatteryTracker:
         """An unavailable sample never counts as time charging or discharging."""
         if not self.interrupted:
             self.last_interruption = event(reason)
-            self.history.interrupt()
-            self.long_history.interrupt()
         self.interrupted = True
         self.reference = None
         self.discharge.clear()
@@ -140,8 +102,6 @@ class BatteryTracker:
         elapsed = 0 if previous is None else now - previous
         if previous is not None and elapsed <= 0:
             self.reset("clock_change")
-            self.history = Trend(900, 15)
-            self.long_history = Trend(14400, 120)
         elif elapsed > 1.5 * reading["sampling_interval"] or self.interrupted:
             self.interrupt(now, "sample_delay")
             if self.used_mah is not None:
@@ -152,12 +112,8 @@ class BatteryTracker:
             elapsed = 0
         self.interrupted = False
         self.previous_time = now
-        voltage = reading["bus_voltage_v"]
-        watts = reading["battery_power_w_estimate"]
         reading.update(battery_percent=None, runtime_minutes=None, discharge_mah=None,
-                       average_draw_ma=None, full_reference=None, estimate_confidence=None,
-                       history=self.history.sample(now, voltage, watts),
-                       history_4h=self.long_history.sample(now, voltage, watts))
+                       average_draw_ma=None, full_reference=None, estimate_confidence=None)
         reading["estimate_state"] = self.estimate(reading, now, elapsed, request)
         reading.update(self.diagnostics())
 
@@ -213,7 +169,7 @@ class BatteryTracker:
             return "idle"
 
         self.discharge.append((now, self.used_mah, -current))
-        while len(self.discharge) > 1 and self.discharge[1][0] <= now - 60:
+        while len(self.discharge) > 1 and self.discharge[1][0] <= now - WINDOW:
             self.discharge.popleft()
         start, used, _ = self.discharge[0]
         interval = now - start

@@ -90,20 +90,7 @@ class ApplianceTests(unittest.TestCase):
                 for path in ("/", "/manual", "/tokens.css", "/icon.svg", "/app.js"):
                     with urllib.request.urlopen(base + path) as response:
                         self.assertEqual(response.status, 200)
-                with tempfile.TemporaryDirectory() as folder:
-                    csv_path = Path(folder) / "discharge.csv"
-                    url = base + "/api/power/discharge.csv"
-                    with patch.object(server.discharge, "REPORT", csv_path):
-                        with self.assertRaises(urllib.error.HTTPError) as missing:
-                            urllib.request.urlopen(url)
-                        self.assertEqual(missing.exception.code, 404)
-                        data = server.discharge.HEADER + b"sample\r\n"
-                        csv_path.write_bytes(data + b"partial")
-                        with urllib.request.urlopen(url) as response:
-                            self.assertEqual(response.read(), data)
-                            self.assertIn("attachment", response.headers["Content-Disposition"])
-                            self.assertEqual(response.headers["Cache-Control"], "no-store")
-                for path in ("/etc/passwd", "/api/action"):
+                for path in ("/api/power/discharge.csv", "/etc/passwd", "/api/action"):
                     with self.assertRaises(urllib.error.HTTPError) as error:
                         urllib.request.urlopen(base + path)
                     self.assertEqual(error.exception.code, 404)

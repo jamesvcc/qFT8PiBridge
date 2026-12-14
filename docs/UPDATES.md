@@ -2,13 +2,13 @@
 
 Use the [offline manual](manual/index.html#update) for operating steps. For an existing installation, update the checkout and run the installer once over SSH to install the maintenance service. The installer preserves the existing qFT8 version. The initial installation still starts with 3.46.
 
-| Page | Check | Apply |
+| Update tab | Check | Apply |
 | --- | --- | --- |
-| System | Refresh APT and simulate the current release upgrade | Recheck the package plan, allow new dependencies, refuse removals and preserve local configuration files |
-| Bridge | Compare the installed version with the [approved catalogue](../src/qft8_appliance/upstream.json) | Fetch the official Linux ARM64 archive, verify its digest and switch the bridge |
-| Settings | Compare the installed commit with protected main | Clone the fixed repository, match the reviewed commit and stage the runtime using the local installer |
+| Raspberry Pi OS | Refresh APT and simulate the current release upgrade | Recheck the package plan, allow new dependencies, refuse removals and preserve local configuration files |
+| qFT8 | Compare the installed version with the [approved catalogue](../src/qft8_appliance/upstream.json) | Fetch the official Linux ARM64 archive, verify its digest and switch the bridge |
+| qFT8PiBridge | Compare the installed commit with protected main | Clone the fixed repository, match the reviewed commit and stage the runtime using the local installer |
 
-When updating both applications, update qFT8PiBridge first so the Bridge page uses the current catalogue. New upstream releases become available when the project updates its catalogue. The 3.47 entry does not enable the optional information server. The appliance update leaves the operator’s checkout alone. Pull main before any later local install.
+When updating both applications, update qFT8PiBridge first so the qFT8 check uses the current catalogue. New upstream releases become available when the project updates its catalogue. The 3.47 entry does not enable the optional information server. The appliance update leaves the operator’s checkout alone. Pull main before any later local install.
 
 ## Access
 
