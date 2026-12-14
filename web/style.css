@@ -207,3 +207,6 @@ section input, section select, section form, #settings .item { min-width: 0; max
 .software button { border-radius: var(--radius-small); background: var(--theme-button); color: var(--theme-button-text); padding: 9px 14px; margin-top: 12px; }
 .software button:first-child { background: var(--theme-background); color: var(--theme-link); }
 .software button:disabled { opacity: .6; cursor: default; }
+
+.peer-address { font-variant-numeric: tabular-nums; max-width: 100%; overflow-wrap: anywhere; }
+.software strong { overflow-wrap: anywhere; }

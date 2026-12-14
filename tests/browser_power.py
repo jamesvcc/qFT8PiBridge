@@ -150,7 +150,9 @@ def check(page):
     def sample(v):
         return {"state":"known","value":v}
     station = snapshot()
-    station.update(bridge=dict(process=sample("active"),tcp_listener=sample(True),tcp_connections=sample(2)),
+    station.update(bridge=dict(process=sample("active"),tcp_listener=sample(True),
+                               tcp_connections=sample(1),tcp_idle=sample(False),
+                               tcp_peers=sample(["192.0.2.2"])),
                    network=sample(["192.168.1.15"]),wifi_dbm=sample(-66),clock=sample("yes"),
                    recovery=sample({"mode":"lan","address":"192.168.50.1","ssid":"qFT8-Station"}),
                    audio={"usb_cards":sample([dict(capture=True,playback=True)])},
@@ -184,8 +186,22 @@ def check(page):
         panel = page.locator("#update-"+key)
         expect(panel).to_be_visible()
         expect(panel.get_by_text("Install update")).to_be_disabled()
-    station["bridge"]["tcp_connections"] = sample(0)
-    update(station)
+        expect(panel).to_contain_text("Close connection from 192.0.2.2")
+    expect(page.locator("#bridge-cards")).to_contain_text("192.0.2.2")
+    station["bridge"].update(tcp_connections=sample(0),tcp_peers=sample([]))
+    for idle, reason in [(False,"TCP connection changing"), (None,"Connection status unavailable"), (True,"")]:
+        station["bridge"]["tcp_idle"] = sample(idle)
+        update(station)
+        for key in ("os","bridge","appliance"):
+            panel = page.locator("#update-"+key)
+            button = panel.get_by_text("Install update")
+            if reason:
+                expect(button).to_be_disabled()
+                expect(panel).to_contain_text(reason)
+            else:
+                expect(button).to_be_enabled()
+                expect(panel).not_to_contain_text("192.0.2.2")
+    expect(page.locator("#bridge-cards")).not_to_contain_text("192.0.2.2")
     apply = page.locator("#update-bridge").get_by_text("Install update")
     expect(apply).to_be_enabled()
     page.once("dialog", lambda dialog: dialog.dismiss())

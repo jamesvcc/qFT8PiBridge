@@ -204,6 +204,8 @@ def collect():
         "bridge": {"process": reading(service, "systemd"),
                    "listener": unknown(), "client": unknown(),
                    "tcp_listener": reading(transport["listener"], "Linux TCP port 13498; ownership unverified"),
+                   "tcp_peers": reading(transport["peers"], "Established TCP peer addresses"),
+                   "tcp_idle": reading(transport["idle"], "TCP listener without active connections"),
                    "tcp_connections": reading(transport["connections"], "Linux established TCP port 13498; not qFT8 sessions")},
         "radio": {"serial_candidates": reading(serial, "Linux inventory"),
                   "cat": unknown(), "model": unknown(), "frequency": unknown(),

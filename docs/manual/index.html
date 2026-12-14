@@ -57,6 +57,7 @@ cd qFT8PiBridge
 <li><strong>Bridge → qFT8</strong> checks the catalogue shipped with the appliance. It downloads the approved ARM64 package from the author, checks SHA-256 and restarts the bridge. Confirm audio and CAT afterwards.</li>
 <li><strong>Settings → qFT8PiBridge</strong> checks the development branch on GitHub. It updates the runtime and restarts the console and any active display. Select <strong>Reload</strong> when the new console is ready. Changes to the installer, privileged helpers or service files require a local update.</li>
 </ul>
+<p>If installation is disabled, open <strong>Bridge</strong> and check <strong>TCP connections</strong>. Close the connection on the listed device. The update buttons refresh automatically. A background application can keep a connection open.</p>
 <p>Select <strong>Check for updates</strong>. Review the result and choose <strong>Install update</strong> within 15 minutes. Confirm one update at a time. A brief loss of console access is normal during a restart. Check the status on the same page afterwards.</p>
 <p>Keep your local checkout current before running the installer. For a local update with TX disabled and clients disconnected, run</p>
 <pre><code>cd ~/qFT8PiBridge

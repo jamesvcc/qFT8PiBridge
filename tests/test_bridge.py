@@ -43,7 +43,30 @@ class BridgeTests(unittest.TestCase):
         self.assertEqual(bridge.observe(lambda *a: None)["connections"], None)
         self.assertEqual(bridge.observe(lambda *a: "")["connections"], 0)
         self.assertFalse(bridge.observe(lambda *a: "")["listener"])
-        self.assertEqual(bridge.observe(lambda *a: "socket\nsocket")["connections"], 2)
+        self.assertIsNone(bridge.observe(lambda *a: None)["idle"])
+        self.assertFalse(bridge.observe(lambda *a: "")["idle"])
+
+    def test_update_socket_lifecycle(self):
+        listener = "LISTEN 0 50 *:13498 *:*"
+        mapped = "ESTAB 0 0 [::ffff:192.0.2.1]:13498 [::ffff:192.0.2.2]:59220"
+        other = "ESTAB 0 0 [2001:db8::1]:13498 [2001:db8::2]:55001"
+
+        def snapshot(*rows):
+            return bridge.observe(lambda *args: "\n".join((listener, *rows)))
+
+        self.assertTrue(snapshot()["idle"])
+        self.assertEqual(snapshot(mapped)["peers"], ["192.0.2.2"])
+        self.assertEqual(snapshot(mapped, mapped, other)["connections"], 3)
+        self.assertEqual(snapshot(mapped, mapped, other)["peers"], ["192.0.2.2", "2001:db8::2"])
+        self.assertEqual(bridge.peer_address("192.0.2.12:56000"), "192.0.2.12")
+        self.assertFalse(snapshot(mapped)["idle"])
+        self.assertFalse(snapshot("ESTAB 0 0 unknown unknown")["idle"])
+        self.assertFalse(snapshot("SYN-RECV 0 0")["idle"])
+        self.assertFalse(snapshot("CLOSE-WAIT 0 0")["idle"])
+        ended = snapshot(mapped.replace("ESTAB", "TIME-WAIT"))
+        self.assertTrue(ended["idle"])
+        self.assertEqual(ended["connections"], 0)
+        self.assertEqual(ended["peers"], [])
 
     def test_environment_validation(self):
         self.assertEqual(bridge.parse_env(ENV), {"name": "Field station", "tx_volume": 100})
