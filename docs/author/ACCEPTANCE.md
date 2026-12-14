@@ -24,3 +24,7 @@ All inventoried controls and 33 selected status labels have chapter references. 
 - [ ] Jump through parts and chapters. Follow cross-references and return. Search for Bridge only. Check reading order and VoiceOver descriptions.
 - [ ] Increase type size, rotate the phone and switch to dark appearance. Verify numbered keys, diagrams, code wrapping, zoom and release history. Reopen offline and confirm the saved position.
 - [ ] Print representative pages on both paper sizes at actual size. Check line legibility, greyscale contrast, margins and binding clearance. Record device, system version, edition, finding and corrective action.
+
+### Governance regression
+
+At first load, Tab reaches Skip to article and Enter moves focus to the reading area. Check this again with keyboard navigation and assistive technology on each target browser. The build samples chapter headings, prose, code, captions and list text across the committed and generated editions. The transfer inventory reports file sizes independently of any Pi hardware claim. See the [baseline register](https://github.com/jamesvcc/qFT8PiBridge/blob/main/docs/standards/COMPLIANCE.md) for open qualification work.

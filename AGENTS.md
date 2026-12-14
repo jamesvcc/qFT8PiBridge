@@ -2,6 +2,14 @@
 
 These repository-wide instructions apply to automated contributors as well as human maintainers. Read the relevant source and documentation before making changes.
 
+## Mandatory first step for every task
+
+Before any work, however small, read [PROJECT_STANDARD.md](PROJECT_STANDARD.md) in full, the applicable [supporting standards](docs/standards/README.md), the [decision record](docs/architecture/DECISIONS.md) and current code. The permanent standard governs humans and all AI agents. Subordinate instructions can add constraints but cannot dilute it. Record and reconcile explicit new owner decisions through review. Stop the affected action if authority or a safety prerequisite is unresolved.
+
+Apply the relevant professional disciplines in section 2. Preserve the approved architecture, G5JCC identity, access model, confidentiality, radio ownership and operational safeguards. Assess dependencies, compatibility, security, RF risk, resource cost, accessibility, recovery and documentation impact before implementation. Keep tests, screenshots, illustrations, technical references and supporting guidance in the same change.
+
+Apply the [Definition of Done](docs/standards/DEFINITION_OF_DONE.md). Run and verify applicable checks on the exact revision. Report evidence for each milestone separately, along with failures, untested areas, residual risks and decisions made without owner direction. Never fabricate results, infer hardware qualification from fixtures, or claim publication from a queued job. Never publish without explicit owner authorisation and successful mandatory gates.
+
 ## Project conventions
 
 - Keep main as the only permanent branch. Use temporary review branches only when needed, and remove them after successful merge where permissions allow. Do not rewrite history or publish releases without explicit authorisation.

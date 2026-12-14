@@ -1,4 +1,287 @@
 {
+  "console": {
+    "pages": {
+      "overview": "overview",
+      "bridge": "radio",
+      "network": "station",
+      "settings": "preferences",
+      "power": "power",
+      "update": "update"
+    },
+    "panels": {
+      "USB devices": "radio",
+      "About qFT8PiBridge": "support",
+      "Wi-Fi and hotspot": "wifi",
+      "Passwords": "settings",
+      "Station name and callsign": "settings",
+      "Display pages": "display",
+      "Screen and buttons": "screens",
+      "Battery": "power-controls",
+      "Bridge profile": "preferences"
+    },
+    "settings": {
+      "qr-key": {
+        "chapter": "field",
+        "limits": {
+          "type": "password"
+        },
+        "choices": []
+      },
+      "channel": {
+        "chapter": "update",
+        "limits": {},
+        "choices": [
+          "stable",
+          "beta",
+          "development"
+        ]
+      },
+      "hotspot-name": {
+        "chapter": "wifi",
+        "limits": {
+          "maxlength": "32"
+        },
+        "choices": []
+      },
+      "wifi-list": {
+        "chapter": "wifi",
+        "limits": {},
+        "choices": []
+      },
+      "wifi-name": {
+        "chapter": "wifi",
+        "limits": {
+          "maxlength": "32"
+        },
+        "choices": []
+      },
+      "wifi-key": {
+        "chapter": "wifi",
+        "limits": {
+          "type": "password",
+          "maxlength": "63"
+        },
+        "choices": []
+      },
+      "target": {
+        "chapter": "settings",
+        "limits": {},
+        "choices": [
+          "hotspot",
+          "bridge"
+        ]
+      },
+      "secret": {
+        "chapter": "settings",
+        "limits": {
+          "type": "password",
+          "maxlength": "63",
+          "minlength": "8"
+        },
+        "choices": []
+      },
+      "repeat": {
+        "chapter": "settings",
+        "limits": {
+          "type": "password",
+          "maxlength": "63",
+          "minlength": "8"
+        },
+        "choices": []
+      },
+      "identity-name": {
+        "chapter": "settings",
+        "limits": {
+          "maxlength": "40"
+        },
+        "choices": []
+      },
+      "identity-call": {
+        "chapter": "settings",
+        "limits": {
+          "maxlength": "16"
+        },
+        "choices": []
+      },
+      "display-page": {
+        "chapter": "display",
+        "limits": {},
+        "choices": [
+          "auto",
+          "overview",
+          "radio",
+          "network",
+          "system",
+          "power"
+        ]
+      },
+      "display-interval": {
+        "chapter": "display",
+        "limits": {
+          "type": "number",
+          "min": "3",
+          "max": "60",
+          "step": "1"
+        },
+        "choices": []
+      },
+      "hw-mode": {
+        "chapter": "screens",
+        "limits": {},
+        "choices": [
+          "configured",
+          "image",
+          "headless"
+        ]
+      },
+      "hw-rotation": {
+        "chapter": "screens",
+        "limits": {},
+        "choices": [
+          "-1",
+          "0",
+          "90",
+          "180",
+          "270"
+        ]
+      },
+      "hw-width": {
+        "chapter": "screens",
+        "limits": {
+          "type": "number",
+          "min": "128",
+          "max": "800"
+        },
+        "choices": []
+      },
+      "hw-height": {
+        "chapter": "screens",
+        "limits": {
+          "type": "number",
+          "min": "128",
+          "max": "800"
+        },
+        "choices": []
+      },
+      "hw-custom": {
+        "chapter": "screens",
+        "limits": {
+          "type": "checkbox"
+        },
+        "choices": []
+      },
+      "power-mode": {
+        "chapter": "power-controls",
+        "limits": {},
+        "choices": [
+          "configured",
+          "disabled"
+        ]
+      },
+      "power-shunt": {
+        "chapter": "power-controls",
+        "limits": {},
+        "choices": [
+          "profile",
+          "unknown",
+          "0.01",
+          "0.1"
+        ]
+      },
+      "power-interval": {
+        "chapter": "power-controls",
+        "limits": {
+          "type": "number",
+          "min": "2",
+          "max": "8",
+          "step": "1"
+        },
+        "choices": []
+      },
+      "power-warning": {
+        "chapter": "power-controls",
+        "limits": {
+          "type": "number",
+          "min": "3200",
+          "max": "3800",
+          "step": "1"
+        },
+        "choices": []
+      },
+      "bridge-name": {
+        "chapter": "preferences",
+        "limits": {
+          "maxlength": "64"
+        },
+        "choices": []
+      },
+      "bridge-volume": {
+        "chapter": "preferences",
+        "limits": {
+          "type": "number",
+          "min": "1",
+          "max": "100",
+          "step": "1"
+        },
+        "choices": []
+      },
+      "hw-a_short": {
+        "chapter": "screens"
+      },
+      "hw-b_short": {
+        "chapter": "screens"
+      },
+      "hw-a_long": {
+        "chapter": "screens"
+      },
+      "hw-b_long": {
+        "chapter": "screens"
+      },
+      "hw-both": {
+        "chapter": "screens"
+      }
+    },
+    "warnings": {
+      "Pi clock out of sync": "field",
+      "Radio unavailable": "modes",
+      "CAT fault": "radio",
+      "Audio fault": "radio",
+      "Client clock out of sync": "field",
+      "TX armed": "modes",
+      "Bridge fault": "faults"
+    },
+    "instruments": {
+      "instruments": {
+        "Audio in": "level_dbfs",
+        "FT8 slot": "observed_at",
+        "Wi-Fi": "wifi_dbm",
+        "Last slot": "slot_decodes",
+        "10 min": "recent_decodes",
+        "Client offset": "offset_ms",
+        "Pi clock": "clock",
+        "TX": "tx_armed"
+      },
+      "power": {
+        "Reserve": "battery_percent",
+        "Time": "runtime_minutes",
+        "Voltage": "bus_voltage_v",
+        "Current": "battery_current_ma",
+        "Power": "battery_power_w_estimate"
+      },
+      "radio": {
+        "Dial": "frequency_hz",
+        "Radio mode": "radio_mode",
+        "Key": "keyed",
+        "Audio rate": "sample_rate",
+        "Band": "band",
+        "CAT": "cat"
+      },
+      "station": {
+        "Temperature": "temperature_c",
+        "Disk": "disk_available_gib"
+      }
+    }
+  },
   "version": "0.9.0-beta.1",
   "chapters": {
     "start": "Start here",
@@ -640,7 +923,7 @@
     "scripts/capture_manual.py": "2ebf61a60111dbd6c9dd1cb8e30949f86d0cafb22a633fbcfafcd5bfdbf477a6",
     "scripts/configure_github.py": "642d2026d4e908eb74c282bb49571d7aacd502b8304922092ab6e04cc8e934c8",
     "scripts/diagrams.py": "cb72338cddd6acc26cd54929d661e4f5ff1b4c6a63386434eb28bf4bb51f7a16",
-    "scripts/handbook.py": "1b8538b3b90d596a57b28e6cffa1328928eff6199d8d722f0f80bddcede05eed",
+    "scripts/handbook.py": "82b068d4043053fd2fd76e4e5cd0968ee50ed9c95ecaf43b0e3936aedb79ea8c",
     "scripts/install.py": "e44c20f065ad8f919e172ee875c9278ab959935575fe57b2ebb394972f1da238",
     "scripts/maintenance.py": "619c2246a05bee007796284d0487bca555b0f37077130c984ebad7d0f9b6e681",
     "scripts/recover_install.py": "d4a7dae61e4d022e620b775d8dd429ff6faaf700822ac2c93f2cb0415489af35",

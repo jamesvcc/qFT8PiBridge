@@ -2,6 +2,12 @@
 
 Thank you for helping develop qFT8PiBridge. The project is at its foundation stage. Discuss substantial architecture or hardware changes in an issue before implementing them.
 
+## Before every contribution
+
+Read the [permanent standard](PROJECT_STANDARD.md), [discipline guides](docs/standards/README.md) and [current decisions](docs/architecture/DECISIONS.md). Apply the [Definition of Done](docs/standards/DEFINITION_OF_DONE.md). Document impact and verification with the change. Follow [release controls](docs/standards/RELEASE.md) before any publication. A version or digest update alone cannot close a quality finding.
+
+Changes to the standard require an explicit owner decision. Preserve the complete authorised text, update its fingerprint, record scope and justification in the decision log, update the compliance matrix and test both permitted and rejected cases. Review the diff against the previous standard. A green check does not authorise a policy change.
+
 ## Make a change
 
 1. Fork the repository or use a short-lived working branch from main.
@@ -50,7 +56,7 @@ Check **Settings → Rules → Rulesets** and **Security** after applying. Confi
 
 1. Set VERSION, update CHANGELOG.md and append a dated release chapter at the end of docs/author/chapters.html. Keep earlier releases in chronological order and update the contents links. Cover highlights, migration, known limits and recovery.
 2. Follow [the publication guide](docs/author/README.md) and run `python3 scripts/build_manual.py dist`. Inspect both PDFs, the EPUB and RELEASE.md. Copy the PDFs and EPUB into docs/manual, commit the offline editions and review the changes through a pull request.
-3. After maintainer approval and successful checks on main, open Actions → Manual validation → Run workflow on main. Enter the exact tag, including the initial v. Leaving the field empty rebuilds only. Publication is restricted to matching dev, alpha, beta, rc and stable versions on the current main revision.
+3. Follow the [release evidence procedure](docs/standards/RELEASE.md). Once qualification and main checks pass, the owner can approve this exact revision and open Actions → Manual validation → Run workflow on main. Enter the exact tag, including the initial v. Leaving the field empty rebuilds only. Publication is restricted to matching dev, alpha, beta, rc and stable versions on the current main revision.
 4. Confirm the release status, checksums, asset downloads and Pages links. Never replace a published tag. Correct mistakes in a subsequent release.
 
 ## Documentation impact on every contribution

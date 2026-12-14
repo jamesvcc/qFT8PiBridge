@@ -1,0 +1,70 @@
+# =============================================================================
+#  qFT8PiBridge
+#  Raspberry Pi Appliance for qFT8 Bridge
+# =============================================================================
+#
+#  Copyright (C) 2026 James Currie-Cathey (G5JCC)
+#
+#  SPDX-License-Identifier: GPL-3.0-or-later
+#
+#  This program is free software: you can redistribute it and/or modify
+#  it under the terms of the GNU General Public License as published by
+#  the Free Software Foundation, either version 3 of the License, or
+#  (at your option) any later version.
+#
+#  This program is distributed in the hope that it will be useful,
+#  but WITHOUT ANY WARRANTY; without even the implied warranty of
+#  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+#
+#  See the LICENSE file for the full licence terms.
+#
+#  Project:     https://github.com/jamesvcc/qFT8PiBridge
+#  Author:      James Currie-Cathey (G5JCC)
+#  Maintainer:  James Currie-Cathey (G5JCC)
+#
+#  Purpose:     Validate the release job graph and permission boundaries.
+#
+# =============================================================================
+
+"""Inspect CI semantics separately from the runtime's standard library tests."""
+from pathlib import Path
+import re
+import yaml
+from governance import require
+
+workflows = Path(__file__).resolve().parents[1]/'.github/workflows'
+for path in workflows.glob('*.yml'):
+    doc = yaml.load(path.read_text(), Loader=yaml.BaseLoader)
+    require(doc['permissions']=={'contents':'read'},path)
+    require('pull_request_target' not in doc['on'],path)
+    for job,rule in doc['jobs'].items():
+        require(rule.get('continue-on-error','false')=='false',job)
+        if 'write' in rule.get('permissions',{}).values():
+            require(path.name=='manual.yml' and job in ('deploy','prerelease'),job)
+        for step in rule.get('steps',[]):
+            if 'uses' in step:
+                require(re.fullmatch(r'actions/[a-z-]+@[0-9a-f]{40}',step['uses']),step['uses'])
+            require(step.get('continue-on-error','false')=='false',step['name'] if 'name' in step else job)
+
+jobs = yaml.load((workflows/'manual.yml').read_text(),Loader=yaml.BaseLoader)['jobs']
+release = jobs['prerelease']
+guard = jobs['qualification']
+require(set(release['needs'])=={'manual','deploy','qualification'},'Release dependencies')
+require(set(guard['needs'])=={'manual','deploy'} and 'write' not in guard['permissions'].values(),
+        'Qualification must precede write access')
+for job in (release,guard):
+    condition = job['if']
+    require('||' not in condition and 'always(' not in condition and
+            "github.event_name == 'workflow_dispatch'" in condition and
+            "github.ref == 'refs/heads/main'" in condition and "inputs.publish_tag != ''" in condition,
+            'Owner dispatch on main only')
+require("github.triggering_actor == 'jamesvcc'" in release['if'] and
+        "github.actor == 'jamesvcc'" in release['if'],'Owner retries only')
+require(release['permissions']=={'actions':'read','contents':'write'},'Minimise release authority')
+commands = '\n'.join(step.get('run','') for step in release['steps'])
+require(commands.index('sha256sum -c') < commands.index('gh release create') and
+        commands.index('$(cat REVISION)') < commands.index('gh release create') and
+        '--target "$GITHUB_SHA"' in commands,'Release must use the verified revision')
+require(any('--qualify' in step.get('run','') and '--checks' in step['run']
+            for step in guard['steps']),'Require both release checks')
+print('Workflow dependencies, action pins and publication boundaries verified')

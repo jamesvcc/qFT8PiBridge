@@ -86,7 +86,7 @@
     id('query').value = '';
     search();
     drawer(false);
-    if (!narrow.matches) links[n].scrollIntoView({block:'nearest'});
+    if (location.hash && !narrow.matches) links[n].scrollIntoView({block:'nearest'});
     window.scrollTo(0,0);
     if (location.hash) id('reading').focus({preventScroll:true});
     if (target?.matches('h3')) target.scrollIntoView();

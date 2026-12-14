@@ -25,3 +25,15 @@ Identify the operator task, references, settings, states, illustrations, CLI, AP
 - [ ] Checked the inventory and reviewed rendered callouts and diagrams.
 - [ ] Validated offline navigation, A4, Letter and EPUB. Listed remaining device checks.
 - [ ] Completed the [Definition of Done](../docs/development/DONE.md).
+
+## Engineering and qualification evidence
+
+Apply [PROJECT_STANDARD.md](../PROJECT_STANDARD.md) and the [milestone checklist](../docs/standards/DEFINITION_OF_DONE.md). For each applicable gate record PASS, FAIL, BLOCKED/NOT RUN or NOT APPLICABLE with method, revision, expected and actual result, reviewer and evidence. Give reasons for exclusions.
+
+- Architecture, dependency provenance, licensing, threat model and privacy
+- RF safety, interruption risk, compatibility, resource baseline and recovery
+- Functional and negative tests, accessibility, screenshots and publication checks
+- Physical combinations actually exercised, separate from simulated results
+- Residual risks, owner decisions, policy changes and priority of remaining work
+
+State separately which milestones are evidenced. A pull request does not authorise release publication.

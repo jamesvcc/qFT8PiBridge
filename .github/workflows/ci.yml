@@ -55,11 +55,12 @@ jobs:
       - name: Install display test dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y python3-pil librsvg2-bin fonts-dejavu-core
+          sudo apt-get install -y python3-yaml python3-pil librsvg2-bin fonts-dejavu-core
           /usr/bin/python3 -c 'import PIL'
           rsvg-convert --version
       - name: Validate project foundation, source headers and appliance
         run: |
+          /usr/bin/python3 tests/workflows.py
           bash -n install.sh
           node --check web/app.js
           /usr/bin/python3 -m compileall -q src scripts

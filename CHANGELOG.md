@@ -4,6 +4,8 @@ Record user-facing changes under Unreleased. Move them into a versioned section 
 
 ## Unreleased
 
+- Adopt the permanent engineering standard, extend documentation and browser checks and require candidate evidence before publishing.
+
 - Refresh the online handbook styling, navigation and illustrations automatically when their contents change.
 
 - Add the searchable field edition with numbered console examples, connection diagrams and a portrait cover. Preserve the original Beta 1 downloads.
