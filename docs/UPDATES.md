@@ -18,9 +18,9 @@ The unprivileged console validates the request origin, host and LAN peer. A root
 
 ## When Install update is greyed out
 
-Open **Bridge**. The TCP connections card lists up to eight distinct peer addresses on port 13498. A connected socket can belong to a background application or a device that went offline without disconnecting. Check the address against your router’s device list and close the connection on that device. The buttons refresh automatically when only the listener and any TIME-WAIT sockets remain. If the review expires, check again.
+Open **Bridge**. The TCP connections card lists up to eight distinct peer addresses on port 13498. A connected socket can belong to a background application or a device that went offline without disconnecting. Check the address against your router’s device list and close the connection on that device. The buttons refresh automatically when the listener is ready and no clients remain. The console and update worker ignore TIME-WAIT and locally closing sockets that Linux marks as released (ino:0). An established connection still blocks installation. If the review expires, check again.
 
-To inspect a persistent connection over SSH, run `sudo ss -H -tanp "sport = :13498"`. The peer address is the remote end. A listening port alone is normal. The web console and SSH use different ports. No update disconnects a peer automatically.
+To inspect a persistent connection over SSH, run `sudo ss -H -Otanep "sport = :13498"`. The peer address is the remote end. A listening port alone is normal. The web console and SSH use different ports. No update disconnects a peer automatically.
 
 ## Recovery
 

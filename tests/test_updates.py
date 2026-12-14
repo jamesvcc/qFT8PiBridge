@@ -81,6 +81,35 @@ class UpdateTests(unittest.TestCase):
             with patch.object(updates, "command", return_value=sockets), self.assertRaises(updates.Refused):
                 updates.require_idle()
 
+    def test_closing_bridge_socket_with_fresh_listener(self):
+        from src.qft8_appliance import bridge
+
+        listener = "LISTEN 0 50 *:13498 *:* ino:100"
+        peer = "0 119 [::ffff:192.0.2.1]:13498 [::ffff:192.0.2.2]:59236"
+        orphan = f"FIN-WAIT-1 {peer} timer:(on,3sec,2) ino:0 sk:701"
+        for row, allowed in [
+                (orphan, True), (f"FIN-WAIT-2 {peer} ino:0", True),
+                (f"FIN-WAIT-1 {peer} ino:902", False), (f"FIN-WAIT-1 {peer}", False),
+                (f"ESTAB {peer} ino:0", False), (f"SYN-RECV {peer} ino:0", False),
+                (f"CLOSE-WAIT {peer} ino:0", False), (f"OTHER {peer} ino:0", False),
+                (orphan + f"\nESTAB {peer} ino:903", False)]:
+            with self.subTest(row=row):
+                raw = listener + "\n" + row
+                self.assertEqual(bridge.observe(lambda *args: raw)["idle"], allowed)
+                with patch.object(updates, "command", return_value=raw) as probe, \
+                        patch.object(updates.host, "bridge_listener", return_value=True), \
+                        patch.object(updates.host, "console_ready", return_value=True):
+                    if allowed:
+                        updates.require_idle()
+                    else:
+                        with self.assertRaises(updates.Refused):
+                            updates.require_idle()
+                    probe.assert_called_once_with("ss", "-H", "-Otane", "sport = :13498")
+        self.assertFalse(bridge.observe(lambda *args: orphan)["idle"])
+        with patch.object(updates, "command", return_value=listener + "\n" + orphan), \
+                patch.object(updates.host, "bridge_listener", return_value=False), self.assertRaises(updates.Refused):
+            updates.require_idle()
+
     def test_os_plan_must_match(self):
         with patch.object(updates, "command", return_value="Inst package [1] (2)"):
             digest, count = updates.apt_plan()

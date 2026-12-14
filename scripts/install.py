@@ -344,6 +344,8 @@ def install_maintenance():
     atomic_text(STATE / "infrastructure.sha256", maintenance.infrastructure(ROOT))
     directory = Path("/usr/local/lib/qft8-updates")
     directory.mkdir(parents=True, exist_ok=True, mode=0o755)
+    policy = ROOT / "src/qft8_appliance/bridge_transport.py"
+    atomic_text(directory / policy.name, policy.read_text(), 0o600)
     for name in ("install.py", "maintenance.py"):
         atomic_text(directory / name, (ROOT / "scripts" / name).read_text(), 0o600)
     units = ("qft8-updates.socket", "qft8-updates@.service")

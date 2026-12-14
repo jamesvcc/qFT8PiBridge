@@ -30,7 +30,6 @@
 
 import argparse
 import fcntl
-import ipaddress
 import json
 import os
 import re
@@ -42,11 +41,12 @@ from pathlib import Path
 # Standalone invocation with python -I uses only the installed, root-owned code.
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+    from qft8_appliance.bridge_transport import PORT, SOCKETS, classify, peer_address
     from qft8_appliance.settings import atomic, secure_path, revision
 else:
+    from .bridge_transport import PORT, SOCKETS, classify, peer_address
     from .settings import atomic, secure_path, revision
 
-PORT = 13498
 SERVICE = "qft8-bridge.service"
 ENV = Path("/etc/qft8-appliance/bridge.env")
 STATE = Path("/var/lib/qft8-appliance")
@@ -56,44 +56,16 @@ def run_output(*args):
     return subprocess.check_output(args, text=True, timeout=5).strip()
 
 
-def peer_address(endpoint):
-    """Return only the numeric address, including IPv4 mapped into IPv6."""
-    host, _, port = endpoint.rpartition(":")
-    if not port.isdecimal():
-        return None
-    try:
-        address = ipaddress.ip_address(host.strip("[]").split("%", 1)[0])
-    except ValueError:
-        return None
-    return str(getattr(address, "ipv4_mapped", None) or address)
-
-
 def observe(command):
     """Use one socket snapshot for the count, peers and maintenance decision."""
     unknown = dict(listener=None, connections=None, peers=None, idle=None, port=PORT)
     try:
-        raw = command("ss", "-H", "-tan", "sport = :" + str(PORT))
+        raw = command(*SOCKETS)
     except (OSError, ValueError, subprocess.SubprocessError):
         return unknown
     if raw is None:
         return unknown
-    listener, clients, peers, busy = False, 0, [], False
-    for line in raw.splitlines():
-        fields = line.split()
-        if not fields:
-            continue
-        state = fields[0]
-        if state == "LISTEN":
-            listener = True
-        elif state != "TIME-WAIT":
-            busy = True
-            if state in ("ESTAB", "ESTABLISHED"):
-                clients += 1
-                address = peer_address(fields[4]) if len(fields) >= 5 else None
-                if address and address not in peers and len(peers) < 8:
-                    peers.append(address)
-    return dict(listener=listener, connections=clients, peers=peers,
-                idle=listener and not busy, port=PORT)
+    return classify(raw)
 
 
 def validate(name, tx_volume):
@@ -145,8 +117,7 @@ def owned_listener():
 def idle_transport():
     if not owned_listener():
         return False
-    raw = run_output("ss", "-H", "-tan", "sport = :" + str(PORT))
-    return bool(raw) and all(line.split()[0] in ("LISTEN", "TIME-WAIT") for line in raw.splitlines())
+    return classify(run_output(*SOCKETS))["idle"]
 
 
 def restart_and_verify():
