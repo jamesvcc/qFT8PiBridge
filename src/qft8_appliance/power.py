@@ -153,6 +153,7 @@ def resume(snapshot, identity, now):
 
 def monitor(profile_path=PROFILE, snapshot=SNAPSHOT):
     from smbus import SMBus
+    from .discharge import DischargeReport
     from . import power_settings
     from .battery import BatteryTracker
     from .settings import revision
@@ -163,6 +164,7 @@ def monitor(profile_path=PROFILE, snapshot=SNAPSHOT):
         boot = Path("/proc/sys/kernel/random/boot_id").read_text().strip()
     except OSError:
         boot = None
+    report = DischargeReport(snapshot)
     tracker = None
     previous_identity = None
     logged = {}
@@ -217,6 +219,7 @@ def monitor(profile_path=PROFILE, snapshot=SNAPSHOT):
         if saved is not None and identity:
             record.update(checkpoint=saved, identity=identity, checksum=revision([identity, saved]))
         record["monotonic"] = time.monotonic()
+        report.observe(tracker, record, record["monotonic"])
         tmp = snapshot.with_suffix(".tmp")
         tmp.write_text(json.dumps(record))
         os.replace(tmp, snapshot)
@@ -231,11 +234,13 @@ def power_status(profile_path=PROFILE, snapshot=SNAPSHOT, now=None):
         record = json.loads(snapshot.read_text())
         age = (time.monotonic() if now is None else now) - record["monotonic"]
         if 0 <= age <= 12:
+            saved = record.get("report")
+            report = saved.get("state") if isinstance(saved, dict) else None
             if record["state"] == "known" and isinstance(record["value"], dict):
-                return {"state": "known", "value": record["value"], "source": source,
+                return {"state": "known", "value": record["value"], "source": source, "report": report,
                         "revision": record.get("revision")}
             if record["state"] in ("disabled", "unavailable"):
-                return {"state": record["state"], "value": None, "source": source,
+                return {"state": record["state"], "value": None, "source": source, "report": report,
                         "diagnostics": record.get("diagnostics"), "revision": record.get("revision")}
     except (OSError, ValueError, KeyError, TypeError):
         pass

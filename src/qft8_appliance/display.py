@@ -73,7 +73,7 @@ def rows(status):
         note = recovery["ssid"] + " / " + recovery["address"]
     elif process == "active":
         title = "Bridge process running"
-        note = "CAT and qFT8 audio state not verified."
+        note = ""
     else:
         title = "Bridge needs attention"
         note = "Check console diagnostics."
@@ -152,7 +152,7 @@ def page_rows(status, page):
             ("Playback", fmt("Detected" if playback else "None") if playback is not None else "Unavailable"),
             ("CAT", fmt(value(status, "radio", "cat"))),
             ("Model", fmt(value(status, "radio", "model"))),
-        ], "Detection is not radio readiness."
+        ], ""
     if page == "network":
         recovery = value(status, "recovery") or {}
         addresses = value(status, "network")
@@ -163,7 +163,7 @@ def page_rows(status, page):
             ("SSID", fmt(recovery.get("ssid")) if hotspot else "Not reported"),
             ("Console", (addresses[0] + ":8080") if addresses else "Unavailable"),
             ("UTC sync", fmt(value(status, "clock"))),
-        ], "Hotspot join not verified." if hotspot else "Console uses HTTP port 8080."
+        ], ""
     if page == "power":
         power = value(status, "power") or {}
         direction = {"near_zero": "Near zero", "charging": "Charging",
@@ -233,7 +233,7 @@ def render_splash(width, height):
     return image
 
 
-def render(status, width, height, page="overview"):
+def render(status, width, height, page="overview", phase=0):
     from PIL import Image, ImageDraw, ImageFont
 
     if width < 128 or height < 128:
@@ -261,26 +261,76 @@ def render(status, width, height, page="overview"):
 
     title, values, note = page_rows(status, page)
     indicator = power_indicator(status)
-    if indicator:
-        label, colour = indicator
-        chosen = font(10, True)
-        right = width - pad - round(draw.textlength(label, font=chosen))
-        space = max(1, right - 2 * pad)
+    power = (value(status, "power") or {}) if indicator else {}
+    percent = power.get("battery_percent")
+    charging = power.get("direction") == "charging"
+    warning = power.get("low_voltage_warning")
+    hero = indicator and page == "power"
+
+    def battery(cx, cy, size):
+        h = max(5, round(size * scale))
+        x, y = cx - h, cy - h // 2
+        stroke = max(1, h // 18)
+        ink = palette["warning" if warning else "success" if charging else "accent"]
+        draw.rounded_rectangle((x, y, x+2*h, y+h), radius=h//6,
+                               outline=ink, width=stroke)
+        draw.rectangle((x+2*h, y+h//3, x+2*h+2*stroke, y+2*h//3), fill=ink)
+        if warning or (not charging and percent is None):
+            draw.text((cx, cy), "!" if warning else "?", font=font(size*.72, True),
+                      anchor="mm", fill=ink)
+        elif charging:
+            draw.polygon([(x+round(u*h), y+round(v*h)) for u, v in
+                          [(1.16,.12), (.7,.56), (1,.56), (.84,.88), (1.3,.42), (1,.42)]],
+                         fill=ink)
+            if hero:
+                for i in range(3):
+                    left = x + round((1.39 + i*.17)*h)
+                    draw.line([(left, cy-h//7), (left+h//11, cy), (left, cy+h//7)],
+                              fill=ink if i == phase else palette["border"], width=stroke)
+        elif percent:
+            inset = 2*stroke
+            extent = round((2*h-2*inset)*min(100, max(0, percent))/100)
+            draw.rounded_rectangle((x+inset, y+inset, x+inset+extent, y+h-inset),
+                                   radius=min(extent//2, h//10), fill=ink)
+
+    if indicator and not hero:
+        label = f"{percent}%" if percent is not None and not warning else ""
+        right = width - pad - round(draw.textlength(label, font=font(11, True)))
+        space = right - 2*pad - round(34*scale)
         identity = "qFT8PiBridge | G5JCC"
         if draw.textlength(identity, font=font(11, True)) > space:
             identity = "qFT8"
         text_line(pad, pad, identity, 11, palette["accent"], True, max_width=space)
-        draw.text((right, pad), label, font=chosen, fill=palette[colour])
+        battery(right-round(17*scale), pad+round(8*scale), 12)
+        draw.text((right, pad), label, font=font(11, True), fill=palette["heading"])
     else:
         text_line(pad, pad, "qFT8PiBridge | G5JCC", 11, palette["accent"], True)
     y = pad + round(26 * scale)
     draw.line((pad, y, width - pad, y), fill=palette["border"])
+    if hero:
+        cx, cy = width//2, (height+y)//2
+        battery(cx, cy-round(44*scale), 68)
+        state = {"charging": "Charging", "near_zero": "Idle",
+                 "discharging": "Discharging"}.get(power.get("direction"), "No reading")
+        headline = "Low voltage" if warning else f"{percent}%" if percent is not None else state
+        draw.text((cx, cy+round(23*scale)), headline, anchor="mm", font=font(26, True),
+                  fill=palette["warning" if warning else "heading"])
+        minutes = power.get("runtime_minutes")
+        detail = ""
+        if minutes is not None and not warning:
+            hours, mins = divmod(minutes, 60)
+            detail = (f"{hours}h " if hours else "") + f"{mins}m left"
+        elif power.get("bus_voltage_v") is not None:
+            detail = f'{power["bus_voltage_v"]:.2f} V'
+        draw.text((cx, cy+round(62*scale)), detail, anchor="mm",
+                  font=font(17), fill=palette["text"])
+        return image
     y += round(9 * scale)
     text_line(pad, y, title, 15, palette["heading"], True)
     y += round(28 * scale)
-    for label, value in values:
+    for label, reading in values:
         text_line(pad, y, label, 11, palette["muted"], max_width=width * .42)
-        text_line(round(width * .48), y, value, 11, palette["text"])
+        text_line(round(width * .48), y, reading, 11, palette["text"])
         y += round(22 * scale)
     text_line(pad, min(y + pad, height - round(21 * scale)), note, 10,
               palette["highlight"])
@@ -521,14 +571,17 @@ def run(driver, once=False, splash_only=False, page="auto", interval=8, buttons=
                 previous = previous_model = None
                 last_sleep = False
             try:
-                model = (selected, page_rows(status, selected), power_indicator(status))
+                charging = (value(status, "power") or {}).get("direction") == "charging"
+                phase = int(now) % 3 if selected == "power" and charging else 0
+                model = (selected, page_rows(status, selected), power_indicator(status), phase)
             except (KeyError, TypeError, ValueError, AttributeError, IndexError):
+                phase = 0
                 status, selected = {"availability": "unavailable"}, "overview"
                 model = (selected, page_rows(status, selected))
             if isinstance(driver, ManagedOutput) and driver.backend == "none":
                 previous_model = None
             elif model != previous_model:
-                image = render(status, driver.width, driver.height, selected)
+                image = render(status, driver.width, driver.height, selected, phase)
                 digest = hashlib.sha256(image.tobytes()).digest()
                 if digest != previous:
                     driver.present(image)

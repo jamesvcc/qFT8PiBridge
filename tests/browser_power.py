@@ -94,6 +94,9 @@ def check(page):
         page.set_viewport_size({"width": width, "height": 900})
         page.emulate_media(color_scheme=theme)
         disabled("487 mA")
+        expect(page.locator("#battery-graphic .charging")).to_be_visible()
+        expect(page.locator("#battery-charge")).to_have_text("Charging")
+        expect(page.locator("#battery-report")).to_be_hidden()
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
 
     for state, text in [("setup", "capacity"), ("awaiting_charge", "4.00"),
@@ -113,6 +116,7 @@ def check(page):
         disabled(text)
     update(snapshot())
     expect(button).to_be_enabled()
+    page.locator(".power-config summary").click()
     page.locator("#power-capacity").fill("1200")
     disabled("Apply your UPS preferences")
     update(snapshot())
@@ -130,7 +134,13 @@ def check(page):
     update(snapshot())
     disabled("next UPS sample")
     assert posts == [{"action": "full", "revision": REVISION, "reference": REFERENCE}]
-    update(snapshot("tracking", battery_percent=98, runtime_minutes=148))
+    active = snapshot("tracking", battery_percent=98, runtime_minutes=148,
+                      estimate_confidence="low", direction="discharging")
+    active["power"]["report"] = "recording"
+    update(active)
+    expect(page.locator("#battery-time")).to_have_text("2 h 28 min left")
+    expect(page.locator("#battery-report a")).to_have_attribute("href", "/api/power/discharge.csv")
+    expect(page.locator("#battery-report a")).to_be_visible()
     disabled("running")
     expect(page.locator("#battery-charge")).to_have_text("98%")
     assert not errors, errors
