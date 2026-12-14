@@ -95,6 +95,8 @@ jobs:
           echo "$GITHUB_SHA" > dist/REVISION
           (cd public && zip -q ../dist/offline-manual.zip *)
           cp dist/offline-manual.zip dist/QUALITY.md public/
+          python3 -c 'from scripts.build_manual import Path, prepare_pages; prepare_pages(Path("public"))'
+          CHROMIUM_PATH=/usr/bin/google-chrome /tmp/docenv/bin/python tests/browser_manual.py public
           cd dist
           sha256sum qFT8PiBridge-manual-*.pdf qFT8PiBridge-manual.epub qft8pibridge-source.tar.gz RELEASE.md REVISION VERSION QUALITY.md coverage.json offline-manual.zip > SHA256SUMS
           sha256sum -c SHA256SUMS
