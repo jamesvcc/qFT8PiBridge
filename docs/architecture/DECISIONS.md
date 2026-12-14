@@ -39,3 +39,7 @@ Bridge management separates passive TCP observations from upstream session state
 Layered radio diagnostics associate USB serial and ALSA candidates by sysfs parent topology without opening devices. An optional audio observer uses the existing bridge account's PulseAudio-compatible server to read endpoint lists and defaults only. Snapshot expiry prevents stale evidence; null and monitor endpoints remain distinct from USB endpoints. No upstream CAT or audio selection contract is assumed.
 
 The [discharge tracker](README.md#battery-estimates) adds explicit full-charge confirmation, a time-weighted load estimate and bounded voltage and power trends. Confirmation uses the existing UPS endpoint, a fresh monitor reference, a matching configuration revision and a 12-second request lifetime. Older settings and snapshots remain readable. See [commissioning](../power/COMMISSIONING.md#estimate-charge-and-runtime) for reference conditions and reset behaviour.
+
+## Confirmed console updates
+
+On 14 December 2026 the owner selected direct confirmation from the trusted LAN console for updates to the current OS packages, qFT8 and qFT8PiBridge. This extends the earlier preference-only design. The [maintenance helper](../UPDATES.md) runs separately so a console restart cannot terminate its own update. Existing settings access and bridge proposals remain separate. No login, general shell, reboot or additional TCP port is introduced.

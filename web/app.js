@@ -845,7 +845,91 @@ byId('bridge-restore').addEventListener('click', () => {
   if (bridgeRevision && confirm('Restore the previous proposal only?'))
     saveBridge({action:'restore',revision:bridgeRevision});
 });
+let loadedRevision;
+const software = {
+  os: ['Raspberry Pi OS','chip','Install package updates for this OS release? Services may restart. Keep a current backup.'],
+  bridge: ['qFT8','bridge','Install the approved ARM64 build from the qFT8 author? The bridge will restart.'],
+  appliance: ['qFT8PiBridge','overview','Install the checked main revision? The console and active display will restart.']
+};
+let updateBusy = false;
+let lastUpdates;
+const updatePanels = {};
+for (const [key,[name,symbol]] of Object.entries(software)) {
+  const panel = byId('update-' + key);
+  const title = document.createElement('h2');
+  title.append(icon(symbol), name);
+  const version = document.createElement('small');
+  const state = document.createElement('strong');
+  state.setAttribute('role','status');
+  const check = document.createElement('button'), apply = document.createElement('button');
+  check.textContent = 'Check for updates';
+  apply.textContent = 'Install update';
+  const feedback = document.createElement('small');
+  feedback.setAttribute('role','alert');
+  const controls = document.createElement('div');
+  controls.append(check, apply);
+  panel.append(title,version,state,controls,feedback);
+  updatePanels[key] = {panel,version,state,check,apply,feedback};
+  check.onclick = () => requestUpdate(key,false);
+  apply.onclick = () => requestUpdate(key,true);
+}
+
+function renderUpdates(s) {
+  lastUpdates = s;
+  const info = s.availability === 'current' && s.updates;
+  const jobs = info?.jobs || {};
+  if (info?.commit && !loadedRevision) loadedRevision = info.commit;
+  byId('refresh-console').hidden = !info?.commit || info.commit === loadedRevision;
+  const pending = updateBusy || Object.values(jobs).some(j=>['checking','installing'].includes(j.state));
+  const clients = known(s.bridge?.tcp_connections);
+  for (const [key,view] of Object.entries(updatePanels)) {
+    const job = jobs[key] || {};
+    view.panel.hidden = false;
+    const installed = {os:info?.os_name,bridge:s.qft8_version,
+      appliance:[s.appliance_version,info?.commit].filter(Boolean).join(' · ')}[key];
+    view.version.textContent = info && installed ? installed : '';
+    const messages = {current:key === 'bridge' ? 'Latest approved build' : key === 'os' ? 'No eligible upgrades' : 'Up to date',ready:job.label+' available',checking:'Checking…',
+      installing:'Installing…',installed:'Installed · '+job.label,failed:job.message,expired:'Check again'};
+    let status = !info ? 'Waiting for station' : !info.enabled ? 'Updates unavailable' : messages[job.state] || '';
+    if (key === 'os' && info?.reboot) status = [status,'Restart required'].filter(Boolean).join(' · ');
+    if (job.state === 'ready' && clients !== 0)
+      status += clients > 0 ? ' · Disconnect bridge clients' : ' · Checking connections';
+    if (view.state.textContent !== status) view.state.textContent = status;
+    view.check.disabled = !info?.enabled || pending;
+    view.apply.hidden = job.state !== 'ready';
+    view.apply.disabled = view.check.disabled || clients !== 0;
+  }
+}
+
+async function requestUpdate(key, install) {
+  const view = updatePanels[key];
+  if (view.check.disabled || (install && (view.apply.disabled || view.apply.hidden))) return;
+  const job = lastUpdates.updates.jobs[key];
+  const payload = {component:key,action:install ? 'install' : 'check'};
+  if (install) {
+    const [name,,question] = software[key];
+    if (!confirm(name+' · '+job.label+'\n\n'+question+
+      '\n\nConfirm the station is idle, TX is disabled, clients are disconnected and SSH is available.')) return;
+    Object.assign(payload,{confirmed:true,revision:job.revision});
+  }
+  updateBusy = true;
+  view.feedback.textContent = '';
+  renderUpdates(lastUpdates);
+  try {
+    const response = await fetch('/api/updates',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify(payload),signal:AbortSignal.timeout(6500)});
+    const result = await response.json();
+    if (!response.ok) { view.feedback.textContent = result.error || 'Check the update service'; return; }
+    // The collector can still hold the previous snapshot for a few seconds.
+    for (let i=0;i<12 && lastUpdates?.updates?.jobs?.[key]?.revision !== result.revision;i++) {
+      await new Promise(resolve=>setTimeout(resolve,1000));
+    }
+  } catch { view.feedback.textContent = 'Check station status before trying again'; }
+  finally { updateBusy = false; renderUpdates(lastUpdates); }
+}
+
 function render(s) {
+  renderUpdates(s);
   renderBridge(s);
   renderRadioDiagnostics(s);
   renderIdentity(s);
