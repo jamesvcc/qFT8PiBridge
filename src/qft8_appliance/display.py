@@ -142,6 +142,27 @@ def page_rows(status, page):
         return "Unavailable" if v is None else str(v) + suffix
 
     if page == "radio":
+        info = value(status, "information_server")
+        if info and info.get("clients") == 1:
+            def stream(key):
+                return {True: "Open", False: "Closed"}.get(info.get(key), "Unknown")
+
+            if info.get("sharing"):
+                hz = info.get("frequency_hz")
+                title = f"{hz/1e6:.6f}".rstrip("0").rstrip(".") + " MHz" if hz else "qFT8 radio"
+                mode = " ".join(filter(None, (info.get("band"), info.get("mode"))))
+                return title, [
+                    ("Mode", mode or "-"), ("CAT", info.get("cat") or "-"),
+                    ("Audio", fmt(info.get("level_dbfs"), " dBFS")),
+                    ("Last slot", fmt(info.get("slot_decodes"))),
+                    ("10 min", fmt(info.get("recent_decodes"))),
+                ], "Transmitting" if info.get("keyed") else info.get("activity") or ""
+            return "Client connected", [
+                ("Serial", stream("serial_open")), ("Capture", stream("input_open")),
+                ("Playback", stream("output_open")),
+                ("Sample rate", fmt(info.get("sample_rate"), " Hz")),
+                ("Encryption", info.get("encryption") or "-"),
+            ], "Transmitting" if info.get("keyed") else "Bridge only"
         serial = value(status, "radio", "serial_candidates")
         cards = value(status, "audio", "usb_cards")
         capture = None if cards is None else any(c.get("capture") for c in cards)
@@ -355,8 +376,8 @@ def render(status, width, height, page="overview", phase=0):
     y += round(28 * scale)
     for label, reading in values:
         left = pad
-        if label in ("Bridge", "USB serial", "USB audio", "Capture", "Playback", "UTC sync"):
-            ok = reading in ("active", "Detected", "yes")
+        if label in ("Bridge", "Serial", "USB serial", "USB audio", "Capture", "Playback", "UTC sync"):
+            ok = reading in ("active", "Detected", "yes", "Open") or (label == "Serial" and reading.startswith("tty"))
             colour = "muted" if reading in ("Unavailable", "Unknown") else "success" if ok else "warning"
             r = max(2, round(4*scale))
             cy = y + round(7*scale)
@@ -365,6 +386,15 @@ def render(status, width, height, page="overview", phase=0):
         text_line(left, y, label, 11, palette["muted"], max_width=width * .46-left)
         text_line(round(width * .48), y, reading, 11, palette["text"])
         y += round(22 * scale)
+    if page == "radio":
+        info = value(status, "information_server") or {}
+        level = info.get("level_dbfs")
+        if info.get("sharing") and level is not None:
+            bar = max(2, round(5 * scale))
+            end = pad + round((width - 2*pad) * max(0, min(1, (level + 90)/90)))
+            draw.rectangle((pad, y, width-pad, y+bar), fill=palette["border"])
+            if end > pad:
+                draw.rectangle((pad, y, end, y+bar), fill=palette["warning" if info.get("clipping") else "accent"])
     text_line(pad, min(y + pad, height - round(21 * scale)), note, 10,
               palette["highlight"])
     return image

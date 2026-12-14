@@ -177,6 +177,34 @@ def check(page):
     expect(page.locator(".meter")).to_have_count(4)
     expect(page.locator("#interfaces")).to_contain_text("-66 dBm")
     expect(page.locator("#checks .ok")).to_have_count(7)
+    data = dict(clients=1, sharing=True, client_version="3.47", health="ok", mode="FT8",
+                band="15m", radio_mode="USB-D", cat="ok", frequency_hz=21074000,
+                model="QRP Labs QMX", activity="receiving", input_open=True, output_open=True,
+                level_dbfs=-77.8, encryption="on", serial_open=True, slot_decodes=14,
+                recent_decodes=14, sample_rate=48000, offset_ms=2, tx_armed=False)
+    station["information_server"] = sample(data)
+    update(station)
+    page.locator('[data-view="bridge"]').click()
+    session = page.locator("#session")
+    expect(session).to_contain_text("21.074")
+    expect(session).to_contain_text("Receiving")
+    expect(session.locator("meter")).to_have_count(1)
+    for width in (320, 375, 768, 1080):
+        page.set_viewport_size({"width":width,"height":900})
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    station["information_server"] = sample(dict(clients=1, sharing=False, serial_open=True,
+                                                 input_open=True, output_open=True, sample_rate=48000))
+    update(station)
+    expect(session).to_contain_text("Bridge only")
+    expect(session).not_to_contain_text("21.074")
+    expect(session.locator("meter")).to_have_count(0)
+    station["information_server"] = sample(dict(clients=0))
+    update(station)
+    expect(session).to_contain_text("Waiting for client")
+    expect(session).not_to_contain_text("Open")
+    station.pop("information_server")
+    update(station)
+    expect(session).to_be_hidden()
     station["updates"] = dict(enabled=True, os_name="Trixie", commit="e7ec9bb3", jobs={
         key:dict(state="ready",label="3.47",revision="checked")
         for key in ("os","bridge","appliance")})

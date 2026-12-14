@@ -1,0 +1,112 @@
+# =============================================================================
+#  qFT8PiBridge
+#  Raspberry Pi Appliance for qFT8 Bridge
+# =============================================================================
+#
+#  Copyright (C) 2026 James Currie-Cathey (G5JCC)
+#
+#  SPDX-License-Identifier: GPL-3.0-or-later
+#
+#  This program is free software: you can redistribute it and/or modify
+#  it under the terms of the GNU General Public License as published by
+#  the Free Software Foundation, either version 3 of the License, or
+#  (at your option) any later version.
+#
+#  This program is distributed in the hope that it will be useful,
+#  but WITHOUT ANY WARRANTY; without even the implied warranty of
+#  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+#
+#  See the LICENSE file for the full licence terms.
+#
+#  Project:     https://github.com/jamesvcc/qFT8PiBridge
+#  Author:      James Currie-Cathey (G5JCC)
+#  Maintainer:  James Currie-Cathey (G5JCC)
+#
+#  Purpose:     Verify bridge-only and client-supplied status readings.
+#
+# =============================================================================
+
+import json
+import sys
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+from qft8_appliance import display, info, status
+
+
+def fixture():
+    return dict(api_version=1, app="qFT8", app_version="3.47", served_by="bridge",
+                station=dict(callsign="private"), bridge=dict(
+                    role="server", port=13498, listening=True, encryption="on",
+                    clients_connected=1, client_app_version="3.47", client_pushes_status=True),
+                radio=dict(model="QRP Labs QMX", port_open=True, keyed=False,
+                           frequency_hz=21074000, band="15m", radio_mode="USB-D", cat=dict(state="ok")),
+                audio=dict(input=dict(open=True, sample_rate=48000, level_dbfs=-77.8,
+                                      clipping=False, silent_s=0), output=dict(open=True)),
+                clock=dict(offset_ms=2), activity=dict(mode="FT8", state="receiving",
+                    tx_armed=False, decodes_last_slot=14, decodes_last_10min=14,
+                    qso=dict(partner="private")))
+
+
+class InfoTests(unittest.TestCase):
+    def test_full_and_bridge_only(self):
+        doc = fixture()
+        with patch.object(info, "fetch", side_effect=[doc, {"state":"ok"}]):
+            live = info.snapshot()
+        self.assertEqual(live["health"], "ok")
+        self.assertEqual(live["slot_decodes"], 14)
+        self.assertEqual(live["offset_ms"], 2)
+        self.assertFalse(live["tx_armed"])
+        self.assertNotIn("private", json.dumps(live))
+        sample = dict(availability="current", information_server=status.reading(live, "fixture"))
+        self.assertIn("21.074", display.page_rows(sample, "radio")[0])
+        doc["bridge"].update(client_app_version=None, client_pushes_status=False)
+        limited = info.select(doc)
+        self.assertTrue(limited["input_open"] and limited["output_open"] and limited["serial_open"])
+        self.assertFalse(limited["sharing"])
+        self.assertNotIn("frequency_hz", limited)
+        sample["information_server"]["value"] = limited
+        self.assertEqual(display.page_rows(sample, "radio")[2], "Bridge only")
+        doc["bridge"].update(clients_connected=0, client_pushes_status=True)
+        self.assertIsNone(info.select(doc)["sharing"])
+
+    def test_bad_or_absent_data(self):
+        for wrong in [dict(served_by="app"), dict(api_version=2), dict(api_version=True),
+                      dict(bridge=None), dict(app="other")]:
+            self.assertIsNone(info.select({**fixture(), **wrong}))
+        doc = fixture()
+        doc["audio"]["input"].update(open="true", level_dbfs=float("nan"))
+        self.assertIsNone(info.select(doc)["level_dbfs"])
+        self.assertIsNone(info.select(doc)["input_open"])
+        with patch.object(info, "fetch", return_value=None):
+            self.assertIsNone(info.snapshot())
+
+    def test_local_get_only(self):
+        with patch.object(info.http.client, "HTTPConnection") as http, patch.object(info.time, "time", return_value=100):
+            connection = http.return_value
+            response = connection.getresponse.return_value
+            response.status = 200
+            response.read.return_value = b'{"time_utc":100000}'
+            self.assertEqual(info.fetch("/status"), {"time_utc":100000})
+            http.assert_called_once_with("127.0.0.1", 13502, timeout=.6)
+            connection.request.assert_called_once_with("GET", "/status", headers={"Connection":"close"})
+            for data in (b'{"time_utc":79000}', b'{"time_utc":140000}', b"[]", b"bad",
+                         b'{"time_utc":100000}' + b" "*info.LIMIT):
+                response.read.return_value = data
+                self.assertIsNone(info.fetch("/status"))
+            response.status = 302
+            self.assertIsNone(info.fetch("/status"))
+            connection.request.side_effect = TimeoutError()
+            self.assertIsNone(info.fetch("/health"))
+
+    def test_independent_of_tcp_checks(self):
+        with patch.object(status, "command", return_value="active"), \
+                patch.object(status, "observe", return_value=dict(listener=True, peers=[], connections=0, idle=True)), \
+                patch.object(info, "snapshot", return_value=info.select(fixture())):
+            sample = status.collect()
+        self.assertEqual(sample["radio"]["frequency"]["value"], 21074000)
+        self.assertEqual(sample["audio"]["level"]["value"], -77.8)
+        self.assertEqual(sample["bridge"]["client"]["value"], 1)
+        self.assertTrue(sample["bridge"]["tcp_idle"]["value"])

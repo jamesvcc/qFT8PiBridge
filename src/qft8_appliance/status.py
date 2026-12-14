@@ -41,7 +41,7 @@ from .hardware import inventory
 from . import hardware_settings, power_settings
 from .bridge import observe
 from . import radio as radio_diagnostics
-from . import bridge_settings
+from . import bridge_settings, info
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -195,25 +195,31 @@ def collect():
             recovery = {k: record[k] for k in ("mode", "ssid", "address")}
     except (OSError, ValueError, KeyError, TypeError):
         pass
-    unknown = lambda: reading(None, "qFT8", "unsupported")
+    telemetry = info.snapshot() if service == "active" else None
+
+    def upstream(key):
+        if telemetry is None:
+            return reading(None, "qFT8", "unsupported")
+        return reading(telemetry.get(key), "qFT8 API v1")
+
     return {
         "schema": 1, "observed_at": time.time(),
         "appliance_version": (ROOT / "VERSION").read_text().strip(),
         "qft8_version": installed_bridge(),
         "updates": updates(),
         "bridge": {"process": reading(service, "systemd"),
-                   "listener": unknown(), "client": unknown(),
+                   "listener": upstream("listening"), "client": upstream("clients"),
                    "tcp_listener": reading(transport["listener"], "Linux TCP port 13498; ownership unverified"),
                    "tcp_peers": reading(transport["peers"], "Established TCP peer addresses"),
                    "tcp_idle": reading(transport["idle"], "TCP listener without active connections"),
                    "tcp_connections": reading(transport["connections"], "Linux established TCP port 13498; not qFT8 sessions")},
         "radio": {"serial_candidates": reading(serial, "Linux inventory"),
-                  "cat": unknown(), "model": unknown(), "frequency": unknown(),
-                  "band": unknown(), "mode": unknown()},
+                  "cat": upstream("cat"), "model": upstream("model"), "frequency": upstream("frequency_hz"),
+                  "band": upstream("band"), "mode": upstream("radio_mode")},
         "audio": {"usb_cards": reading(usb_audio, "Linux inventory"),
-                  "input": unknown(), "output": unknown(),
-                  "level": unknown(), "silence": unknown()},
-        "activity": unknown(), "last_decode": unknown(),
+                  "input": upstream("input_open"), "output": upstream("output_open"),
+                  "level": upstream("level_dbfs"), "silence": upstream("silent_s")},
+        "activity": upstream("activity"), "last_decode": upstream("last_decode"),
         "radio_diagnostics": {"devices": devices,
                               "bridge_audio": radio_diagnostics.audio_status()},
         "wifi_dbm": reading(wifi_level(), "/proc/net/wireless"),
@@ -230,5 +236,5 @@ def collect():
         "power_settings": power_settings.current(),
         "bridge_settings": bridge_settings.current(),
         "display_output": hardware_settings.report(),
-        "information_server": "Not enabled: upstream contract unverified",
+        "information_server": reading(telemetry, "qFT8 API v1"),
     }

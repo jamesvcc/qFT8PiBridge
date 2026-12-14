@@ -210,3 +210,18 @@ section input, section select, section form, #settings .item { min-width: 0; max
 
 .peer-address { font-variant-numeric: tabular-nums; max-width: 100%; overflow-wrap: anywhere; }
 .software strong { overflow-wrap: anywhere; }
+
+#session, #session-overview { margin-bottom: 16px; }
+.on-air, .on-air span, .rx-level { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.on-air { justify-content: space-between; }
+.on-air strong { font-size: clamp(1.15rem,3vw,1.6rem); color: var(--theme-heading); }
+.on-air span { color: var(--theme-accent); font-weight: 600; }
+.on-air .transmitting { color: var(--theme-error); }
+.on-air small { flex-basis: 100%; }
+.streams { grid-template-columns: repeat(3,minmax(0,1fr)); margin: 16px 0; }
+.streams .item { text-align: center; padding: 8px 2px; }
+.streams .item strong { font-size: 1rem; }
+.rx-level meter { flex: 1; min-width: 95px; height: 1.5rem; }
+#session dl { margin: 12px 0 0; display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; }
+#session dt { color: var(--theme-muted); }
+#session dd { text-align: right; margin: 0; font-variant-numeric: tabular-nums; }
