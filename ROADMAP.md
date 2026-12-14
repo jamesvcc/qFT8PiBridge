@@ -12,6 +12,10 @@ The first release is for a portable operator with a Pi beside the radio. Our nex
 | Release candidate | Upgrade from Beta 1 without losing a working station. | Clean install and upgrade rehearsals, credential and profile retention, rollback, privacy review and handbook checks against shipped controls. |
 | 1.0 | Choose a supported configuration with a documented recovery path. | Resolve release blockers and publish tested combinations, remaining restrictions and repeatable recovery results. |
 
+## Documentation at each milestone
+
+The [field edition](https://jamesvcc.github.io/qFT8PiBridge/) covers the first beta. Next, validate hotspot recovery and battery estimates on the portable station, check the book on Apple devices and compare the illustrated panels with field observations. Each later hardware addition needs a verified profile, connection diagram, recovery procedure and operator example. See the [acceptance record](docs/author/ACCEPTANCE.md).
+
 ## What to record in the field
 
 Include the Pi model, OS, appliance and qFT8 versions, radio, USB arrangement, screen and power supply. Describe the expected result, what happened and whether you could reproduce it. Check the support ZIP before sending it privately. Keep passwords, locations and station records out of public reports.

@@ -52,6 +52,9 @@ FILES = {
     **{"/"+name: ("docs/manual/"+name, "image/png")
        for name in ("instruments.png", "station-map.png", "panel-overview.png", "panel-radio.png",
                     "panel-network.png", "panel-system.png", "panel-power.png")},
+    "/guide.js": ("docs/manual/guide.js", "text/javascript; charset=utf-8"),
+    **{"/"+asset.name: ("docs/manual/"+asset.name, "image/png")
+       for asset in (ROOT / "docs/manual").glob("*.png") if asset.is_file() and not asset.is_symlink()},
     "/guide.css": ("docs/manual/guide.css", "text/css; charset=utf-8"),
     **{"/"+name: ("docs/manual/"+name, "application/pdf" if name.endswith(".pdf") else "application/epub+zip")
        for name in ("qFT8PiBridge-manual-A4.pdf", "qFT8PiBridge-manual-Letter.pdf", "qFT8PiBridge-manual.epub")},

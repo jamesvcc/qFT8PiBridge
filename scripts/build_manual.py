@@ -29,6 +29,9 @@
 """Build portable documents on a CI runner, not on the appliance."""
 
 import html
+import uuid
+import zipfile
+import xml.etree.ElementTree as ET
 import re
 import shutil
 import subprocess
@@ -47,10 +50,10 @@ def build(destination):
     destination.mkdir(parents=True, exist_ok=True)
     version = (ROOT / "VERSION").read_text().strip()
     source = (ROOT / "docs/manual/index.html").read_text()
-    match = re.search(r"<main>(.*?)</main>", source, re.S)
+    match = re.search(r'<div id="chapters">(.*?)</div><nav id="turn"', source, re.S)
     if not match or f"{version}" not in match[1]:
         raise ValueError("Manual edition does not match VERSION.")
-    body = match[1][match[1].index("<h2 "):]
+    body = match[1][match[1].index("<section "):]
     headings = re.findall(r'<h2 id="([^"]+)">([^<]+)</h2>', body)
     if not headings:
         raise ValueError("Manual chapters have no contents anchors.")
@@ -62,46 +65,69 @@ def build(destination):
         work = Path(tmp)
         figures = set(re.findall(r'<img src="([^"]+)"', body))
         for name in figures:
-            if not re.fullmatch(r"[a-z-]+\.png", name):
+            if not re.fullmatch(r"[a-z0-9-]+\.png", name):
                 raise ValueError("Expected a local manual illustration")
             shutil.copyfile(ROOT / "docs/manual" / name, work / name)
         cover = work / "cover.png"
-        run("rsvg-convert", "-w", "1100", "-o", str(cover),
-            str(ROOT / "assets/brand/qft8pibridge-light.svg"))
+        run("rsvg-convert", "-w", "1600", "-o", str(cover),
+            str(ROOT / "docs/author/cover.svg"))
         print_source = work / "manual.html"
         print_source.write_text(
             '<!doctype html><html lang="en-GB"><meta charset="utf-8">'
-            '<title>qFT8PiBridge user manual</title><body>'
-            '<section class="cover"><img src="cover.png" alt="qFT8PiBridge">'
-            '<h1>Operator manual</h1><p>Station setup · Console · Field operation</p><p>Service and command reference</p><p>Edition ' + html.escape(version) +
-            '</p><p>James Currie-Cathey (G5JCC)</p></section>'
-            '<section class="contents"><h1>Contents</h1><ol>' + contents +
-            '</ol></section>' + body + '</body></html>'
+            '<title>qFT8PiBridge · Field edition ' + version + '</title><body>'
+            '<section class="cover"><img src="cover.png" alt="qFT8PiBridge"></section>'
+            '<section class="title"><h1>qFT8PiBridge</h1><h2>Operator and technical manual</h2>'
+            '<p>Field edition · ' + version + ' · December 2026</p>'
+            '<p>James Currie-Cathey · G5JCC</p><p>© 2026 James Currie-Cathey. '
+            'Distributed with qFT8PiBridge under GPL-3.0-or-later. See LICENSE in the source distribution. '
+            'qFT8 is supplied separately by its author.</p>'
+            '<p>For the Zero 2 W and later compatible Raspberry Pi boards. '
+            'This revised guide describes the first public beta. Keep a backup of your station card.</p></section>'
+            '<section class="contents"><h1>Contents</h1><p>Operator and technical manual · ' +
+            version + ' · G5JCC</p><ol>' + contents + '</ol></section>' + body + '</body></html>'
         )
         for size in ("A4", "Letter"):
             pdf = destination / f"qFT8PiBridge-manual-{size}.pdf"
             css = work / "print.css"
-            css.write_text((ROOT / "docs/manual/print.css").read_text().replace("size: A4;", f"size: {size};"))
+            css.write_text((ROOT / "docs/manual/print.css").read_text().replace("size: A4;", f"size: {size};").replace("99vh", "297mm" if size=="A4" else "279.4mm"))
             run("weasyprint", "-s", str(css), str(print_source), str(pdf))
             pages = subprocess.check_output(("pdftotext", str(pdf), "-"), text=True).split("\f")
-            if version not in pages[0] or "Contents" not in pages[1]:
+            if version not in pages[1] or "Contents" not in pages[2]:
                 raise RuntimeError("Missing edition or contents")
-            if len(pages) != len(headings)+3:
-                raise RuntimeError(f"Unexpected page count for {size}: {len(pages)-1}")
-            for index, (_, title) in enumerate(headings, 2):
-                if html.unescape(title) not in pages[index]:
+            text = " ".join(" ".join(pages[4:]).split())
+            for _, title in headings:
+                if html.unescape(title) not in text:
                     raise RuntimeError("Check pagination for " + title)
+            print(size, len(pages)-1, "pages")
         epub_source = work / "epub.html"
-        epub_source.write_text('<html lang="en-GB"><body>' + body + '</body></html>')
+        previous = None
+        def part(m):
+            nonlocal previous
+            if previous == m[1]:
+                return ""
+            previous = m[1]
+            return "<h1>"+previous+"</h1>"
+        chapters = re.sub(r'<section data-part="([^"]+)">',part,body).replace("</section>", "")
+        epub_source.write_text('<html lang="en-GB"><body>' + chapters + '</body></html>')
         epub = destination / "qFT8PiBridge-manual.epub"
+        identifier = uuid.uuid5(uuid.NAMESPACE_URL, "https://jamesvcc.github.io/qFT8PiBridge/"+version+"/field")
         run("pandoc", "--resource-path=" + str(work), str(epub_source), "--from=html", "--to=epub3",
-            "--toc", "--split-level=2", "--metadata=lang:en-GB",
-            "--metadata=title:qFT8PiBridge user manual - " + version,
+            "--toc", "--toc-depth=2", "--metadata=identifier:urn:uuid:"+str(identifier),
+            "--css="+str(ROOT/"docs/manual/reader.css"), "--split-level=2", "--metadata=lang:en-GB",
+            "--metadata=title:qFT8PiBridge · Operator and technical manual · Field edition " + version,
             "--metadata=author:James Currie-Cathey (G5JCC)",
             "--epub-cover-image=" + str(cover), "-o", str(epub))
         run("epubcheck", str(epub))
+        with zipfile.ZipFile(epub) as book:
+            opf = ET.fromstring(book.read(next(p for p in book.namelist() if p.endswith(".opf"))))
+            items = opf.findall(".//{*}item")
+            for prop in ("cover-image","nav"):
+                if sum(prop in x.get("properties","").split() for x in items)!=1:
+                    raise ValueError(prop)
+            if not opf.findall(".//{*}itemref"):
+                raise ValueError("Empty spine")
         # The same final chapter supplies the GitHub release body.
-        notes = body.rsplit("<h2 ", 1)[1].split("</h2>", 1)[1]
+        notes = body.rsplit("<h2 ", 1)[1].split("</h2>", 1)[1].split("</section>")[0]
         if not headings[-1][0].startswith("release-") or "v"+version not in notes:
             raise ValueError("Append the current release notes at the back of the manual")
         subprocess.run(("pandoc", "-f", "html", "-t", "gfm", "--wrap=none",

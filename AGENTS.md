@@ -15,3 +15,11 @@ These repository-wide instructions apply to automated contributors as well as hu
 ## Brand and interface standards
 
 Use the [G5JCC brand standard](docs/brand/README.md), [local brand assets](assets/brand/README.md) and [design tokens](assets/brand/tokens.json) in new user interfaces, documentation and release materials. Do not introduce HADARS or other unrelated branding. Preserve the exact approved palette, use semantic accessible colours, keep typography local, and use the correct light/dark SVG variant. Do not invent logos or claim upstream affiliation. Prioritise operator legibility over decorative branding. Update the brand tokens and tests together when a maintainer approves a change.
+
+## Documentation is part of the appliance
+
+No feature, interface change, configuration change, status change, behavioural change, command-line change, architectural change or release is complete until its associated documentation has been reviewed, updated, validated and successfully produced.
+
+This applies to people and development agents on every increment. Follow the [Definition of Done](docs/development/DONE.md) and [publication guide](docs/author/README.md). Record the documentation impact with the change. Review operator tasks, every console and local display, settings, statuses, symbols, instruments, API, commands, architecture, hardware support, security, safety, recovery, known limits, README, roadmap and release history. Regenerate affected examples, numbered annotations and diagrams. Inspect the offline and online reader, A4, US Letter and EPUB. A version edit or refreshed digest alone cannot document changed behaviour.
+
+Record a specific reason for any unaffected area. Never waive a failed build or invent acceptance evidence. Use synthetic captures without live transmission, private data or real credentials. Require both protected checks. Publish only an explicitly approved matching revision. Preserve prior assets.

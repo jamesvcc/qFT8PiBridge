@@ -46,9 +46,13 @@ The first command reports the current protection flag. The second checks the lat
 
 Check **Settings → Rules → Rulesets** and **Security** after applying. Confirm the dependency graph is enabled and review the initial code scan. If an operation fails, inspect its message and rerun after resolving it. Successful operations persist. The script leaves existing rulesets intact. Review conflicting rules in GitHub before changing them. To recover from a renamed or unavailable required check, edit that check in **Protect main** and run a fresh pull request.
 
-## Publish an approved beta
+## Publish an approved release
 
-1. Set VERSION, update CHANGELOG.md and append a dated release chapter at the end of docs/manual/index.html. Keep earlier releases in chronological order and update the contents links. Cover highlights, migration, known limits and recovery.
-2. Run `python3 scripts/build_manual.py dist`. Inspect both PDFs, the EPUB and RELEASE.md. Copy the PDFs and EPUB into docs/manual, commit the offline editions and review the changes through a pull request.
-3. After maintainer approval and successful checks on main, open Actions → Manual validation → Run workflow on main. Enter the exact tag, including the initial v. Leaving the field empty rebuilds only. Publication is restricted to matching beta versions on the current main revision.
-4. Confirm the prerelease, checksums, asset downloads and Pages links. Never replace a published tag. Correct mistakes in a subsequent beta.
+1. Set VERSION, update CHANGELOG.md and append a dated release chapter at the end of docs/author/chapters.html. Keep earlier releases in chronological order and update the contents links. Cover highlights, migration, known limits and recovery.
+2. Follow [the publication guide](docs/author/README.md) and run `python3 scripts/build_manual.py dist`. Inspect both PDFs, the EPUB and RELEASE.md. Copy the PDFs and EPUB into docs/manual, commit the offline editions and review the changes through a pull request.
+3. After maintainer approval and successful checks on main, open Actions → Manual validation → Run workflow on main. Enter the exact tag, including the initial v. Leaving the field empty rebuilds only. Publication is restricted to matching dev, alpha, beta, rc and stable versions on the current main revision.
+4. Confirm the release status, checksums, asset downloads and Pages links. Never replace a published tag. Correct mistakes in a subsequent release.
+
+## Documentation impact on every contribution
+
+Apply the [Definition of Done](docs/development/DONE.md). Read [how to publish the handbook](docs/author/README.md) before editing. Change the author source, regenerate the offline set and include evidence with the implementation. A behaviour change needs an explanation an operator can use. Give a specific reason where no illustration or text changes. The protected documentation job compares source, inventory, capture targets and edition hashes before building all formats.

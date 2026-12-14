@@ -1,0 +1,12 @@
+{
+ "layout":["Connect the hardware","Pi power|Pi USB data|Transceiver","Pi GPIO|Screen driver|Local panel","UPS sensor|I²C bus|Pi monitor"],
+ "first-rx":["Follow the signal","Radio RX|USB capture|qFT8 client","Client audio|USB playback|Radio TX","CAT request|Pi bridge|Radio serial"],
+ "modes":["Where readings originate","Shared client|qFT8 bridge|Local status","USB devices|Linux|Device cards","Pi time|Snapshot|FT8 slot"],
+ "flow":["One snapshot, two displays","qFT8 :13502|Collector|Snapshot","Snapshot|HTTP :8080|Web console","Snapshot|Renderer|Panel or image"],
+ "api":["Trust boundaries","Private LAN|HTTP form|Validation","Local check|Worker socket|Maintenance","qFT8 client|TCP 13498|qFT8 server"],
+ "wifi":["A network change","Saved profile|Join request|Trial","Reconnect|Keep connection|New network","No reply|Two minutes|Previous link"],
+ "power-controls":["How charge becomes time","Shunt drop|Current|Charge used","Cell voltage|Starting point|Reserve","Reserve|Recent draw|Time left"],
+ "screens":["Changing a display","Settings|Device profile|Backend","Status page|Rendered frame|Driver","Button press|Gesture map|Page action"],
+ "settings":["Two different passwords","Hotspot choice|Wi-Fi profile|Rejoin Wi-Fi","Bridge choice|Restart bridge|Reconnect app","Pi login|SSH session|Local account"],
+ "offers":["Review and recover","Check source|Review offer|Confirm idle","Stage code|Switch|Verify","Failed switch|Restore|Verify again"]
+}
