@@ -4,6 +4,8 @@ Record user-facing changes under Unreleased. Move them into a versioned section 
 
 ## Unreleased
 
+- Show live qFT8 sessions on Overview, Bridge and the Radio display. [Enable local status on qFT8 3.47](docs/architecture/BRIDGE.md#local-status-on-qft8-347).
+
 - Allow updates while Linux finishes closing released bridge sockets. Run the local installer once to update the maintenance worker.
 - Identify connections blocking updates on Bridge, Settings and System. Refresh availability from the same TCP snapshot as the connection count.
 - Add confirmed updates under System, Bridge and Settings. Offer the approved qFT8 3.47 ARM64 archive separately from appliance updates. See [update access and recovery](docs/UPDATES.md).

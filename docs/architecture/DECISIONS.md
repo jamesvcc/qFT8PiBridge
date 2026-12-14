@@ -43,3 +43,9 @@ The [discharge tracker](README.md#battery-estimates) adds explicit full-charge c
 ## Confirmed console updates
 
 On 14 December 2026 the owner selected direct confirmation from the trusted LAN console for updates to the current OS packages, qFT8 and qFT8PiBridge. This extends the earlier preference-only design. The [maintenance helper](../UPDATES.md) runs separately so a console restart cannot terminate its own update. Existing settings access and bridge proposals remain separate. No login, general shell, reboot or additional TCP port is introduced.
+
+## Read-only bridge status
+
+The collector reads [local status](BRIDGE.md#local-status-on-qft8-347) from 127.0.0.1 port 13502 using GET requests to /status and /health. Responses are limited to 64 KiB and checked against the Pi clock within 15 seconds. Only API v1 bridge status for port 13498 is accepted. The console receives selected fields. Station identity, location, QSO details and raw errors stay out of this feed.
+
+One connected client must report status sharing before operating data appears. A missing server leaves the existing Linux observations available. Update eligibility still uses independent TCP checks. The optional service override keeps older bridge installations working.

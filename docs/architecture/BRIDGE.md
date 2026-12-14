@@ -25,3 +25,33 @@ sudo systemctl enable --now qft8-radio-audio.service
 ```
 
 The Bridge view works with Linux-only evidence when the observer is absent. Disable the optional service with `sudo systemctl disable --now qft8-radio-audio.service`. Do not infer a specific radio model from USB product strings; multiple interfaces may share the same device parent. No upstream device selection parameters have been assumed.
+
+## Local status on qFT8 3.47
+
+The optional information server runs on the Pi. Keep access set to `device`. The trusted LAN console shows selected status fields to everyone who can reach it.
+
+For the standard 3.47 installation, disable TX, disconnect clients and keep SSH open. Check `systemctl cat qft8-bridge.service` first if you have customised the start command. Preserve your own options.
+
+```bash
+sudo install -d -m 0755 /etc/systemd/system/qft8-bridge.service.d
+sudo tee /etc/systemd/system/qft8-bridge.service.d/info-local.conf >/dev/null <<'UNIT'
+[Service]
+ExecStart=
+ExecStart=/opt/qft8/current/qFT8 --bridge --name ${BRIDGE_NAME} --tx-volume ${TX_VOLUME} --info-port 13502 --info-access device
+UNIT
+sudo systemctl daemon-reload
+sudo systemctl restart qft8-bridge.service
+sleep 15
+sudo ss -ltnp 'sport = :13502'
+curl -fsS http://127.0.0.1:13502/health
+```
+
+Expect loopback listeners only and a health state of `ok`. Open Bridge and connect one client. In the Pi Zero 2 W and QMX captures the iPhone opened serial and both audio streams. The Mac running 3.47 also supplied frequency, CAT, audio level, decode counts and clock offset. The console follows each client's reported capabilities.
+
+To revert or before downgrading to a version without these options, make the station idle again, remove only the drop-in created above and reload the service.
+
+```bash
+sudo rm /etc/systemd/system/qft8-bridge.service.d/info-local.conf
+sudo systemctl daemon-reload
+sudo systemctl restart qft8-bridge.service
+```

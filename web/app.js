@@ -433,6 +433,11 @@ function dashboard(s) {
     ...['capture','playback'].map(key=>['audio',key === 'capture' ? 'Capture' : 'Playback',
       detected(audio?.filter(card=>card[key])),'Detected'])
   ];
+  const info = known(s.information_server);
+  if (info) {
+    tests.push(['pulse','qFT8 health',info.health,'ok']);
+    if (info.sharing) tests.push(['link','CAT',info.cat,'ok']);
+  }
   tests.sort((a,b)=>Number(a[2]===a[3])-Number(b[2]===b[3]));
   for (const test of tests) checks.append(indicator(...test));
   const signal = hotspot ? null : known(s.wifi_dbm);
@@ -812,7 +817,78 @@ function connectionBlock(bridge) {
   return known(bridge.tcp_idle) === true ? '' : 'TCP connection changing';
 }
 
+function sessionLabel(info) {
+  if (info.keyed || info.activity === 'transmitting') return 'Transmitting';
+  if (info.clients === 0) return 'Waiting for client';
+  if (info.clients !== 1) return 'Client unknown';
+  if (info.activity === 'receiving') return 'Receiving';
+  return info.sharing === false ? 'Bridge only' : 'Connected';
+}
+
+function renderSession(s) {
+  const data = s.availability === 'current' && known(s.information_server);
+  const panel = byId('session'), strip = byId('session-overview');
+  panel.replaceChildren();
+  strip.replaceChildren();
+  panel.hidden = strip.hidden = !data;
+  if (!data) return;
+  const label = sessionLabel(data);
+  const frequency = data.frequency_hz == null ? '' : (data.frequency_hz/1e6).toFixed(6).replace(/0{1,3}$/, '')+' MHz';
+  const mode = [data.band,data.radio_mode,data.mode].filter(Boolean).join(' · ');
+  const headline = document.createElement('div');
+  headline.className = 'on-air';
+  const title = document.createElement('strong');
+  title.textContent = frequency || (data.clients === 1 ? 'Client connected' : 'qFT8 bridge');
+  const badge = document.createElement('span');
+  badge.append(icon('pulse'),label);
+  if (data.keyed || data.activity === 'transmitting') badge.className = 'transmitting';
+  headline.append(title,badge);
+  if (mode) {
+    const detail = document.createElement('small');
+    detail.textContent = mode;
+    headline.append(detail);
+  }
+  strip.append(headline.cloneNode(true));
+  panel.append(headline);
+  const grid = document.createElement('div');
+  grid.className = 'grid streams';
+  const stream = v => v == null ? null : v ? 'Open' : 'Closed';
+  if (data.clients === 1) {
+    grid.append(indicator('usb','Serial',stream(data.serial_open),'Open'),
+      indicator('audio','Input',stream(data.input_open),'Open'),
+      indicator('audio','Output',stream(data.output_open),'Open'));
+    panel.append(grid);
+  }
+  if (Number.isFinite(data.level_dbfs)) {
+    const meter = document.createElement('meter');
+    meter.min = -90;
+    meter.max = 0;
+    meter.value = data.level_dbfs;
+    meter.setAttribute('aria-label','Receive level in dBFS');
+    const lane = document.createElement('div');
+    lane.className = 'rx-level';
+    lane.append(meter, numeric(data.level_dbfs,1,' dBFS') + (data.clipping ? ' · Clipping' : ''));
+    panel.append(lane);
+  }
+  const stats = document.createElement('dl');
+  for (const [name,value] of [
+    ['Health',data.health],['Encryption',data.encryption],['Client version',data.client_version],
+    ['Transceiver',data.model],['CAT',data.cat],
+    ['Audio',data.sample_rate ? data.sample_rate/1000+' kHz' : null],
+    ['Last slot',data.slot_decodes],['Decodes · 10 min',data.recent_decodes],
+    ['Clock offset',data.offset_ms == null ? null : data.offset_ms+' ms'],
+    ['TX armed',data.tx_armed == null ? null : data.tx_armed ? 'Yes' : 'No']]) {
+    if (value == null) continue;
+    const term = document.createElement('dt'), description = document.createElement('dd');
+    term.textContent = name;
+    description.textContent = value;
+    stats.append(term,description);
+  }
+  panel.append(stats);
+}
+
 function renderBridge(s) {
+  renderSession(s);
   const cards = byId('bridge-cards'); cards.replaceChildren();
   const live = s.availability === 'current';
   const b = live ? s.bridge : null;
