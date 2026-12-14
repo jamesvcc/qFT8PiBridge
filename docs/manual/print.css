@@ -43,9 +43,16 @@ p { orphans: 3; widows: 3; }
 .cover img { width: 100%; }
 .cover h1 { margin-top: 35mm; }
 .contents { break-after: page; }
-.contents li { margin: 1.8mm 0; }
+.contents li { font-size:9.5pt; line-height:1.42; margin: 0.6mm 0; }
 .contents a::after { content: leader(".") target-counter(attr(href), page); }
 a { color: #185CC5; text-decoration: none; }
 pre { font-family: "DejaVu Sans Mono", monospace; font-size: 9pt; background: #F4F6F8; padding: 3mm; white-space: pre-wrap; break-inside: avoid; }
 code { font-family: "DejaVu Sans Mono", monospace; font-size: 9pt; overflow-wrap: anywhere; }
 h2 { break-before: page; }
+body > img {display:block; width:100%; height:auto; margin:5mm auto}
+.panels img {width:42mm; height:auto; margin-right:3mm}
+h2 {border-top:2pt solid #0F7C7B; padding-top:5mm; margin-top:0}
+h3 {color:#0B1E34; font-size:12pt; margin:4mm 0 1mm}
+li {margin-bottom:1.5mm}
+.cover p {font-size:12pt}
+.contents li::marker {color:#0F7C7B}

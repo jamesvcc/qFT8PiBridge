@@ -39,3 +39,10 @@ li {break-inside:avoid; margin-bottom:.6rem}
 pre {background:#F4F6F8; padding:1rem; white-space:pre-wrap}
 code {overflow-wrap:anywhere}
 @media(max-width:650px){nav ol{columns:1}}
+main img {display:block; width:100%; height:auto; border-radius:.6rem}
+.panels {display:flex; gap:2%; margin-block:1.25rem}
+.panels img {width:32%}
+nav li::marker {color:#0F7C7B; font-weight:600}
+nav ol {column-gap:2.5rem}
+footer {position:sticky; bottom:0; text-align:right; background:white; padding:.65rem; border-top:1px solid #0F7C7B}
+@media print {footer {display:none}}

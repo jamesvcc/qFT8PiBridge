@@ -197,9 +197,7 @@ def page_rows(status, page):
             ("Est. time", fmt(power.get("runtime_minutes"), " min")),
         ], ("Low voltage - advisory only." if power.get("low_voltage_warning") is True else
             "Confirm shunt calibration." if power and power.get("shunt_ohms") is None else
-            "Confirm full in Power." if power.get("full_reference") else
-            "Rough estimate only." if power.get("battery_percent") is not None else
-            "No automatic shutdown.")
+            "" if power else "Waiting for monitor.")
     system = status.get("system", {})
     def metric(key, suffix=""):
         return fmt(value(system, key), suffix)

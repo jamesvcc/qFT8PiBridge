@@ -45,3 +45,10 @@ python3 scripts/configure_github.py --apply
 The first command reports the current protection flag. The second checks the latest main jobs, installs and verifies the ruleset, configures squash merges and deletion of merged branches, adds repository metadata, requires pinned actions and defaults workflows to read access without PR approval. It requests private vulnerability reporting, Dependabot alerts and security updates, secret scanning, push protection and CodeQL default setup. It uses the current GitHub CLI session. Keep administrative credentials off the Pi and out of Actions.
 
 Check **Settings → Rules → Rulesets** and **Security** after applying. Confirm the dependency graph is enabled and review the initial code scan. If an operation fails, inspect its message and rerun after resolving it. Successful operations persist. The script leaves existing rulesets intact. Review conflicting rules in GitHub before changing them. To recover from a renamed or unavailable required check, edit that check in **Protect main** and run a fresh pull request.
+
+## Publish an approved beta
+
+1. Set VERSION, update CHANGELOG.md and append a dated release chapter at the end of docs/manual/index.html. Keep earlier releases in chronological order and update the contents links. Cover highlights, migration, known limits and recovery.
+2. Run `python3 scripts/build_manual.py dist`. Inspect both PDFs, the EPUB and RELEASE.md. Copy the PDFs and EPUB into docs/manual, commit the offline editions and review the changes through a pull request.
+3. After maintainer approval and successful checks on main, open Actions → Manual validation → Run workflow on main. Enter the exact tag, including the initial v. Leaving the field empty rebuilds only. Publication is restricted to matching beta versions on the current main revision.
+4. Confirm the prerelease, checksums, asset downloads and Pages links. Never replace a published tag. Correct mistakes in a subsequent beta.
