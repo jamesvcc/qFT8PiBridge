@@ -109,8 +109,12 @@ def candidate(component):
 
 
 def require_idle():
-    sockets = command("ss", "-H", "-tan", "sport = :13498")
-    if not sockets or any(row.split()[0] not in ("LISTEN", "TIME-WAIT") for row in sockets.splitlines()):
+    if __package__:
+        from src.qft8_appliance.bridge_transport import SOCKETS, classify
+    else:
+        # This copy is installed next to the worker by the local installer.
+        from bridge_transport import SOCKETS, classify
+    if not classify(command(*SOCKETS))["idle"]:
         raise Refused("Disconnect bridge clients first")
     if not host.bridge_listener() or not host.console_ready():
         raise Refused("Check bridge and console health first")
@@ -132,7 +136,7 @@ def stage_app(sha):
 def infrastructure(source):
     digest = hashlib.sha256()
     for name in ("scripts/install.py", "scripts/maintenance.py", "scripts/recover_install.py",
-                 "src/qft8_appliance/network.py", "systemd"):
+                 "src/qft8_appliance/network.py", "src/qft8_appliance/bridge_transport.py", "systemd"):
         base = source / name
         for path in sorted(base.rglob("*")) if base.is_dir() else [base]:
             if path.is_symlink() or not path.resolve().is_relative_to(source.resolve()):
