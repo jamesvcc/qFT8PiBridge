@@ -45,12 +45,12 @@ class PowerSettingsTests(unittest.TestCase):
             payload = {**ps.DEFAULT, "action": "apply", "revision": old["revision"],
                        "shunt": "0.01", "capacity_mah": 3000, "warning_mv": 3500}
             new = ps.change(payload, path, False)
-            self.assertEqual(new["capacity_mah"], 3000)
+            self.assertEqual(new["capacity_mah"], 1000)
             self.assertEqual(ps.current(path, True), new)
             with self.assertRaises(Conflict):
                 ps.change(payload, path, False)
             restored = ps.change({"action": "restore", "revision": new["revision"]}, path, False)
-            self.assertIsNone(restored["capacity_mah"])
+            self.assertEqual(restored["capacity_mah"], 1000)
             for bad in ({**payload, "shunt": "0.02"}, {**payload, "interval": 9},
                         {**payload, "capacity_mah": True}, {**payload, "warning_mv": 4200},
                         {**payload, "address": 67}, {**payload, "shutdown": True}):
@@ -68,24 +68,6 @@ class PowerSettingsTests(unittest.TestCase):
         self.assertFalse(a.sample({**low, "direction": "charging"}, 3500))
         self.assertFalse(a.sample(low, None))
 
-    def test_full_charge_request_requires_live_session_and_expires(self):
-        from unittest.mock import patch
-
-        with tempfile.TemporaryDirectory() as tmp:
-            path = Path(tmp) / "power.json"
-            old = ps.current(path, True)
-            prefs = ps.change({**ps.DEFAULT, "action": "apply", "revision": old["revision"],
-                               "capacity_mah": 1000, "shunt": "0.01"}, path, False)
-            ref = "a" * 32
-            payload = {"action": "full", "reference": ref, "revision": prefs["revision"]}
-            snapshot = {"revision": prefs["revision"], "value": {"full_reference": ref}}
-            with patch("qft8_appliance.power.power_status", return_value=snapshot):
-                with self.assertRaises(Conflict):
-                    ps.change({**payload, "reference": "b" * 32}, path, False)
-                with patch.object(ps.time, "monotonic", return_value=20):
-                    ps.change(payload, path, False)
-                    self.assertEqual(ps.full_request(prefs["revision"], path), ref)
-                    self.assertIsNone(ps.full_request(old["revision"], path))
-                with patch.object(ps.time, "monotonic", return_value=33):
-                    self.assertIsNone(ps.full_request(prefs["revision"], path))
-            self.assertEqual(ps.current(path, True), prefs)
+    def test_no_manual_override(self):
+        with self.assertRaises(ValueError):
+            ps.change({"action":"full"})

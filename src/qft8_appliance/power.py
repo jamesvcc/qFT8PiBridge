@@ -196,12 +196,11 @@ def monitor(profile_path=PROFILE, snapshot=SNAPSHOT):
                     sample = WaveshareC(bus, config["address"], shunt).sample()
                 finally:
                     bus.close()
-                sample["capacity_mah"] = prefs["capacity_mah"]
+                sample["capacity_mah"] = 1000  # Waveshare UPS HAT (C)
                 sample["warning_mv"] = prefs["warning_mv"]
                 sample["low_voltage_warning"] = advisory.sample(sample, prefs["warning_mv"])
                 sample["sampling_interval"] = interval
-                request = power_settings.full_request(rev) if tracker.reference else None
-                tracker.update(sample, time.monotonic(), request)
+                tracker.update(sample, time.monotonic())
                 record.update(state="known", value=sample)
         except (OSError, ValueError) as exc:
             advisory.sample(None, None)

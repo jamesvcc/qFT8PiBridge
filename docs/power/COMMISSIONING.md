@@ -14,52 +14,14 @@ Start with the charger attached. If the battery is known to be charged, keep the
 
 The standalone probe reports individual readings. The optional monitor below tracks discharge over time. External supply detection and automatic shutdown are unavailable.
 
-## Optional live power monitoring
+## Automatic estimate
 
-After successful probe testing, install the optional service separately. Update the application with the usual idle-station installer, then:
-
-```bash
-sudo install -d -m 0755 /etc/qft8-power
-sudo install -m 0644 docs/power/profile.example.json /etc/qft8-power/profile.json
-sudo install -m 0644 systemd/qft8-power.service /etc/systemd/system/qft8-power.service
-sudo systemctl daemon-reload
-sudo systemctl enable --now qft8-power.service
-sudo systemctl restart qft8-display.service
-```
-
-The service publishes samples every three seconds. The console and display read the same snapshot; stale readings expire after twelve seconds. The default example leaves current and power unavailable until the actual shunt is confirmed. Set shunt_ohms only after verifying the hardware (0.01 or 0.1); restart only qft8-power.service. The power page is included when the monitor is configured, and omitted on installations without a UPS profile. Stop and disable the service if necessary; no radio operation or shutdown is controlled. Avoid running the manual probe concurrently with the monitor.
-
-Power shows battery level, remaining time, voltage, current and power. A bolt means charging. An exclamation mark signals low voltage.
-
-## Browser power preferences
-
-After updating, install `systemd/qft8-power.service.d/management.conf` under `/etc/systemd/system/qft8-power.service.d/`, reload systemd and restart the existing UPS service. Settings → Battery can select the locally commissioned monitor or pause sampling, select a verified shunt or leave it unknown, record nominal battery capacity, set a 2–8 second sampling interval and optionally set an advisory threshold between 3200 and 3800 mV. Three consecutive discharging samples at or below that threshold show an advisory only. An invalid, missing or non-discharging sample clears the consecutive count. No threshold is enabled by default. Verify the threshold against the battery manufacturer's specification. The monitor acknowledges preference revisions in its snapshot. Capacity supplies the starting value for discharge estimates. No GPIO, I2C bus/address, charging, cutoff or shutdown actions are exposed. Removing the management drop-in and restarting the UPS service restores local profile settings. Pause stops reads, not power delivery. Existing local hardware commissioning remains necessary.
-
-
-## Estimate charge and runtime
-
-On an existing managed installation, update with the station idle, TX disabled and operating clients disconnected. Run the following from the checkout. The installer refreshes the console. Update the optional unit below to retain the runtime directory on restart. Keep the existing hardware profile and management drop-in. If you customised the unit, merge the RuntimeDirectoryPreserve setting into it before reloading. Omit the display restart on a headless installation. An older monitor has no checkpoint to restore.
-
-```bash
-git pull --ff-only
-./install.sh
-sudo install -m 0644 systemd/qft8-power.service /etc/systemd/system/qft8-power.service
-sudo systemctl daemon-reload
-sudo systemctl restart qft8-power.service
-sudo systemctl restart qft8-display.service
-```
-
-1. Open **Settings → Battery**. Enable the [console preferences](../architecture/SETTINGS.md) and the managed UPS drop-in above if needed. Check the resistor on your board before setting the shunt. Enter capacity in mAh, for example 1000 for a 1000 mAh cell. Apply preferences and wait for monitor acknowledgement.
-2. Independently confirm that the battery is full. Open **Power** and choose **Start from full** when available. It becomes available when the console can write preferences, the monitor has acknowledged them and a fresh sample allows a new session. This requires a configured shunt and capacity, a 4.00–4.25 V reading, no active estimate, no charging and no advisory. The voltage range is a check on the starting point. It cannot establish full charge.
-3. Check that the estimate starts at 100%. With the appliance running on battery, allow at least 30 seconds of continuous discharge for a runtime estimate. Compare the console with the local Power page. The header uses ~ for an estimate.
-4. Retain the rated capacity unless an independent measurement establishes usable capacity under a similar load.
-
-The monitor integrates discharge current over elapsed time. Runtime divides remaining mAh by the time-weighted draw over up to five minutes. Near-zero current pauses counting. After any interruption allow at least 30 seconds of continuous discharge for a new forecast. Zero means the configured budget is spent. Actual battery life depends on load, ageing and usable capacity. Shutdown remains manual.
+Select the R010 preset during installation for the Waveshare C. See [Power and battery life](../manual/index.html#power). The 1,000 mAh preset uses a load-corrected voltage estimate and integrates discharge between samples. No manual full reference is needed.
 
 ## Understand interruptions
 
 - During a positive reading the direction changes immediately and the forecast pauses. Charging for at least 15 consecutive seconds clears the session. Shorter pulses never increase the remaining capacity.
 - A failed read hides live values. Failed reads and intervals longer than 1.5 times the configured sample period pause the forecast. The monitor excludes the entire time between valid samples, so remaining capacity can be overstated. One gap over 15 seconds or cumulative gaps over 30 seconds clear the estimate.
 - A low-voltage advisory, lost calibration, changed preferences or a clock discontinuity invalidate tracking. Three consecutive low discharging readings are still required for an advisory.
-- A short service restart on the same boot can recover the counter with matching hardware and preferences. It counts as a gap. A reboot or a separate stop and start requires a fresh confirmation.
+- A short service restart on the same boot can recover the counter with matching hardware and preferences. It counts as a gap. A reboot or a separate stop and start triggers a fresh automatic estimate.
 - Load confidence starts low. A continuous 45-second window within 25% of its mean can reach medium. A 60-second window within 10% can reach high. Gaps, restarts or a charging pulse cap confidence at low for the session. This rating cannot verify the battery capacity. A missing estimate has no confidence rating.

@@ -1,6 +1,6 @@
 # Bridge maintenance
 
-The single-port, no-login console shows systemd process status and passive TCP listener/established connection counts at port 13498, the commissioned qFT8 3.46 bridge port. A port-level observation does not verify ownership, qFT8 session state, CAT, audio or transmission. The browser stores a proposed name and TX audio level (1–100, not RF watts), with previous-proposal restore. No default audio level is assumed. Proposals never automatically activate, including after reboot.
+The single-port, no-login console shows systemd process status and passive TCP listener/established connection counts at port 13498, the default qFT8 bridge port. A port-level observation does not verify ownership, qFT8 session state, CAT, audio or transmission. The browser stores a proposed name and TX audio level (1–100, not RF watts), with previous-proposal restore. No default audio level is assumed. Proposals never automatically activate, including after reboot.
 
 On a physically attended, idle station, use the installed root-owned command:
 
@@ -28,9 +28,9 @@ The Radio view works with Linux-only evidence when the observer is absent. Disab
 
 ## Local status on qFT8 3.47
 
-The optional information server runs on the Pi. Keep access set to `device`. The trusted LAN console shows selected status fields to everyone who can reach it.
+The installer enables the local information server on the Pi. Keep access set to `device`. The trusted LAN console shows selected status fields to everyone who can reach it.
 
-For the standard 3.47 installation, disable TX, disconnect clients and keep SSH open. Check `systemctl cat qft8-bridge.service` first if you have customised the start command. Preserve your own options.
+For a legacy 3.47 installation without the installer-managed override, disable TX, disconnect clients and keep SSH open. Check `systemctl cat qft8-bridge.service` first if you have customised the start command. Preserve your own options.
 
 ```bash
 sudo install -d -m 0755 /etc/systemd/system/qft8-bridge.service.d

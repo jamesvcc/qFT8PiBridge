@@ -74,11 +74,62 @@ def command(*args):
 
 
 def catalogue():
-    data = json.loads((host.APP / "current/src/qft8_appliance/upstream.json").read_text())
-    if not re.fullmatch(r"\d+\.\d+(?:\.\d+)?", data["version"]) or not re.fullmatch(
-            r"[a-f0-9]{64}", data["sha256"]):
-        raise Refused("Invalid qFT8 catalogue")
-    return data
+    return host.latest_bridge()
+
+
+CHANNEL = Path("/var/lib/qft8-update-channel")
+LAST = Path("/var/lib/qft8-last-update")
+CHANNELS = ("stable", "beta", "development")
+
+
+def channel():
+    value = CHANNEL.read_text().strip() if CHANNEL.exists() else "beta"
+    if value not in CHANNELS:
+        raise Refused("Unknown update channel")
+    return value
+
+
+def version_key(version):
+    m = re.fullmatch(r"(\d+)\.(\d+)\.(\d+)(?:-beta\.(\d+))?", version)
+    if not m:
+        raise ValueError("Invalid version")
+    return tuple(map(int, m.groups()[:3])) + (m[4] is None, int(m[4] or 0))
+
+
+def appliance_candidate():
+    selected = channel()
+    installed = (host.APP / "current/VERSION").read_text().strip()
+    revision = (host.APP / "current/REVISION").read_text().strip()
+    branch = "main"
+    if selected != "development":
+        choices = []
+        for page in range(1, 11):
+            releases = host.github_json("jamesvcc/qFT8PiBridge/releases?per_page=100&page=" + str(page))
+            for release in releases:
+                tag = release["tag_name"]
+                if release["draft"] or not tag.startswith("v"):
+                    continue
+                try:
+                    key = version_key(tag[1:])
+                except ValueError:
+                    continue
+                if key[3] == release["prerelease"] or (selected == "stable" and not key[3]):
+                    continue
+                choices.append((key, tag))
+            if len(releases) < 100:
+                break
+        if not choices:
+            raise Refused("No releases on this channel yet")
+        key, branch = max(choices)
+        if key <= version_key(installed):
+            return revision, installed, False
+    ref = "refs/heads/main" if branch == "main" else "refs/tags/" + branch
+    rows = command("git", "ls-remote", "--exit-code", REPO, ref, ref + "^{}").splitlines()
+    refs = {r.split()[1]: r.split()[0] for r in rows}
+    sha = refs.get(ref + "^{}", refs.get(ref, ""))
+    if not re.fullmatch("[a-f0-9]{40}", sha):
+        raise Refused("Revision unavailable")
+    return sha, ("main · " + sha[:8] if branch == "main" else branch), sha != revision
 
 
 def apt_plan():
@@ -101,11 +152,7 @@ def candidate(component):
         current = (host.UPSTREAM / "current").resolve(strict=True).name
         newer = tuple(map(int, version.split("."))) > tuple(map(int, current.split(".")))
         return item["sha256"], version, newer
-    sha = command("git", "ls-remote", "--exit-code", REPO, "refs/heads/main").split()[0]
-    if not re.fullmatch("[a-f0-9]{40}", sha):
-        raise Refused("Main revision unavailable")
-    current = (host.APP / "current/REVISION").read_text().strip()
-    return sha, "main · " + sha[:8], sha != current
+    return appliance_candidate()
 
 
 def require_idle():
@@ -120,13 +167,15 @@ def require_idle():
         raise Refused("Check bridge and console health first")
 
 
-def stage_app(sha):
+def stage_app(sha, branch="main"):
     with tempfile.TemporaryDirectory(dir=host.APP) as temp:
         source = Path(temp) / "checkout"
-        command("git", "clone", "--depth=1", "--branch=main", "--single-branch",
+        command("git", "clone", "--depth=1", "--branch=" + branch, "--single-branch",
                 "--no-tags", REPO, str(source))
         if command("git", "-C", str(source), "rev-parse", "HEAD") != sha:
-            raise Refused("Main changed. Check again")
+            raise Refused("Revision changed. Check again")
+        if branch != "main" and (source / "VERSION").read_text().strip() != branch[1:]:
+            raise Refused("Release version mismatch")
         # Never execute a downloaded installer, privileged helper or unit.
         if infrastructure(source) != (host.STATE / "infrastructure.sha256").read_text():
             raise Refused("Service changes require a local install")
@@ -135,7 +184,7 @@ def stage_app(sha):
 
 def infrastructure(source):
     digest = hashlib.sha256()
-    for name in ("scripts/install.py", "scripts/maintenance.py", "scripts/recover_install.py",
+    for name in ("scripts/install.py", "scripts/maintenance.py", "scripts/support.py", "scripts/recover_install.py",
                  "src/qft8_appliance/network.py", "src/qft8_appliance/bridge_transport.py", "systemd"):
         base = source / name
         for path in sorted(base.rglob("*")) if base.is_dir() else [base]:
@@ -151,6 +200,10 @@ def restart(bridge):
     unit = "qft8-bridge.service" if bridge else "qft8-appliance.service"
     host.run("systemctl", "restart", unit)
     host.verify()
+    if not bridge:
+        for optional in ("qft8-power.service", "qft8-radio-audio.service"):
+            if (host.UNITS / optional).exists():
+                host.run("systemctl", "try-restart", optional)
     if not bridge and command("systemctl", "show", "-p", "ActiveState", "--value",
                               "qft8-display.service") == "active":
         host.run("systemctl", "try-restart", "qft8-display.service")
@@ -177,6 +230,8 @@ def activate(bridge, target):
         pending.unlink()
         raise Refused("Update failed. Previous version restored")
     pending.unlink()
+    if not bridge:
+        host.switch(root / "previous", old)
 
 
 def install(component, review):
@@ -191,13 +246,15 @@ def install(component, review):
         return
     if component == "bridge":
         item = catalogue()
-        if not candidate(component)[2]:
+        if item["version"] != review["label"] or tuple(map(int, item["version"].split("."))) <= tuple(map(int, (host.UPSTREAM / "current").resolve().name.split("."))):
             raise Refused("Check the installed qFT8 version again")
         if item["sha256"] != review["target"] or item["version"] != review["label"]:
-            raise Refused("Catalogue changed. Check again")
+            raise Refused("Upstream release changed. Check again")
         target = host.stage_upstream(item["version"], item["sha256"])
     else:
-        target = stage_app(review["target"])
+        if appliance_candidate() != (review["target"], review["label"], True):
+            raise Refused("Release changed. Check again")
+        target = stage_app(review["target"], "main" if channel() == "development" else review["label"])
     activate(component == "bridge", target)
 
 
@@ -218,7 +275,7 @@ def validate(request, data, now):
 
 def bridge_password(secret):
     current = (host.UPSTREAM / "current").resolve()
-    if current != host.UPSTREAM / "versions" / "3.47":
+    if current.parent != host.UPSTREAM / "versions" or tuple(map(int, current.name.split("."))) < (3, 47):
         raise Refused("Install qFT8 3.47 first")
     require_idle()
     folder = host.UNITS / "qft8-bridge.service.d"
@@ -283,7 +340,75 @@ def set_password(request):
         raise Refused("Password change failed. Check the station and try again") from None
 
 
+def hotspot_module():
+    if __package__:
+        from src.qft8_appliance import network
+        return network
+    import hotspot
+    return hotspot
+
+
+def control(request, reply):
+    action = request.get("command")
+    fields = {"channel": {"value"}, "rename": {"name"}, "save": {"name", "password"},
+              "join": {"name"}, "forget": {"name"}, "hotspot": set(), "rollback": set(),
+              "restart": set(), "reboot": set(), "shutdown": set(), "clock": {"epoch"}}
+    if action not in fields or set(request) != {"action","command","confirmed"} | fields[action] or request["confirmed"] is not True:
+        raise Refused("Invalid station request")
+    if action == "channel":
+        if request["value"] not in CHANNELS:
+            raise Refused("Invalid channel")
+        host.atomic_text(CHANNEL, request["value"], 0o644)
+        data = read_status()
+        data.pop("appliance", None)
+        publish(data)
+    elif action in ("rename", "save", "forget", "join", "hotspot"):
+        if action in ("join", "hotspot"):
+            require_idle()
+        hotspot_module().wifi(action, request.get("name"), request.get("password"), reply)
+        return
+    else:
+        require_idle()
+        if action == "restart":
+            restart(True)
+        elif action == "rollback":
+            root = host.APP
+            target = (root / "previous").resolve(strict=True)
+            if target.parent != root / "releases" or target == (root / "current").resolve() or not (target/"REVISION").exists():
+                raise Refused("No previous version available")
+            activate(False, target)
+            data = read_status()
+            data.pop("appliance", None)
+            publish(data)
+        elif action == "clock":
+            stamp = request["epoch"]
+            if type(stamp) is not int or not 1767225600 <= stamp <= 4102444800:
+                raise Refused("Check device time")
+            if command("timedatectl", "show", "-p", "NTPSynchronized", "--value") == "yes":
+                raise Refused("Clock is already synchronised")
+            host.run("date", "--set=@" + str(stamp))
+        else:
+            host.run("systemctl", "--no-block", "poweroff" if action == "shutdown" else "reboot")
+    reply({"revision": secrets.token_hex(8)})
+
+
 def process(request, reply):
+    if request == {"action": "support"}:
+        if __package__:
+            from .support import bundle
+        else:
+            from support import bundle
+        reply({"archive": bundle()})
+        return
+    if isinstance(request, dict) and request.get("action") == "confirm-network":
+        net = hotspot_module()
+        trial = json.loads(net.TRIAL.read_text())
+        token = (net.RUNTIME / "confirm").read_text()
+        if request.get("token") != token or token != trial["token"] or net.active_uuid(json.loads(net.CONFIG.read_text())["device"]) != trial["target"]:
+            raise Refused("Network trial expired")
+        net.write(net.ACCEPT, token, 0o600)
+        reply({"revision": token[:16]})
+        return
     if isinstance(request, dict) and request.get("action") == "password":
         set_password(request)
         reply({"revision": secrets.token_hex(8)})
@@ -295,6 +420,9 @@ def process(request, reply):
             raise Refused("Maintenance already running")
         if any((host.STATE / name).exists() for name in ("pending.json", "bridge-pending.json")):
             raise Refused("Finish local recovery first")
+        if isinstance(request, dict) and request.get("action") == "control":
+            control(request, reply)
+            return
         data = read_status()
         now = time.monotonic()
         validate(request, data, now)
@@ -318,6 +446,8 @@ def process(request, reply):
             else:
                 install(key, review)
                 job.update(state="installed", label=review["label"])
+                host.atomic_text(LAST, json.dumps(dict(component=key, label=review["label"],
+                                                       at=int(time.time()))), 0o644)
         except Refused as exc:
             job.update(state="failed", message=str(exc))
         except Exception as exc:
@@ -345,6 +475,8 @@ def main():
             process(json.loads(packet), reply)
         except Refused as exc:
             reply({"error": str(exc)})
+        except Exception:
+            reply({"error": "Action failed. Check the station connection and settings."})
 
 
 if __name__ == "__main__":

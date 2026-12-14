@@ -1,14 +1,14 @@
 # Software updates
 
-Use the [offline manual](manual/index.html#update) for operating steps. For an existing installation, update the checkout and run the installer once over SSH to install the maintenance service. The installer preserves the existing qFT8 version. The initial installation still starts with 3.46.
+Follow the [operator manual](manual/index.html#update). Upgrade older installations locally once to install the new services. Both local installs and qFT8 checks look up the latest stable ARM64 build from lquesada/qFT8. Missing asset digests stop installation.
 
 | Update tab | Check | Apply |
 | --- | --- | --- |
 | Raspberry Pi OS | Refresh APT and simulate the current release upgrade | Recheck the package plan, allow new dependencies, refuse removals and preserve local configuration files |
-| qFT8 | Compare the installed version with the [approved catalogue](../src/qft8_appliance/upstream.json) | Fetch the official Linux ARM64 archive, verify its digest and switch the bridge |
-| qFT8PiBridge | Compare the installed commit with protected main | Clone the fixed repository, match the reviewed commit and stage the runtime using the local installer |
+| qFT8 | Query the [official release](https://github.com/lquesada/qFT8/releases/latest) | Fetch the matching ARM64 archive, verify SHA-256 and switch the bridge |
+| qFT8PiBridge | Compare the installed commit with the selected channel | Clone the fixed repository, match the reviewed commit and stage the runtime using the local installer |
 
-When updating both applications, update qFT8PiBridge first so the qFT8 check uses the current catalogue. New upstream releases become available when the project updates its catalogue. The 3.47 entry does not enable the optional information server. The appliance update leaves the operator’s checkout alone. Pull main before any later local install.
+Stable follows final tags, Beta includes published beta tags and final releases, and Development tracks main. A channel change clears the appliance offer. The local checkout remains independent.
 
 ## Access
 
@@ -18,7 +18,7 @@ The unprivileged console validates the request origin, host and LAN peer. A root
 
 ## When Install update is greyed out
 
-Open **Bridge**. The TCP connections card lists up to eight distinct peer addresses on port 13498. A connected socket can belong to a background application or a device that went offline without disconnecting. Check the address against your router’s device list and close the connection on that device. The buttons refresh automatically when the listener is ready and no clients remain. The console and update worker ignore TIME-WAIT and locally closing sockets that Linux marks as released (ino:0). An established connection still blocks installation. If the review expires, check again.
+Open **Update** and review the connection warning. A connected socket can belong to a background application or a device that went offline without disconnecting. Check the address against your router’s device list and close the connection on that device. The buttons refresh automatically when the listener is ready and no clients remain. The console and update worker ignore TIME-WAIT and locally closing sockets that Linux marks as released (ino:0). An established connection still blocks installation. If the review expires, check again.
 
 To inspect a persistent connection over SSH, run `sudo ss -H -Otanep "sport = :13498"`. The peer address is the remote end. A listening port alone is normal. The web console and SSH use different ports. No update disconnects a peer automatically.
 

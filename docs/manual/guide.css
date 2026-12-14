@@ -1,0 +1,41 @@
+/*
+ * =============================================================================
+ *  qFT8PiBridge
+ *  Raspberry Pi Appliance for qFT8 Bridge
+ * =============================================================================
+ *
+ *  Copyright (C) 2026 James Currie-Cathey (G5JCC)
+ *
+ *  SPDX-License-Identifier: GPL-3.0-or-later
+ *
+ *  This program is free software: you can redistribute it and/or modify
+ *  it under the terms of the GNU General Public License as published by
+ *  the Free Software Foundation, either version 3 of the License, or
+ *  (at your option) any later version.
+ *
+ *  This program is distributed in the hope that it will be useful,
+ *  but WITHOUT ANY WARRANTY; without even the implied warranty of
+ *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ *
+ *  See the LICENSE file for the full licence terms.
+ *
+ *  Project:     https://github.com/jamesvcc/qFT8PiBridge
+ *  Author:      James Currie-Cathey (G5JCC)
+ *  Maintainer:  James Currie-Cathey (G5JCC)
+ *
+ *  Purpose:     Style the online and offline operator manual.
+ *
+ * =============================================================================
+ */
+
+body {font: 1.08rem/1.62 system-ui,sans-serif; color:#1F2A37; margin:auto; max-width:45rem; padding:1rem 5vw 6rem}
+header {background:#0B1E34; color:white; padding:2rem; border-radius:1rem}
+a {color:#185CC5; overflow-wrap:anywhere}
+header a {display:inline-block; color:white; margin:0 1rem .6rem 0}
+h1,h2,h3 {line-height:1.25}
+h2 {color:#0F7C7B; padding-top:2rem; margin-top:3rem; border-top:2px solid #0F7C7B}
+nav ol {columns:2; padding-left:1.6rem}
+li {break-inside:avoid; margin-bottom:.6rem}
+pre {background:#F4F6F8; padding:1rem; white-space:pre-wrap}
+code {overflow-wrap:anywhere}
+@media(max-width:650px){nav ol{columns:1}}

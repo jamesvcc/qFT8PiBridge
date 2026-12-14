@@ -106,16 +106,18 @@ class BatteryTrackerTests(unittest.TestCase):
         reading = WaveshareC(FakeBus(shunt=shunt, voltage=voltage), shunt_ohms=.01).sample()
         reading.update(capacity_mah=1000, sampling_interval=3, low_voltage_warning=False)
         reading.update(fields)
-        self.tracker.update(reading, now, request)
+        self.tracker.update(reading, now)
         return reading
 
     def start(self):
-        high = self.sample(0, shunt=2, voltage=1035)
-        self.assertIsNone(high["battery_percent"])
-        reference = high["full_reference"]
-        self.assertTrue(reference)
-        self.assertEqual(self.sample(3, request=reference)["battery_percent"], 100)
-        return reference
+        for t in (-3, 0, 3):
+            sample = self.sample(t, voltage=1035)
+        self.assertEqual(sample["battery_percent"], 100)
+
+    def test_partial_start(self):
+        for t in (0, 3, 6):
+            sample = self.sample(t, voltage=977, shunt=-400)
+        self.assertEqual(sample["battery_percent"], 71)
 
     def test_rolling_load_and_display(self):
         self.start()
@@ -170,21 +172,17 @@ class BatteryTrackerTests(unittest.TestCase):
         self.assertEqual(charged["estimate_state"], "charging")
         self.assertEqual(charged["last_reset"]["reason"], "sustained_charge")
         self.assertIsNone(self.tracker.checkpoint())
-        new = self.sample(42, request=reference)
-        self.assertIsNone(new["battery_percent"])
-        self.assertTrue(new["full_reference"])
-        self.assertNotEqual(new["full_reference"], reference)
-        gap = self.sample(63, request=new["full_reference"])
-        self.assertIsNone(gap["battery_percent"])
-        self.tracker = BatteryTracker()
-        self.assertIsNone(self.sample(66, request=gap["full_reference"])["battery_percent"])
+        for t in (42,45,48):
+            new = self.sample(t, voltage=970)
+        self.assertLess(new["battery_percent"], 100)
 
     def test_first_qualifying_charge_sample_at_each_interval(self):
         for interval in range(2, 9):
             with self.subTest(interval=interval):
                 self.tracker = BatteryTracker()
-                first = self.sample(0, sampling_interval=interval)
-                self.sample(interval, sampling_interval=interval, request=first["full_reference"])
+                self.sample(-interval, sampling_interval=interval)
+                self.sample(0, sampling_interval=interval)
+                self.sample(interval, sampling_interval=interval)
                 start = 2 * interval
                 for seconds in range(0, 15, interval):
                     sample = self.sample(start + seconds, 338, sampling_interval=interval)
@@ -217,19 +215,19 @@ class BatteryTrackerTests(unittest.TestCase):
     def test_gap_and_clock_reset(self):
         self.start()
         gap = self.sample(19, voltage=990)
-        self.assertEqual(gap["estimate_state"], "awaiting_charge")
+        self.assertEqual(gap["estimate_state"], "sampling")
         self.assertEqual(gap["last_reset"]["reason"], "measurement_gap")
         self.assertIn("+00:00", gap["last_reset"]["at"])
         new = self.sample(22)
-        self.sample(25, request=new["full_reference"])
+        self.sample(25)
         self.assertEqual(self.sample(24)["last_reset"]["reason"], "clock_change")
 
     def test_missing_calibration_and_warning(self):
-        self.assertIsNone(self.sample(0, capacity_mah=None)["full_reference"])
-        self.assertIsNone(self.sample(3, battery_current_ma=None)["full_reference"])
-        self.assertIsNone(self.sample(6, voltage=950)["full_reference"])
-        ref = self.sample(9)["full_reference"]
-        self.sample(12, request=ref)
+        self.assertIsNone(self.sample(0, capacity_mah=None)["battery_percent"])
+        self.assertIsNone(self.sample(3, battery_current_ma=None)["battery_percent"])
+        self.assertIsNone(self.sample(6, voltage=950)["battery_percent"])
+        ref = self.sample(9)["battery_percent"]
+        self.sample(12)
         warning = self.sample(15, voltage=840, low_voltage_warning=True)
         self.assertEqual(warning["estimate_state"], "low")
         self.assertEqual(warning["last_reset"]["reason"], "low_voltage")
@@ -282,14 +280,10 @@ class MonitorTests(unittest.TestCase):
             if len(records) == len(inputs):
                 raise StopIteration
 
-        def confirm(_):
-            return records[-1]["value"]["full_reference"] if len(records) == 1 else None
-
         clock = SimpleNamespace(monotonic=lambda: self.now, sleep=sleep)
         with patch.dict(sys.modules, smbus=SimpleNamespace(SMBus=bus)), \
                 patch.dict(power.os.environ, POWER_MANAGED="1"), \
                 patch.object(power_settings, "current", return_value=self.prefs), \
-                patch.object(power_settings, "full_request", side_effect=confirm), \
                 patch.object(power, "time", clock), self.assertRaises(StopIteration):
             power.monitor(self.profile, self.snapshot)
         self.assertEqual(len(records), len(inputs))

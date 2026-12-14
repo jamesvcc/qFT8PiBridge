@@ -145,6 +145,20 @@ def installed_bridge():
         return None
 
 
+def optional(path, default=None):
+    try:
+        return Path(path).read_text().strip()
+    except OSError:
+        return default
+
+
+def document(path, default=None):
+    try:
+        return json.loads(optional(path, "null")) or default
+    except ValueError:
+        return default
+
+
 def updates():
     try:
         os_name = platform.freedesktop_os_release()["PRETTY_NAME"]
@@ -166,6 +180,9 @@ def updates():
     except (OSError, ValueError, TypeError, KeyError, AttributeError):
         data = {}
     return dict(os_name=os_name, commit=revision, jobs=data,
+                channel=optional("/var/lib/qft8-update-channel", "beta"),
+                previous=optional("/opt/qft8-appliance/previous/VERSION"),
+                last=document("/var/lib/qft8-last-update"),
                 enabled=Path("/run/qft8-updates.sock").is_socket(),
                 reboot=Path("/run/reboot-required").exists())
 
@@ -224,6 +241,8 @@ def collect():
                               "bridge_audio": radio_diagnostics.audio_status()},
         "wifi_dbm": reading(wifi_level(), "/proc/net/wireless"),
         "network": reading(addresses if raw else None, "Linux IP inventory"),
+        "saved_networks": document("/run/qft8-recovery/networks.json", []),
+        "network_trial": optional("/run/qft8-recovery/confirm"),
         "recovery": reading(recovery, "Independent network recovery"),
         "clock": reading(command("timedatectl", "show", "-p",
                                  "NTPSynchronized", "--value"), "systemd"),

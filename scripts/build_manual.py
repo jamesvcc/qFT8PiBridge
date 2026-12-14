@@ -47,9 +47,9 @@ def build(destination):
     version = (ROOT / "VERSION").read_text().strip()
     source = (ROOT / "docs/manual/index.html").read_text()
     match = re.search(r"<main>(.*?)</main>", source, re.S)
-    if not match or f"Development edition {version}" not in match[1]:
+    if not match or f"{version}" not in match[1]:
         raise ValueError("Manual edition does not match VERSION.")
-    body = match[1]
+    body = match[1][match[1].index("<h2 "):]
     headings = re.findall(r'<h2 id="([^"]+)">([^<]+)</h2>', body)
     if not headings:
         raise ValueError("Manual chapters have no contents anchors.")
@@ -67,14 +67,22 @@ def build(destination):
             '<!doctype html><html lang="en-GB"><meta charset="utf-8">'
             '<title>qFT8PiBridge user manual</title><body>'
             '<section class="cover"><img src="cover.png" alt="qFT8PiBridge">'
-            '<h1>User manual</h1><p>Development edition ' + html.escape(version) +
+            '<h1>User manual</h1><p>Edition ' + html.escape(version) +
             '</p><p>James Currie-Cathey (G5JCC)</p></section>'
             '<section class="contents"><h1>Contents</h1><ol>' + contents +
             '</ol></section>' + body + '</body></html>'
         )
-        pdf = destination / "qFT8PiBridge-manual.pdf"
-        run("weasyprint", "-s", str(ROOT / "docs/manual/print.css"),
-            str(print_source), str(pdf))
+        for size in ("A4", "Letter"):
+            pdf = destination / f"qFT8PiBridge-manual-{size}.pdf"
+            css = work / "print.css"
+            css.write_text((ROOT / "docs/manual/print.css").read_text().replace("size: A4;", f"size: {size};"))
+            run("weasyprint", "-s", str(css), str(print_source), str(pdf))
+            pages = subprocess.check_output(("pdftotext", str(pdf), "-"), text=True).split("\f")
+            if version not in pages[0] or "Contents" not in pages[1]:
+                raise RuntimeError("Missing edition or contents")
+            for index, (_, title) in enumerate(headings, 2):
+                if html.unescape(title) not in pages[index]:
+                    raise RuntimeError("Check pagination for " + title)
         epub_source = work / "epub.html"
         epub_source.write_text('<html lang="en-GB"><body>' + body + '</body></html>')
         epub = destination / "qFT8PiBridge-manual.epub"
@@ -84,10 +92,6 @@ def build(destination):
             "--metadata=author:James Currie-Cathey (G5JCC)",
             "--epub-cover-image=" + str(cover), "-o", str(epub))
         run("epubcheck", str(epub))
-        text = subprocess.check_output(("pdftotext", str(pdf), "-"), text=True)
-        for expected in ("Contents", version, "Install and verify", "Recover"):
-            if expected not in text:
-                raise RuntimeError("Missing PDF text: " + expected)
 
 
 if __name__ == "__main__":

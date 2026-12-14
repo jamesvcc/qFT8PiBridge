@@ -101,11 +101,20 @@ def choose_subnet(routes):
     raise RuntimeError("No free recovery subnet in the reserved candidate range.")
 
 
-PASSWORD_ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789"
+def choose_password(label):
+    from getpass import getpass
+    print("Use 8–63 letters, digits or . ! @ # _ + ? = -")
+    while True:
+        secret = getpass(label + " password: ")
+        if re.fullmatch(r"[A-Za-z0-9.!@#_+?=-]{8,63}", secret) and secret == getpass("Repeat password: "):
+            return secret
+        print("Invalid or mismatched password. Try again.")
 
 
-def new_password():
-    return "".join(secrets.choice(PASSWORD_ALPHABET) for _ in range(12))
+def ssid_text(value):
+    if not isinstance(value, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9 ._+-]{0,31}", value):
+        raise ValueError("Use a simple network name of up to 32 characters")
+    return value.rstrip()
 
 
 def profile_path(info):
@@ -137,8 +146,8 @@ def verify_profile(info):
         raise RuntimeError("Recovery password differs from the loaded NetworkManager profile.")
 
 
-def rotate_password(password=None):
-    if password is not None and not re.fullmatch(r"[A-Za-z0-9.!@#_+?=-]{8,63}", password):
+def rotate_password(password):
+    if not re.fullmatch(r"[A-Za-z0-9.!@#_+?=-]{8,63}", password):
         raise ValueError("Invalid hotspot password")
     if os.geteuid() != 0:
         raise RuntimeError("Run with sudo from the home LAN or local console.")
@@ -149,11 +158,11 @@ def rotate_password(password=None):
         info = json.loads(CONFIG.read_text())
         if active_uuid(info["device"]) == info["uuid"]:
             raise RuntimeError("Recovery hotspot is active; return to the home LAN first.")
-        if password is not None and not addresses():
+        if not addresses():
             raise RuntimeError("Home network unavailable.")
         path = profile_path(info)
         previous = path.read_text()
-        updated = dict(info, password=password or new_password())
+        updated = dict(info, password=password)
         try:
             write(path, profile_text(updated), 0o600)
             cmd("nmcli", "connection", "load", str(path))
@@ -163,12 +172,6 @@ def rotate_password(password=None):
             write(path, previous, 0o600)
             cmd("nmcli", "connection", "load", str(path))
             raise
-        if password is not None:
-            return
-        print("Recovery password changed and verified against NetworkManager.")
-        print("SSID:", updated["ssid"])
-        print(f"View the new password in a private terminal with sudo cat {CONFIG}")
-        print("Existing network connections were not restarted.")
 
 
 def provision():
@@ -191,8 +194,8 @@ def provision():
         # Keep the existing NetworkManager profiles completely untouched.
         uid = str(uuid.uuid4())
         info = {"uuid": uid, "device": wifi[0],
-                "ssid": "qFT8-Station-" + uid[:4].upper(),
-                "password": new_password(),
+                "ssid": ssid_text(input("Hotspot name [qFT8-Station]: ").strip() or "qFT8-Station"),
+                "password": choose_password("Hotspot"),
                 "address": choose_subnet(json.loads(cmd(
                     "ip", "-j", "route", "show", "table", "all")))}
         write(CONFIG, json.dumps(info) + "\n", 0o600)
@@ -232,6 +235,135 @@ def active_uuid(device):
                  if line.partition(":")[2] == device), None)
 
 
+SAVED = ETC / "saved-networks.json"
+TRIAL = RUNTIME / "trial"
+ACCEPT = RUNTIME / "confirmed"
+
+
+def saved_networks():
+    return json.loads(SAVED.read_text()) if SAVED.exists() else {}
+
+
+def expose_networks():
+    RUNTIME.mkdir(mode=0o755, exist_ok=True)
+    path = RUNTIME / "networks.json"
+    value = json.dumps(sorted(saved_networks()))
+    if not path.exists() or path.read_text() != value:
+        write(path, value, 0o644)
+
+
+def activate(info, uid):
+    cmd("nmcli", "--wait", "25", "connection", "up", "uuid", uid,
+        "ifname", info["device"], timeout=32)
+    if active_uuid(info["device"]) != uid:
+        raise RuntimeError("Connection did not activate")
+
+
+def wifi(action, name, password, reply):
+    """Caller holds the install lock. Only console-owned profiles are editable."""
+    info = json.loads(CONFIG.read_text())
+    saved = saved_networks()
+    previous = active_uuid(info["device"])
+    if MARKER.exists() or TRIAL.exists():
+        raise RuntimeError("Network changes paused")
+    if action != "hotspot":
+        name = ssid_text(name)
+    if action == "rename":
+        if previous == info["uuid"] or not addresses():
+            raise RuntimeError("Reconnect at home first")
+        path = profile_path(info)
+        old = path.read_text()
+        try:
+            info["ssid"] = name
+            write(path, profile_text(info), 0o600)
+            cmd("nmcli", "connection", "load", str(path))
+            verify_profile(info)
+            write(CONFIG, json.dumps(info), 0o600)
+        except Exception:
+            write(path, old, 0o600)
+            cmd("nmcli", "connection", "load", str(path))
+            raise
+        publish("lan", info)
+    elif action == "save":
+        if not isinstance(password, str) or not re.fullmatch(r"[ -~]{8,63}", password) or password.strip() != password:
+            raise ValueError("Invalid key")
+        uid = saved.get(name) or str(uuid.uuid4())
+        if uid == previous:
+            raise RuntimeError("Disconnect from that network before editing")
+        path = KEYFILES / ("qft8-wifi-" + uid + ".nmconnection")
+        old = path.read_text() if path.exists() else None
+        key = password.replace(chr(92), chr(92)*2)
+        profile = (f"[connection]\nid=qft8-wifi-{uid}\nuuid={uid}\ntype=wifi\n"
+                   f"interface-name={info['device']}\nautoconnect=false\n"
+                   f"[wifi]\nmode=infrastructure\nssid={name}\n"
+                   f"[wifi-security]\nkey-mgmt=wpa-psk\npsk={key}\n"
+                   "[ipv4]\nmethod=auto\n[ipv6]\nmethod=auto\n")
+        try:
+            write(path, profile, 0o600)
+            cmd("nmcli", "connection", "load", str(path))
+            saved[name] = uid
+            write(SAVED, json.dumps(saved), 0o600)
+        except Exception:
+            if old is not None:
+                write(path, old, 0o600)
+                cmd("nmcli", "connection", "load", str(path))
+            else:
+                path.unlink(missing_ok=True)
+                cmd("nmcli", "connection", "reload")
+            raise
+        expose_networks()
+    elif action == "forget":
+        uid = saved[name]
+        if uid == previous:
+            raise RuntimeError("Network in use")
+        cmd("nmcli", "connection", "delete", "uuid", uid)
+        del saved[name]
+        write(SAVED, json.dumps(saved), 0o600)
+        expose_networks()
+    else:
+        uid = info["uuid"] if action == "hotspot" else saved[name]
+        if uid == previous:
+            raise RuntimeError("Already connected")
+        expose_networks()
+        fallback = previous or info["uuid"]
+        ACCEPT.unlink(missing_ok=True)
+        token = uuid.uuid4().hex
+        write(TRIAL, json.dumps({"previous": fallback, "token": token, "target": uid}), 0o600)
+        try:
+            reply({"revision": token[:16], "switching": True})
+            time.sleep(2)
+            activate(info, uid)
+            publish("hotspot" if uid == info["uuid"] else "lan", info)
+            write(RUNTIME / "confirm", token, 0o644)
+            for _ in range(120):
+                if ACCEPT.exists() and ACCEPT.read_text() == token:
+                    if action == "join":
+                        cmd("nmcli", "connection", "modify", "uuid", uid, "connection.autoconnect", "yes")
+                    TRIAL.unlink(missing_ok=True)
+                    return
+                time.sleep(1)
+        except Exception:
+            pass
+        finally:
+            (RUNTIME / "confirm").unlink(missing_ok=True)
+        restore_network(info)
+        return
+    reply({"revision": uuid.uuid4().hex[:16]})
+
+
+def restore_network(info):
+    if TRIAL.exists():
+        previous = json.loads(TRIAL.read_text())["previous"]
+        try:
+            activate(info, previous)
+        except (RuntimeError, OSError, subprocess.SubprocessError):
+            previous = info["uuid"]
+            activate(info, previous)
+        TRIAL.unlink(missing_ok=True)
+        (RUNTIME / "confirm").unlink(missing_ok=True)
+        publish("hotspot" if previous == info["uuid"] else "lan", info)
+
+
 def recover():
     if not CONFIG.exists():
         return
@@ -241,6 +373,8 @@ def recover():
         except BlockingIOError:
             return
         info = json.loads(CONFIG.read_text())
+        restore_network(info)
+        expose_networks()
         stamp = RUNTIME / "offline-since"
         try:
             if cmd("nmcli", "-t", "-f", "RUNNING", "general") != "running":
@@ -288,11 +422,11 @@ if __name__ == "__main__":
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--provision", action="store_true")
     mode.add_argument("--rotate-password", action="store_true",
-                      help="Generate a new password while on the home LAN")
+                      help="Choose a new password while on the home LAN")
     args = parser.parse_args()
     if args.rotate_password:
         try:
-            rotate_password()
+            rotate_password(choose_password("Hotspot"))
         except (OSError, RuntimeError, ValueError, subprocess.SubprocessError) as exc:
             raise SystemExit("Recovery password change stopped: " + str(exc)) from None
     elif args.provision:

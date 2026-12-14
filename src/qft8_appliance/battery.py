@@ -31,7 +31,7 @@
 from collections import deque
 from datetime import datetime, timezone
 import math
-import uuid
+from statistics import median
 
 
 WINDOW = 300
@@ -44,6 +44,20 @@ def event(reason):
     return {"reason": reason, "at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
 
 
+# Approximate single-cell curve. The upper region reflects the field capture.
+# Smooth the initial load step and never infer a full cell from charging voltage.
+CURVE = ((3.20, 0), (3.50, 8), (3.65, 20), (3.76, 41), (3.85, 58),
+         (3.96, 71), (4.04, 84), (4.14, 100))
+
+
+def initial_percent(voltage, current):
+    v = voltage + min(.09, max(0, -current) * .00013)
+    for (lo, a), (hi, b) in zip(CURVE, CURVE[1:]):
+        if v <= hi:
+            return max(0, a + (b-a)*(v-lo)/(hi-lo))
+    return 100
+
+
 class BatteryTracker:
     def __init__(self, last_reset=None):
         self.previous_time = None
@@ -52,16 +66,18 @@ class BatteryTracker:
         self.last_interruption = None
         self.interrupted = False
         self.charging_since = None
-        self.reference = None
         self.used_mah = None
         self.missing = 0.0
         self.uncertain = False
+        self.seeds = deque(maxlen=3)
+        self.rest_since = None
 
     def reset(self, reason):
         if self.used_mah is not None:
             self.last_reset = event(reason)
         self.used_mah = None
-        self.reference = None
+        self.seeds.clear()
+        self.rest_since = None
         self.discharge.clear()
         self.charging_since = None
         self.uncertain = False
@@ -72,7 +88,8 @@ class BatteryTracker:
         if not self.interrupted:
             self.last_interruption = event(reason)
         self.interrupted = True
-        self.reference = None
+        self.seeds.clear()
+        self.rest_since = None
         self.discharge.clear()
         self.charging_since = None
         if self.previous_time is not None and now - self.previous_time > MAX_GAP:
@@ -83,7 +100,7 @@ class BatteryTracker:
                 "unmeasured_seconds": round(self.missing, 1)}
 
     def checkpoint(self):
-        # Never persist a pending full-charge request, rolling load or charging timer.
+        # Never persist a rolling load or charging timer.
         if self.used_mah is None:
             return None
         return {"used": self.used_mah, "sample": self.previous_time, "missing": self.missing}
@@ -96,7 +113,7 @@ class BatteryTracker:
         self.used_mah, self.previous_time, self.missing = used, stamp, missing
         self.interrupt(now, "monitor_restart")
 
-    def update(self, reading, now, request=None):
+    def update(self, reading, now):
         """Attach estimates to a fresh sample, using monotonic seconds."""
         previous = self.previous_time
         elapsed = 0 if previous is None else now - previous
@@ -113,11 +130,11 @@ class BatteryTracker:
         self.interrupted = False
         self.previous_time = now
         reading.update(battery_percent=None, runtime_minutes=None, discharge_mah=None,
-                       average_draw_ma=None, full_reference=None, estimate_confidence=None)
-        reading["estimate_state"] = self.estimate(reading, now, elapsed, request)
+                       average_draw_ma=None, estimate_confidence=None)
+        reading["estimate_state"] = self.estimate(reading, now, elapsed)
         reading.update(self.diagnostics())
 
-    def estimate(self, reading, now, elapsed, request):
+    def estimate(self, reading, now, elapsed):
         voltage = reading["bus_voltage_v"]
         current = reading["battery_current_ma"]
         capacity = reading["capacity_mah"]
@@ -129,7 +146,8 @@ class BatteryTracker:
             self.reset("low_voltage")
             return "low"
         if direction == "charging":
-            self.reference = None
+            self.seeds.clear()
+            self.rest_since = None
             self.discharge.clear()
             if self.used_mah is None:
                 return "charging"
@@ -145,18 +163,19 @@ class BatteryTracker:
             self.last_interruption = event("charge_pulse")
             self.charging_since = None
 
+        if direction == "near_zero" and voltage >= 4.12:
+            if self.rest_since is None:
+                self.rest_since = now
+            if now - self.rest_since >= 90:
+                self.used_mah = 0.0
+        else:
+            self.rest_since = None
+
         if self.used_mah is None:
-            if not 4.0 <= voltage <= 4.25:
-                self.reference = None
-                return "awaiting_charge"
-            if self.reference is None:
-                self.reference = uuid.uuid4().hex
-            if request != self.reference:
-                reading["full_reference"] = self.reference
-                return "confirm"
-            self.used_mah = 0.0
-            self.reference = None
-            self.last_interruption = None
+            self.seeds.append(initial_percent(voltage, current))
+            if len(self.seeds) < 3:
+                return "sampling"
+            self.used_mah = capacity * (100 - median(self.seeds)) / 100
         elif direction == "discharging":
             self.used_mah += -current * elapsed / 3600
 

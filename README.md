@@ -7,9 +7,14 @@
 
 An open-source project to build a Raspberry Pi appliance for the official qFT8 Bridge, aimed at amateur radio operators using FT8.
 
-## Development status
+## 0.9 Beta 1
 
-The development installer sets up a supervised bridge and a management console on port 8080. The console shows host, network, USB and audio observations. Optional services support local displays, UPS monitoring and hotspot recovery. Radio operation stays in the [upstream qFT8 application](https://github.com/lquesada/qFT8).
+[Operator manual](https://jamesvcc.github.io/qFT8PiBridge/) · [A4 PDF](docs/manual/qFT8PiBridge-manual-A4.pdf) · [US Letter PDF](docs/manual/qFT8PiBridge-manual-Letter.pdf) · [EPUB](docs/manual/qFT8PiBridge-manual.epub)
+
+The same manual is available offline on the Pi at **Station → About qFT8PiBridge**. For help, choose **Station → Report a problem → Collect support bundle** and save the ZIP. Review it before sharing privately.
+
+
+The installer sets up a supervised bridge and a management console on port 8080. The console shows host, network, USB and audio observations. Optional services support local displays, UPS monitoring and hotspot recovery. Radio operation stays in the [upstream qFT8 application](https://github.com/lquesada/qFT8).
 
 Use a spare SD card and keep SSH available. The console uses a trusted private LAN with no login. Read the [configuration guide](docs/architecture/SETTINGS.md) before enabling browser changes. Hardware qualification is ongoing.
 Use **Overview** for radio activity, **Radio** for connections, **Power** for battery life and **Station** for the hotspot and equipment checks. **Settings** groups preferences and [password changes](docs/architecture/SETTINGS.md#passwords). **Update** groups all three software checks.
@@ -37,7 +42,7 @@ qFT8PiBridge is free software: you may redistribute it and/or modify it under th
 
 This software is provided without warranty. Upstream software remains subject to its own licence; this project is independent of the qFT8 authors.
 
-## Development installation
+## Installation
 
 On a recoverable Raspberry Pi OS Trixie ARM64 test installation, with the radio idle or disconnected:
 
@@ -49,6 +54,6 @@ cd qFT8PiBridge
 ./install.sh
 ```
 
-The installer preserves the current network. Read the [development manual](docs/manual/index.html) and [approved design baseline](docs/architecture/DECISIONS.md). Zero 2 W is the minimum target, not yet physically qualified. Open the console at port 8080 on a trusted LAN. Do not expose it to the Internet. Use the same command after pulling reviewed main changes.
+The installer preserves the current network and installs the latest stable qFT8 ARM64 build with its published SHA-256. Choose your bridge and hotspot passwords. The Waveshare C preset uses 1,000 mAh. Read the [operator manual](docs/manual/index.html) and [approved design baseline](docs/architecture/DECISIONS.md). Zero 2 W is the minimum target, not yet physically qualified. Open the console at port 8080 on a trusted LAN. Do not expose it to the Internet. Use the same command after pulling reviewed main changes.
 
 For a dedicated SPI panel see the [experimental ST7789 guide](docs/display/ST7789.md). Do not use an unverified pin configuration.

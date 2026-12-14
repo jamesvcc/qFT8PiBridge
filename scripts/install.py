@@ -29,6 +29,8 @@
 """Root-only installer for a fresh Trixie appliance or this implementation."""
 
 import argparse
+import sys
+import secrets
 import fcntl
 import hashlib
 import json
@@ -50,12 +52,11 @@ UPSTREAM = Path("/opt/qft8")
 ETC = Path("/etc/qft8-appliance")
 UNITS = Path("/etc/systemd/system")
 STATE = Path("/var/lib/qft8-appliance")
-DIGEST = "7d6d396d7da368799cc070574a32482ef4f51614dd9dab81f4a5ae5ae80ab91a"
 SERVICES = ("qft8-bridge.service", "qft8-appliance.service")
 RECOVERY_UNITS = ("qft8-network.service", "qft8-network.timer")
 BOOT_RECOVERY = "qft8-install-recovery.service"
 SOURCES = ("VERSION", "src", "web", "assets/brand", "docs/manual", "LICENSE")
-DEPS = ("ca-certificates", "pipewire", "pipewire-pulse", "wireplumber",
+DEPS = ("qrencode", "ca-certificates", "pipewire", "pipewire-pulse", "wireplumber",
         "pulseaudio-utils", "alsa-utils", "iproute2", "avahi-daemon",
         "libasound2t64", "libx11-6", "libxext6", "libxi6", "libxrender1",
         "libxtst6", "libfreetype6", "fontconfig")
@@ -185,6 +186,92 @@ def prepare_upstream_permissions(dest):
                                str(launcher) + " (" + flag + ")") from exc
 
 
+def github_json(path):
+    request = urllib.request.Request("https://api.github.com/repos/" + path,
+                                     headers={"User-Agent": "qFT8PiBridge", "Accept": "application/vnd.github+json"})
+    with urllib.request.urlopen(request, timeout=30) as response:
+        return json.loads(response.read(4 * 1024 * 1024))
+
+
+def latest_bridge():
+    release = github_json("lquesada/qFT8/releases/latest")
+    match = re.fullmatch(r"v(\d+\.\d+(?:\.\d+)?)", release.get("tag_name", ""))
+    if not match or release.get("draft") or release.get("prerelease"):
+        raise RuntimeError("No stable qFT8 release was found.")
+    version = match[1]
+    if tuple(map(int, version.split("."))) < (3, 47):
+        raise RuntimeError("qFT8 3.47 or later is required.")
+    package = f"qFT8-v{version}-linux-arm64.tar.gz"
+    assets = [a for a in release["assets"] if a["name"] == package and a["state"] == "uploaded"]
+    if len(assets) != 1 or not re.fullmatch("sha256:[a-f0-9]{64}", assets[0].get("digest") or ""):
+        raise RuntimeError("Latest official ARM64 archive or SHA-256 unavailable. Try again later.")
+    return {"version": version, "sha256": assets[0]["digest"][7:]}
+
+
+def options(first):
+    sys.path.insert(0, str(ROOT / "src"))
+    from qft8_appliance import network, identity
+    if not (ETC / "bridge-password.env").exists():
+        secret = network.choose_password("Bridge")
+        atomic_text(ETC / "bridge-password.env", 'QFT8_BRIDGE_PASSWORD="' + secret + '"\n')
+    directory = UNITS / "qft8-bridge.service.d"
+    directory.mkdir(exist_ok=True)
+    override = directory / "90-console-password.conf"
+    if override.exists() and override.read_text() != "[Service]\nEnvironmentFile=/etc/qft8-appliance/bridge-password.env\n":
+        raise RuntimeError("Custom bridge password override. Review locally before installing.")
+    atomic_text(override,
+                "[Service]\nEnvironmentFile=/etc/qft8-appliance/bridge-password.env\n", 0o644)
+    # Preserve an operator's existing information-server override.
+    if not any("--info-port" in f.read_text() for f in directory.glob("*.conf")):
+        if any("ExecStart=" in f.read_text() for f in directory.glob("*.conf")):
+            raise RuntimeError("Custom bridge command. Add device-only status on port 13502 first.")
+        atomic_text(directory / "50-local-info.conf", "[Service]\nExecStart=\nExecStart=/opt/qft8/current/qFT8 "
+                    "--bridge --name ${BRIDGE_NAME} --tx-volume ${TX_VOLUME} --info-port 13502 --info-access device\n", 0o644)
+    if first and not identity.PATH.exists():
+        call = input("Station callsign (optional): ").strip().upper()
+        values = identity.validate(identity.default()["name"], call)
+        identity.PATH.parent.mkdir(mode=0o700, exist_ok=True)
+        shutil.chown(identity.PATH.parent, user="qft8-appliance", group="qft8-appliance")
+        if call:
+            atomic_text(identity.PATH, json.dumps(dict(current=values, previous=identity.default(),
+                                                        revision=secrets.token_hex(8))))
+            shutil.chown(identity.PATH, user="qft8-appliance", group="qft8-appliance")
+    profile = Path("/etc/qft8-power/profile.json")
+    panel = Path("/etc/qft8-display/display.env")
+    if not profile.exists() and input("Use Waveshare UPS HAT (C) with R010 shunt [y/N]? ").lower() in ("y", "yes"):
+        if not Path("/dev/i2c-1").exists():
+            raise RuntimeError("Enable I2C using raspi-config and rerun the installer.")
+        profile.parent.mkdir(exist_ok=True)
+        atomic_text(profile, json.dumps(dict(backend="waveshare-c", bus=1, address=67, shunt_ohms=.01)), 0o644)
+    if not panel.exists() and not (UNITS / "qft8-display.service").exists():
+        display = input("Screen [none/image/st7789/hdmi] (none): ").lower().strip() or "none"
+        if display not in ("none", "st7789", "image", "hdmi"):
+            raise ValueError("Unknown display")
+        if display == "st7789" and not panel.with_name("panel.json").exists():
+            raise RuntimeError("Install the panel wiring profile first. See the Screen chapter.")
+        if display != "none":
+            panel.parent.mkdir(exist_ok=True)
+            atomic_text(panel, "DISPLAY_BACKEND=" + display + "\n", 0o644)
+    selected = ["qft8-radio-audio"]
+    if profile.exists():
+        run("apt-get", "install", "-y", "python3-smbus")
+        selected.append("qft8-power")
+    if panel.exists() or (UNITS / "qft8-display.service").exists():
+        run("apt-get", "install", "-y", "python3-pil", "fonts-dejavu-core", "librsvg2-bin",
+            "python3-spidev", "python3-libgpiod", "python3-pygame")
+        selected.append("qft8-display")
+        if panel.exists() and "st7789" in panel.read_text():
+            run("usermod", "-aG", "spi,gpio", "qft8-appliance")
+    files = [name + ".service" for name in selected] + ["qft8-appliance.service.d/preferences.conf"]
+    files.extend(name + ".service.d/management.conf" for name in selected if name != "qft8-radio-audio")
+    for name in files:
+        path = UNITS / name
+        if not path.exists():
+            path.parent.mkdir(exist_ok=True)
+            atomic_text(path, (ROOT / "systemd" / name).read_text(), 0o644)
+    return selected
+
+
 def obtain_upstream():
     current = UPSTREAM / "current"
     if current.is_symlink():
@@ -195,7 +282,8 @@ def obtain_upstream():
             raise RuntimeError("Existing upstream launcher is missing.")
         prepare_upstream_permissions(dest)
         return
-    switch(current, stage_upstream("3.46", DIGEST))
+    release = latest_bridge()
+    switch(current, stage_upstream(release["version"], release["sha256"]))
 
 
 def stage_upstream(version, checksum):
@@ -229,7 +317,7 @@ def stage_upstream(version, checksum):
             os.rename(candidates[0].parent, dest)
     if not (dest / "qFT8").is_file():
         raise RuntimeError("Incomplete upstream package.")
-    if version != "3.46" and (dest / ".archive-sha256").read_text() != checksum:
+    if (dest / ".archive-sha256").read_text() != checksum:
         raise RuntimeError("Cached qFT8 package differs from the approved build.")
     prepare_upstream_permissions(dest)
     return dest
@@ -347,7 +435,7 @@ def install_maintenance():
     policy = ROOT / "src/qft8_appliance/bridge_transport.py"
     atomic_text(directory / policy.name, policy.read_text(), 0o600)
     atomic_text(directory / "hotspot.py", (ROOT / "src/qft8_appliance/network.py").read_text(), 0o600)
-    for name in ("install.py", "maintenance.py"):
+    for name in ("install.py", "maintenance.py", "support.py"):
         atomic_text(directory / name, (ROOT / "scripts" / name).read_text(), 0o600)
     units = ("qft8-updates.socket", "qft8-updates@.service")
     for name in units:
@@ -367,6 +455,7 @@ def install():
     STATE.chmod(0o700)
     lock = (STATE / "install.lock").open("w")
     fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    print("This enables password, Wi-Fi, restart and shutdown controls on the trusted LAN.")
     print("This enables confirmed OS, qFT8 and appliance updates for anyone on the trusted LAN.")
     print("Disable TX, disconnect operating clients and retain SSH access.")
     if input("Confirm station is idle (type yes): ").strip() != "yes":
@@ -384,8 +473,10 @@ def install():
                                ". Refusing to overwrite an unknown or older installation.")
     config = ETC / "bridge.env"
     first = not config.exists()
+    release = latest_bridge()
+    print("Latest stable qFT8:", release["version"])
     if first:
-        print("Upstream qFT8 licence: https://github.com/lquesada/qFT8/blob/v3.46/LICENSE")
+        print("Upstream qFT8 licence: https://github.com/lquesada/qFT8/blob/v" + release["version"] + "/LICENSE")
         if input("Accept upstream terms for your use (type yes): ").strip() != "yes":
             raise RuntimeError("Upstream licence not accepted.")
         name = input("Bridge name [qFT8-" + platform.node() + "]: ").strip()
@@ -396,20 +487,18 @@ def install():
         if not volume.isdecimal() or not 1 <= int(volume) <= 100:
             raise RuntimeError("Enter an explicit TX audio level from 1 to 100.")
     target = stage_release()
-    if old == str(target) and not first:
-        try:
-            verify()
-            install_maintenance()
-            print("Already installed and services responding. Radio operation is not verified.")
-            return
-        except RuntimeError:
-            print("Repairing existing installation.")
     run("apt-get", "update")
     run("apt-get", "install", "-y", *DEPS)
     if shutil.which("nmcli"):
         run("apt-get", "install", "-y", "dnsmasq-base")
     uid = setup_audio()
-    obtain_upstream()
+    before = (UPSTREAM / "current").resolve() if (UPSTREAM / "current").is_symlink() else None
+    if before:
+        obtain_upstream()
+    if before and tuple(map(int, before.name.split("."))) > tuple(map(int, release["version"].split("."))):
+        raise RuntimeError("Installed qFT8 is newer than the latest stable release. Refusing downgrade.")
+    bridge_target = stage_upstream(release["version"], release["sha256"])
+    optional = options(first)
     if first:
         atomic_text(config, 'BRIDGE_NAME="' + name + '"\nTX_VOLUME=' +
                     volume + "\nXDG_RUNTIME_DIR=/run/user/" + uid +
@@ -431,18 +520,30 @@ def install():
     run("systemctl", "start", BOOT_RECOVERY)
     pending = STATE / "pending.json"
     atomic_text(pending, json.dumps({"previous": old, "target": str(target)}))
+    bridge_marker = STATE / "bridge-pending.json"
     try:
+        if before and before != bridge_target:
+            atomic_text(bridge_marker, json.dumps({"previous": str(before), "target": str(bridge_target)}))
+        switch(UPSTREAM / "current", bridge_target)
         switch(current, target)
         run("systemctl", "enable", *SERVICES)
         run("systemctl", "reset-failed", *SERVICES)
-        run("systemctl", "start", "qft8-bridge.service")
+        run("systemctl", "restart", "qft8-bridge.service")
         run("systemctl", "restart", "qft8-appliance.service")
         verify()
     except BaseException:
+        if bridge_marker.exists() and before:
+            switch(UPSTREAM / "current", before)
+            run("systemctl", "restart", "qft8-bridge.service")
+            bridge_marker.unlink()
         recover_pending()
         raise
+    bridge_marker.unlink(missing_ok=True)
     pending.unlink()
     install_maintenance()
+    for service in optional:
+        run("systemctl", "enable", service + ".service")
+        run("systemctl", "restart", service + ".service")
     print("Software services running; no reboot required.")
     print("Console: http://" + platform.node() + ".local:8080/ (or Pi IPv4 address)")
     print("A service-owned TCP listener was observed; bridge protocol, CAT and audio require commissioning.")
@@ -450,7 +551,7 @@ def install():
     if (ETC / "recovery.json").exists():
         info = json.loads((ETC / "recovery.json").read_text())
         print("Recovery hotspot:", info["ssid"], "at", info["address"])
-        print("Retrieve its private password with sudo cat /etc/qft8-appliance/recovery.json")
+        print("Change the hotspot password in Settings.")
     else:
         print("Automatic hotspot recovery unavailable; retain local or wired access.")
 

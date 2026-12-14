@@ -2,7 +2,14 @@
 
 Record user-facing changes under Unreleased. Move them into a versioned section only when preparing an approved release. Version numbers and release dates will follow the chosen release policy once development begins.
 
-## Unreleased
+## 0.9.0-beta.1
+
+- Collect a filtered, local support ZIP from Station. Add portable Wi-Fi, QR codes, clock correction and station controls.
+- Discover the latest stable upstream ARM64 package, require user-selected credentials on setup and offer Stable, Beta and Development appliance channels.
+- Estimate the Waveshare C battery automatically using the 1,000 mAh preset.
+- Include the complete manual offline and on GitHub Pages with A4, Letter and EPUB editions.
+
+## Earlier development
 
 - Put live radio activity on Overview, combine equipment checks under Station and group software maintenance under Update.
 - Move configuration to Settings. Add hotspot and qFT8 3.47 password changes. Run the installer locally once to refresh the maintenance helper.
