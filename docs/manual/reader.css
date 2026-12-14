@@ -1,0 +1,38 @@
+/*
+ * =============================================================================
+ *  qFT8PiBridge
+ *  Raspberry Pi Appliance for qFT8 Bridge
+ * =============================================================================
+ *
+ *  Copyright (C) 2026 James Currie-Cathey (G5JCC)
+ *
+ *  SPDX-License-Identifier: GPL-3.0-or-later
+ *
+ *  This program is free software: you can redistribute it and/or modify
+ *  it under the terms of the GNU General Public License as published by
+ *  the Free Software Foundation, either version 3 of the License, or
+ *  (at your option) any later version.
+ *
+ *  This program is distributed in the hope that it will be useful,
+ *  but WITHOUT ANY WARRANTY; without even the implied warranty of
+ *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ *
+ *  See the LICENSE file for the full licence terms.
+ *
+ *  Project:     https://github.com/jamesvcc/qFT8PiBridge
+ *  Author:      James Currie-Cathey (G5JCC)
+ *  Maintainer:  James Currie-Cathey (G5JCC)
+ *
+ *  Purpose:     Keep images legible and text reflowable in electronic readers.
+ *
+ * =============================================================================
+ */
+
+body {line-height:1.5; margin: 4%}
+h1,h2,h3,figcaption {font-family:sans-serif;break-after:avoid}
+figure {margin:1.5em 0;break-inside:avoid}
+img {max-width:100%;height:auto;max-height:75vh}
+.panels img {width:44%}
+figcaption {font-weight:bold;margin:.5em 0}
+code,pre {white-space:pre-wrap;overflow-wrap:anywhere}
+li {margin-bottom:.45em}

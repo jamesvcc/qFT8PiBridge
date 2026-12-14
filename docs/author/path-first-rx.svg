@@ -1,0 +1,59 @@
+<!--
+  =============================================================================
+   qFT8PiBridge
+   Raspberry Pi Appliance for qFT8 Bridge
+  =============================================================================
+
+   Copyright (C) 2026 James Currie-Cathey (G5JCC)
+
+   SPDX-License-Identifier: GPL-3.0-or-later
+
+   This program is free software: you can redistribute it and/or modify
+   it under the terms of the GNU General Public License as published by
+   the Free Software Foundation, either version 3 of the License, or
+   (at your option) any later version.
+
+   This program is distributed in the hope that it will be useful,
+   but WITHOUT ANY WARRANTY; without even the implied warranty of
+   MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+
+   See the LICENSE file for the full licence terms.
+
+   Project:     https://github.com/jamesvcc/qFT8PiBridge
+   Author:      James Currie-Cathey (G5JCC)
+   Maintainer:  James Currie-Cathey (G5JCC)
+
+   Purpose:     Illustrate a station signal path.
+
+  =============================================================================
+-->
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 460">
+<title>Follow the signal</title><rect width="1200" height="460" rx="24" fill="#0B1E34"/>
+<g font-family="DejaVu Sans" fill="#F4F6F8">
+<text x="45" y="70" font-size="40" font-weight="bold">Follow the signal</text>
+<rect x="42" y="108" width="316" height="84" fill="#224362" rx="15"/>
+<text x="200" y="161" text-anchor="middle" font-size="31">Radio RX</text>
+<path d="M367 150h64l-17-17m17 17-17 17" stroke="#E7AB62" stroke-width="7" fill="none"/>
+<rect x="442" y="108" width="316" height="84" fill="#095958" rx="15"/>
+<text x="600" y="161" text-anchor="middle" font-size="31">USB capture</text>
+<path d="M767 150h64l-17-17m17 17-17 17" stroke="#E7AB62" stroke-width="7" fill="none"/>
+<rect x="842" y="108" width="316" height="84" fill="#224362" rx="15"/>
+<text x="1000" y="161" text-anchor="middle" font-size="31">qFT8 client</text>
+<rect x="42" y="224" width="316" height="84" fill="#224362" rx="15"/>
+<text x="200" y="277" text-anchor="middle" font-size="31">Client audio</text>
+<path d="M367 266h64l-17-17m17 17-17 17" stroke="#E7AB62" stroke-width="7" fill="none"/>
+<rect x="442" y="224" width="316" height="84" fill="#095958" rx="15"/>
+<text x="600" y="277" text-anchor="middle" font-size="31">USB playback</text>
+<path d="M767 266h64l-17-17m17 17-17 17" stroke="#E7AB62" stroke-width="7" fill="none"/>
+<rect x="842" y="224" width="316" height="84" fill="#224362" rx="15"/>
+<text x="1000" y="277" text-anchor="middle" font-size="31">Radio TX</text>
+<rect x="42" y="340" width="316" height="84" fill="#224362" rx="15"/>
+<text x="200" y="393" text-anchor="middle" font-size="31">CAT request</text>
+<path d="M367 382h64l-17-17m17 17-17 17" stroke="#E7AB62" stroke-width="7" fill="none"/>
+<rect x="442" y="340" width="316" height="84" fill="#095958" rx="15"/>
+<text x="600" y="393" text-anchor="middle" font-size="31">Pi bridge</text>
+<path d="M767 382h64l-17-17m17 17-17 17" stroke="#E7AB62" stroke-width="7" fill="none"/>
+<rect x="842" y="340" width="316" height="84" fill="#224362" rx="15"/>
+<text x="1000" y="393" text-anchor="middle" font-size="31">Radio serial</text>
+</g></svg>

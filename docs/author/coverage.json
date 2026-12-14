@@ -1,0 +1,726 @@
+{
+  "version": "0.9.0-beta.1",
+  "chapters": {
+    "start": "Start here",
+    "layout": "Station layout",
+    "install": "Install and verify",
+    "connect": "Connect at home",
+    "first-rx": "First reception",
+    "status": "Read the station",
+    "modes": "What the bridge knows",
+    "instruments": "Overview instruments",
+    "overview": "Overview cards and warnings",
+    "symbols": "Console symbols and prompts",
+    "radio": "Radio panel by panel",
+    "power": "Power and battery life",
+    "power-controls": "Battery controls and readings",
+    "station": "Station checks and addresses",
+    "field": "Clock and station controls",
+    "settings": "Identity and passwords",
+    "preferences": "Settings and saved changes",
+    "wifi": "Wi-Fi and portable operation",
+    "display": "Screen and buttons",
+    "screens": "Display pages, screen and buttons",
+    "panels": "Local screen field guide",
+    "update": "Software updates",
+    "offers": "Update offers and recovery",
+    "recovery": "Recover or upgrade locally",
+    "faults": "Find a fault",
+    "support": "Report a problem",
+    "faq": "Questions from the field",
+    "flow": "How data moves through the Pi",
+    "api": "Status and trust boundaries",
+    "storage": "Where settings and software live",
+    "commands": "Installer and verification commands",
+    "bridge-cli": "Bridge maintenance commands",
+    "display-cli": "Display utility",
+    "settings-cli": "Display preferences utility",
+    "sensors": "Power and audio utilities",
+    "network-cli": "Network recovery utility",
+    "workers": "Console and service utilities",
+    "maintainers": "Manual and repository utilities",
+    "terms": "Glossary and further reading",
+    "roadmap": "Roadmap",
+    "release-090-beta1": "Release notes · 0.9 Beta 1"
+  },
+  "controls": {
+    "/manual": "start",
+    "[data-view=overview]": "start",
+    "[data-view=bridge]": "start",
+    "[data-view=power]": "start",
+    "[data-view=network]": "start",
+    "[data-view=update]": "start",
+    "[data-view=settings]": "start",
+    "#keep": "wifi",
+    "#refresh-console": "overview",
+    "#overview-power": "power",
+    "summary-0": "radio",
+    "[data-command=\"hotspot\"]": "field",
+    "#console-qr": "field",
+    "#qr-key": "field",
+    "#wifi-qr": "field",
+    "#hide-qr": "field",
+    "[data-command=\"clock\"]": "field",
+    "[data-command=\"restart\"]": "field",
+    "[data-command=\"reboot\"]": "field",
+    "[data-command=\"shutdown\"]": "field",
+    "#collect": "support",
+    "#download": "support",
+    "summary-1": "support",
+    "/licence": "support",
+    "#channel": "update",
+    "[data-command=\"channel\"]": "update",
+    "https://github.com/jamesvcc/qFT8PiBridge/releases": "offers",
+    "[data-command=\"rollback\"]": "update",
+    "summary-2": "wifi",
+    "#hotspot-name": "wifi",
+    "[data-command=\"rename\"]": "wifi",
+    "#wifi-list": "wifi",
+    "[data-command=\"join\"]": "wifi",
+    "[data-command=\"forget\"]": "wifi",
+    "#wifi-name": "wifi",
+    "#wifi-key": "wifi",
+    "[data-command=\"save\"]": "wifi",
+    "summary-3": "settings",
+    "#target": "settings",
+    "#secret": "settings",
+    "#repeat": "settings",
+    "#password-save": "settings",
+    "summary-4": "settings",
+    "#identity-name": "settings",
+    "#identity-call": "settings",
+    "#identity-save": "settings",
+    "#identity-restore": "settings",
+    "summary-5": "display",
+    "#display-page": "display",
+    "#display-interval": "display",
+    "#settings-preview": "display",
+    "#settings-apply": "display",
+    "#settings-restore": "display",
+    "summary-6": "screens",
+    "#hw-mode": "screens",
+    "#hw-rotation": "screens",
+    "#hw-width": "screens",
+    "#hw-height": "screens",
+    "#hw-custom": "screens",
+    "#hw-save": "screens",
+    "#hw-restore": "screens",
+    "summary-7": "power-controls",
+    "#power-mode": "power-controls",
+    "#power-shunt": "power-controls",
+    "#power-interval": "power-controls",
+    "#power-warning": "power-controls",
+    "#power-save": "power-controls",
+    "#power-restore": "power-controls",
+    "summary-8": "preferences",
+    "#bridge-name": "preferences",
+    "#bridge-volume": "preferences",
+    "#bridge-save": "preferences",
+    "#bridge-restore": "preferences",
+    "#hw-a_short": "screens",
+    "#hw-b_short": "screens",
+    "#hw-a_long": "screens",
+    "#hw-b_long": "screens",
+    "#hw-both": "screens",
+    "#update-appliance check": "offers",
+    "#update-appliance install": "offers",
+    "#update-bridge check": "offers",
+    "#update-bridge install": "offers",
+    "#update-os check": "offers",
+    "#update-os install": "offers"
+  },
+  "states": {
+    "modes": "Waiting for client|Bridge only|Radio unavailable|Connected|Idle|Decoding|Receiving|Transmitting|Client unknown|TCP connected|Listening",
+    "instruments": "Armed|Disarmed|Clipping|On air|No reading|Even|Odd",
+    "power-controls": "Sampling|Tracking|Charging|Checking charge|Idle|Setup|Low voltage",
+    "offers": "Checking|Installing|Up to date|No eligible upgrades|Check again|Installed|Restart required|Failed"
+  },
+  "utilities": {
+    "install": "commands",
+    "configure_github": "maintainers",
+    "bridge": "bridge-cli",
+    "display": "display-cli",
+    "settings": "settings-cli",
+    "network": "network-cli",
+    "power": "sensors",
+    "radio": "sensors",
+    "server": "workers",
+    "maintenance": "workers",
+    "support": "workers",
+    "recover_install": "workers",
+    "build_manual": "maintainers",
+    "capture_manual": "maintainers",
+    "handbook": "maintainers",
+    "diagrams": "maintainers"
+  },
+  "options": {
+    "src/qft8_appliance/bridge.py": [
+      "parser.add_argument('action', choices=('show', 'apply', 'restore', 'restart'))",
+      "parser.add_argument('--name')",
+      "parser.add_argument('--tx-volume', type=int)",
+      "parser.add_argument('--expect')"
+    ],
+    "src/qft8_appliance/display.py": [
+      "parser.add_argument('--backend', choices=('image', 'hdmi', 'st7789'), required=True)",
+      "parser.add_argument('--profile', help='Explicit ST7789 wiring and geometry JSON')",
+      "parser.add_argument('--input-profile', default=os.environ.get('DISPLAY_INPUT_PROFILE'), help='Optional two-button GPIO input JSON')",
+      "parser.add_argument('--output', default='/tmp/qft8-status.png')",
+      "parser.add_argument('--width', type=int, default=240)",
+      "parser.add_argument('--height', type=int, default=240)",
+      "parser.add_argument('--page', choices=('auto', *PAGES), default='auto')",
+      "parser.add_argument('--interval', type=int, default=8, help='Seconds per page in automatic mode (3-60)')",
+      "parser.add_argument('--once', action='store_true')",
+      "parser.add_argument('--splash', action='store_true', help='Render the branded startup frame only')"
+    ],
+    "src/qft8_appliance/network.py": [
+      "mode.add_argument('--provision', action='store_true')",
+      "mode.add_argument('--rotate-password', action='store_true', help='Choose a new password while on the home LAN')"
+    ],
+    "src/qft8_appliance/power.py": [
+      "parser.add_argument('--monitor', action='store_true')",
+      "parser.add_argument('--backend', choices=('waveshare-c',))",
+      "parser.add_argument('--bus', type=int)",
+      "parser.add_argument('--address', type=lambda text: int(text, 0))",
+      "parser.add_argument('--shunt-ohms', type=float, choices=(0.01, 0.1))",
+      "parser.add_argument('--samples', type=int, default=5)"
+    ],
+    "src/qft8_appliance/radio.py": [
+      "parser.add_argument('--monitor', action='store_true')"
+    ],
+    "src/qft8_appliance/settings.py": [
+      "parser.add_argument('action', choices=('show', 'preview', 'apply', 'restore'))",
+      "parser.add_argument('--page', choices=PAGES)",
+      "parser.add_argument('--interval', type=int)",
+      "parser.add_argument('--expect', help='Revision from show or preview')"
+    ],
+    "scripts/configure_github.py": [
+      "parser.add_argument('--apply', action='store_true', help='Apply settings on ' + REPO)"
+    ],
+    "scripts/install.py": [
+      "mode.add_argument('--check', action='store_true', help='Check OS and board only')",
+      "mode.add_argument('--verify', action='store_true', help='Check running services and listener only')"
+    ]
+  },
+  "diagrams": {
+    "layout": [
+      "Connect the hardware",
+      "Pi power|Pi USB data|Transceiver",
+      "Pi GPIO|Screen driver|Local panel",
+      "UPS sensor|I²C bus|Pi monitor"
+    ],
+    "first-rx": [
+      "Follow the signal",
+      "Radio RX|USB capture|qFT8 client",
+      "Client audio|USB playback|Radio TX",
+      "CAT request|Pi bridge|Radio serial"
+    ],
+    "modes": [
+      "Where readings originate",
+      "Shared client|qFT8 bridge|Local status",
+      "USB devices|Linux|Device cards",
+      "Pi time|Snapshot|FT8 slot"
+    ],
+    "flow": [
+      "One snapshot, two displays",
+      "qFT8 :13502|Collector|Snapshot",
+      "Snapshot|HTTP :8080|Web console",
+      "Snapshot|Renderer|Panel or image"
+    ],
+    "api": [
+      "Trust boundaries",
+      "Private LAN|HTTP form|Validation",
+      "Local check|Worker socket|Maintenance",
+      "qFT8 client|TCP 13498|qFT8 server"
+    ],
+    "wifi": [
+      "A network change",
+      "Saved profile|Join request|Trial",
+      "Reconnect|Keep connection|New network",
+      "No reply|Two minutes|Previous link"
+    ],
+    "power-controls": [
+      "How charge becomes time",
+      "Shunt drop|Current|Charge used",
+      "Cell voltage|Starting point|Reserve",
+      "Reserve|Recent draw|Time left"
+    ],
+    "screens": [
+      "Changing a display",
+      "Settings|Device profile|Backend",
+      "Status page|Rendered frame|Driver",
+      "Button press|Gesture map|Page action"
+    ],
+    "settings": [
+      "Two different passwords",
+      "Hotspot choice|Wi-Fi profile|Rejoin Wi-Fi",
+      "Bridge choice|Restart bridge|Reconnect app",
+      "Pi login|SSH session|Local account"
+    ],
+    "offers": [
+      "Review and recover",
+      "Check source|Review offer|Confirm idle",
+      "Stage code|Switch|Verify",
+      "Failed switch|Restore|Verify again"
+    ]
+  },
+  "figures": [
+    {
+      "chapter": "start",
+      "title": "Choose a workspace",
+      "file": "view-01.png",
+      "area": "nav",
+      "notes": {
+        "[data-view=overview]": "Read the station",
+        "[data-view=bridge]": "Inspect the radio",
+        "[data-view=power]": "Check reserve",
+        "[data-view=network]": "Manage the Pi",
+        "[data-view=update]": "Maintain software",
+        "[data-view=settings]": "Change preferences"
+      }
+    },
+    {
+      "chapter": "instruments",
+      "title": "A shared FT8 session",
+      "file": "view-02.png",
+      "area": "#session-overview",
+      "notes": {
+        ".client-line": "Check the client and encryption",
+        ".signal-meter": "Read capture level",
+        ".slot-lane": "Follow the UTC interval",
+        ".operating": "Compare reception, timing and TX"
+      }
+    },
+    {
+      "chapter": "overview",
+      "title": "Station at a glance",
+      "file": "view-03.png",
+      "area": "#station",
+      "notes": {}
+    },
+    {
+      "chapter": "overview",
+      "title": "Equipment readings",
+      "file": "view-04.png",
+      "area": "#cards",
+      "notes": {}
+    },
+    {
+      "chapter": "radio",
+      "title": "Radio with USB details expanded",
+      "file": "view-05.png",
+      "area": "#bridge",
+      "notes": {
+        "#bridge-cards": "Check the service",
+        "#session": "Read live reports",
+        "summary": "Expand the device list"
+      }
+    },
+    {
+      "chapter": "power",
+      "title": "Running on battery",
+      "file": "view-06.png",
+      "area": "#power",
+      "notes": {
+        "#battery-session": "Read remaining charge and time",
+        "#power-details": "Check the load"
+      }
+    },
+    {
+      "chapter": "station",
+      "title": "Connection path",
+      "file": "view-07.png",
+      "area": "#interfaces",
+      "notes": {}
+    },
+    {
+      "chapter": "station",
+      "title": "Readiness checks",
+      "file": "view-08.png",
+      "area": "#checks",
+      "notes": {}
+    },
+    {
+      "chapter": "station",
+      "title": "Pi resources",
+      "file": "view-09.png",
+      "area": "#system-cards",
+      "notes": {}
+    },
+    {
+      "chapter": "field",
+      "title": "Take the station portable",
+      "file": "view-10.png",
+      "area": "#network .tools:has(#console-qr)",
+      "notes": {
+        "[data-command=\"hotspot\"]": "Start a temporary switch",
+        "#console-qr": "Show the console link",
+        "#qr-key": "Enter the current hotspot secret",
+        "#wifi-qr": "Show a private join code",
+        "[data-command=\"clock\"]": "Copy this device’s time"
+      }
+    },
+    {
+      "chapter": "field",
+      "title": "Interrupting station services",
+      "file": "view-11.png",
+      "area": "#network .tools:has(#station-block)",
+      "notes": {
+        "[data-command=\"restart\"]": "Restart qFT8",
+        "[data-command=\"reboot\"]": "Restart the Pi",
+        "[data-command=\"shutdown\"]": "Stop the Pi"
+      }
+    },
+    {
+      "chapter": "support",
+      "title": "Prepare a support ZIP",
+      "file": "view-12.png",
+      "area": "#network .tools:has(#collect)",
+      "notes": {
+        "#collect": "Gather recent events"
+      }
+    },
+    {
+      "chapter": "support",
+      "title": "Find versions and licences",
+      "file": "view-13.png",
+      "area": "#network details",
+      "notes": {
+        "[href=\"/licence\"]": "Read the licence",
+        "[href=\"/manual\"]": "Open the offline book"
+      }
+    },
+    {
+      "chapter": "update",
+      "title": "Review the three software tracks",
+      "file": "view-14.png",
+      "area": "#update",
+      "notes": {
+        "#channel": "Choose appliance releases",
+        "[data-command=\"channel\"]": "Store your choice",
+        "[data-command=\"rollback\"]": "Revert appliance code",
+        "#update-appliance": "Check the console",
+        "#update-bridge": "Review qFT8",
+        "#update-os": "Review system packages"
+      }
+    },
+    {
+      "chapter": "wifi",
+      "title": "Join a network",
+      "file": "view-15.png",
+      "area": "#settings details:nth-of-type(1)",
+      "notes": {
+        "#hotspot-name": "Rename the portable network",
+        "[data-command=\"rename\"]": "Apply its name",
+        "#wifi-list": "Pick a console profile",
+        "[data-command=\"join\"]": "Try it now",
+        "[data-command=\"forget\"]": "Remove that profile",
+        "#wifi-name": "Enter the exact network name",
+        "#wifi-key": "Enter its password",
+        "[data-command=\"save\"]": "Store or replace the profile"
+      }
+    },
+    {
+      "chapter": "settings",
+      "title": "Change a password",
+      "file": "view-16.png",
+      "area": "#settings details:nth-of-type(2)",
+      "notes": {
+        "#target": "Choose the hotspot or bridge",
+        "#secret": "Enter the new secret",
+        "#repeat": "Type it again",
+        "#password-save": "Check the impact before confirming"
+      }
+    },
+    {
+      "chapter": "settings",
+      "title": "Label the station",
+      "file": "view-17.png",
+      "area": "#settings details:nth-of-type(3)",
+      "notes": {
+        "#identity-name": "Set the console title",
+        "#identity-call": "Add an optional callsign",
+        "#identity-save": "Save both labels",
+        "#identity-restore": "Recover the last pair"
+      }
+    },
+    {
+      "chapter": "display",
+      "title": "Select a local page",
+      "file": "view-18.png",
+      "area": "#settings details:nth-of-type(4)",
+      "notes": {
+        "#display-page": "Rotate or pin a page",
+        "#display-interval": "Set seconds per page",
+        "#settings-preview": "Review the change",
+        "#settings-apply": "Commit the preview",
+        "#settings-restore": "Undo the last save"
+      }
+    },
+    {
+      "chapter": "screens",
+      "title": "Set up the screen",
+      "file": "view-19.png",
+      "area": "#settings details:nth-of-type(5)",
+      "notes": {
+        "#hw-mode": "Select installed, virtual or off",
+        "#hw-rotation": "Turn the image",
+        "#hw-width": "Set pixel width",
+        "#hw-height": "Set pixel height",
+        "#hw-custom": "Override the button map",
+        "#hw-a_short": "Tap A",
+        "#hw-b_short": "Tap B",
+        "#hw-a_long": "Hold A",
+        "#hw-b_long": "Hold B",
+        "#hw-both": "Hold both",
+        "#hw-save": "Apply output and buttons",
+        "#hw-restore": "Recover the previous setup"
+      }
+    },
+    {
+      "chapter": "power-controls",
+      "title": "Configure the monitor",
+      "file": "view-20.png",
+      "area": "#settings details:nth-of-type(6)",
+      "notes": {
+        "#power-mode": "Select monitoring mode",
+        "#power-shunt": "Match the sensing resistor",
+        "#power-interval": "Set seconds between readings",
+        "#power-warning": "Set an optional warning in mV",
+        "#power-save": "Apply monitoring changes",
+        "#power-restore": "Recover the previous profile"
+      }
+    },
+    {
+      "chapter": "preferences",
+      "title": "Propose bridge settings",
+      "file": "view-21.png",
+      "area": "#settings details:nth-of-type(7)",
+      "notes": {
+        "#bridge-name": "Name the proposed bridge",
+        "#bridge-volume": "Set proposed TX audio level",
+        "#bridge-save": "Save for local review",
+        "#bridge-restore": "Return to the last proposal"
+      }
+    },
+    {
+      "chapter": "modes",
+      "title": "Waiting for client",
+      "file": "view-22.png",
+      "area": "#session-overview",
+      "notes": {}
+    },
+    {
+      "chapter": "modes",
+      "title": "Bridge only",
+      "file": "view-23.png",
+      "area": "#session-overview",
+      "notes": {}
+    },
+    {
+      "chapter": "modes",
+      "title": "Radio unavailable",
+      "file": "view-24.png",
+      "area": "#session-overview",
+      "notes": {}
+    },
+    {
+      "chapter": "modes",
+      "title": "Decoding",
+      "file": "view-25.png",
+      "area": "#session-overview",
+      "notes": {}
+    },
+    {
+      "chapter": "modes",
+      "title": "Idle with TX armed",
+      "file": "view-26.png",
+      "area": "#session-overview",
+      "notes": {}
+    },
+    {
+      "chapter": "modes",
+      "title": "Transmitting",
+      "file": "view-27.png",
+      "area": "#session-overview",
+      "notes": {}
+    },
+    {
+      "chapter": "modes",
+      "title": "Clipping",
+      "file": "view-28.png",
+      "area": "#session-overview",
+      "notes": {}
+    },
+    {
+      "chapter": "power",
+      "title": "Charging",
+      "file": "view-29.png",
+      "area": "#battery-session",
+      "notes": {}
+    },
+    {
+      "chapter": "power",
+      "title": "Low battery",
+      "file": "view-30.png",
+      "area": "#battery-session",
+      "notes": {}
+    },
+    {
+      "chapter": "power",
+      "title": "Monitor absent",
+      "file": "view-31.png",
+      "area": "#battery-session",
+      "notes": {}
+    },
+    {
+      "chapter": "wifi",
+      "title": "Confirm a temporary switch",
+      "file": "view-32.png",
+      "area": "#keep",
+      "notes": {}
+    },
+    {
+      "chapter": "wifi",
+      "title": "Hotspot active",
+      "file": "view-33.png",
+      "area": "#interfaces",
+      "notes": {}
+    },
+    {
+      "chapter": "offers",
+      "title": "A connected peer blocks installation",
+      "file": "view-34.png",
+      "area": "#update-bridge",
+      "notes": {}
+    },
+    {
+      "chapter": "offers",
+      "title": "Checking upstream",
+      "file": "view-35.png",
+      "area": "#update-bridge",
+      "notes": {}
+    },
+    {
+      "chapter": "offers",
+      "title": "A failed check",
+      "file": "view-36.png",
+      "area": "#update-bridge",
+      "notes": {}
+    },
+    {
+      "chapter": "modes",
+      "title": "TCP without shared status",
+      "file": "view-37.png",
+      "area": "#session-overview",
+      "notes": {}
+    }
+  ],
+  "inputs": {
+    "src/qft8_appliance/__init__.py": "4e3ac89f0635d6009ff7eddbf29cda9dfee4f50a689790c6ac48bd7e4aaf6ce0",
+    "src/qft8_appliance/battery.py": "e2747244c3f84f97f0b8e8b9f0d38e4248afb918b7c9be154a9713782030008e",
+    "src/qft8_appliance/bridge.py": "41aa9a0f101db8b47e80e2fe6172fb1a5ce8ac7b57bb0002c6f9d5cab17fb6d5",
+    "src/qft8_appliance/bridge_settings.py": "91bd7939c9b046f9fe8083f5d6e104c32f2edcc40e0fc808f0fc5606414f11b6",
+    "src/qft8_appliance/bridge_transport.py": "a77f3f3c90ff16306fc8c261760a08faa3040c3edc769cfb41f1967b2ce2bcca",
+    "src/qft8_appliance/browser_settings.py": "ba851d5f44d7747e98268ccb231214d21ac8aecbea3460c89165beee4ee8ce59",
+    "src/qft8_appliance/display.py": "ad934f0e5732ca5dd3d9d2e2292c3e2d2704f208767a854b8d3723f5f61ca590",
+    "src/qft8_appliance/display_input.py": "62a73b6122e038c1e51d4181aa4b22f7d82f29526b2e88fe1777a21a63240203",
+    "src/qft8_appliance/hardware.py": "95a5ab284a640a3e7a3ff2ebf343ad98bbf6bb8b645cadeea2d14c7c93dcfc2b",
+    "src/qft8_appliance/hardware_settings.py": "657e1a96501c82574526130c08d1a9d6f1cfda8c325f3f7508df4aa01440636d",
+    "src/qft8_appliance/identity.py": "9e923e12cf83b9d817dc45bd36e0c4a1edea96a421422fe8989c55737b2af7fa",
+    "src/qft8_appliance/info.py": "d918eccfed80171d52df8a883ef1506662c1283f99e67c973c26af829c9d9c1f",
+    "src/qft8_appliance/network.py": "f3d67e3b8830cf78e8417fdddaec96fa32c3507898e6fa3c2465de8e176c62c8",
+    "src/qft8_appliance/power.py": "b6041f1561b6404b2b0c50abf1dc21732772a5d1f0b298bf4bb7046733dd6b92",
+    "src/qft8_appliance/power_settings.py": "9e56b123cbc57d91f021ceff60132e04ade379f2a737afd7710c9f4fea423cd3",
+    "src/qft8_appliance/radio.py": "6919be4f359f44d1bea9d8f86b90be366d08f92bfd0249489cc46e17d2cee8d8",
+    "src/qft8_appliance/server.py": "0f1d89f0e1985bc4bc6168706b10c336413d6b1fe9dc33ee3826d95a8d6be795",
+    "src/qft8_appliance/settings.py": "1c9dfea6365de3b6edf044b148ead9b2df255cb42c00bfc9bf1b7cb98c13af2a",
+    "src/qft8_appliance/st7789.py": "044de22d10ab2675ae83f02da448abf00cfd10a3772ca4c115855c61437145b4",
+    "src/qft8_appliance/status.py": "31bc213cc0d7d4b22873ecb983e904c083bd6a74904ec6fb33441cfe3d44b7af",
+    "scripts/build_manual.py": "f518fd53c8ac7596d486d25930c8653c7b8b91c89424f3ba6eb367e5a6e4a474",
+    "scripts/capture_manual.py": "2ebf61a60111dbd6c9dd1cb8e30949f86d0cafb22a633fbcfafcd5bfdbf477a6",
+    "scripts/configure_github.py": "642d2026d4e908eb74c282bb49571d7aacd502b8304922092ab6e04cc8e934c8",
+    "scripts/diagrams.py": "cb72338cddd6acc26cd54929d661e4f5ff1b4c6a63386434eb28bf4bb51f7a16",
+    "scripts/handbook.py": "1b8538b3b90d596a57b28e6cffa1328928eff6199d8d722f0f80bddcede05eed",
+    "scripts/install.py": "e44c20f065ad8f919e172ee875c9278ab959935575fe57b2ebb394972f1da238",
+    "scripts/maintenance.py": "619c2246a05bee007796284d0487bca555b0f37077130c984ebad7d0f9b6e681",
+    "scripts/recover_install.py": "d4a7dae61e4d022e620b775d8dd429ff6faaf700822ac2c93f2cb0415489af35",
+    "scripts/support.py": "1f9bf169d33bbfc6fcadbbb7483bd0117ed50d6194466fc5697c39ddb0a06d77",
+    "web/app.js": "7032e2ca4ffbe8ffd779a4b911967b7a70891626613c71ffd7667824548d44e4",
+    "web/index.html": "6234c4ce3ea2d6ec17239b859da2da8e734fc3980483a59a94c4f779e8a93fba",
+    "web/style.css": "f996764c35a5ec0af8180faa0ac72758e3f9b3051280cae3998f02ab79263052",
+    "systemd/qft8-appliance.service": "b6aa1bd07273efd5792632fce3a340c04f2a15a421aed2deb53971f0f5d32a12",
+    "systemd/qft8-appliance.service.d/preferences.conf": "9a0fb20b6f06955de6e08c1b79ac1194d9a062d88efe4be9eaf58da7fd1cc49f",
+    "systemd/qft8-bridge.service": "2f88479e6607c63d963e3b8c20b7d242d7aa5afbe0f44a0538cfcdaa17a49d5b",
+    "systemd/qft8-display.service": "4c89759168d0aeca38c36db5fe3bead944b9b5fa67a20d092419041a9c8b915d",
+    "systemd/qft8-display.service.d/management.conf": "9ce8375b398f49fb91235db06b697f1c29c286f9591f4b8fe0e7febc661cf238",
+    "systemd/qft8-install-recovery.service": "7ee38cdfdbbddbaa69d5956950dab57af789a8a8cdb248c129f7c0bc235234c9",
+    "systemd/qft8-network.service": "f6c3dd16a361ee6a4a867ce60330a09ba755ca2aa80f8ad98a8ddf8b86376868",
+    "systemd/qft8-network.timer": "eae83e1734679877c0a0e37902c98548bba02dce36916226fa081dad761bb76a",
+    "systemd/qft8-power.service": "17c358a4799e34a6c34375e9d6877346ae66536325ed7ba2156d704415973f2f",
+    "systemd/qft8-power.service.d/management.conf": "377ede662b322429ea9c11d321fb7ddc972e4077eed4742afe37b6b03aadf3a0",
+    "systemd/qft8-radio-audio.service": "9d71c7cf60fc2fe2f1dee9ceb6cc607d7aadf2dadaddb1c284f892b1fb78f549",
+    "systemd/qft8-updates.socket": "ce28f8784facc006137e8e18ffa49ca8ff949364498389172f3f9ea8a16f3bf5",
+    "systemd/qft8-updates@.service": "f8eb2ee95ecb1a6cf624dc09a60afa0698dac7054f9a41dfa10714c1001725e2",
+    "install.sh": "d9e8a40f56cb6458aaf7f98d46715a64456c229345715f0e5c692e49018a7113",
+    "assets/brand/tokens.css": "5efb0238e80901f5a73be0505cd1a12b7cd6d71bbc87f9f36a26f5ec04ac0619",
+    "VERSION": "2df44bd59a4059cad9a6a518ccf9fda6fbab5a41616a1321f6a60bfcfe0fcb28"
+  },
+  "illustrations": {
+    "cover.png": "2ad1e8c8d75a3d309913514e4b59bf1663522d66974eacf1342abacc406a3d22",
+    "icons.png": "dadb569a4d3357a2add93e5d3f9139414a47340ade0c98cd674110a9b47456a9",
+    "instruments.png": "1a92d235e4e471ac977d9cfceed5f7cd6f46234ce029be9b701ccae3a55ac208",
+    "panel-network.png": "c8ffd6f3da8412de992384607adcf888beda97cb42118c2bea9f127c300998c0",
+    "panel-overview.png": "27be76944afd354e92dca91d9d34184869e7b296360e2f92b38d5fed560a09db",
+    "panel-power.png": "3c5c5598bd9d2820e41f7e564254aabaddb9f0d10a722b3591a537709bfb52f4",
+    "panel-radio.png": "b20c405e0e61d7da0a0997af7a129e95142499e12d1f75ffe05e56d6391cb8b0",
+    "panel-system.png": "7270865df0344067bf1ef9790d7efd885b7e8de26a96f0c80d2ffd0343abf31a",
+    "path-api.png": "3d3381e3154dac93709aad85f1c8d3c988468bc7e22aae4d7a828402caf1bf3a",
+    "path-first-rx.png": "6335eb7b231bbc44550b837a30f285e337c5a75628f61a3f463699b69fa09a94",
+    "path-flow.png": "48b250a1bf6bc8985ab62e4dfc8149588086eb91ee33008c5e6296db642be82c",
+    "path-layout.png": "dac56861db489e5a688a9680fbbc638d444e29574639807f6c4c82f22e0acb4c",
+    "path-modes.png": "ba32d04f1caf5e9c1fc63ab5132caed1cc71ce2d9e14cf0ee52b490987129015",
+    "path-offers.png": "fc2a8399b5587969458e00454b7bfe1885f6899773fa7df3114e44000b12aad4",
+    "path-power-controls.png": "1e48910003bd31df224bdd5d1810ea4cbfffd34470408d97dc09cf61d36c4a26",
+    "path-screens.png": "5a17b2df35d26555c7379ca6c8874776a641aeaa651d6785f0aee169d315b62d",
+    "path-settings.png": "b6c0583440fc70b27ae10e8528e309e5771947766ef8f9597c4948a3ec5cf1bc",
+    "path-wifi.png": "1f86ebce4cb099d6dcaa34fa62a7e86414d6782ae65dd7b703d6bfe40eec513f",
+    "station-map.png": "4bd5785cb1a82780b40b130d90a242ec228dc3068f3bcbaafdb6ea17aa888f54",
+    "view-01.png": "363c6539a27677f3ba18bd7f1e9dec3cd698916cf705a8331b9eae1dcf920729",
+    "view-02.png": "85eb8ae48d2c733a4cf8c8c3317401396f11b4c70adf2dc595c22020e40cef08",
+    "view-03.png": "76c9cc1643c321b9554d071c5faf0b043f682d1843139b30856ee9db0cdb0c89",
+    "view-04.png": "3164e35d712f2f78062239482adfd2cd84c2b8700f978ccf727be3fc1178c193",
+    "view-05.png": "673edfa12835fd3ecfbfc502403b51cbeebe6e79bfa72cb6d914c7eadf720fcf",
+    "view-06.png": "4ab5581c7c66c84746f67b0b693719b2fa25cc9916cb06ac9eb389b0c065e817",
+    "view-07.png": "e62d8374262b86184d25f51860034e547d8c64a535c51edaa84d0af78f762cc0",
+    "view-08.png": "3a2b6c879c08692187cc6ea39a45b9e33bf9f3967e4f3561f60befe27a9ca7b4",
+    "view-09.png": "122bd15d43b3f3804028fa0bbc33a03a5154ea62e5286824a7b4e2b48a24047f",
+    "view-10.png": "084828ed1c6e1ec3dab4ed3f4e18bd091cf1b791f0accb333591055ac096e79d",
+    "view-11.png": "47e84744fc9e7cd131592a19970b6a80d612a1e2697614027379ac011f3f348f",
+    "view-12.png": "a2aef96026155b5c846e27a362734681cea022be719450a8780b0e2d7469469f",
+    "view-13.png": "abde00511a7071d9481c80301526f4a5cb24a2e9524d30c86f951ec235a31270",
+    "view-14.png": "610faeafa26083144ce12f30b069e5dc4d70e28922fedf59fb9fa97480a60109",
+    "view-15.png": "d5c8e9aae17de97df69d422ea2d606c20185b592bca9f23fd38a7988439ad6a2",
+    "view-16.png": "3a7e18311b36f8f66c79a16253972b8f8908765856e02d3b868b5d68be0a4ae0",
+    "view-17.png": "c55d1dd634346444ee66d81539e1037eff8a4372f9b2b1511cb953cf293ff02b",
+    "view-18.png": "5f3b545035f0e7420051e8295b3cf8a15649417ead494bb13091a74ec8754c3c",
+    "view-19.png": "6c97c3df7bf36aa09cf3d4e42776b0ee1f08dd5778d82a3a6c9474d7dcb7b30e",
+    "view-20.png": "569cdecf01641512c9debdee63bacb148ce1c18ed2e2ba7cf1c792c6ba9dc617",
+    "view-21.png": "7a62402dab6cf6dae7d65d90f7ba9d4d7dd5ccb66e3c276b93f2a8d8e7852151",
+    "view-22.png": "227fa4429bbedc0d5252f66f8c48d178d415ae77560b0e71a65445dca415e5f3",
+    "view-23.png": "877ca39b791864cc6e634742f0858860c357f426112b239eba82fd9903ae0431",
+    "view-24.png": "e80cb32d1d835e319ec36dbe1ef47c2f64483455ed634dff16d56ce25fd04a5d",
+    "view-25.png": "72b5f3fbba2bbaf5552a6ae3984d5e6403922cac56119f71d611431a770ae194",
+    "view-26.png": "0c9840d0c5452da6927805254ee7d0b5745b9be6714b00845ac4175eb20e9a2f",
+    "view-27.png": "24b2e0c9000346d4f53ec7a33834eef77523415873ada26a48f7be6e41e72f99",
+    "view-28.png": "6f097918b77a8444dfa5f97b2472d94c3fe5c03a02cce05bf9c78d5fd3754d1b",
+    "view-29.png": "f0a79459fa07d7169f32400e64f92a5b333d1c47313e4827b4a6c0edbb396366",
+    "view-30.png": "cc6e9a939b17604064165bb976ec04e1c0574fe01a8098349ba569beb52a3925",
+    "view-31.png": "e2a94edde841ef67ed5e256113e06f0785c956db09c6549683ca96c77a9eb196",
+    "view-32.png": "aed69cf63b85ef57a0b98e1fcf7a627270f41b23b66d3210d70cd3b9b69a55ff",
+    "view-33.png": "a0228c0b245898466f084ace2d47cfd963510c82773209ad1e20757dc4e958bf",
+    "view-34.png": "2622d2495de60fc490524393b76f0f9e49dbb5277bbe56d3f42ef06ab872c053",
+    "view-35.png": "c825caf3c670c2ae7118a48f5b5804ed83cdeb012df794f8e98683bccfa9fff0",
+    "view-36.png": "fdffb653fa3ea334d6405b79539654bb60c7615749b389149223ee574eec4cc7",
+    "view-37.png": "6c56c0f0fdee6bdda4b84413e69094d2258490e5d0c9ccc243e5b9e50a622334"
+  }
+}

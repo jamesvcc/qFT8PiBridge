@@ -15,7 +15,7 @@
 
 [Operator manual](https://jamesvcc.github.io/qFT8PiBridge/) · [Releases](https://github.com/jamesvcc/qFT8PiBridge/releases) · [Roadmap](ROADMAP.md) · [Report a problem](https://github.com/jamesvcc/qFT8PiBridge/issues/new/choose)
 
-![Example receiver panel showing audio, FT8 slot timing, Wi-Fi, decodes and TX state](docs/manual/instruments.png)
+![Example receiver panel showing audio, FT8 slot timing, Wi-Fi, decodes and TX state](docs/manual/view-02.png)
 
 ## What you can see
 
@@ -28,6 +28,8 @@ Use Settings for passwords, networks and the optional screen. Update checks the 
 ## Take the handbook with you
 
 [Web edition](https://jamesvcc.github.io/qFT8PiBridge/) · [A4 PDF](https://jamesvcc.github.io/qFT8PiBridge/qFT8PiBridge-manual-A4.pdf) · [US Letter PDF](https://jamesvcc.github.io/qFT8PiBridge/qFT8PiBridge-manual-Letter.pdf) · [EPUB](https://jamesvcc.github.io/qFT8PiBridge/qFT8PiBridge-manual.epub)
+
+[Download the complete offline handbook](https://jamesvcc.github.io/qFT8PiBridge/offline-manual.zip) · [Publication and QA](docs/author/README.md) · [Original Beta 1 assets](https://github.com/jamesvcc/qFT8PiBridge/releases/tag/v0.9.0-beta.1)
 
 All editions are on the appliance under **Station → About qFT8PiBridge**. To report a fault, choose **Station → Report a problem → Collect support bundle**. Save and review the ZIP before sending it privately.
 

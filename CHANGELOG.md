@@ -2,6 +2,10 @@
 
 Record user-facing changes under Unreleased. Move them into a versioned section only when preparing an approved release. Version numbers and release dates will follow the chosen release policy once development begins.
 
+## Unreleased
+
+- Add the searchable field edition with numbered console examples, connection diagrams and a portrait cover. Preserve the original Beta 1 downloads.
+
 ## 0.9.0-beta.1 · 14 December 2026
 
 - Keep the radio and client summary visible on Overview. Show live receive level, FT8 slot timing, Wi-Fi strength, decodes and TX state when available.

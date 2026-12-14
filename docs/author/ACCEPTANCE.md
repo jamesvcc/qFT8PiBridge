@@ -1,0 +1,26 @@
+# Field edition acceptance record
+
+**Appliance 0.9.0-beta.1 · revised documentation · 14 December 2026**
+
+Scope is the Pi appliance. The upstream qFT8 operating application has its own manual. This guide describes how its reporting capabilities affect the console. The original tag and release assets remain historical records.
+
+## Coverage and evidence
+
+- Operator and new user. Reviewed setup, first receive, passwords, portable access, network recovery and reporting. The guide distinguishes a TCP peer from a qFT8 session, limited reporting from a radio fault and a quiet receiver from clipping.
+- Interface and accessibility. All six tabs, seven Settings sections and 84 inventoried control targets have chapter mappings. The inventory includes five generated gestures and six update operations. All 41 chapters opened from local files at 1280 and 375 pixels. Checked search, history, image loading and horizontal fit. Automated accessibility checks on the instruments chapter reported no violations in those two layouts. Screen-reader testing remains open.
+- Technical and operations. The inventory maps 16 utilities and checks argument declarations from eight parsers. Reviewed service boundaries, station controls, the information server, capture and playback, USB, clocks and recovery. Ten editable path diagrams accompany the existing station map and five panel examples. The symbol key uses 20 actual console paths.
+- Illustration review. 37 browser captures include desktop components and narrow status examples. Fixture routes intercept traffic. No real radio or private credentials were used. Numbered form callouts reference selectors. Read-only variants share the main key. Native confirmation windows are platform-specific. The capture check dismisses a real restore prompt and exercises audio failure and preview without sending a change. QR payloads, passwords and actual support downloads are deliberately excluded from images.
+- Editing and publication. Checked the cover at thumbnail scale, selected print pages, table of contents, release chapter and EPUB package metadata. The local WeasyPrint 70 build produced 63 A4 and 67 Letter pages. Pagination can vary by renderer. EPUBCheck 5.2.1 reported zero errors and warnings. The book carries one portrait cover image, title, author, identifier, language and navigation.
+- Release and security. The job checks source drift, edition checksums and regenerated selector bindings before publication. No authentication or radio-control change is part of this revision. The LAN remains trusted. Do not expose the console on a public network.
+
+## Scope of the checks
+
+All inventoried controls and 33 selected status labels have chapter references. This measures mappings, not proof of editorial completeness. Conditional warnings, repeated operations, operating-system prompts, firmware and client variations require human review. Transient messages are described by cause and corrective action. The capture set uses representative states rather than every possible combination. Existing local panel examples require comparison with real displays. The supported physical configurations and full hotspot and battery endurance checks remain open.
+
+## Device acceptance still required
+
+- [ ] On an actual Pi, disconnect the Internet and open /manual. Check all downloads, the screen and hardware buttons. Compare receive-only views with the actual clients. Confirm recovery on a spare installation.
+- [ ] Import the new EPUB into Apple Books on Mac and iPhone or iPad. Verify the portrait thumbnail, author, title and distinct edition. Open the cover and title page.
+- [ ] Jump through parts and chapters. Follow cross-references and return. Search for Bridge only. Check reading order and VoiceOver descriptions.
+- [ ] Increase type size, rotate the phone and switch to dark appearance. Verify numbered keys, diagrams, code wrapping, zoom and release history. Reopen offline and confirm the saved position.
+- [ ] Print representative pages on both paper sizes at actual size. Check line legibility, greyscale contrast, margins and binding clearance. Record device, system version, edition, finding and corrective action.

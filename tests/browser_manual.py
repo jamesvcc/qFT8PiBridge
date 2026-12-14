@@ -1,0 +1,68 @@
+# =============================================================================
+#  qFT8PiBridge
+#  Raspberry Pi Appliance for qFT8 Bridge
+# =============================================================================
+#
+#  Copyright (C) 2026 James Currie-Cathey (G5JCC)
+#
+#  SPDX-License-Identifier: GPL-3.0-or-later
+#
+#  This program is free software: you can redistribute it and/or modify
+#  it under the terms of the GNU General Public License as published by
+#  the Free Software Foundation, either version 3 of the License, or
+#  (at your option) any later version.
+#
+#  This program is distributed in the hope that it will be useful,
+#  but WITHOUT ANY WARRANTY; without even the implied warranty of
+#  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+#
+#  See the LICENSE file for the full licence terms.
+#
+#  Project:     https://github.com/jamesvcc/qFT8PiBridge
+#  Author:      James Currie-Cathey (G5JCC)
+#  Maintainer:  James Currie-Cathey (G5JCC)
+#
+#  Purpose:     Test offline manual navigation, illustrations and search.
+#
+# =============================================================================
+
+import os
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+
+ROOT = Path(__file__).resolve().parents[1]
+with sync_playwright() as pw:
+    browser = pw.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH'),args=['--no-sandbox'])
+    for width,scheme in ((1280,'light'),(375,'dark')):
+        page = browser.new_page(viewport=dict(width=width,height=900),color_scheme=scheme)
+        errors = []
+        page.on('pageerror', lambda e:errors.append(str(e)))
+        page.route('http://**/*', lambda r:r.abort())
+        page.route('https://**/*', lambda r:r.abort())
+        page.goto((ROOT/'docs/manual/index.html').as_uri())
+        assert page.locator('main section:visible').count()==1
+        ids=page.locator('main h2').evaluate_all('els=>els.map(h=>h.id)')
+        for key in ids:
+            page.evaluate('k=>location.hash=k',key)
+            page.wait_for_selector('#'+key,state='visible',timeout=4000)
+            assert page.locator('#contents [aria-current]').get_attribute('href')=='#'+key
+            assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),(key,width)
+            assert page.evaluate('Array.from(document.images).every(i=>i.naturalWidth)'),key
+        if width==375:
+            page.locator('#menu').click()
+        page.locator('#query').fill('dummy load')
+        assert page.locator('#contents a[href="#instruments"]').is_visible()
+        page.locator('#contents a[href="#instruments"]').click()
+        page.wait_for_selector('#instruments',state='visible')
+        page.locator('#turn a').last.click()
+        page.wait_for_selector('#overview',state='visible')
+        page.go_back()
+        page.wait_for_selector('#instruments',state='visible')
+        if os.getenv('AXE'):
+            page.add_script_tag(path=os.environ['AXE'])
+            print('Accessibility',page.evaluate('async()=> (await axe.run()).violations.map(v=>v.id)'))
+        if os.getenv('PREVIEW'):
+            page.screenshot(path=f'/tmp/guide{width}.png')
+        assert not errors,errors
+        print(width,scheme,len(ids),'chapters passed')
+    browser.close()
