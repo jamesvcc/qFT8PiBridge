@@ -636,7 +636,7 @@
     "src/qft8_appliance/settings.py": "1c9dfea6365de3b6edf044b148ead9b2df255cb42c00bfc9bf1b7cb98c13af2a",
     "src/qft8_appliance/st7789.py": "044de22d10ab2675ae83f02da448abf00cfd10a3772ca4c115855c61437145b4",
     "src/qft8_appliance/status.py": "31bc213cc0d7d4b22873ecb983e904c083bd6a74904ec6fb33441cfe3d44b7af",
-    "scripts/build_manual.py": "f518fd53c8ac7596d486d25930c8653c7b8b91c89424f3ba6eb367e5a6e4a474",
+    "scripts/build_manual.py": "31c6efce716de3f124a2b77180110ae4fa673c63375f92212f157483a5fda6d1",
     "scripts/capture_manual.py": "2ebf61a60111dbd6c9dd1cb8e30949f86d0cafb22a633fbcfafcd5bfdbf477a6",
     "scripts/configure_github.py": "642d2026d4e908eb74c282bb49571d7aacd502b8304922092ab6e04cc8e934c8",
     "scripts/diagrams.py": "cb72338cddd6acc26cd54929d661e4f5ff1b4c6a63386434eb28bf4bb51f7a16",

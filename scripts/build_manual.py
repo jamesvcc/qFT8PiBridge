@@ -28,6 +28,7 @@
 
 """Build portable documents on a CI runner, not on the appliance."""
 
+import hashlib
 import html
 import uuid
 import zipfile
@@ -44,6 +45,19 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def run(*args):
     subprocess.run(args, check=True)
+
+
+def prepare_pages(directory):
+    """Give web assets independent cache keys after packaging the offline reader."""
+    index = directory / "index.html"
+
+    def versioned(match):
+        name = match["asset"]
+        digest = hashlib.sha256((directory / name).read_bytes()).hexdigest()[:16]
+        return f'{match["attr"]}="{name}?v={digest}"'
+
+    pattern = r'(?P<attr>href|src)="(?P<asset>guide\.(?:css|js)|[a-z0-9-]+\.png)"'
+    index.write_text(re.sub(pattern, versioned, index.read_text()))
 
 
 def build(destination):

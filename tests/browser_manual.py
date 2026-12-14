@@ -26,11 +26,15 @@
 #
 # =============================================================================
 
+import hashlib
 import os
+import sys
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
+published = len(sys.argv) > 1
+directory = Path(sys.argv[1]).resolve() if published else ROOT / 'docs/manual'
 with sync_playwright() as pw:
     browser = pw.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH'),args=['--no-sandbox'])
     for width,scheme in ((1280,'light'),(375,'dark')):
@@ -39,7 +43,22 @@ with sync_playwright() as pw:
         page.on('pageerror', lambda e:errors.append(str(e)))
         page.route('http://**/*', lambda r:r.abort())
         page.route('https://**/*', lambda r:r.abort())
-        page.goto((ROOT/'docs/manual/index.html').as_uri())
+        page.goto((directory/'index.html').as_uri())
+        assets = page.locator('link[rel=stylesheet],script[src],img').evaluate_all(
+            "nodes=>nodes.map(e=>e.getAttribute('href')||e.getAttribute('src'))")
+        for ref in assets:
+            name = ref.split('?')[0]
+            digest = hashlib.sha256((directory/name).read_bytes()).hexdigest()[:16]
+            assert ref == (f'{name}?v={digest}' if published else name), ref
+        assert page.locator('.skip').bounding_box()['y'] < 0
+        if width > 760:
+            sidebar = page.locator('#contents').bounding_box()
+            article = page.locator('#reading').bounding_box()
+            assert sidebar['x'] + sidebar['width'] <= article['x']
+            assert sidebar['y'] == article['y']
+        else:
+            assert page.locator('#contents').is_hidden()
+            assert page.locator('#menu').is_visible()
         assert page.locator('main section:visible').count()==1
         ids=page.locator('main h2').evaluate_all('els=>els.map(h=>h.id)')
         for key in ids:

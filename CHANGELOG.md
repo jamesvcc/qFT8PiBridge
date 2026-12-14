@@ -4,6 +4,8 @@ Record user-facing changes under Unreleased. Move them into a versioned section 
 
 ## Unreleased
 
+- Refresh the online handbook styling, navigation and illustrations automatically when their contents change.
+
 - Add the searchable field edition with numbered console examples, connection diagrams and a portrait cover. Preserve the original Beta 1 downloads.
 
 ## 0.9.0-beta.1 · 14 December 2026
