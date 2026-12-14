@@ -48,6 +48,18 @@ spec.loader.exec_module(installer)
 
 
 class ApplianceTests(unittest.TestCase):
+    def test_system_instruments(self):
+        with patch.object(status, "_previous_cpu", None), patch.object(Path, "read_text", side_effect=[
+                "cpu 10 0 10 80 0 0 0 0", "cpu 30 0 15 155 0 0 0 0",
+                "cpu 0 0 0 1 0 0 0 0"]):
+            self.assertIsNone(status.cpu_usage())
+            self.assertEqual(status.cpu_usage(), 25)
+            self.assertIsNone(status.cpu_usage())
+        row = "wlan0: 0000 52. -58. -256."
+        for lines, expected in [(row, -58), (row+"\n"+row, None), ("", None), ("bad", None)]:
+            with patch.object(Path, "read_text", return_value="header\nheader\n"+lines):
+                self.assertEqual(status.wifi_level(), expected)
+
     def test_stale_snapshot_is_unavailable(self):
         with patch.object(server, "snapshot", (time.monotonic() - 20, {"secret": "old"})):
             self.assertEqual(server.current(), {"schema": 1, "availability": "unavailable"})
@@ -73,6 +85,8 @@ class ApplianceTests(unittest.TestCase):
             with patch.object(server, "snapshot", (time.monotonic(), {"schema": 1})):
                 with urllib.request.urlopen(base + "/api/status") as response:
                     self.assertEqual(json.load(response)["availability"], "current")
+                    self.assertEqual(response.headers["Referrer-Policy"], "no-referrer")
+                    self.assertIn("base-uri 'none'", response.headers["Content-Security-Policy"])
                 for path in ("/", "/manual", "/tokens.css", "/icon.svg", "/app.js"):
                     with urllib.request.urlopen(base + path) as response:
                         self.assertEqual(response.status, 200)
@@ -149,7 +163,12 @@ class ApplianceTests(unittest.TestCase):
             installer.atomic_text(state / "pending.json",
                                   '{"previous": "' + str(old) + '"}')
             with patch.object(installer, "APP", app), patch.object(installer, "STATE", state), patch.object(installer, "run"):
-                installer.recover_pending()
+                with patch.object(installer, "console_ready", return_value=False), patch.object(installer.time, "sleep"):
+                    with self.assertRaisesRegex(RuntimeError, "Retaining rollback"):
+                        installer.recover_pending()
+                self.assertTrue((state / "pending.json").exists())
+                with patch.object(installer, "console_ready", side_effect=[False, True]), patch.object(installer.time, "sleep"):
+                    installer.recover_pending()
             self.assertEqual((app / "current").resolve(), old)
             self.assertFalse((state / "pending.json").exists())
 

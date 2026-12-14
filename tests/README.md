@@ -12,4 +12,4 @@ Source header validation checks the actual start of applicable Git-tracked and n
 
 ## Power page browser check
 
-On a development machine with Python Playwright and its Chromium browser installed, run `python3 tests/browser_power.py`. Set `CHROMIUM_PATH` to use a local Chromium executable. The test serves the checkout and simulated measurements from browser fixtures. It checks the visible control, explanations, confirmation and duplicate submission protection without writing to an appliance. It is separate from the standard unit suite.
+On a development machine with Python Playwright and its Chromium browser installed, run `python3 tests/browser_power.py`. Set `CHROMIUM_PATH` to use a local Chromium executable. The test serves the checkout and simulated measurements from browser fixtures. It checks the visible control, explanations, confirmation and duplicate submission protection without writing to an appliance. It also checks console navigation from 320 to 1080 pixels, device detection, audio faults, gauges and stale data. It is separate from the standard unit suite.

@@ -31,10 +31,15 @@ for (const button of document.querySelectorAll('[data-view]')) {
   button.addEventListener('click', () => {
     for (const b of document.querySelectorAll('[data-view]')) b.removeAttribute('aria-current');
     button.setAttribute('aria-current', 'page');
-    for (const name of ['overview', 'bridge', 'power', 'system', 'hardware', 'settings', 'diagnostics']) byId(name).hidden = name !== button.dataset.view;
+    for (const name of ['overview', 'bridge', 'power', 'system', 'network', 'hardware', 'settings', 'diagnostics']) byId(name).hidden = name !== button.dataset.view;
   });
 }
 const icons = {
+  overview:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
+  settings:'M3 7h4m4 0h10M3 17h10m4 0h4M7 5h4v4H7zM13 15h4v4h-4z',
+  ok:'M4 12l5 5L20 6', missing:'M12 4v10m0 5v1', unknown:'M7 8a5 5 0 1 1 7 5q-2 1-2 3m0 4h.1',
+  clients:'M7 3h10v18H7zM11 18h2',
+  port:'M3 5h18v14H3zM7 9v2m5-2v2m5-2v2M9 19v-4h6v4',
   bridge:'M3 17V7h18v10zM7 12h.1M11 12h6M7 17v2m10-2v2',
   usb:'M12 19V3m-3 3 3-3 3 3M6 9v4l6 4m6-8v2l-6 3M5 8h2v2H5zm12-2h2v2h-2zM10 20a2 2 0 1 0 4 0 2 2 0 1 0-4 0',
   audio:'M3 11v2m4-6v10m5-14v18m5-15v12m4-8v4',
@@ -53,6 +58,7 @@ const cardIcons = {
   Network:'network', UTC:'clock', Software:'chip', Uptime:'clock', 'CPU temperature':'temperature',
   'Available RAM':'chip', 'Load average':'pulse', 'Available disk':'storage',
   'TCP listener':'network', 'Established connections':'link', Display:'screen', Board:'chip',
+  Architecture:'chip', Buttons:'settings', Recovery:'network', Address:'port', Capture:'audio', Playback:'audio',
   UPS:'power', Panel:'screen', Hostname:'network', SPI:'link', 'I²C':'link', GPIO:'chip'
 };
 
@@ -344,20 +350,105 @@ function renderPower(s) {
       p.warning_mv == null ? 'Off' : numeric(p.warning_mv, 0, ' mV')));
 }
 
+const navIcons = {overview:'overview',bridge:'bridge',network:'network',power:'power',
+  system:'pulse',hardware:'chip',settings:'settings',diagnostics:'audio'};
+for (const button of document.querySelectorAll('[data-view]'))
+  button.prepend(icon(navIcons[button.dataset.view]));
+
+function indicator(symbol, label, actual, expected) {
+  const card = item(label, actual ?? 'Unknown');
+  card.querySelector('.glyph')?.remove();
+  const state = actual == null ? 'unknown' : actual === expected ? 'ok' : 'missing';
+  const seal = document.createElement('span');
+  seal.className = 'seal ' + state;
+  seal.append(icon(symbol), icon(state));
+  card.prepend(seal);
+  return card;
+}
+
+function gauge(name, reading, unit, fraction) {
+  const card = item(name, numeric(reading, unit === ' °C' ? 1 : 0, unit));
+  const dial = svgNode('svg', {viewBox:'0 0 110 92',class:'dial','aria-hidden':true});
+  if (!Number.isFinite(fraction)) card.classList.add('no-data');
+  const arc = {d:'M19 81 A46 46 0 1 1 91 81',pathLength:100,fill:'none',
+    stroke:'currentColor','stroke-width':9,'stroke-linecap':'round'};
+  dial.append(svgNode('path',{...arc,opacity:.15}));
+  if (Number.isFinite(fraction) && fraction > 0)
+    dial.append(svgNode('path',{...arc,'stroke-dasharray':Math.min(100,fraction)+' 100'}));
+  card.classList.add('meter');
+  card.prepend(dial);
+  return card;
+}
+
 function renderSystem(s) {
   const cards = byId('system-cards'); cards.replaceChildren();
   const summary = byId('system-summary');
-  if (s.availability !== 'current') { summary.textContent = 'Information unavailable'; return; }
-  summary.textContent = '';
-  const fields = [
-    ['CPU temperature','temperature_c',1,' °C','CPU thermal zone'],
-    ['Available RAM','memory_available_mib',0,' MiB','Linux MemAvailable'],
-    ['Load average','load_1m',2,'','One-minute load'],
-    ['Available disk','disk_available_gib',1,' GiB','Root filesystem'],
-    ['Uptime','uptime_minutes',0,' min','Since host boot']];
-  for (const [name,key,digits,unit] of fields)
-    cards.append(item(name, numeric(known(s.system?.[key]),digits,unit)));
+  if (s.availability !== 'current') { summary.textContent = 'No current readings'; return; }
+  const metric = key => known(s.system?.[key]);
+  const temp = metric('temperature_c'), cpu = metric('cpu_percent');
+  const ram = metric('memory_used_percent'), disk = metric('disk_used_percent');
+  const up = metric('uptime_minutes');
+  summary.textContent = up == null ? '' : 'Up ' + Math.floor(up/60) + ' h ' + up%60 + ' min';
+  cards.append(gauge('CPU',cpu,'%',cpu), gauge('Temperature',temp,' °C',temp),
+    gauge('RAM used',ram,'%',ram), gauge('Disk used',disk,'%',disk),
+    item('Load average',numeric(metric('load_1m'),2,''),'1 minute'),
+    item('Available RAM',numeric(metric('memory_available_mib'),0,' MiB')),
+    item('Available disk',numeric(metric('disk_available_gib'),1,' GiB')));
 }
+
+function dashboard(s) {
+  const live = s.availability === 'current';
+  const station = byId('station'), cards = byId('cards'), checks = byId('checks');
+  const interfaces = byId('interfaces'), addresses = byId('addresses');
+  for (const target of [station,cards,checks,interfaces,addresses]) target.replaceChildren();
+  byId('fallback').textContent = '';
+  byId('summary').textContent = '';
+  if (!live) {
+    byId('headline').textContent = 'Waiting for station';
+    checks.append(item('Station','No current readings'));
+    interfaces.append(item('Network','No current readings'));
+    return;
+  }
+  const process = known(s.bridge?.process), ports = known(s.radio?.serial_candidates);
+  const audio = known(s.audio?.usb_cards), ips = known(s.network);
+  const recovery = known(s.recovery);
+  const hotspot = recovery?.mode === 'hotspot';
+  const clock = known(s.clock);
+  const detected = list => list == null ? null : list.length ? 'Detected' : 'Missing';
+  const sync = clock == null ? null : clock === 'yes' ? 'In sync' : 'Out of sync';
+  const link = ips == null ? null : ips.length ? 'Connected' : 'No address';
+  byId('headline').textContent = hotspot ? 'Recovery hotspot' :
+    process === 'active' ? 'Bridge running' : process ? 'Bridge · ' + process : 'Bridge unknown';
+  byId('summary').textContent = [s.appliance_version,s.qft8_version && 'qFT8 '+s.qft8_version].filter(Boolean).join(' · ');
+  station.append(indicator('usb','USB serial',detected(ports),'Detected'),
+    indicator('bridge','Bridge',process,'active'),indicator('audio','USB audio',detected(audio),'Detected'));
+  cards.append(item('Network',ips?.join(', ') || link || 'Unknown',hotspot ? recovery.ssid : ''),
+    indicator('clock','UTC',sync,'In sync'),item('CPU temperature',numeric(known(s.system?.temperature_c),1,' °C')));
+  const listening = known(s.bridge?.tcp_listener);
+  const tests = [
+    ['bridge','Bridge',process,'active'],
+    ['port','TCP listener',listening == null ? null : listening ? 'Listening' : 'Closed','Listening'],
+    ['network','Network',link,'Connected'], ['clock','UTC',sync,'In sync'],
+    ['usb','USB serial',detected(ports),'Detected'],
+    ...['capture','playback'].map(key=>['audio',key === 'capture' ? 'Capture' : 'Playback',
+      detected(audio?.filter(card=>card[key])),'Detected'])
+  ];
+  tests.sort((a,b)=>Number(a[2]===a[3])-Number(b[2]===b[3]));
+  for (const test of tests) checks.append(indicator(...test));
+  const signal = hotspot ? null : known(s.wifi_dbm);
+  const wifi = item('Wi-Fi',hotspot ? 'Hotspot' : signal == null ? 'Unknown' : signal+' dBm');
+  const bars = svgNode('svg',{class:'signal',viewBox:'0 0 50 32','aria-hidden':true});
+  [-100,-80,-70,-60].forEach((threshold,i)=>bars.append(svgNode('rect',{
+    x:i*13,y:24-8*i,width:9,height:8+8*i,rx:2,fill:'currentColor',
+    opacity:signal != null && signal >= threshold ? 1 : .16})));
+  wifi.prepend(bars);
+  interfaces.append(indicator('port','IPv4',link,'Connected'),wifi,
+    item('Recovery',({lan:'Standby',waiting:'Waiting',hotspot:'Hotspot active'})[recovery?.mode] || 'Unavailable'));
+  for (const ip of ips || []) addresses.append(item('Console','http://'+ip+':8080/'));
+  byId('fallback').textContent = recovery?.ssid ?
+    [recovery.ssid, recovery.address].filter(Boolean).join(' · ') : 'Hotspot details unavailable';
+}
+
 let settingsRevision = null, settingsDirty = false, settingsWritable = false;
 let settingsBusy = false, settingsCanRestore = false, pending = null;
 const pages = ['auto','overview','radio','network','system','power'];
@@ -494,16 +585,28 @@ byId('identity-restore').addEventListener('click', () => {
 });
 function renderHardware(s) {
   const cards = byId('hardware-cards'); cards.replaceChildren();
+  const devices = byId('devices'); devices.replaceChildren();
   const h = s.availability === 'current' ? s.hardware : null;
   if (!h) { cards.append(item('Hardware','Unavailable','No fresh inventory')); return; }
+  const inventory = s.radio_diagnostics?.devices;
+  for (const [kind,symbol] of [['serial','usb'],['audio','audio']]) {
+    for (const device of inventory?.[kind] || []) {
+      const parent = device.usb;
+      const name = [parent?.manufacturer,parent?.product].filter(Boolean).join(' ');
+      const card = item(kind === 'serial' ? 'Serial' : 'Audio',name || device.node || device.card,
+        [name && (device.node || device.card), parent?.port && 'USB '+parent.port].filter(Boolean).join(' · '));
+      card.prepend(icon(symbol));
+      devices.append(card);
+    }
+  }
   const d = h.display || {}, u = h.ups || {}, p = d.panel;
   const label = state => ({configured:'Configured',not_configured:'Not configured',
     unavailable:'Unavailable',custom_profile:'Custom profile'}[state] || 'Unavailable');
-  cards.append(item('Board',h.board || 'Unavailable','Linux device tree'),
-    item('Hostname',h.hostname || 'Unavailable','Actual network host name'),
+  cards.append(item('Board',h.board || 'Unavailable'),
+    item('Hostname',h.hostname || 'Unavailable'),
     item('Architecture',h.architecture || 'Unavailable',h.kernel || 'Kernel unavailable'),
     item('Display',d.backend || label(d.state)),
-    item('Panel',p?.state === 'configured' ? p.width + ' × ' + p.height + ' · ' + p.rotation + '°' : label(p?.state),'Configured geometry'),
+    item('Panel',p?.state === 'configured' ? p.width + ' × ' + p.height + ' · ' + p.rotation + '°' : label(p?.state)),
     item('Buttons',label(d.buttons?.state)),
     item('UPS',u.backend || label(u.state),u.state === 'configured' ? 'I²C bus ' + u.bus + ' · 0x' + u.address.toString(16) : 'Optional power monitor'),
     item('SPI',(h.interfaces?.spi || []).join(', ') || 'None detected'),
@@ -660,12 +763,23 @@ for (const id of bridgeIds.slice(0,2)) byId(id).addEventListener('input', () => 
 function renderRadioDiagnostics(s) {
   const cards = byId('radio-cards'); cards.replaceChildren();
   const summary = byId('radio-summary');
+  const alert = byId('audio-alert'); alert.textContent = '';
   const r = s.availability === 'current' ? s.radio_diagnostics : null;
   if (!r) { summary.textContent = 'Information unavailable'; return; }
   const serial = r.devices?.serial || [], audio = r.devices?.audio || [];
   const a = r.bridge_audio;
   summary.textContent = a?.state === 'known' ? 'Audio server connected' :
     'Audio server unavailable';
+  if (a?.state === 'known') {
+    const issues = [];
+    for (const [name,items,selected] of [['Playback',a.sinks,a.default_sink],['Capture',a.sources,a.default_source]]) {
+      const endpoint = items?.find(device => device.name === selected);
+      if (!endpoint) issues.push(name + ' unavailable');
+      else if (endpoint.null) issues.push(name + ' uses a null device');
+      else if (endpoint.monitor) issues.push(name + ' uses a monitor');
+    }
+    alert.textContent = issues.join(' · ');
+  }
   const deviceLabel = u => u ? [u.manufacturer,u.product].filter(Boolean).join(' ') || u.vendor_id + ':' + u.product_id : 'USB parent not established';
   const topology = u => u ? 'USB ' + u.port + ' · ' + u.vendor_id + ':' + u.product_id : 'Association unavailable';
   if (!serial.length) cards.append(item('Serial candidates','None detected','Linux ttyACM / ttyUSB'));
@@ -686,9 +800,10 @@ function renderBridge(s) {
   const live = s.availability === 'current';
   const b = live ? s.bridge : null;
   const listening = known(b?.tcp_listener);
-  cards.append(item('Process',known(b?.process) || 'Unavailable'),
-    item('TCP listener',listening === null ? 'Unavailable' : listening ? 'Detected' : 'Not detected','Port 13498'),
-    item('Established connections',numeric(known(b?.tcp_connections),0,'')));
+  const count = known(b?.tcp_connections);
+  cards.append(indicator('bridge','Process',known(b?.process), 'active'),
+    indicator('port','Port 13498',listening === null ? null : listening ? 'Listening' : 'Closed','Listening'),
+    indicator('clients','TCP clients',count === null ? null : count || 'Idle', count || 'Idle'));
   if (bridgeBusy) return;
   const cfg = live ? s.bridge_settings : null;
   const valid = cfg?.state === 'known' && /^[0-9a-f]{16}$/.test(cfg.revision);
@@ -740,23 +855,11 @@ function render(s) {
   renderPowerSettings(s);
   renderPower(s);
   renderSystem(s);
-  const cards = byId('cards'); cards.replaceChildren();
+  dashboard(s);
   if (s.availability !== 'current') {
-    byId('headline').textContent = 'Information unavailable';
-    byId('summary').textContent = 'Waiting for fresh appliance observations.';
     byId('details').textContent = 'No current information.';
     return;
   }
-  const running = s.bridge.process.value === 'active';
-  byId('headline').textContent = running ? 'Bridge process running' : 'Bridge needs attention';
-  byId('summary').textContent = '';
-  const audio = s.audio.usb_cards.value || [];
-  cards.append(item('Bridge process', s.bridge.process.value || 'Unknown', 'systemd; see Bridge for TCP evidence'),
-    item('USB serial', s.radio.serial_candidates.value.join(', ') || 'None detected', 'Linux candidates only'),
-    item('USB audio', audio.length ? audio.map(c => c.card + ': ' + (c.capture ? 'capture ' : '') + (c.playback ? 'playback' : '')).join(', ') : 'None detected', 'Linux interfaces, not qFT8 audio state'),
-    item('Network', s.network.value?.join(', ') || 'No address reported', s.recovery.value?.mode === 'hotspot' ? 'Maintenance hotspot: ' + s.recovery.value.ssid : ''),
-    item('UTC', s.clock.value === 'yes' ? 'OS synchronised' : 'Not verified', 'Not a measurement of radio timing'),
-    item('Software', s.appliance_version + ' / qFT8 ' + s.qft8_version, 'Appliance / upstream'));
   byId('details').textContent = JSON.stringify(s, null, 2);
 }
 let busy = false;

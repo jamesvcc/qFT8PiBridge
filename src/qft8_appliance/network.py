@@ -235,14 +235,15 @@ def recover():
         except BlockingIOError:
             return
         info = json.loads(CONFIG.read_text())
+        stamp = RUNTIME / "offline-since"
         try:
             if cmd("nmcli", "-t", "-f", "RUNNING", "general") != "running":
+                stamp.unlink(missing_ok=True)
                 publish("unavailable", info)
                 return
             observed = addresses()
             # Observe the OS for at least 60 seconds at boot. During a
             # subsequent outage require two observations 30s apart.
-            stamp = RUNTIME / "offline-since"
             force = MARKER.exists()
             if observed:
                 stamp.unlink(missing_ok=True)
@@ -271,6 +272,7 @@ def recover():
             result = decision(info, addresses(), force, active=active_uuid(info["device"]))
             publish("hotspot" if result == "hotspot" else "unavailable", info)
         except (OSError, ValueError, KeyError, subprocess.SubprocessError):
+            stamp.unlink(missing_ok=True)
             publish("unavailable", info)
             raise
 

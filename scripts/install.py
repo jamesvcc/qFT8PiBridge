@@ -256,15 +256,22 @@ def bridge_listener():
     return any(pid in pids for pid in re.findall(r"pid=(\d+)", listeners))
 
 
+def console_ready():
+    try:
+        with urllib.request.urlopen("http://127.0.0.1:8080/health", timeout=2) as response:
+            data = json.load(response)
+        return isinstance(data, dict) and data.get("status") == "current"
+    except (OSError, ValueError):
+        return False
+
+
 def verify():
     for _ in range(30):
         try:
-            with urllib.request.urlopen("http://127.0.0.1:8080/health", timeout=2) as r:
-                healthy = json.load(r)["status"] == "current"
-            if healthy and bridge_listener() and all(output("systemctl", "is-active", s) == "active"
+            if console_ready() and bridge_listener() and all(output("systemctl", "is-active", s) == "active"
                                for s in SERVICES):
                 time.sleep(3)
-                if bridge_listener() and all(output("systemctl", "is-active", s) == "active"
+                if console_ready() and bridge_listener() and all(output("systemctl", "is-active", s) == "active"
                        for s in SERVICES):
                     return
         except (OSError, ValueError, subprocess.SubprocessError):
@@ -304,6 +311,12 @@ def recover_pending():
             raise RuntimeError("Previous release unavailable; local recovery required.")
         switch(APP / "current", previous)
         run("systemctl", "restart", "qft8-appliance.service")
+        for _ in range(15):
+            if console_ready():
+                break
+            time.sleep(2)
+        else:
+            raise RuntimeError("Previous release restored but console unavailable. Retaining rollback record.")
     else:
         run("systemctl", "disable", "--now", *SERVICES)
         (APP / "current").unlink(missing_ok=True)

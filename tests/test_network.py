@@ -41,6 +41,24 @@ from qft8_appliance.network import decision, choose_subnet
 
 
 class NetworkTests(unittest.TestCase):
+    def test_lost_observations_cancel_outage_timer(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            config = root / "config"
+            config.write_text("{}")
+            stamp = root / "offline-since"
+            with patch.multiple(network, CONFIG=config, RUNTIME=root, LOCK=root / "lock"), \
+                    patch.object(network, "publish"), patch.object(network, "cmd") as cmd:
+                stamp.write_text("0")
+                cmd.return_value = "stopped"
+                network.recover()
+                self.assertFalse(stamp.exists())
+                stamp.write_text("0")
+                cmd.side_effect = OSError()
+                with self.assertRaises(OSError):
+                    network.recover()
+                self.assertFalse(stamp.exists())
+
     def test_preserve_existing_network(self):
         info = {"device": "wlan0", "address": "192.168.50.1", "uuid": "fixture"}
         self.assertEqual(decision(info, [("eth0", "10.0.0.1")]), "lan")

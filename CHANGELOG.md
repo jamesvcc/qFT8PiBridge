@@ -3,6 +3,7 @@
 Record user-facing changes under Unreleased. Move them into a versioned section only when preparing an approved release. Version numbers and release dates will follow the chosen release policy once development begins.
 
 ## Unreleased
+- Add a graphical station overview, system gauges, network recovery details and fault-first diagnostics. Show page position and resource bars on the Pi. Recheck the console after rollback and restart outage timing after failed network observations.
 - Show battery level and charging on the console and local display. Save a discharge run as CSV from **Power**. See the [field tests](docs/power/QUALIFICATION.md).
 
 - Keep **Start from full** visible on the Power page. Show the charging current or the reason a new estimate cannot start.
