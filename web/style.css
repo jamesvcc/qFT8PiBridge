@@ -197,3 +197,13 @@ section input, section select, section form, #settings .item { min-width: 0; max
 .no-data strong { font-size: .8rem; }
 .no-data .dial { visibility: hidden; }
 #addresses strong { overflow-wrap: anywhere; }
+
+.software { margin-top: 16px; }
+#settings > .software { grid-column: 1/-1; margin-top: 0; }
+.software h2, .software > div { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.software h2 { margin: 0; }
+.software .glyph { color: var(--theme-accent); }
+.software strong { font-size: 1rem; }
+.software button { border-radius: var(--radius-small); background: var(--theme-button); color: var(--theme-button-text); padding: 9px 14px; margin-top: 12px; }
+.software button:first-child { background: var(--theme-background); color: var(--theme-link); }
+.software button:disabled { opacity: .6; cursor: default; }

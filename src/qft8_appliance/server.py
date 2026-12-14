@@ -103,12 +103,28 @@ def allowed_origin(host, origin, local, peer):
         return False
 
 
+def maintenance(payload):
+    if not isinstance(payload, dict) or payload.get("component") not in ("os", "bridge", "appliance"):
+        raise ValueError("Invalid component")
+    request = json.dumps(payload, separators=(",", ":")).encode() + b"\n"
+    if len(request) > 512:
+        raise ValueError("Invalid update request")
+    with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as client:
+        client.settimeout(4)
+        client.connect("/run/qft8-updates.sock")
+        client.sendall(request)
+        result = json.loads(client.makefile("rb").readline(512))
+    if "error" in result:
+        raise browser_settings.Conflict(result["error"])
+    return result
+
+
 class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
-        if self.path not in ("/api/settings/display", "/api/settings/identity", "/api/settings/hardware", "/api/settings/power", "/api/settings/bridge"):
+        if self.path not in ("/api/settings/display", "/api/settings/identity", "/api/settings/hardware", "/api/settings/power", "/api/settings/bridge", "/api/updates"):
             self.send_error(501)
             return
-        if not browser_settings.enabled():
+        if self.path != "/api/updates" and not browser_settings.enabled():
             self.send_error(403)
             return
         if (len(self.headers.get_all("Host", [])) != 1
@@ -128,7 +144,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_error(413)
                 return
             payload = json.loads(self.rfile.read(length))
-            result = {"/api/settings/identity": identity.change,
+            result = {"/api/updates": maintenance,
+                      "/api/settings/identity": identity.change,
                       "/api/settings/display": browser_settings.change,
                       "/api/settings/hardware": hardware_settings.change,
                       "/api/settings/power": power_settings.change,
@@ -146,7 +163,7 @@ class Handler(BaseHTTPRequestHandler):
         except OSError:
             self.send_data(b'{"error":"Settings could not be saved"}', "application/json", 503)
             return
-        print("Preferences saved:", self.path, self.client_address[0],
+        print("Request accepted:", self.path, self.client_address[0],
               result["revision"], flush=True)
         self.send_data(json.dumps(result).encode(), "application/json")
 

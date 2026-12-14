@@ -39,10 +39,20 @@ STATE = Path("/var/lib/qft8-appliance")
 
 def recover():
     pending = STATE / "pending.json"
-    if not pending.exists():
+    bridge = STATE / "bridge-pending.json"
+    if not pending.exists() and not bridge.exists():
         return
     with (STATE / "install.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        if bridge.exists():
+            previous = Path(json.loads(bridge.read_text())["previous"])
+            if previous.parent != Path("/opt/qft8/versions") or not (previous / "qFT8").is_file():
+                raise RuntimeError("Previous qFT8 installation missing.")
+            temporary = Path("/opt/qft8/current.boot-recovery")
+            temporary.unlink(missing_ok=True)
+            temporary.symlink_to(previous)
+            os.replace(temporary, "/opt/qft8/current")
+            bridge.unlink()
         if not pending.exists():
             return
         record = json.loads(pending.read_text())

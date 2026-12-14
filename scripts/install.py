@@ -50,8 +50,6 @@ UPSTREAM = Path("/opt/qft8")
 ETC = Path("/etc/qft8-appliance")
 UNITS = Path("/etc/systemd/system")
 STATE = Path("/var/lib/qft8-appliance")
-PACKAGE = "qFT8-v3.46-linux-arm64.tar.gz"
-URL = "https://github.com/lquesada/qFT8/releases/download/v3.46/" + PACKAGE
 DIGEST = "7d6d396d7da368799cc070574a32482ef4f51614dd9dab81f4a5ae5ae80ab91a"
 SERVICES = ("qft8-bridge.service", "qft8-appliance.service")
 RECOVERY_UNITS = ("qft8-network.service", "qft8-network.timer")
@@ -118,24 +116,27 @@ def ensure_user(name, home):
             "--home-dir", home, "--shell", "/usr/sbin/nologin", name)
 
 
-def stage_release():
+def stage_release(source=None):
+    source = source or ROOT
     releases = APP / "releases"
     releases.mkdir(parents=True, exist_ok=True, mode=0o755)
     with tempfile.TemporaryDirectory(dir=releases) as d:
         target = Path(d) / "release"
         target.mkdir(mode=0o755)
-        git = ("git", "-c", "safe.directory=" + str(ROOT), "-C", str(ROOT))
+        git = ("git", "-c", "safe.directory=" + str(source), "-C", str(source))
         run(*git, "diff", "--quiet", "HEAD", "--")
         names = subprocess.check_output((*git, "ls-files", "-z")).decode().split("\0")
         for name in names:
             if not any(name == prefix or name.startswith(prefix + "/")
                        for prefix in SOURCES):
                 continue
-            src, dest = ROOT / name, target / name
-            if src.is_symlink() or not src.is_file() or ROOT not in src.resolve().parents:
+            src, dest = source / name, target / name
+            if src.is_symlink() or not src.is_file() or source not in src.resolve().parents:
                 raise RuntimeError("Unsafe source path: " + name)
             dest.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(src, dest)
+        commit = output(*git, "rev-parse", "HEAD")
+        (target / "REVISION").write_text(commit + "\n")
         digest = hashlib.sha256()
         for path in sorted(target.rglob("*")):
             if path.is_file():
@@ -185,25 +186,35 @@ def prepare_upstream_permissions(dest):
 
 
 def obtain_upstream():
-    if (UPSTREAM / "current").is_symlink():
-        if (UPSTREAM / "current").resolve().name != "3.46":
-            raise RuntimeError("Existing upstream version is not the pinned 3.46.")
-        if not (UPSTREAM / "current/qFT8").is_file():
+    current = UPSTREAM / "current"
+    if current.is_symlink():
+        dest = current.resolve()
+        if dest.parent != UPSTREAM / "versions" or not re.fullmatch(r"\d+\.\d+(?:\.\d+)?", dest.name):
+            raise RuntimeError("Unknown upstream installation.")
+        if not (dest / "qFT8").is_file():
             raise RuntimeError("Existing upstream launcher is missing.")
-        prepare_upstream_permissions((UPSTREAM / "current").resolve())
+        prepare_upstream_permissions(dest)
         return
+    switch(current, stage_upstream("3.46", DIGEST))
+
+
+def stage_upstream(version, checksum):
+    if not re.fullmatch(r"\d+\.\d+(?:\.\d+)?", version) or not re.fullmatch(r"[a-f0-9]{64}", checksum):
+        raise ValueError("Invalid upstream release.")
+    package = f"qFT8-v{version}-linux-arm64.tar.gz"
+    url = f"https://github.com/lquesada/qFT8/releases/download/v{version}/{package}"
     versions = UPSTREAM / "versions"
     versions.mkdir(parents=True, exist_ok=True)
-    dest = versions / "3.46"
+    dest = versions / version
     if not dest.exists():
         with tempfile.TemporaryDirectory(dir=versions) as d:
             tmp = Path(d)
-            archive = tmp / PACKAGE
-            print("Downloading official qFT8 3.46 from upstream.", flush=True)
-            with urllib.request.urlopen(URL, timeout=60) as response, archive.open("wb") as out:
+            archive = tmp / package
+            print(f"Downloading official qFT8 {version} from upstream.", flush=True)
+            with urllib.request.urlopen(url, timeout=60) as response, archive.open("wb") as out:
                 shutil.copyfileobj(response, out)
             with archive.open("rb") as stream:
-                if hashlib.file_digest(stream, "sha256").hexdigest() != DIGEST:
+                if hashlib.file_digest(stream, "sha256").hexdigest() != checksum:
                     raise RuntimeError("Upstream archive SHA-256 does not match.")
             extract = tmp / "extract"
             extract.mkdir()
@@ -214,11 +225,15 @@ def obtain_upstream():
                 raise RuntimeError("Unexpected upstream archive layout.")
             if not os.access(candidates[0], os.X_OK):
                 raise RuntimeError("Upstream launcher is not executable.")
+            (candidates[0].parent / ".archive-sha256").write_text(checksum)
             os.rename(candidates[0].parent, dest)
     if not (dest / "qFT8").is_file():
         raise RuntimeError("Incomplete upstream package.")
+    if version != "3.46" and (dest / ".archive-sha256").read_text() != checksum:
+        raise RuntimeError("Cached qFT8 package differs from the approved build.")
     prepare_upstream_permissions(dest)
-    switch(UPSTREAM / "current", dest)
+    return dest
+
 
 
 def setup_audio():
@@ -252,7 +267,7 @@ def bridge_listener():
     for path in [base / "cgroup.procs", *base.glob("*/cgroup.procs")]:
         if path.is_file():
             pids.update(path.read_text().split())
-    listeners = output("ss", "-H", "-ltnp")
+    listeners = output("ss", "-H", "-ltnp", "sport = :13498")
     return any(pid in pids for pid in re.findall(r"pid=(\d+)", listeners))
 
 
@@ -323,6 +338,21 @@ def recover_pending():
     pending.unlink()
 
 
+def install_maintenance():
+    import maintenance
+    Path("/run/qft8-updates.json").unlink(missing_ok=True)
+    atomic_text(STATE / "infrastructure.sha256", maintenance.infrastructure(ROOT))
+    directory = Path("/usr/local/lib/qft8-updates")
+    directory.mkdir(parents=True, exist_ok=True, mode=0o755)
+    for name in ("install.py", "maintenance.py"):
+        atomic_text(directory / name, (ROOT / "scripts" / name).read_text(), 0o600)
+    units = ("qft8-updates.socket", "qft8-updates@.service")
+    for name in units:
+        atomic_text(UNITS / name, (ROOT / "systemd" / name).read_text(), 0o644)
+    run("systemctl", "daemon-reload")
+    run("systemctl", "enable", "--now", units[0])
+
+
 def install():
     preflight()
     os.umask(0o022)
@@ -334,13 +364,17 @@ def install():
     STATE.chmod(0o700)
     lock = (STATE / "install.lock").open("w")
     fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    print("This enables confirmed OS, qFT8 and appliance updates for anyone on the trusted LAN.")
     print("Disable TX, disconnect operating clients and retain SSH access.")
     if input("Confirm station is idle (type yes): ").strip() != "yes":
         raise RuntimeError("No changes made to running services.")
+    if (STATE / "bridge-pending.json").exists():
+        raise RuntimeError("Interrupted qFT8 activation. Reboot with TX disabled to restore the prior version.")
     recover_pending()
     current = APP / "current"
     old = str(current.resolve()) if current.is_symlink() else None
-    for service in (*SERVICES, *RECOVERY_UNITS, BOOT_RECOVERY):
+    for service in (*SERVICES, *RECOVERY_UNITS, BOOT_RECOVERY,
+                    "qft8-updates.socket", "qft8-updates@.service"):
         target = UNITS / service
         if target.exists() and target.read_bytes() != (ROOT / "systemd" / service).read_bytes():
             raise RuntimeError("Existing service differs: " + service +
@@ -362,6 +396,7 @@ def install():
     if old == str(target) and not first:
         try:
             verify()
+            install_maintenance()
             print("Already installed and services responding. Radio operation is not verified.")
             return
         except RuntimeError:
@@ -404,6 +439,7 @@ def install():
         recover_pending()
         raise
     pending.unlink()
+    install_maintenance()
     print("Software services running; no reboot required.")
     print("Console: http://" + platform.node() + ".local:8080/ (or Pi IPv4 address)")
     print("A service-owned TCP listener was observed; bridge protocol, CAT and audio require commissioning.")

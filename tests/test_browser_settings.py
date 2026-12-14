@@ -101,6 +101,15 @@ class BrowserSettingsTests(unittest.TestCase):
                 with post(base) as response:
                     self.assertEqual(json.load(response)["interval"], 12)
                 change.assert_called_once()
+            with patch.object(server, "maintenance", return_value={"revision": "1234"}) as update:
+                body = b'{"component":"os","action":"check"}'
+                with self.assertRaises(urllib.error.HTTPError) as error:
+                    post("http://example.com", "/api/updates", body)
+                self.assertEqual(error.exception.code, 403)
+                update.assert_not_called()
+                with post(base, "/api/updates", body) as response:
+                    self.assertEqual(json.load(response)["revision"], "1234")
+                update.assert_called_once_with(json.loads(body))
             with patch.object(bs, "enabled", return_value=False):
                 with self.assertRaises(urllib.error.HTTPError) as error:
                     post(base)

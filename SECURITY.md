@@ -15,3 +15,7 @@ Do not open a public issue containing exploit details, credentials or personal i
 Treat the Pi, browser, radio and network as distinct trust boundaries. Document management access, privileges, credential storage, network exposure and recovery. Automated testing must not initiate radio transmission. Never present a security or hardware test as passed unless it was performed.
 
 The console intentionally has no authentication. With browser preferences enabled, any permitted LAN client can change display, identity and UPS preferences, mark a battery as full and stage bridge settings. Applying bridge changes requires separate local maintenance. Never expose port 8080 to an untrusted network. Host/Origin checks are browser request safeguards, not client authentication. No root command endpoint is provided.
+
+## Maintenance access
+
+The installer enables [confirmed updates](docs/UPDATES.md) on the same unauthenticated private LAN console. Treat every LAN user as a maintenance operator. On networks where this is inappropriate, disable the update socket and isolate the console.

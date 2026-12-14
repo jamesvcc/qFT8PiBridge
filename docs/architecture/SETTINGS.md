@@ -25,3 +25,7 @@ Hardware output preferences select the locally commissioned backend, a software 
 Power preferences use the same unprivileged persistence and restore boundary. The managed UPS monitor can pause reads, override the locally confirmed shunt, store nominal capacity, select 2–8 second polling and display an optional three-sample low-voltage advisory. The monitor uses the local I2C profile. A separate full-charge confirmation starts [discharge estimates](../power/COMMISSIONING.md) for the current monitor session. Automatic shutdown is disabled.
 
 The Bridge view reports passive TCP port 13498 listener and established connection evidence separately from unsupported qFT8 session/CAT/audio state. The browser persists proposed bridge name and TX audio level only; it cannot restart the radio service or alter its actual configuration. The local installed bridge maintenance command provides revision-checked show/apply/restore/restart, explicit physical TX inhibition and idle confirmation, checks service-owned listener and absence of active TCP connections before restarting, and attempts rollback on failed activation. See docs/architecture/BRIDGE.md. The transport check is not an RF interlock and a new client can race it.
+
+## Software maintenance
+
+The [confirmed update service](../UPDATES.md) uses a separate local socket. Removing the display preference drop-in does not turn off software updates. Any LAN user with console access can submit an update confirmation.

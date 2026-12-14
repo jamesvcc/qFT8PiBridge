@@ -28,6 +28,7 @@
 
 import json
 import os
+import platform
 import shutil
 import subprocess
 import time
@@ -137,6 +138,38 @@ def system_readings():
     }
 
 
+def installed_bridge():
+    try:
+        return Path(os.readlink("/opt/qft8/current")).name
+    except OSError:
+        return None
+
+
+def updates():
+    try:
+        os_name = platform.freedesktop_os_release()["PRETTY_NAME"]
+    except (OSError, KeyError):
+        os_name = "Linux"
+    try:
+        revision = (ROOT / "REVISION").read_text().strip()[:8]
+    except OSError:
+        revision = None
+    try:
+        data = json.loads(Path("/run/qft8-updates.json").read_text())
+        for item in data.values():
+            item.pop("target", None)
+            pid = item.pop("pid", None)
+            if pid and not Path(f"/proc/{pid}").exists():
+                item.update(state="failed", message="Maintenance interrupted. Check again")
+            if item["state"] == "ready" and time.monotonic() - item["checked"] > 900:
+                item["state"] = "expired"
+    except (OSError, ValueError, TypeError, KeyError, AttributeError):
+        data = {}
+    return dict(os_name=os_name, commit=revision, jobs=data,
+                enabled=Path("/run/qft8-updates.sock").is_socket(),
+                reboot=Path("/run/reboot-required").exists())
+
+
 def collect():
     service = command("systemctl", "show", "qft8-bridge.service",
                       "--property=ActiveState", "--value")
@@ -166,7 +199,8 @@ def collect():
     return {
         "schema": 1, "observed_at": time.time(),
         "appliance_version": (ROOT / "VERSION").read_text().strip(),
-        "qft8_version": "3.46",
+        "qft8_version": installed_bridge(),
+        "updates": updates(),
         "bridge": {"process": reading(service, "systemd"),
                    "listener": unknown(), "client": unknown(),
                    "tcp_listener": reading(transport["listener"], "Linux TCP port 13498; ownership unverified"),

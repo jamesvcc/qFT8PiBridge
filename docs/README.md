@@ -3,6 +3,7 @@
 ## Operating the appliance
 
 - [Install, verify, update and recover](manual/index.html)
+- [Update Raspberry Pi OS, qFT8 and the appliance](UPDATES.md)
 - [Configure the browser console](architecture/SETTINGS.md)
 - [Commission a local display](display/SERVICE.md) and [check ST7789 wiring](display/ST7789.md)
 - [Set up the UPS and estimate battery life](power/COMMISSIONING.md)

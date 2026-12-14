@@ -65,6 +65,9 @@ def check(page):
             route.fulfill(path=ROOT / FILES[path])
         elif path == "/api/status":
             route.fulfill(json=current)
+        elif path == "/api/updates":
+            posts.append(route.request.post_data_json)
+            route.fulfill(json={"revision":"accepted"})
         elif path == "/api/settings/power":
             posts.append(route.request.post_data_json)
             route.fulfill(json={})
@@ -172,6 +175,27 @@ def check(page):
     expect(page.locator(".meter")).to_have_count(4)
     expect(page.locator("#interfaces")).to_contain_text("-66 dBm")
     expect(page.locator("#checks .ok")).to_have_count(7)
+    station["updates"] = dict(enabled=True, os_name="Trixie", commit="e7ec9bb3", jobs={
+        key:dict(state="ready",label="3.47",revision="checked")
+        for key in ("os","bridge","appliance")})
+    update(station)
+    for view, key in [("system","os"), ("settings","appliance"), ("bridge","bridge")]:
+        page.locator('[data-view="'+view+'"]').click()
+        panel = page.locator("#update-"+key)
+        expect(panel).to_be_visible()
+        expect(panel.get_by_text("Install update")).to_be_disabled()
+    station["bridge"]["tcp_connections"] = sample(0)
+    update(station)
+    apply = page.locator("#update-bridge").get_by_text("Install update")
+    expect(apply).to_be_enabled()
+    page.once("dialog", lambda dialog: dialog.dismiss())
+    apply.click()
+    assert len(posts) == 1
+    page.once("dialog", lambda dialog: dialog.accept())
+    with page.expect_request("http://localhost/api/updates") as sent:
+        apply.click()
+    assert sent.value.post_data_json == dict(action="install", component="bridge",
+                                            revision="checked", confirmed=True)
     update({"availability":"unavailable"})
     expect(page.locator(".meter")).to_have_count(0)
     expect(page.locator("#checks .ok")).to_have_count(0)
