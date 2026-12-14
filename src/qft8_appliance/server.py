@@ -27,6 +27,8 @@
 # =============================================================================
 
 import json
+import base64
+import subprocess
 import ipaddress
 import socket
 import os
@@ -46,6 +48,10 @@ FILES = {
     "/style.css": ("web/style.css", "text/css; charset=utf-8"),
     "/tokens.css": ("assets/brand/tokens.css", "text/css; charset=utf-8"),
     "/icon.svg": ("assets/brand/icon.svg", "image/svg+xml"),
+    "/licence": ("LICENSE", "text/plain; charset=utf-8"),
+    "/guide.css": ("docs/manual/guide.css", "text/css; charset=utf-8"),
+    **{"/"+name: ("docs/manual/"+name, "application/pdf" if name.endswith(".pdf") else "application/epub+zip")
+       for name in ("qFT8PiBridge-manual-A4.pdf", "qFT8PiBridge-manual-Letter.pdf", "qFT8PiBridge-manual.epub")},
     "/manual": ("docs/manual/index.html", "text/html; charset=utf-8"),
 }
 snapshot = None
@@ -127,15 +133,21 @@ def worker(payload, timeout):
         client.settimeout(timeout)
         client.connect("/run/qft8-updates.sock")
         client.sendall(request)
-        result = json.loads(client.makefile("rb").readline(512))
+        result = json.loads(client.makefile("rb").readline(4194304 if payload.get("action") == "support" else 1024))
     if "error" in result:
         raise browser_settings.Conflict(result["error"])
     return result
 
 
+def station_control(payload):
+    if not isinstance(payload, dict) or payload.get("action") not in ("control","confirm-network"):
+        raise ValueError
+    return worker(payload, 200)
+
+
 class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
-        if self.path not in ("/api/settings/display", "/api/settings/identity", "/api/settings/hardware", "/api/settings/power", "/api/settings/bridge", "/api/settings/password", "/api/updates"):
+        if self.path not in ("/api/control", "/api/support", "/api/qr", "/api/settings/display", "/api/settings/identity", "/api/settings/hardware", "/api/settings/power", "/api/settings/bridge", "/api/settings/password", "/api/updates"):
             self.send_error(501)
             return
         if self.path != "/api/updates" and not browser_settings.enabled():
@@ -158,7 +170,20 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_error(413)
                 return
             payload = json.loads(self.rfile.read(length))
-            result = {"/api/updates": maintenance,
+            if self.path == "/api/support":
+                if payload != {"collect": True}:
+                    raise ValueError
+                data = worker({"action":"support"}, 60)
+                self.send_data(base64.b64decode(data["archive"],validate=True), "application/zip")
+                return
+            if self.path == "/api/qr":
+                if not isinstance(payload,dict) or set(payload) != {"text"} or not isinstance(payload["text"],str):
+                    raise ValueError
+                image = subprocess.run(["qrencode","-o","-","-s","6"], input=payload["text"].encode(),
+                                       capture_output=True, timeout=4, check=True)
+                self.send_data(image.stdout,"image/png")
+                return
+            result = {"/api/control": station_control, "/api/updates": maintenance,
                       "/api/settings/password": password,
                       "/api/settings/identity": identity.change,
                       "/api/settings/display": browser_settings.change,
@@ -175,7 +200,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_data(b'{"error":"Invalid settings or unavailable configuration"}',
                            "application/json", 400)
             return
-        except OSError:
+        except (OSError, subprocess.SubprocessError):
             self.send_data(b'{"error":"Settings could not be saved"}', "application/json", 503)
             return
         print("Request accepted:", self.path, self.client_address[0],
@@ -199,13 +224,15 @@ class Handler(BaseHTTPRequestHandler):
     def send_data(self, data, mime, status=200):
         self.send_response(status)
         self.send_header("Content-Type", mime)
+        if mime == "application/zip":
+            self.send_header("Content-Disposition", 'attachment; filename="qFT8-support.zip"')
         self.send_header("Content-Length", str(len(data)))
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Referrer-Policy", "no-referrer")
         self.send_header("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
         self.send_header("Content-Security-Policy",
-                         "default-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
+                         "default-src 'self'; img-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
         self.end_headers()
         self.wfile.write(data)
 

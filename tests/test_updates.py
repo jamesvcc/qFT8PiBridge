@@ -198,7 +198,46 @@ class UpdateTests(unittest.TestCase):
                 self.assertEqual(link.resolve(), target)
             self.assertFalse(list(self.root.glob("*pending.json")))
 
-    def test_qft8_digest_and_version(self):
+    def test_private_support_bundle(self):
+        import base64
+        import io
+        import zipfile
+        from scripts import support
+        private = "PersonalSecret123"
+        status = self.root / "status.json"
+        status.write_text(json.dumps(dict(monotonic=0, status=dict(
+            identity=dict(callsign=private), recovery=dict(value=dict(ssid=private, mode="lan")),
+            bridge_settings=dict(name=private), power=dict(value=dict(battery_percent=74)),
+            bridge=dict(tcp_peers=dict(value=[private]))))))
+        def source(*args):
+            if args[0] == "journalctl":
+                return json.dumps(dict(__REALTIME_TIMESTAMP="1", MESSAGE="PermissionError " + private))
+            raise FileNotFoundError
+        with patch.object(support,"run",source), patch.object(support,"LOCK",self.root/"lock"), patch.object(
+                support,"STATUS",status):
+            results = []
+            updates.process({"action":"support"},results.append)
+            with zipfile.ZipFile(io.BytesIO(base64.b64decode(results[0]["archive"]))) as z:
+                self.assertIsNone(z.testzip())
+                self.assertIn(b"PermissionError",z.read("journal/qft8-bridge.json"))
+                self.assertIn("systemd",json.loads(z.read("manifest.json"))["missing"])
+                self.assertEqual(json.loads(z.read("station.json"))["data"]["power"]["battery_percent"],74)
+                for name in z.namelist():
+                    self.assertNotIn(private.encode(), z.read(name))
+
+    def test_release_channels(self):
+        self.assertLess(updates.version_key("0.9.0-beta.9"), updates.version_key("0.9.0-beta.10"))
+        self.assertLess(updates.version_key("0.9.0-beta.10"), updates.version_key("0.9.0"))
+        release = dict(tag_name="v4.01", draft=False, prerelease=False, assets=[
+            dict(name="qFT8-v4.01-linux-arm64.tar.gz",state="uploaded",digest="sha256:"+"a"*64)])
+        with patch.object(updates.host, "github_json", return_value=release):
+            self.assertEqual(updates.host.latest_bridge()["version"], "4.01")
+            release["assets"][0]["digest"] = None
+            with self.assertRaises(RuntimeError):
+                updates.host.latest_bridge()
+
+    @patch.object(updates.host, "latest_bridge", return_value=dict(version="3.47", sha256="a"*64))
+    def test_qft8_digest_and_version(self, latest):
         with patch.object(updates.host, "APP", self.root):
             (self.root / "current").symlink_to(ROOT)
             item = updates.catalogue()

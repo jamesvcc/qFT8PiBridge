@@ -106,8 +106,9 @@ class ApplianceTests(unittest.TestCase):
     def test_upstream_permissions_for_fresh_and_cached_package(self):
         with tempfile.TemporaryDirectory() as tmp:
             upstream = Path(tmp)
-            dest = upstream / "versions/3.46"
+            dest = upstream / "versions/3.47"
             dest.mkdir(parents=True)
+            (dest / ".archive-sha256").write_text("a"*64)
             launcher = dest / "qFT8"
             launcher.write_text("fixture")
             launcher.chmod(0o750)
@@ -116,7 +117,8 @@ class ApplianceTests(unittest.TestCase):
             data.chmod(0o600)
             with patch.object(installer, "UPSTREAM", upstream), patch.object(
                 installer.shutil, "chown"
-            ) as chown, patch.object(installer, "run") as run:
+            ) as chown, patch.object(installer, "run") as run, patch.object(
+                installer, "latest_bridge", return_value=dict(version="3.47", sha256="a"*64)):
                 installer.obtain_upstream()
                 installer.obtain_upstream()
                 self.assertEqual(launcher.stat().st_mode & 0o777, 0o750)
@@ -133,7 +135,7 @@ class ApplianceTests(unittest.TestCase):
                 first = installer.stage_release()
                 self.assertEqual(first, installer.stage_release())
                 self.assertTrue((first / "web/index.html").is_file())
-                self.assertEqual((first / "VERSION").read_text(), "0.1.0\n")
+                self.assertEqual((first / "VERSION").read_text(), "0.9.0-beta.1\n")
                 installer.switch(app / "current", first)
                 self.assertEqual((app / "current").resolve(), first)
                 self.assertEqual((first / "web/index.html").stat().st_mode & 0o777, 0o644)

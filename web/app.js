@@ -31,6 +31,8 @@ for (const button of document.querySelectorAll('[data-view]')) {
   button.addEventListener('click', () => {
     for (const b of document.querySelectorAll('[data-view]')) b.removeAttribute('aria-current');
     button.setAttribute('aria-current', 'page');
+    clearCode();
+    byId('wifi-key').value = byId('qr-key').value = '';
     if (button.dataset.view !== 'settings') byId('secret').value = byId('repeat').value = '';
     for (const name of ['overview','bridge','power','network','update','settings']) byId(name).hidden = name !== button.dataset.view;
   });
@@ -127,7 +129,7 @@ function renderGauge(s, p) {
   const estimate = Number.isFinite(p?.battery_percent);
   const label = estimate ? p.battery_percent + '%' :
     p?.direction === 'charging' ? 'Charging' : p?.low_voltage_warning ? 'Low voltage' :
-    p?.full_reference ? 'Ready' : p ? direction(p) : 'No reading';
+    p ? direction(p) : 'No reading';
   byId('battery-charge').textContent = label;
   const time = timeLeft(p?.runtime_minutes);
   const timer = byId('battery-time');
@@ -162,56 +164,12 @@ const numeric = (v, digits, unit) => typeof v === 'number' && Number.isFinite(v)
 const direction = p => ({charging:'Charging', discharging:'Discharging', near_zero:'Idle'}[p?.direction] || 'Unavailable');
 const known = r => r?.state === 'known' ? r.value : null;
 
-let fullReference = null;
-const estimateMessages = {
-  setup: 'Set capacity and shunt in UPS preferences.',
-  checking_charge: 'Checking for sustained charge…',
-  low: 'Low voltage. Shut down manually.',
-  awaiting_charge: 'Full charge required · 4.00–4.25 V',
-  confirm: 'Confirm the battery is full before starting.',
-  idle: 'Estimate active · Idle',
-  sampling: 'Measuring load…',
-  tracking: 'Estimate running'
-};
-
-let pendingFull = null;
-const unsavedPower = 'Apply your UPS preferences first.';
-
-function fullChargeReason(s, p) {
-  if (s.availability !== 'current') return 'Waiting for a live UPS reading.';
-  if (!s.power || s.power.state === 'not_configured') return 'Set up the UPS monitor to use battery estimates.';
-  if (s.power.state === 'disabled') return 'Resume monitoring in UPS preferences.';
-  if (!p) return 'Waiting for a live UPS reading.';
-  if (p.low_voltage_warning || p.estimate_state === 'low') return estimateMessages.low;
-  if (p.estimate_state === 'checking_charge') return estimateMessages.checking_charge;
-  if (p.direction === 'charging' || p.estimate_state === 'charging') {
-    const rate = p.battery_current_ma > 0 ? numeric(p.battery_current_ma, 0, ' mA') : '';
-    return rate || 'Wait for charging to finish.';
-  }
-  if (powerBusy) return 'Saving UPS preferences…';
-  if (powerDirty) return unsavedPower;
-  if (p.estimate_state !== 'confirm') return estimateMessages[p.estimate_state] || 'Estimate unavailable.';
-  if (!powerRevision) return 'Waiting for UPS preferences.';
-  if (!powerWritable) return 'Browser changes are disabled for UPS preferences.';
-  if (powerRevision !== s.power.revision) return 'Waiting for the monitor to apply your UPS preferences.';
-  if (!p.full_reference) return 'Waiting for a fresh full-charge reading.';
-  if (pendingFull?.reference === p.full_reference && performance.now() < pendingFull.until)
-    return 'Waiting for the next UPS sample…';
-  return null;
-}
-
 function renderBattery(s, p) {
-  const reason = fullChargeReason(s, p);
-  fullReference = reason ? null : p.full_reference;
-  byId('battery-full').disabled = !fullReference;
-  renderGauge(s, p);
-  const tracking = p?.estimate_state === 'tracking' && !p.low_voltage_warning;
-  byId('battery-full').hidden = !fullReference && !powerDirty;
-  const message = tracking ? '' : reason || estimateMessages.confirm;
-  const state = byId('battery-state');
-  state.parentElement.hidden = !message;
-  if (state.textContent !== message) state.textContent = message;
-  if (!fullReference) byId('battery-result').textContent = '';
+  renderGauge(s,p);
+  const labels = {setup:'Check sensor calibration in Settings',low:'Low voltage · Shut down',
+    sampling:'Measuring…',checking_charge:'Charging',charging:'',tracking:'',idle:''};
+  byId('battery-state').textContent = p ? labels[p.estimate_state] || '' :
+    s.power?.state === 'disabled' ? 'Monitoring paused' : 'Battery monitor unavailable';
 }
 
 function renderPower(s) {
@@ -521,13 +479,9 @@ byId('hw-restore').addEventListener('click', () => {
     saveHardware({action:'restore',revision:hwRevision});
 });
 let powerRevision = null, powerDirty = false, powerBusy = false, powerWritable = false;
-const powerIds = ['power-mode','power-shunt','power-capacity','power-interval','power-warning'];
+const powerIds = ['power-mode','power-shunt','power-interval','power-warning'];
 for (const id of powerIds) byId(id).addEventListener('input', () => {
   powerDirty = true;
-  if (fullReference) byId('battery-state').textContent = unsavedPower;
-  fullReference = null;
-  byId('battery-full').disabled = true;
-  byId('battery-result').textContent = '';
   byId('power-result').textContent = '';
 });
 function renderPowerSettings(s) {
@@ -542,7 +496,7 @@ function renderPowerSettings(s) {
   if (valid && (powerRevision !== cfg.revision || !powerDirty)) {
     byId('power-mode').value = cfg.mode;
     byId('power-shunt').value = cfg.shunt;
-    byId('power-capacity').value = cfg.capacity_mah ?? '';
+
     byId('power-interval').value = cfg.interval;
     byId('power-warning').value = cfg.warning_mv ?? '';
     powerDirty = false;
@@ -552,39 +506,23 @@ function renderPowerSettings(s) {
 async function savePower(payload) {
   if (powerBusy || !powerWritable) return;
   powerBusy = true;
-  const starting = payload.action === 'full';
-  const result = byId(starting ? 'battery-result' : 'power-result');
-  fullReference = null;
-  byId('battery-state').textContent = starting ? 'Requesting a new estimate…' : 'Saving UPS preferences…';
-  byId('battery-full').disabled = true;
+  const result = byId('power-result');
   for (const id of [...powerIds,'power-save','power-restore']) byId(id).disabled = true;
   try {
     const r = await fetch('/api/settings/power',{method:'POST',headers:{'Content-Type':'application/json'},
       body:JSON.stringify(payload),signal:AbortSignal.timeout(5000)});
     if (!r.ok) throw Error(r.status === 409 ? 'Preferences changed; refresh.' : 'Unable to save UPS preferences.');
     powerDirty = false;
-    if (starting) {
-      pendingFull = {reference:payload.reference, until:performance.now() + 12000};
-      result.textContent = '';
-      byId('battery-state').textContent = 'Waiting for the next UPS sample…';
-    } else {
-      result.textContent = 'Preferences saved.';
-    }
+    result.textContent = 'Preferences saved.';
   } catch(e) { result.textContent = e.message; }
   finally { powerBusy = false; poll(); }
 }
-byId('battery-full').addEventListener('click', () => {
-  if (!powerRevision || powerDirty || !fullReference) return;
-  if (confirm('Is the battery full and the shunt correct? Starting at 100% replaces the previous discharge report.')) {
-    savePower({action:'full', revision:powerRevision, reference:fullReference});
-  }
-});
 byId('power-form').addEventListener('submit', e => {
   e.preventDefault();
   if (!powerRevision || !confirm('Apply UPS monitoring preferences? Confirm the shunt and advisory threshold against the hardware.')) return;
   const optional = id => byId(id).value === '' ? null : Number(byId(id).value);
   savePower({action:'apply',revision:powerRevision,mode:byId('power-mode').value,
-    shunt:byId('power-shunt').value,capacity_mah:optional('power-capacity'),
+    shunt:byId('power-shunt').value,capacity_mah:1000,
     interval:Number(byId('power-interval').value),warning_mv:optional('power-warning')});
 });
 byId('power-restore').addEventListener('click', () => {
@@ -639,6 +577,7 @@ function sessionLabel(info) {
   if (info.keyed || info.activity === 'transmitting') return 'Transmitting';
   if (info.clients === 0) return 'Waiting for client';
   if (info.clients !== 1) return 'Client unknown';
+  if (info.serial_open === false) return 'Radio unavailable';
   if (info.activity === 'receiving') return 'Receiving';
   if (info.activity === 'decoding') return 'Decoding';
   if (info.activity === 'idle') return 'Idle';
@@ -685,7 +624,7 @@ function renderAccess(s) {
   const bridge = target.value === 'bridge';
   const reason = s.availability !== 'current' || !s.updates?.enabled || !s.identity?.browser_write
     ? 'Password changes unavailable' : bridge
-    ? (s.qft8_version === '3.47' ? connectionBlock(s.bridge) : 'Install qFT8 3.47 first')
+    ? ((Number(s.qft8_version?.split('.')[0]) > 3 || (s.qft8_version?.startsWith('3.') && Number(s.qft8_version.split('.')[1]) >= 47)) ? connectionBlock(s.bridge) : 'Install qFT8 3.47 first')
     : recovery?.mode === 'lan' ? '' : 'Connect the station to your home network first';
   byId('target-hint').textContent = reason || (bridge ? 'Changing this password restarts the bridge.' : recovery.ssid);
   byId('password-save').disabled = Boolean(reason);
@@ -851,8 +790,8 @@ byId('bridge-restore').addEventListener('click', () => {
 let loadedRevision;
 const software = {
   os: ['Raspberry Pi OS','chip','Install package updates for this OS release? Services may restart. Keep a current backup.'],
-  bridge: ['qFT8','bridge','Install the approved ARM64 build from the qFT8 author? The bridge will restart.'],
-  appliance: ['qFT8PiBridge','overview','Install the checked main revision? The console and active display will restart.']
+  bridge: ['qFT8','bridge','Install the latest stable ARM64 build from the qFT8 author? The bridge will restart.'],
+  appliance: ['qFT8PiBridge','overview','Install the checked appliance version? The console and active display will restart.']
 };
 let updateBusy = false;
 let lastUpdates = {};
@@ -894,7 +833,7 @@ function renderUpdates(s) {
     const installed = {os:info?.os_name,bridge:s.qft8_version,
       appliance:[s.appliance_version,info?.commit].filter(Boolean).join(' · ')}[key];
     view.version.textContent = info && installed ? installed : '';
-    const messages = {current:key === 'bridge' ? 'Latest approved build' : key === 'os' ? 'No eligible upgrades' : 'Up to date',ready:job.label+' available',checking:'Checking…',
+    const messages = {current:key === 'bridge' ? 'Up to date' : key === 'os' ? 'No eligible upgrades' : 'Up to date',ready:job.label+' available',checking:'Checking…',
       installing:'Installing…',installed:'Installed · '+job.label,failed:job.message,expired:'Check again'};
     let status = !info ? 'Waiting for station' : !info.enabled ? 'Updates unavailable' : messages[job.state] || '';
     if (key === 'os' && info?.reboot) status = [status,'Restart required'].filter(Boolean).join(' · ');
@@ -937,7 +876,160 @@ async function requestUpdate(key, install) {
   finally { updateBusy = false; renderUpdates(lastUpdates); }
 }
 
+const feedback = byId('notice');
+let lastChannel, managing = false;
+function renderTools(s) {
+  const u = s.updates || {};
+  const live = s.availability === 'current';
+  const allowed = live && u.enabled && s.identity?.browser_write;
+  const block = live ? connectionBlock(s.bridge) : 'Waiting for station';
+  const recovery = known(s.recovery);
+  const idleActions = ['restart','reboot','shutdown','hotspot','join','rollback','clock'];
+  byId('station-block').textContent = block;
+  byId('keep').hidden = !live || !s.network_trial;
+  byId('collect').disabled = collecting;
+  byId('about').textContent = [s.appliance_version && 'qFT8PiBridge '+s.appliance_version,
+    s.qft8_version && 'qFT8 '+s.qft8_version,u.os_name].filter(Boolean).join(' · ');
+  if (u.channel && lastChannel !== u.channel) {
+    byId('channel').value = lastChannel = u.channel;
+  }
+  byId('working').hidden = !Object.values(u.jobs || {}).some(j=>['checking','installing'].includes(j.state));
+  byId('last-update').textContent = u.last ? 'Last update · '+software[u.last.component][0]+' · '+
+    u.last.label+' · '+new Date(u.last.at*1000).toLocaleString() : '';
+  const list = byId('wifi-list');
+  const names = s.saved_networks || [];
+  if (live && list.dataset.names !== JSON.stringify(names)) {
+    list.replaceChildren(...names.map(n=>new Option(n,n)));
+    list.dataset.names = JSON.stringify(names);
+  }
+  byId('hotspot-name').placeholder = recovery?.ssid || 'Hotspot';
+  for (const button of document.querySelectorAll('[data-command]')) {
+    const action = button.dataset.command;
+    if (action === 'rollback') {
+      button.hidden = !u.previous;
+      button.textContent = 'Restore '+u.previous;
+    }
+    button.disabled = !allowed || managing || (idleActions.includes(action) && !!block) ||
+      (['join','forget'].includes(action) && !list.value) ||
+      (['hotspot','rename'].includes(action) && recovery?.mode !== 'lan') ||
+      (action === 'clock' && known(s.clock) === 'yes') || !byId('working').hidden;
+  }
+}
+async function post(path,data,timeout=65000) {
+  return fetch('/api/'+path,{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify(data),signal:AbortSignal.timeout(timeout)});
+}
+async function operate(payload) {
+  if (managing) return;
+  managing = true;
+  feedback.textContent = 'Working…';
+  renderTools(lastUpdates);
+  try {
+    const response = await post('control',payload,205000);
+    const out = await response.json();
+    if (!response.ok) throw new Error(out.error || 'Could not apply the change.');
+    const recovery = known(lastUpdates.recovery);
+    const address = payload.command === 'hotspot' ? 'http://'+recovery.address+':8080/' : 'the station console';
+    feedback.textContent = out.switching ? 'Reconnect to '+address+' and select Keep connection within two minutes.' :
+      ({reboot:'Restart requested',shutdown:'Shutdown requested',rollback:'Restored. Reload the console.'}[payload.command] || 'Done');
+  } catch (e) { feedback.textContent = 'Check the station. '+e.message; }
+  finally { managing = false; poll(); }
+}
+byId('keep').onclick = () => operate({action:'confirm-network',token:lastUpdates.network_trial});
+for (const button of document.querySelectorAll('[data-command]')) button.onclick = () => {
+  const command = button.dataset.command;
+  const payload = {action:'control',command,confirmed:true};
+  if (command === 'channel') payload.value = byId('channel').value;
+  if (command === 'clock') payload.epoch = Math.floor(Date.now()/1000);
+  if (command === 'rename') payload.name = byId('hotspot-name').value;
+  if (['forget','join'].includes(command)) payload.name = byId('wifi-list').value;
+  if (command === 'save') {
+    payload.name = byId('wifi-name').value;
+    payload.password = byId('wifi-key').value;
+    if (payload.password.length < 8) { feedback.textContent = 'Use 8–63 characters.'; return; }
+  }
+  const message = ['channel','save','rename','forget'].includes(command) ? '' :
+    ' Disable TX and disconnect radio clients first.';
+  const switching = ['hotspot','join'].includes(command) ? ' You will need to reconnect and confirm within two minutes.' : '';
+  if (!confirm(button.textContent+'?'+message+switching)) return;
+  byId('wifi-key').value = '';
+  operate(payload);
+};
+let qrTimer, qrGeneration=0, collecting=false;
+function clearCode() {
+  qrGeneration++;
+  clearTimeout(qrTimer);
+  const image = byId('join-code');
+  if (image.src) URL.revokeObjectURL(image.src);
+  image.removeAttribute('src');
+  image.hidden = byId('hide-qr').hidden = true;
+  byId('qr-note').textContent = '';
+}
+async function code(wifi) {
+  clearCode();
+  const generation = qrGeneration;
+  const recovery = known(lastUpdates.recovery);
+  const note = byId('qr-note');
+  let text = location.origin+'/';
+  if (wifi) {
+    if (!recovery?.ssid) { note.textContent='Hotspot unavailable'; return; }
+    const key = byId('qr-key').value;
+    if (!key) { byId('qr-key').focus(); note.textContent='Enter the current hotspot password.'; return; }
+    byId('qr-key').value = '';
+    const escape = s=>s.replace(/[\\;,:"]/g,'\\$&');
+    text = 'WIFI:T:WPA;S:'+escape(recovery.ssid)+';P:'+escape(key)+';;';
+  }
+  try {
+    const r = await post('qr',{text});
+    if (!r.ok) throw new Error();
+    const blob = await r.blob();
+    if (generation !== qrGeneration) return;
+    const image = byId('join-code');
+    image.src = URL.createObjectURL(blob);
+    image.hidden = byId('hide-qr').hidden = false;
+    note.textContent = wifi ? 'Uses the password you entered. Hide after scanning.' : text;
+    qrTimer = setTimeout(clearCode,60000);
+  } catch { note.textContent = 'QR unavailable'; }
+}
+byId('wifi-qr').onclick = () => code(true);
+byId('console-qr').onclick = () => code(false);
+byId('hide-qr').onclick = clearCode;
+document.addEventListener('visibilitychange',()=>{ if (document.hidden) clearCode(); });
+byId('collect').onclick = async () => {
+  const link = byId('download'), note = byId('collect-note');
+  collecting = byId('collect').disabled = true;
+  if (link.href) URL.revokeObjectURL(link.href);
+  link.hidden = true;
+  note.textContent = 'Collecting station logs…';
+  try {
+    const r = await post('support',{collect:true});
+    if (!r.ok || r.headers.get('Content-Type') !== 'application/zip') throw new Error();
+    link.href = URL.createObjectURL(await r.blob());
+    link.download = 'qFT8-support-'+new Date().toISOString().replace(/:/g,'-')+'.zip';
+    link.hidden = false;
+    note.textContent = 'Ready to download. Nothing has been sent.';
+  } catch { note.textContent = 'Collection failed. Check the maintenance service.'; }
+  finally { collecting = byId('collect').disabled = false; }
+};
+
 function render(s) {
+  renderTools(s);
+  const live = s.availability === 'current', data = live && known(s.information_server);
+  const flags = [];
+  if (live && known(s.clock) === 'no') flags.push('Pi clock out of sync');
+  if (data?.clients === 1) {
+    if (data.serial_open === false) flags.push('Radio unavailable');
+    if (data.cat && data.cat !== 'ok') flags.push('CAT fault');
+    if (data.input_open === false || data.output_open === false || data.audio_error) flags.push('Audio fault');
+    if (data.clock_synced === false) flags.push('Client clock out of sync');
+    if (data.tx_armed) flags.push('TX armed');
+  }
+  if (data?.health === 'fault') flags.push('Bridge fault');
+  byId('faults').replaceChildren(...flags.map(f=>{
+    const badge = document.createElement('span');
+    badge.append(icon('missing'),f);
+    return badge;
+  }));
   renderUpdates(s);
   renderBridge(s);
   renderRadioDiagnostics(s);

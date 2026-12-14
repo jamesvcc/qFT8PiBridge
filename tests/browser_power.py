@@ -78,72 +78,18 @@ def check(page):
     page.route("**/*", serve)
     page.goto("http://localhost/")
     page.locator('[data-view="power"]').click()
-    button = page.locator("#battery-full")
-    reason = page.locator("#battery-state")
-
-    def disabled(text):
-
-        expect(button).to_be_disabled()
-        expect(reason).to_contain_text(text)
-
     def update(data):
         nonlocal current
         current = data
         page.evaluate("s => render(s)", data)
 
-    disabled("487 mA")
-    expect(button).to_have_attribute("aria-describedby", "battery-state battery-result")
-    for width, theme in [(320, "light"), (375, "dark"), (1080, "light")]:
-        page.set_viewport_size({"width": width, "height": 900})
-        page.emulate_media(color_scheme=theme)
-        disabled("487 mA")
-        expect(page.locator("#battery-graphic .charging")).to_be_visible()
-        expect(page.locator("#battery-charge")).to_have_text("Charging")
-        expect(page.locator("#battery-report")).to_have_count(0)
-        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
-
-    for state, text in [("setup", "capacity"), ("awaiting_charge", "4.00"),
-                        ("checking_charge", "sustained"), ("low", "Low voltage"),
-                        ("idle", "active"), ("sampling", "Measuring")]:
-        update(snapshot(state))
-        disabled(text)
-    for state, text in [("disabled", "Resume"), ("unavailable", "live UPS"),
-                        ("not_configured", "Set up")]:
-        update(dict(snapshot(), power={"state": state, "value": None}))
-        disabled(text)
-    for setting, value, text in [("browser_write", False, "disabled"),
-                                 ("revision", "b" * 16, "apply your UPS preferences")]:
-        data = snapshot()
-        data["power_settings"][setting] = value
-        update(data)
-        disabled(text)
-    update(snapshot())
-    expect(button).to_be_enabled()
-    page.locator('[data-view="settings"]').click()
-    page.locator(".power-config summary").click()
-    page.locator("#power-capacity").fill("1200")
-    page.locator('[data-view="power"]').click()
-    disabled("Apply your UPS preferences")
-    update(snapshot())
-    disabled("Apply your UPS preferences")
-    update({"availability": "unavailable"})
-    disabled("live UPS")
-    update(snapshot())
-    expect(button).to_be_enabled()
-    page.once("dialog", lambda dialog: dialog.dismiss())
-    button.click()
-    assert posts == []
-    page.once("dialog", lambda dialog: dialog.accept())
-    button.click()
-    disabled("next UPS sample")
-    update(snapshot())
-    disabled("next UPS sample")
-    assert posts == [{"action": "full", "revision": REVISION, "reference": REFERENCE}]
+    expect(page.locator("#battery-full")).to_have_count(0)
+    expect(page.locator("#battery-charge")).to_have_text("Charging")
     active = snapshot("tracking", battery_percent=98, runtime_minutes=148,
                       estimate_confidence="low", direction="discharging")
     update(active)
     expect(page.locator("#battery-time")).to_have_text("2 h 28 min left")
-    expect(button).to_be_hidden()
+
     expect(page.locator("#battery-charge")).to_have_text("98%")
 
     def sample(v):
@@ -224,6 +170,8 @@ def check(page):
     expect(page.locator("#bridge-cards")).to_contain_text("192.0.2.2")
     def change_password(target):
         page.locator('[data-view="settings"]').click()
+        if not page.locator("#target").is_visible():
+            page.locator("#passwords summary").click()
         page.locator("#target").select_option(target)
         page.locator("#secret").fill("Sample-pass17")
         page.locator("#repeat").fill("Other-pass17")
@@ -267,7 +215,7 @@ def check(page):
     expect(apply).to_be_enabled()
     page.once("dialog", lambda dialog: dialog.dismiss())
     apply.click()
-    assert len(posts) == 3
+    assert len(posts) == 2
     page.once("dialog", lambda dialog: dialog.accept())
     with page.expect_request("http://localhost/api/updates") as sent:
         apply.click()
