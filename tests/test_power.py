@@ -35,7 +35,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
-from qft8_appliance import power, power_settings
+from qft8_appliance import discharge, power, power_settings
 from qft8_appliance.battery import BatteryTracker
 from qft8_appliance.display import page_rows, power_indicator
 from qft8_appliance.power import WaveshareC, power_status
@@ -293,6 +293,30 @@ class MonitorTests(unittest.TestCase):
             power.monitor(self.profile, self.snapshot)
         self.assertEqual(len(records), len(inputs))
         return records
+
+    def test_report_restart_charge_and_limit(self):
+        import csv
+
+        path = self.snapshot.with_name("discharge.csv")
+        first = self.run_monitor([-363]*5)
+        self.assertNotIn("report", first[0])
+        report = self.run_monitor([-410]*3 + [550]*8)
+        self.assertEqual(report[-1]["report"]["state"], "complete")
+        rows = list(csv.DictReader(discharge.download(path).decode().splitlines()))
+        self.assertEqual(rows[0]["event"], "start")
+        self.assertEqual(float(rows[0]["elapsed_s"]), 0)
+        self.assertEqual(float(rows[0]["battery_current_ma"]), -363)
+        self.assertEqual(rows[4]["event"], "monitor_restart")
+        self.assertEqual(rows[-1]["event"], "sustained_charge")
+        self.assertGreater(float(rows[-1]["discharge_mah"]), 0)
+        self.run_monitor([-363]*4)
+        data = discharge.download(path)
+        self.assertNotIn(b"sustained_charge", data)
+        with patch.object(discharge, "LIMIT", len(data)):
+            for _ in range(2):
+                result = self.run_monitor([-363]*3)
+                self.assertEqual(result[-1]["report"]["state"], "full")
+                self.assertEqual(discharge.download(path), data)
 
     def test_single_read_failure_and_short_restart(self):
         with self.assertLogs(level="WARNING") as log:

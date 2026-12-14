@@ -6,6 +6,7 @@
 - [Configure the browser console](architecture/SETTINGS.md)
 - [Commission a local display](display/SERVICE.md) and [check ST7789 wiring](display/ST7789.md)
 - [Set up the UPS and estimate battery life](power/COMMISSIONING.md)
+- [UPS field tests and outstanding checks](power/QUALIFICATION.md)
 - [Check bridge and audio diagnostics](architecture/BRIDGE.md)
 - [Report a problem](../SUPPORT.md) or [report a security issue privately](../SECURITY.md)
 

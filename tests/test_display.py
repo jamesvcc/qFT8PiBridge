@@ -41,6 +41,27 @@ from qft8_appliance.st7789 import profile, rgb565
 
 
 class DisplayTests(unittest.TestCase):
+    def test_battery_graphic(self):
+        from qft8_appliance.display import render
+        power = dict(bus_voltage_v=4.016, direction="charging")
+        status = dict(availability="current", power=dict(state="known", value=power))
+
+        for width, height in [(128, 128), (240, 240), (320, 240)]:
+            def frame(phase=0):
+                return render(status, width, height, "power", phase).tobytes()
+
+            power.update(direction="charging", low_voltage_warning=False,
+                         battery_percent=None, runtime_minutes=None)
+            self.assertNotEqual(frame(), frame(1))
+            power.update(direction="discharging")
+            unknown = frame()
+            power.update(battery_percent=96, runtime_minutes=149)
+            self.assertNotEqual(frame(), unknown)
+            self.assertEqual(frame(), frame(1))
+            measured = frame()
+            power.update(low_voltage_warning=True)
+            self.assertNotEqual(frame(), measured)
+
     def test_missing_and_stale_are_not_healthy(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "status.json"

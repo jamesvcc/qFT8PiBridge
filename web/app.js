@@ -34,9 +34,130 @@ for (const button of document.querySelectorAll('[data-view]')) {
     for (const name of ['overview', 'bridge', 'power', 'system', 'hardware', 'settings', 'diagnostics']) byId(name).hidden = name !== button.dataset.view;
   });
 }
+const icons = {
+  bridge:'M3 17V7h18v10zM7 12h.1M11 12h6M7 17v2m10-2v2',
+  usb:'M12 19V3m-3 3 3-3 3 3M6 9v4l6 4m6-8v2l-6 3M5 8h2v2H5zm12-2h2v2h-2zM10 20a2 2 0 1 0 4 0 2 2 0 1 0-4 0',
+  audio:'M3 11v2m4-6v10m5-14v18m5-15v12m4-8v4',
+  network:'M2 8q10-9 20 0M5 12q7-7 14 0M8 16q4-4 8 0M11 20q1-1 2 0',
+  clock:'M3 12a9 9 0 1 0 18 0 9 9 0 1 0-18 0m9-5v5l4 2',
+  chip:'M5 5h14v14H5zM9 9h6v6H9zM9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3',
+  temperature:'M9 14V5a3 3 0 1 1 6 0v9a5 5 0 1 1-6 0M12 9v9',
+  storage:'M3 13l3-9h12l3 9v6H3zM3 13h18M7 16h1m3 0h1',
+  pulse:'M2 12h5l3-8 4 16 3-8h5',
+  power:'M14 2 5 14h6l-1 8 9-12h-6z',
+  screen:'M2 4h20v13H2zM12 17v4m-5 0h10',
+  link:'M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-2 2M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l2-2'
+};
+const cardIcons = {
+  'Bridge process':'bridge', Process:'bridge', 'USB serial':'usb', 'USB audio':'audio',
+  Network:'network', UTC:'clock', Software:'chip', Uptime:'clock', 'CPU temperature':'temperature',
+  'Available RAM':'chip', 'Load average':'pulse', 'Available disk':'storage',
+  'TCP listener':'network', 'Established connections':'link', Display:'screen', Board:'chip',
+  UPS:'power', Panel:'screen', Hostname:'network', SPI:'link', 'I²C':'link', GPIO:'chip'
+};
+
+function svgNode(tag, attributes) {
+  const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
+  for (const [key, value] of Object.entries(attributes)) node.setAttribute(key, value);
+  return node;
+}
+
+function icon(name) {
+  const svg = svgNode('svg', {viewBox:'0 0 24 24', class:'glyph', 'aria-hidden':true});
+  svg.append(svgNode('path', {d:icons[name]}));
+  return svg;
+}
+
+function batteryGraphic(p) {
+  const live = Number.isFinite(p?.bus_voltage_v);
+  const charging = live && p.direction === 'charging';
+  const svg = svgNode('svg', {viewBox:'0 0 188 88', 'aria-hidden':true,
+    class:'cell ' + (p?.low_voltage_warning ? 'warning' : charging ? 'charging' : 'on-battery')});
+  svg.append(svgNode('rect', {x:3,y:3,width:166,height:82,rx:15,fill:'none',
+    stroke:'currentColor','stroke-width':5}),
+    svgNode('rect', {x:176,y:29,width:10,height:30,rx:5,fill:'currentColor'}));
+  if (charging) {
+    svg.append(svgNode('path', {d:'M94 12 62 49h20l-6 27 34-40H89Z',fill:'currentColor'}));
+    for (const x of [21, 39, 119, 137]) {
+      svg.append(svgNode('path', {class:'flow',d:'M'+x+' 32l10 12-10 12',fill:'none',
+        stroke:'currentColor','stroke-width':5,'stroke-linecap':'round','stroke-linejoin':'round'}));
+    }
+  } else if (live && Number.isFinite(p.battery_percent)) {
+    const percent = Math.min(100, Math.max(0, p.battery_percent));
+    for (let i=0; i<10; i++) {
+      const x = 13 + 15*i;
+      svg.append(svgNode('rect', {x,y:13,width:11,height:62,rx:3,fill:'currentColor',opacity:.14}));
+      if (percent > i*10) svg.append(svgNode('rect', {x,width:11,
+        height:62*Math.min(1, (percent-i*10)/10),rx:3,fill:'currentColor',
+        y:75-62*Math.min(1, (percent-i*10)/10)}));
+    }
+  } else {
+    const mark = svgNode('text', {x:86,y:61,'text-anchor':'middle','font-size':50,
+      'font-weight':700, fill:'currentColor'});
+    mark.textContent = p?.low_voltage_warning ? '!' : '?';
+    svg.append(mark);
+  }
+  return svg;
+}
+
+function timeLeft(minutes) {
+  if (!Number.isFinite(minutes)) return '';
+  const hours = Math.floor(minutes/60);
+  return (hours ? hours + ' h ' : '') + (minutes % 60) + ' min';
+}
+
+function renderGauge(s, p) {
+  const graphic = byId('battery-graphic');
+  const key = [p?.direction, p?.battery_percent, p?.low_voltage_warning,
+    Number.isFinite(p?.bus_voltage_v)].join('/');
+  // Leave the current SVG in place across polls so charging motion stays smooth.
+  if (graphic.dataset.key !== key) {
+    graphic.dataset.key = key;
+    graphic.replaceChildren(batteryGraphic(p));
+  }
+  const estimate = Number.isFinite(p?.battery_percent);
+  const label = estimate ? p.battery_percent + '%' :
+    p?.direction === 'charging' ? 'Charging' : p?.low_voltage_warning ? 'Low voltage' :
+    p?.full_reference ? 'Ready' : p ? direction(p) : 'No reading';
+  byId('battery-charge').textContent = label;
+  const time = timeLeft(p?.runtime_minutes);
+  const timer = byId('battery-time');
+  timer.replaceChildren();
+  if (time) timer.append(icon('clock'), time + ' left');
+  const quality = byId('battery-quality');
+  quality.replaceChildren();
+  if (time && confidence(p)) {
+    const bars = svgNode('svg', {viewBox:'0 0 26 20', width:26, height:20, 'aria-hidden':true});
+    const level = ['low','medium','high'].indexOf(p.estimate_confidence);
+    for (let i=0; i<3; i++) bars.append(svgNode('rect', {x:1+9*i,y:13-i*6,
+      width:6,height:6+i*6,rx:1,fill:'currentColor',opacity:i<=level?1:.2}));
+    quality.append(bars, confidence(p) + ' runtime confidence');
+  }
+  const overview = byId('overview-power');
+  overview.hidden = s.availability !== 'current' || !['known','unavailable'].includes(s.power?.state);
+  overview.replaceChildren();
+  if (!overview.hidden) {
+    const state = p?.low_voltage_warning ? 'Low voltage' : estimate ? direction(p) : 'Battery';
+    overview.append(graphic.firstChild.cloneNode(true), [state,label,time].filter(Boolean).join(' · '));
+  }
+  const report = s.availability === 'current' && s.power?.report;
+  const labels = {recording:'Recording', complete:'Last run · Save before next start', full:'Recording limit reached', error:'Recording failed'};
+  byId('battery-report').hidden = !labels[report];
+  byId('battery-report').querySelector('a').hidden = report === 'error';
+  byId('report-state').textContent = report ? labels[report] : '';
+}
+byId('overview-power').addEventListener('click', event => {
+  event.preventDefault();
+  const tab = document.querySelector('[data-view="power"]');
+  tab.click();
+  tab.focus();
+});
+
 function item(name, value, detail) {
   const card = document.createElement('div'); card.className = 'item';
+  if (Object.hasOwn(cardIcons, name)) card.append(icon(cardIcons[name]));
   for (const [tag, text] of [['small', name], ['strong', value], ['small', detail]]) {
+    if (text == null || text === '') continue;
     const node = document.createElement(tag); node.textContent = text; card.append(node);
   }
   return card;
@@ -48,14 +169,14 @@ const known = r => r?.state === 'known' ? r.value : null;
 
 let fullReference = null;
 const estimateMessages = {
-  setup: 'Set battery capacity and confirm the shunt resistance in UPS preferences.',
-  checking_charge: 'Checking for sustained charging. The estimate resets once readings confirm at least 15 seconds of charging.',
-  low: 'Low voltage. The monitor has cleared the estimate. Shutdown is manual.',
-  awaiting_charge: 'Start requires a reading between 4.00 and 4.25 V. Wait until you have confirmed a full charge.',
-  confirm: 'Only start if you have independently confirmed full charge. Voltage alone cannot confirm it.',
-  idle: 'An estimate is active. Runtime will appear after 30 seconds of discharge.',
-  sampling: 'Estimate started. Measuring the load. Allow 30 seconds of continuous discharge.',
-  tracking: 'An estimate is already running. Runtime uses up to one minute of recent discharge.'
+  setup: 'Set capacity and shunt in UPS preferences.',
+  checking_charge: 'Checking for sustained charge…',
+  low: 'Low voltage. Shut down manually.',
+  awaiting_charge: 'Full charge required · 4.00–4.25 V',
+  confirm: 'Confirm the battery is full before starting.',
+  idle: 'Estimate active · Idle',
+  sampling: 'Measuring load…',
+  tracking: 'Estimate running'
 };
 
 const eventReasons = {
@@ -85,14 +206,14 @@ function renderEvents(data) {
   byId('battery-reset').textContent = describe('Last reset', data?.last_reset);
   byId('battery-interruption').textContent = describe('Last interruption', data?.last_interruption);
   byId('battery-missed').textContent = data?.unmeasured_seconds
-    ? numeric(data.unmeasured_seconds, 1, ' s') + ' excluded from this estimate. Remaining charge may be overstated.'
+    ? numeric(data.unmeasured_seconds, 1, ' s') + ' missed'
     : '';
 }
 
 const confidence = p => ({low:'Low', medium:'Medium', high:'High'}[p?.estimate_confidence]);
 
 let pendingFull = null;
-const unsavedPower = 'Apply your UPS preferences or reload to discard them before starting.';
+const unsavedPower = 'Apply your UPS preferences first.';
 
 function fullChargeReason(s, p) {
   if (s.availability !== 'current') return 'Waiting for a live UPS reading.';
@@ -102,8 +223,8 @@ function fullChargeReason(s, p) {
   if (p.low_voltage_warning || p.estimate_state === 'low') return estimateMessages.low;
   if (p.estimate_state === 'checking_charge') return estimateMessages.checking_charge;
   if (p.direction === 'charging' || p.estimate_state === 'charging') {
-    const rate = p.battery_current_ma > 0 ? ' at ' + numeric(p.battery_current_ma, 0, ' mA') : '';
-    return 'Charging' + rate + '. Wait for charging to finish.';
+    const rate = p.battery_current_ma > 0 ? numeric(p.battery_current_ma, 0, ' mA') : '';
+    return rate || 'Wait for charging to finish.';
   }
   if (powerBusy) return 'Saving UPS preferences…';
   if (powerDirty) return unsavedPower;
@@ -121,13 +242,8 @@ function renderBattery(s, p) {
   const reason = fullChargeReason(s, p);
   fullReference = reason ? null : p.full_reference;
   byId('battery-full').disabled = !fullReference;
-  byId('battery-stats').hidden = p?.battery_percent == null;
-  byId('battery-charge').textContent = numeric(p?.battery_percent, 0, '%');
-  byId('battery-time').textContent = numeric(p?.runtime_minutes, 0, ' min');
-  byId('battery-used').textContent = numeric(p?.discharge_mah, 1, ' mAh');
-  byId('battery-draw').textContent = numeric(p?.average_draw_ma, 0, ' mA');
-  let message = reason || estimateMessages.confirm;
-  if (confidence(p)) message += ' ' + confidence(p) + ' confidence in recent load. Usable capacity can vary.';
+  renderGauge(s, p);
+  const message = reason || estimateMessages.confirm;
   const state = byId('battery-state');
   if (state.textContent !== message) state.textContent = message;
   if (!fullReference) byId('battery-result').textContent = '';
@@ -149,6 +265,16 @@ function drawTrend(id, points, field, unit) {
   const theme = getComputedStyle(canvas);
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   const y = value => high === low ? 75 : 138 - 126 * (value - low) / (high - low);
+  for (const level of [12,75,138]) {
+    ctx.beginPath();
+    ctx.strokeStyle = theme.getPropertyValue('--theme-border');
+    ctx.globalAlpha = .22;
+    ctx.lineWidth = 1;
+    ctx.moveTo(0,level);
+    ctx.lineTo(canvas.width,level);
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
   ctx.strokeStyle = theme.getPropertyValue('--theme-border');
   ctx.lineWidth = 2;
   if (low < 0 && high > 0) {
@@ -162,11 +288,15 @@ function drawTrend(id, points, field, unit) {
   ctx.lineJoin = 'round';
   ctx.strokeStyle = theme.getPropertyValue(field === 'voltage_v' ? '--theme-accent' : '--theme-link');
   points.forEach((point, i) => {
-    const x = canvas.width * (1 - point.age_s / points[0].age_s);
+    const x = 9 + (canvas.width - 18) * (1 - point.age_s / points[0].age_s);
     if (!i || point.break_before) ctx.moveTo(x, y(values[i]));
     else ctx.lineTo(x, y(values[i]));
   });
   ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(canvas.width-9, y(values.at(-1)), 8, 0, Math.PI*2);
+  ctx.fillStyle = ctx.strokeStyle;
+  ctx.fill();
 }
 
 let recentPower = null;
@@ -186,7 +316,7 @@ function renderTrends(p) {
   if (!longReady && selector.value === 'long') selector.value = 'recent';
   const seconds = Math.round(points[0].age_s);
   const span = seconds < 60 ? seconds + ' s' : Math.round(seconds / 60) + ' min';
-  byId('trend-period').textContent = 'Last ' + span + ' · Interval averages followed by the latest reading. Negative power means discharge.';
+  byId('trend-period').textContent = 'Last ' + span;
 }
 
 function renderPower(s) {
@@ -196,38 +326,37 @@ function renderPower(s) {
   renderTrends(p);
   const cards = byId('power-cards'); cards.replaceChildren();
   const summary = byId('power-summary');
-  if (s.availability !== 'current') { summary.textContent = 'Information unavailable'; return; }
-  if (!s.power || s.power.state === 'not_configured') {
-    summary.textContent = 'No UPS monitor configured. The appliance supports standard power supplies.'; return;
-  }
-  if (s.power.state === 'disabled') { summary.textContent = 'UPS monitoring paused; power delivery unchanged.'; return; }
-  summary.textContent = p ? direction(p) + ' · Live UPS measurements' : 'UPS configured; current measurements unavailable.';
-  if (p?.low_voltage_warning) summary.textContent += ' · Low voltage advisory';
+  byId('power-details').hidden = !p;
+  summary.textContent = p?.low_voltage_warning ? 'Low voltage' : p ? (Number.isFinite(p.battery_percent) ? direction(p) : '') :
+    s.power?.state === 'disabled' ? 'Paused' : 'Offline';
+  summary.classList.toggle('alert', Boolean(p?.low_voltage_warning));
+  if (!p) return;
   cards.append(
-    item('Bus voltage', numeric(p?.bus_voltage_v, 3, ' V'), 'INA219 bus-node measurement'),
-    item('Battery current', numeric(p?.battery_current_ma, 1, ' mA'), 'Signed current; requires confirmed shunt'),
-    item('Battery power', numeric(p?.battery_power_w_estimate, 3, ' W'), 'Calculated, not independently measured'),
-    item('Shunt voltage', numeric(p?.shunt_voltage_mv, 2, ' mV'), 'Raw signed sensor measurement'),
-    item('Shunt resistance', numeric(p?.shunt_ohms, 2, ' Ω'), p?.shunt_ohms != null ? 'Configured hardware value' : 'Calibration required'),
-    item('Capacity', numeric(p?.capacity_mah, 0, ' mAh'), 'Starting value for estimates'),
-    item('Low-voltage advisory', p?.low_voltage_warning ? 'Warning' : p?.warning_mv != null ? 'Not triggered' : 'Disabled / unavailable', 'Advisory only; no power control'),
-    item('External supply', 'Not verified', 'Current direction alone cannot prove external power'),
-    item('Shutdown protection', 'Disabled', 'No automatic power-off policy implemented'));
+    item('Bus voltage', numeric(p.bus_voltage_v, 3, ' V')),
+    item('Current', numeric(p.battery_current_ma, 1, ' mA')),
+    item('Power', numeric(p.battery_power_w_estimate, 3, ' W')),
+    item('Charge used', numeric(p.discharge_mah, 2, ' mAh')),
+    item('Average draw', numeric(p.average_draw_ma, 1, ' mA')),
+    item('Capacity', numeric(p.capacity_mah, 0, ' mAh')),
+    item('Shunt voltage', numeric(p.shunt_voltage_mv, 2, ' mV')),
+    item('Shunt resistance', numeric(p.shunt_ohms, 2, ' Ω')),
+    item('Low voltage alert', p.low_voltage_warning ? 'Active' :
+      p.warning_mv == null ? 'Off' : numeric(p.warning_mv, 0, ' mV')));
 }
 
 function renderSystem(s) {
   const cards = byId('system-cards'); cards.replaceChildren();
   const summary = byId('system-summary');
   if (s.availability !== 'current') { summary.textContent = 'Information unavailable'; return; }
-  summary.textContent = 'Current Linux host readings';
+  summary.textContent = '';
   const fields = [
     ['CPU temperature','temperature_c',1,' °C','CPU thermal zone'],
     ['Available RAM','memory_available_mib',0,' MiB','Linux MemAvailable'],
     ['Load average','load_1m',2,'','One-minute load'],
     ['Available disk','disk_available_gib',1,' GiB','Root filesystem'],
     ['Uptime','uptime_minutes',0,' min','Since host boot']];
-  for (const [name,key,digits,unit,detail] of fields)
-    cards.append(item(name, numeric(known(s.system?.[key]),digits,unit),detail));
+  for (const [name,key,digits,unit] of fields)
+    cards.append(item(name, numeric(known(s.system?.[key]),digits,unit)));
 }
 let settingsRevision = null, settingsDirty = false, settingsWritable = false;
 let settingsBusy = false, settingsCanRestore = false, pending = null;
@@ -373,13 +502,13 @@ function renderHardware(s) {
   cards.append(item('Board',h.board || 'Unavailable','Linux device tree'),
     item('Hostname',h.hostname || 'Unavailable','Actual network host name'),
     item('Architecture',h.architecture || 'Unavailable',h.kernel || 'Kernel unavailable'),
-    item('Display',d.backend || label(d.state),'Configured backend, not verified output'),
+    item('Display',d.backend || label(d.state)),
     item('Panel',p?.state === 'configured' ? p.width + ' × ' + p.height + ' · ' + p.rotation + '°' : label(p?.state),'Configured geometry'),
-    item('Buttons',label(d.buttons?.state),'Input profile, not physical acceptance'),
+    item('Buttons',label(d.buttons?.state)),
     item('UPS',u.backend || label(u.state),u.state === 'configured' ? 'I²C bus ' + u.bus + ' · 0x' + u.address.toString(16) : 'Optional power monitor'),
-    item('SPI',(h.interfaces?.spi || []).join(', ') || 'None detected','Device nodes only'),
-    item('I²C',(h.interfaces?.i2c || []).join(', ') || 'None detected','Device nodes only'),
-    item('GPIO',(h.interfaces?.gpio || []).join(', ') || 'None detected','Device nodes only'));
+    item('SPI',(h.interfaces?.spi || []).join(', ') || 'None detected'),
+    item('I²C',(h.interfaces?.i2c || []).join(', ') || 'None detected'),
+    item('GPIO',(h.interfaces?.gpio || []).join(', ') || 'None detected'));
 }
 const gestures = [['a_short','A short'],['b_short','B short'],['a_long','A hold'],['b_long','B hold'],['both','Both held']];
 const actions = ['previous','next','pause','sleep','overview','none'];
@@ -470,8 +599,7 @@ function renderPowerSettings(s) {
   for (const id of [...powerIds,'power-save']) byId(id).disabled = !powerWritable;
   byId('power-restore').disabled = !powerWritable || !cfg.can_restore;
   byId('power-config-status').textContent = !valid ? 'Preferences unavailable' :
-    'Requested: ' + cfg.mode + ' · ' + (s.power?.revision === cfg.revision
-      ? 'Monitor acknowledged: ' + s.power.state : 'Awaiting managed monitor acknowledgement');
+    s.power?.revision === cfg.revision ? '' : 'Waiting for monitor…';
   if (valid && (powerRevision !== cfg.revision || !powerDirty)) {
     byId('power-mode').value = cfg.mode;
     byId('power-shunt').value = cfg.shunt;
@@ -508,7 +636,7 @@ async function savePower(payload) {
 }
 byId('battery-full').addEventListener('click', () => {
   if (!powerRevision || powerDirty || !fullReference) return;
-  if (confirm('Have you confirmed a full battery and the correct shunt? This starts a new estimate at 100%.')) {
+  if (confirm('Is the battery full and the shunt correct? Starting at 100% replaces the previous discharge report.')) {
     savePower({action:'full', revision:powerRevision, reference:fullReference});
   }
 });
@@ -536,8 +664,8 @@ function renderRadioDiagnostics(s) {
   if (!r) { summary.textContent = 'Information unavailable'; return; }
   const serial = r.devices?.serial || [], audio = r.devices?.audio || [];
   const a = r.bridge_audio;
-  summary.textContent = a?.state === 'known' ? 'Bridge audio server observed' :
-    'Bridge audio server observation unavailable; Linux inventory only.';
+  summary.textContent = a?.state === 'known' ? 'Audio server connected' :
+    'Audio server unavailable';
   const deviceLabel = u => u ? [u.manufacturer,u.product].filter(Boolean).join(' ') || u.vendor_id + ':' + u.product_id : 'USB parent not established';
   const topology = u => u ? 'USB ' + u.port + ' · ' + u.vendor_id + ':' + u.product_id : 'Association unavailable';
   if (!serial.length) cards.append(item('Serial candidates','None detected','Linux ttyACM / ttyUSB'));
@@ -558,10 +686,9 @@ function renderBridge(s) {
   const live = s.availability === 'current';
   const b = live ? s.bridge : null;
   const listening = known(b?.tcp_listener);
-  cards.append(item('Process',known(b?.process) || 'Unavailable','systemd'),
-    item('TCP listener',listening === null ? 'Unavailable' : listening ? 'Detected' : 'Not detected','Port 13498; ownership not verified'),
-    item('Established connections',numeric(known(b?.tcp_connections),0,''),'TCP only; not qFT8 session or TX state'),
-    item('CAT and audio','Not verified','Upstream information API unavailable'));
+  cards.append(item('Process',known(b?.process) || 'Unavailable'),
+    item('TCP listener',listening === null ? 'Unavailable' : listening ? 'Detected' : 'Not detected','Port 13498'),
+    item('Established connections',numeric(known(b?.tcp_connections),0,'')));
   if (bridgeBusy) return;
   const cfg = live ? s.bridge_settings : null;
   const valid = cfg?.state === 'known' && /^[0-9a-f]{16}$/.test(cfg.revision);
@@ -622,25 +749,14 @@ function render(s) {
   }
   const running = s.bridge.process.value === 'active';
   byId('headline').textContent = running ? 'Bridge process running' : 'Bridge needs attention';
-  byId('summary').textContent = 'TCP evidence is passive. qFT8 session, CAT and audio opening are not verified.';
+  byId('summary').textContent = '';
   const audio = s.audio.usb_cards.value || [];
   cards.append(item('Bridge process', s.bridge.process.value || 'Unknown', 'systemd; see Bridge for TCP evidence'),
     item('USB serial', s.radio.serial_candidates.value.join(', ') || 'None detected', 'Linux candidates only'),
     item('USB audio', audio.length ? audio.map(c => c.card + ': ' + (c.capture ? 'capture ' : '') + (c.playback ? 'playback' : '')).join(', ') : 'None detected', 'Linux interfaces, not qFT8 audio state'),
-    item('Network', s.network.value?.join(', ') || 'No address reported', s.recovery.value?.mode === 'hotspot' ? 'Maintenance hotspot: ' + s.recovery.value.ssid : 'Local IPv4 inventory'),
+    item('Network', s.network.value?.join(', ') || 'No address reported', s.recovery.value?.mode === 'hotspot' ? 'Maintenance hotspot: ' + s.recovery.value.ssid : ''),
     item('UTC', s.clock.value === 'yes' ? 'OS synchronised' : 'Not verified', 'Not a measurement of radio timing'),
     item('Software', s.appliance_version + ' / qFT8 ' + s.qft8_version, 'Appliance / upstream'));
-  if (s.power?.state && !['not_configured','disabled'].includes(s.power.state)) {
-    const p = s.power.state === 'known' ? s.power.value : null;
-    if (p?.battery_percent != null) {
-      cards.append(item('Estimated charge', numeric(p.battery_percent, 0, '%'),
-        (confidence(p) || 'Unknown') + ' load confidence · ' + (p.runtime_minutes == null ? direction(p) : p.runtime_minutes + ' min estimated')));
-    }
-    cards.append(item('UPS voltage', numeric(p?.bus_voltage_v, 3, ' V'),
-      p ? 'INA219 bus voltage; ' + direction(p) + (p.low_voltage_warning ? ' · Low voltage advisory' : '') : 'No fresh UPS sample'),
-      item('Battery current', p?.battery_current_ma != null ? p.battery_current_ma + ' mA' : 'Unavailable',
-      p?.shunt_ohms != null ? 'Configured shunt: ' + p.shunt_ohms + ' ohm' : 'Shunt calibration not confirmed'));
-  }
   byId('details').textContent = JSON.stringify(s, null, 2);
 }
 let busy = false;

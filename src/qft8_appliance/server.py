@@ -38,7 +38,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from .status import ROOT, collect
-from . import browser_settings, identity, hardware_settings, power_settings, bridge_settings
+from . import discharge, browser_settings, identity, hardware_settings, power_settings, bridge_settings
 
 FILES = {
     "/": ("web/index.html", "text/html; charset=utf-8"),
@@ -153,6 +153,13 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.path == "/api/status":
             self.send_data(json.dumps(current()).encode(), "application/json")
+        elif self.path == "/api/power/discharge.csv":
+            try:
+                report = discharge.download(discharge.REPORT)
+            except (OSError, ValueError):
+                self.send_error(404, "No discharge report")
+                return
+            self.send_data(report, "text/csv; charset=utf-8", attachment=True)
         elif self.path == "/health":
             data = current()
             self.send_data(json.dumps({"status": data["availability"]}).encode(),
@@ -164,9 +171,11 @@ class Handler(BaseHTTPRequestHandler):
         else:
             self.send_error(404)
 
-    def send_data(self, data, mime, status=200):
+    def send_data(self, data, mime, status=200, attachment=False):
         self.send_response(status)
         self.send_header("Content-Type", mime)
+        if attachment:
+            self.send_header("Content-Disposition", 'attachment; filename="qft8-discharge.csv"')
         self.send_header("Content-Length", str(len(data)))
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")

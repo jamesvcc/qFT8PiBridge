@@ -29,7 +29,7 @@ sudo systemctl restart qft8-display.service
 
 The service publishes samples every three seconds. The console and display read the same snapshot; stale readings expire after twelve seconds. The default example leaves current and power unavailable until the actual shunt is confirmed. Set shunt_ohms only after verifying the hardware (0.01 or 0.1); restart only qft8-power.service. The power page is included when the monitor is configured, and omitted on installations without a UPS profile. Stop and disable the service if necessary; no radio operation or shutdown is controlled. Avoid running the manual probe concurrently with the monitor.
 
-The Power view shows voltage and signed power trends for 15 minutes or four hours. The graphs average about 15 seconds or two minutes per point, respectively, and end with the latest reading. The longer range becomes available after its first complete window. Breaks indicate interruptions. Brief changes can disappear in averages. Minima and maxima describe the plotted points. The display header shows measured bus voltage with a direction marker (+ charging, − discharging). A percentage prefixed with ~ is an estimate. Unavailable UPS data shows UPS ?. Headless configurations without UPS omit the indicator.
+The Power view shows voltage and signed power trends for 15 minutes or four hours. The graphs average about 15 seconds or two minutes per point, respectively, and end with the latest reading. The longer range becomes available after its first complete window. Breaks indicate interruptions. Brief changes can disappear in averages. Minima and maxima describe the plotted points. The display header shows a battery icon on other pages. A bolt means charging, a question mark means the level is unknown and an exclamation mark signals low voltage. Open **Measurements** for the readings.
 
 ## Browser power preferences
 
@@ -50,7 +50,7 @@ sudo systemctl restart qft8-display.service
 ```
 
 1. Open **Power**. Enable the [console preferences](../architecture/SETTINGS.md) and the managed UPS drop-in above if needed. Check the resistor on your board before setting the shunt. Enter capacity in mAh, for example 1000 for a 1000 mAh cell. Apply preferences and wait for monitor acknowledgement.
-2. Independently confirm that the battery is full. Choose **Start from full** and confirm. The button stays visible under **Battery estimate**. The message below it explains what to do when it is disabled. It becomes available when the console can write preferences, the monitor has acknowledged them and a fresh sample allows a new session. This requires a configured shunt and capacity, a 4.00–4.25 V reading, no active estimate, no charging and no advisory. The voltage range is a check on the starting point. It cannot establish full charge.
+2. Independently confirm that the battery is full. Choose **Start from full** and confirm. The button stays visible at the top of **Power**. The message below it explains what to do when it is disabled. It becomes available when the console can write preferences, the monitor has acknowledged them and a fresh sample allows a new session. This requires a configured shunt and capacity, a 4.00–4.25 V reading, no active estimate, no charging and no advisory. The voltage range is a check on the starting point. It cannot establish full charge.
 3. Check that the estimate starts at 100%. With the appliance running on battery, allow at least 30 seconds of continuous discharge for a runtime estimate. Compare the console with the local Power page. The header uses ~ for an estimate.
 4. To refine capacity, use **Charge used** from a representative full session ending at your normal stopping point. Enter that measured usable capacity for a future session under similar load. Avoid running the battery down to cutoff. Restore the previous preference if needed.
 
@@ -64,6 +64,14 @@ The monitor integrates discharge current over elapsed time. Runtime divides rema
 - A short service restart on the same boot can recover the counter with matching hardware and preferences. It counts as a gap. The graph starts again. A reboot or a separate stop and start requires a fresh confirmation.
 - Load confidence starts low. A continuous 45-second window within 25% of its mean can reach medium. A 60-second window within 10% can reach high. Gaps, restarts or a charging pulse cap confidence at low for the session. This rating cannot verify the battery capacity. A missing estimate has no confidence rating.
 
-In **Power**, check **Estimate diagnostics** for the last reset, interruption and excluded time. Timestamps use the Pi’s clock and appear in the browser’s local time zone. For earlier events, run `journalctl -u qft8-power.service -b --no-pager`. The monitor logs transitions, so it does not print each sample.
+In **Power**, check **Session events** for the last reset, interruption and excluded time. Timestamps use the Pi’s clock and appear in the browser’s local time zone. For earlier events, run `journalctl -u qft8-power.service -b --no-pager`. The monitor logs transitions, so it does not print each sample.
 
 To test recovery with a confirmed session and a stable power source, note **Charge used** and run `sudo systemctl restart qft8-power.service`. If the next valid reading arrives within the gap limits, **Charge used** should resume near its previous value. Check for the restart event and wait for a fresh forecast. If the estimate was cleared, wait for independently verified full charge before starting again. Do not drain the battery to cutoff.
+
+## Save a discharge run
+
+Choose **Start from full** when you have confirmed a full charge. The Pi records one row per sample with the browser closed or open. Choose **Discharge report · CSV** during the run or after reconnecting power. Download before another confirmed start, a service stop or a reboot. A short monitor restart can continue the same file.
+
+The report uses up to 4 MiB in the volatile runtime directory. Recording stops at the limit. The console serves the file at `/api/power/discharge.csv` on the same trusted network as status. Use elapsed seconds for duration and UTC for comparison with logs. Negative current indicates discharge. Blank fields mean unavailable. Check events and cumulative unmeasured seconds before interpreting totals. A resumed run may include earlier consumption in its first row.
+
+See [field tests](QUALIFICATION.md) for the comparison procedure.
