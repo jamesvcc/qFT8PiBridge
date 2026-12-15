@@ -181,12 +181,14 @@ def page_rows(status, page):
         recovery = value(status, "recovery") or {}
         addresses = value(status, "network")
         hotspot = recovery.get("mode") == "hotspot"
+        if hotspot and recovery.get("address"):
+            addresses = [recovery["address"]]
         return "Maintenance hotspot" if hotspot else "Network", [
             ("Mode", fmt(recovery.get("mode"))),
             ("Address", addresses[0] if addresses else ("None" if addresses == [] else "Unavailable")),
             ("SSID", fmt(recovery.get("ssid")) if hotspot else "Not reported"),
             ("Console", (addresses[0] + ":8080") if addresses else "Unavailable"),
-            ("UTC sync", fmt(value(status, "clock"))),
+            ("Linked", fmt(recovery.get("associated"))) if hotspot else ("UTC sync", fmt(value(status, "clock"))),
         ], ""
     if page == "power":
         power = value(status, "power") or {}
