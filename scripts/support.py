@@ -92,7 +92,7 @@ def select(obj, fields):
 def snapshot(data):
     def value(name):
         return (data.get(name) or {}).get("value") or {}
-    info = select(value("information_server"), "clients sharing serial_open serial_rx keyed input_open output_open sample_rate audio_error clock_synced last_decode "
+    info = select(value("information_server"), "maintenance_idle listening clients sharing serial_open serial_rx keyed input_open output_open sample_rate audio_error clock_synced last_decode "
                   "frequency_hz level_dbfs silent_s clipping offset_ms slot_decodes recent_decodes tx_armed")
     version = value("information_server").get("client_version")
     if isinstance(version, str) and re.fullmatch(r"\d{1,3}\.\d{1,3}(?:\.\d{1,3})?",version):

@@ -4,6 +4,10 @@ Record user-facing changes under Unreleased. Move them into a versioned section 
 
 ## Unreleased
 
+- Block disruptive changes on conflicting bridge readings, expire stale console data and check again before a Wi-Fi switch.
+- Recover the previous appliance and bridge together after an interrupted local upgrade. Reject redirected recovery targets.
+- Restrict console reads to recognised local addresses, reject ambiguous requests and stream offline manual downloads.
+
 - Adopt the permanent engineering standard, extend documentation and browser checks and require candidate evidence before publishing.
 
 - Refresh the online handbook styling, navigation and illustrations automatically when their contents change.

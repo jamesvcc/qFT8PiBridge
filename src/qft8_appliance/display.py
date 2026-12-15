@@ -49,10 +49,13 @@ TOKENS = json.loads((ROOT / "assets/brand/tokens.json").read_text())
 def read_snapshot(path=SNAPSHOT, now=None):
     try:
         record = json.loads(path.read_text())
+        if type(record["monotonic"]) not in (int, float):
+            raise ValueError("Invalid sample clock")
+        json.dumps(record, allow_nan=False)
         age = (time.monotonic() if now is None else now) - record["monotonic"]
         if 0 <= age <= 12 and record["status"]["schema"] == 1:
             return dict(record["status"], availability="current")
-    except (OSError, ValueError, KeyError, TypeError):
+    except (OSError, ValueError, KeyError, TypeError, RecursionError, OverflowError):
         pass
     return {"availability": "unavailable"}
 

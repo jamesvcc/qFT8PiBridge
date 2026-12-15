@@ -39,6 +39,7 @@ import platform
 import re
 import shutil
 import stat
+import sys
 import subprocess
 import tarfile
 import tempfile
@@ -70,15 +71,30 @@ def output(*args):
     return subprocess.check_output(args, text=True).strip()
 
 
-def atomic_text(path, text, mode=0o600):
-    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as stream:
-        tmp = Path(stream.name)
-        os.fchmod(stream.fileno(), mode)
-        stream.write(text.encode())
-        stream.flush()
-        os.fsync(stream.fileno())
+def sync_dir(directory):
+    fd = os.open(directory, os.O_RDONLY | os.O_DIRECTORY)
     try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+
+def clear(marker):
+    marker.unlink()
+    sync_dir(marker.parent)
+
+
+def atomic_text(path, text, mode=0o600):
+    stream = tempfile.NamedTemporaryFile(dir=path.parent, delete=False)
+    tmp = Path(stream.name)
+    try:
+        with stream:
+            os.fchmod(stream.fileno(), mode)
+            stream.write(text.encode())
+            stream.flush()
+            os.fsync(stream.fileno())
         os.replace(tmp, path)
+        sync_dir(path.parent)
     finally:
         tmp.unlink(missing_ok=True)
 
@@ -86,8 +102,25 @@ def atomic_text(path, text, mode=0o600):
 def switch(link, target):
     tmp = link.with_name(link.name + ".next")
     tmp.unlink(missing_ok=True)
-    tmp.symlink_to(target)
-    os.replace(tmp, link)
+    try:
+        tmp.symlink_to(target)
+        os.replace(tmp, link)
+        sync_dir(link.parent)
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
+def manifest(directory):
+    result = {}
+    for path in directory.rglob("*"):
+        if path.is_symlink():
+            raise RuntimeError("Unexpected link in appliance release.")
+        if path.is_file():
+            with path.open("rb") as stream:
+                result[path.relative_to(directory)] = hashlib.file_digest(stream, "sha256").digest()
+        elif not path.is_dir():
+            raise RuntimeError("Unexpected file type.")
+    return result
 
 
 def preflight():
@@ -121,6 +154,8 @@ def stage_release(source=None):
     source = source or ROOT
     releases = APP / "releases"
     releases.mkdir(parents=True, exist_ok=True, mode=0o755)
+    if releases.resolve() != releases:
+        raise RuntimeError("Unexpected appliance release root.")
     with tempfile.TemporaryDirectory(dir=releases) as d:
         target = Path(d) / "release"
         target.mkdir(mode=0o755)
@@ -151,15 +186,13 @@ def stage_release(source=None):
         if not re.fullmatch(r"\d+\.\d+\.\d+(?:-[a-z0-9.]+)?", version):
             raise RuntimeError("Invalid appliance version.")
         final = releases / (version + "-" + digest.hexdigest()[:12])
+        if final.is_symlink():
+            raise RuntimeError("Unexpected release link.")
         if not final.exists():
             os.rename(target, final)
-        else:
-            expected = {str(p.relative_to(target)): p.read_bytes()
-                        for p in target.rglob("*") if p.is_file()}
-            existing = {str(p.relative_to(final)): p.read_bytes()
-                        for p in final.rglob("*") if p.is_file()}
-            if expected != existing or any(p.is_symlink() for p in final.rglob("*")):
-                raise RuntimeError("Staged release is damaged; local repair required.")
+            sync_dir(releases)
+        elif manifest(target) != manifest(final):
+            raise RuntimeError("Staged release is damaged; local repair required.")
         return final
 
 
@@ -294,6 +327,8 @@ def stage_upstream(version, checksum):
     versions = UPSTREAM / "versions"
     versions.mkdir(parents=True, exist_ok=True)
     dest = versions / version
+    if versions.resolve() != versions or dest.is_symlink():
+        raise RuntimeError("Unexpected upstream link.")
     if not dest.exists():
         with tempfile.TemporaryDirectory(dir=versions) as d:
             tmp = Path(d)
@@ -317,7 +352,7 @@ def stage_upstream(version, checksum):
             os.rename(candidates[0].parent, dest)
     if not (dest / "qFT8").is_file():
         raise RuntimeError("Incomplete upstream package.")
-    if (dest / ".archive-sha256").read_text() != checksum:
+    if (dest / ".archive-sha256").is_symlink() or (dest / ".archive-sha256").read_text() != checksum:
         raise RuntimeError("Cached qFT8 package differs from the approved build.")
     prepare_upstream_permissions(dest)
     return dest
@@ -346,17 +381,18 @@ def setup_audio():
     raise RuntimeError("Bridge user cannot reach its PulseAudio-compatible server.")
 
 
-def bridge_listener():
+def bridge_listener(port=13498):
     group = output("systemctl", "show", "qft8-bridge.service", "-p", "ControlGroup", "--value")
-    if not group.startswith("/") or group == "/":
+    if not group.startswith("/") or group == "/" or ".." in Path(group).parts:
         return False
     base = Path("/sys/fs/cgroup") / group.lstrip("/")
     pids = set()
     for path in [base / "cgroup.procs", *base.glob("*/cgroup.procs")]:
         if path.is_file():
             pids.update(path.read_text().split())
-    listeners = output("ss", "-H", "-ltnp", "sport = :13498")
-    return any(pid in pids for pid in re.findall(r"pid=(\d+)", listeners))
+    listeners = output("ss", "-H", "-ltnp", "sport = :" + str(port))
+    return bool(listeners.strip()) and all(
+        set(re.findall(r"pid=(\d+)", line)) & pids for line in listeners.splitlines())
 
 
 def console_ready():
@@ -407,13 +443,17 @@ def recover_pending():
     if not pending.exists():
         return
     record = json.loads(pending.read_text())
+    if not isinstance(record, dict) or "previous" not in record:
+        raise RuntimeError("Invalid recovery record.")
     old = record["previous"]
-    if old:
-        previous = Path(old)
-        if previous.parent != APP / "releases" or not previous.is_dir():
-            raise RuntimeError("Previous release unavailable; local recovery required.")
+    if old is not None:
+        from recover_install import validate
+        previous = validate(old, APP / "releases", "REVISION")
+        if "bridge_previous" in record:
+            bridge = validate(record["bridge_previous"], UPSTREAM / "versions", "qFT8")
+            switch(UPSTREAM / "current", bridge)
         switch(APP / "current", previous)
-        run("systemctl", "restart", "qft8-appliance.service")
+        run("systemctl", "restart", *SERVICES)
         for _ in range(15):
             if console_ready():
                 break
@@ -423,15 +463,15 @@ def recover_pending():
     else:
         run("systemctl", "disable", "--now", *SERVICES)
         (APP / "current").unlink(missing_ok=True)
-    pending.unlink()
+    clear(pending)
 
 
 def install_maintenance():
     import maintenance
     Path("/run/qft8-updates.json").unlink(missing_ok=True)
-    atomic_text(STATE / "infrastructure.sha256", maintenance.infrastructure(ROOT))
     directory = Path("/usr/local/lib/qft8-updates")
     directory.mkdir(parents=True, exist_ok=True, mode=0o755)
+    atomic_text(directory / "info.py", (ROOT / "src/qft8_appliance/info.py").read_text(), 0o600)
     policy = ROOT / "src/qft8_appliance/bridge_transport.py"
     atomic_text(directory / policy.name, policy.read_text(), 0o600)
     atomic_text(directory / "hotspot.py", (ROOT / "src/qft8_appliance/network.py").read_text(), 0o600)
@@ -442,9 +482,34 @@ def install_maintenance():
         atomic_text(UNITS / name, (ROOT / "systemd" / name).read_text(), 0o644)
     run("systemctl", "daemon-reload")
     run("systemctl", "enable", "--now", units[0])
+    atomic_text(STATE / "infrastructure.sha256", maintenance.infrastructure(ROOT))
+
+
+def check_station():
+    current = UPSTREAM / "current"
+    if not current.is_symlink():
+        if current.exists() or (APP / "current").is_symlink():
+            raise RuntimeError("Unrecognised bridge installation. Inspect over SSH.")
+        return
+    # The offline repair path requires an explicitly stopped bridge.
+    state = subprocess.run(["systemctl", "is-active", "qft8-bridge.service"],
+                           capture_output=True, text=True, timeout=5)
+    from qft8_appliance import info
+    from qft8_appliance.bridge_transport import SOCKETS, classify
+    if state.returncode == 3 and state.stdout.strip() == "inactive" and not output(*SOCKETS):
+        return
+    version = (UPSTREAM / "current").resolve(strict=True).name
+    if not re.fullmatch(r"\d+\.\d+(?:\.\d+)?", version):
+        raise RuntimeError("Unknown qFT8 installation.")
+    if tuple(map(int, version.split("."))) >= (3, 47) and (
+            not bridge_listener(13502) or not (info.snapshot() or {}).get("maintenance_idle")):
+        raise RuntimeError("Check qFT8 status and disable TX before installing.")
+    if not bridge_listener() or not classify(output(*SOCKETS))["idle"]:
+        raise RuntimeError("Disconnect clients and check bridge ownership.")
 
 
 def install():
+    sys.path.insert(0, str(ROOT / "src"))
     preflight()
     os.umask(0o022)
     if not os.isatty(0):
@@ -462,6 +527,7 @@ def install():
         raise RuntimeError("No changes made to running services.")
     if (STATE / "bridge-pending.json").exists():
         raise RuntimeError("Interrupted qFT8 activation. Reboot with TX disabled to restore the prior version.")
+    check_station()
     recover_pending()
     current = APP / "current"
     old = str(current.resolve()) if current.is_symlink() else None
@@ -487,10 +553,13 @@ def install():
         if not volume.isdecimal() or not 1 <= int(volume) <= 100:
             raise RuntimeError("Enter an explicit TX audio level from 1 to 100.")
     target = stage_release()
+    check_station()
     run("apt-get", "update")
-    run("apt-get", "install", "-y", *DEPS)
+    check_station()
+    run("apt-get", "install", "--no-remove", "-y", *DEPS)
     if shutil.which("nmcli"):
-        run("apt-get", "install", "-y", "dnsmasq-base")
+        run("apt-get", "install", "--no-remove", "-y", "dnsmasq-base")
+    check_station()
     uid = setup_audio()
     before = (UPSTREAM / "current").resolve() if (UPSTREAM / "current").is_symlink() else None
     if before:
@@ -519,11 +588,12 @@ def install():
         run("systemctl", "is-active", "qft8-network.timer")
     run("systemctl", "start", BOOT_RECOVERY)
     pending = STATE / "pending.json"
-    atomic_text(pending, json.dumps({"previous": old, "target": str(target)}))
-    bridge_marker = STATE / "bridge-pending.json"
+    check_station()
+    record = {"previous": old, "target": str(target)}
+    if old and before:
+        record["bridge_previous"] = str(before)
+    atomic_text(pending, json.dumps(record))
     try:
-        if before and before != bridge_target:
-            atomic_text(bridge_marker, json.dumps({"previous": str(before), "target": str(bridge_target)}))
         switch(UPSTREAM / "current", bridge_target)
         switch(current, target)
         run("systemctl", "enable", *SERVICES)
@@ -532,14 +602,9 @@ def install():
         run("systemctl", "restart", "qft8-appliance.service")
         verify()
     except BaseException:
-        if bridge_marker.exists() and before:
-            switch(UPSTREAM / "current", before)
-            run("systemctl", "restart", "qft8-bridge.service")
-            bridge_marker.unlink()
         recover_pending()
         raise
-    bridge_marker.unlink(missing_ok=True)
-    pending.unlink()
+    clear(pending)
     install_maintenance()
     for service in optional:
         run("systemctl", "enable", service + ".service")

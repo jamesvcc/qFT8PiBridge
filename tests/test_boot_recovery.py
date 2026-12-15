@@ -46,6 +46,7 @@ class BootRecoveryTests(unittest.TestCase):
             app, state = root / "app", root / "state"
             old, new = app / "releases/old", app / "releases/new"
             old.mkdir(parents=True)
+            (old / "REVISION").write_text("fixture")
             new.mkdir()
             state.mkdir()
             (app / "current").symlink_to(new)

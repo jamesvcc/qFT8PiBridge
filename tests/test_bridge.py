@@ -87,7 +87,8 @@ class BridgeTests(unittest.TestCase):
             self.assertFalse(bridge.idle_transport())
         with patch.object(bridge, "owned_listener", return_value=True), patch.object(
                 bridge, "run_output", return_value="LISTEN fixture"):
-            self.assertTrue(bridge.idle_transport())
+            with patch.object(bridge.info, "snapshot", return_value={"maintenance_idle": True}):
+                self.assertTrue(bridge.idle_transport())
 
     def test_rollback(self):
         with tempfile.TemporaryDirectory() as tmp:

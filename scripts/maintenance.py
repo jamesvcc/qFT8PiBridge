@@ -43,6 +43,7 @@ import time
 
 if __package__:
     from . import install as host
+    from src.qft8_appliance import info
 else:
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import install as host
@@ -158,13 +159,20 @@ def candidate(component):
 def require_idle():
     if __package__:
         from src.qft8_appliance.bridge_transport import SOCKETS, classify
+        api = info
     else:
         # This copy is installed next to the worker by the local installer.
         from bridge_transport import SOCKETS, classify
+        import info as api
+    if (api.snapshot() or {}).get("maintenance_idle") is not True or not host.bridge_listener(13502):
+        raise Refused("Check qFT8 status and disable TX")
     if not classify(command(*SOCKETS))["idle"]:
         raise Refused("Disconnect bridge clients first")
     if not host.bridge_listener() or not host.console_ready():
         raise Refused("Check bridge and console health first")
+    # Health probes can take time; do not rely on the earlier socket snapshot.
+    if not classify(command(*SOCKETS))["idle"]:
+        raise Refused("Disconnect bridge clients first")
 
 
 def stage_app(sha, branch="main"):
@@ -185,7 +193,7 @@ def stage_app(sha, branch="main"):
 def infrastructure(source):
     digest = hashlib.sha256()
     for name in ("scripts/install.py", "scripts/maintenance.py", "scripts/support.py", "scripts/recover_install.py",
-                 "src/qft8_appliance/network.py", "src/qft8_appliance/bridge_transport.py", "systemd"):
+                 "src/qft8_appliance/network.py", "src/qft8_appliance/info.py", "src/qft8_appliance/bridge_transport.py", "systemd"):
         base = source / name
         for path in sorted(base.rglob("*")) if base.is_dir() else [base]:
             if path.is_symlink() or not path.resolve().is_relative_to(source.resolve()):
@@ -213,7 +221,9 @@ def activate(bridge, target):
     root = host.UPSTREAM if bridge else host.APP
     current = root / "current"
     old = current.resolve(strict=True)
-    if old.parent != root / ("versions" if bridge else "releases"):
+    expected = root / ("versions" if bridge else "releases")
+    if (old.parent != expected or target.parent != expected or target.resolve() != target
+            or not target.is_dir() or not current.is_symlink()):
         raise Refused("Unrecognised installation")
     pending = host.STATE / ("bridge-pending.json" if bridge else "pending.json")
     require_idle()
@@ -221,17 +231,17 @@ def activate(bridge, target):
     try:
         host.switch(current, target)
         restart(bridge)
+        if not bridge:
+            host.switch(root / "previous", old)
     except Exception:
         host.switch(current, old)
         try:
             restart(bridge)
         except Exception as exc:
             raise Refused("Recovery needs SSH. Check services") from exc
-        pending.unlink()
+        host.clear(pending)
         raise Refused("Update failed. Previous version restored")
-    pending.unlink()
-    if not bridge:
-        host.switch(root / "previous", old)
+    host.clear(pending)
 
 
 def install(component, review):
@@ -365,7 +375,7 @@ def control(request, reply):
     elif action in ("rename", "save", "forget", "join", "hotspot"):
         if action in ("join", "hotspot"):
             require_idle()
-        hotspot_module().wifi(action, request.get("name"), request.get("password"), reply)
+        hotspot_module().wifi(action, request.get("name"), request.get("password"), reply, require_idle)
         return
     else:
         require_idle()
@@ -451,7 +461,7 @@ def process(request, reply):
         except Refused as exc:
             job.update(state="failed", message=str(exc))
         except Exception as exc:
-            print("Maintenance failed", key, type(exc).__name__, str(exc), flush=True)
+            print("Maintenance failed", key, type(exc).__name__, flush=True)
             job.update(state="failed", message="Check network and service logs" if checking
                        else "Install failed. Check services over SSH")
         job.pop("pid", None)

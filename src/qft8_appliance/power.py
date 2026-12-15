@@ -228,6 +228,9 @@ def power_status(profile_path=PROFILE, snapshot=SNAPSHOT, now=None):
         return {"state": "not_configured", "value": None, "source": source}
     try:
         record = json.loads(snapshot.read_text())
+        if type(record["monotonic"]) not in (int, float):
+            raise ValueError("Invalid sample clock")
+        json.dumps(record, allow_nan=False)
         age = (time.monotonic() if now is None else now) - record["monotonic"]
         if 0 <= age <= 12:
             if record["state"] == "known" and isinstance(record["value"], dict):
@@ -236,7 +239,7 @@ def power_status(profile_path=PROFILE, snapshot=SNAPSHOT, now=None):
             if record["state"] in ("disabled", "unavailable"):
                 return {"state": record["state"], "value": None, "source": source,
                         "diagnostics": record.get("diagnostics"), "revision": record.get("revision")}
-    except (OSError, ValueError, KeyError, TypeError):
+    except (OSError, ValueError, KeyError, TypeError, RecursionError, OverflowError):
         pass
     return {"state": "unavailable", "value": None, "source": source}
 

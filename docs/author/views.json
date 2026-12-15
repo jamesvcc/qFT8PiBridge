@@ -348,5 +348,15 @@
     "file": "view-37.png",
     "area": "#session-overview",
     "notes": {}
+  },
+  {
+    "chapter": "update",
+    "title": "When bridge status is missing",
+    "file": "view-38.png",
+    "area": "#update-bridge",
+    "notes": {
+      "#update-state-bridge": "Read the reason",
+      "[aria-describedby=update-state-bridge]": "Wait for fresh station readings"
+    }
   }
 ]

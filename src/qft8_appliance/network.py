@@ -54,14 +54,20 @@ def cmd(*args, timeout=8):
 
 
 def write(path, text, mode):
-    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as stream:
-        temporary = Path(stream.name)
-        os.fchmod(stream.fileno(), mode)
-        stream.write(text.encode())
-        stream.flush()
-        os.fsync(stream.fileno())
+    stream = tempfile.NamedTemporaryFile(dir=path.parent, delete=False)
+    temporary = Path(stream.name)
     try:
+        with stream:
+            os.fchmod(stream.fileno(), mode)
+            stream.write(text.encode())
+            stream.flush()
+            os.fsync(stream.fileno())
         os.replace(temporary, path)
+        fd = os.open(path.parent, os.O_DIRECTORY | os.O_RDONLY)
+        try:
+            os.fsync(fd)
+        finally:
+            os.close(fd)
     finally:
         temporary.unlink(missing_ok=True)
 
@@ -259,7 +265,7 @@ def activate(info, uid):
         raise RuntimeError("Connection did not activate")
 
 
-def wifi(action, name, password, reply):
+def wifi(action, name, password, reply, check_idle):
     """Caller holds the install lock. Only console-owned profiles are editable."""
     info = json.loads(CONFIG.read_text())
     saved = saved_networks()
@@ -332,6 +338,13 @@ def wifi(action, name, password, reply):
         try:
             reply({"revision": token[:16], "switching": True})
             time.sleep(2)
+            try:
+                check_idle()
+            except Exception:
+                # No interface change yet. Reconnecting even to the previous
+                # profile here would interrupt the newly active client.
+                TRIAL.unlink(missing_ok=True)
+                return
             activate(info, uid)
             publish("hotspot" if uid == info["uuid"] else "lan", info)
             write(RUNTIME / "confirm", token, 0o644)
@@ -390,7 +403,16 @@ def recover():
             elif not stamp.exists():
                 RUNTIME.mkdir(mode=0o755, exist_ok=True)
                 write(stamp, str(time.monotonic()), 0o600)
-            elapsed = stamp.exists() and time.monotonic() - float(stamp.read_text()) >= 30
+            elapsed = False
+            if stamp.exists():
+                try:
+                    duration = time.monotonic() - float(stamp.read_text())
+                except ValueError:
+                    duration = -1
+                if not 0 <= duration < float("inf"):
+                    write(stamp, str(time.monotonic()), 0o600)
+                else:
+                    elapsed = duration >= 30
             mode = decision(info, observed, force, elapsed, active_uuid(info["device"]))
             if mode != "activate":
                 publish(mode, info)

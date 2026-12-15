@@ -37,6 +37,39 @@ APP = Path("/opt/qft8-appliance")
 STATE = Path("/var/lib/qft8-appliance")
 
 
+UPSTREAM = Path("/opt/qft8")
+
+
+def validate(value, parent, marker):
+    if not isinstance(value, str):
+        raise RuntimeError("Incomplete recovery record.")
+    target = Path(value)
+    entry = target / marker
+    if (target.parent != parent or not target.is_dir() or target.resolve() != target
+            or not entry.is_file() or entry.resolve() != entry):
+        raise RuntimeError("Previous software missing or unsafe. Retain SSH access.")
+    return target
+
+
+def sync(directory):
+    fd = os.open(directory, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+
+def restore(link, previous):
+    temporary = link.with_name(link.name + ".boot-recovery")
+    temporary.unlink(missing_ok=True)
+    try:
+        temporary.symlink_to(previous)
+        os.replace(temporary, link)
+        sync(link.parent)
+    finally:
+        temporary.unlink(missing_ok=True)
+
+
 def recover():
     pending = STATE / "pending.json"
     bridge = STATE / "bridge-pending.json"
@@ -44,31 +77,30 @@ def recover():
         return
     with (STATE / "install.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        changes = []
+        if pending.exists():
+            record = json.loads(pending.read_text())
+            if not isinstance(record, dict) or not record.get("previous"):
+                raise RuntimeError("Installation incomplete. Rerun ./install.sh via SSH.")
+            changes.append((APP / "current", validate(record["previous"], APP / "releases", "REVISION")))
+            if "bridge_previous" in record:
+                if bridge.exists():
+                    raise RuntimeError("Conflicting recovery records. Inspect via SSH.")
+                changes.append((UPSTREAM / "current", validate(
+                    record["bridge_previous"], UPSTREAM / "versions", "qFT8")))
         if bridge.exists():
-            previous = Path(json.loads(bridge.read_text())["previous"])
-            if previous.parent != Path("/opt/qft8/versions") or not (previous / "qFT8").is_file():
-                raise RuntimeError("Previous qFT8 installation missing.")
-            temporary = Path("/opt/qft8/current.boot-recovery")
-            temporary.unlink(missing_ok=True)
-            temporary.symlink_to(previous)
-            os.replace(temporary, "/opt/qft8/current")
-            bridge.unlink()
-        if not pending.exists():
-            return
-        record = json.loads(pending.read_text())
-        old = record.get("previous")
-        if not old:
-            raise RuntimeError("First installation interrupted. Rerun ./install.sh via SSH.")
-        previous = Path(old)
-        if previous.parent != APP / "releases" or not previous.is_dir():
-            raise RuntimeError("Previous release missing. Keep network access and use local recovery.")
-        link = APP / "current"
-        temporary = APP / "current.boot-recovery"
-        temporary.unlink(missing_ok=True)
-        temporary.symlink_to(previous)
-        os.replace(temporary, link)
-        pending.unlink()
-        print("Previous appliance software selected after interrupted activation.")
+            record = json.loads(bridge.read_text())
+            if not isinstance(record, dict):
+                raise RuntimeError("Invalid bridge recovery record.")
+            changes.append((UPSTREAM / "current", validate(
+                record.get("previous"), UPSTREAM / "versions", "qFT8")))
+        # Validate both destinations first. A retry can safely repeat either rename.
+        for link, previous in changes:
+            restore(link, previous)
+        for marker in (bridge, pending):
+            marker.unlink(missing_ok=True)
+        sync(STATE)
+        print("Previous software selected after interrupted activation.")
 
 
 if __name__ == "__main__":

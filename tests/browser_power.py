@@ -204,6 +204,14 @@ def check(page):
     expect(page.locator("#password-save")).to_be_disabled()
     page.locator('[data-view="update"]').click()
     station["bridge"].update(tcp_connections=sample(0),tcp_peers=sample([]))
+    station["bridge"]["tcp_idle"] = sample(True)
+    for reading, message in [(None, "Check qFT8 status"), (dict(clients=1), "Disconnect the qFT8 client"),
+                             (dict(keyed=True), "Stop transmitting")]:
+        station["information_server"] = sample(reading)
+        update(station)
+        expect(page.locator("#update-os")).to_contain_text(message)
+        expect(page.locator("#update-os").get_by_text("Install update")).to_be_disabled()
+    station["information_server"] = sample(dict(clients=0, maintenance_idle=True))
     for idle, reason in [(False,"Connection closing"), (None,"Connection status unavailable"), (True,"")]:
         station["bridge"]["tcp_idle"] = sample(idle)
         update(station)
