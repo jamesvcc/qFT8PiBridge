@@ -65,3 +65,7 @@ The owner directed integration of the [permanent standard](../../PROJECT_STANDAR
 - The Waveshare C R010 profile uses 1,000 mAh and advisory estimates. No automatic shutdown. Estimates and partial field observations do not certify endurance.
 - The first beta is published. The later field edition lives on main. Historical downloads remain immutable. The updater recognises stable and beta versions. Publication syntax also permits dev, alpha and rc tags. Their update-channel behaviour needs a separate owner decision before use.
 - Retain both existing protected checks. Put additional validation inside them. The source fingerprint and recorded decision guard accidental drift. They cannot authenticate a reviewer. Owner dispatch remains distinct from merge. No application behaviour or new release is authorised by this governance change.
+
+## Maintenance guard recheck · 15 December 2026
+
+Within the existing trusted-LAN and RF safety architecture, repeat the passive socket observation after service health checks. This narrows but does not eliminate the connection race and does not establish RF inhibition. No new radio control, network policy or privilege is introduced. Keep finding 5.1 open pending evidence.
