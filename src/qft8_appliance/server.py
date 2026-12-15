@@ -28,6 +28,7 @@
 
 import json
 import base64
+import shutil
 import subprocess
 import ipaddress
 import socket
@@ -79,26 +80,40 @@ def poll():
     global snapshot
     while True:
         try:
+            started = time.monotonic()
             data = collect()
-            snapshot = (time.monotonic(), data)
-            write_snapshot(snapshot)
+            json.dumps(data, allow_nan=False)
+            snapshot = (started, data)
         except Exception as exc:
+            snapshot = None
             print("Status collection failed:", type(exc).__name__, flush=True)
+        try:
+            if snapshot is None:
+                SNAPSHOT_PATH.unlink(missing_ok=True)
+            else:
+                write_snapshot(snapshot)
+        except OSError as exc:
+            print("Display snapshot failed:", type(exc).__name__, flush=True)
         time.sleep(3)
 
 
 def current():
     item = snapshot
-    if item is None or time.monotonic() - item[0] > 12:
+    age = time.monotonic() - item[0] if item else -1
+    if not item or type(item[0]) not in (int, float) or not 0 <= age <= 12:
         return {"schema": 1, "availability": "unavailable"}
     return dict(item[1], availability="current",
-                age_seconds=round(time.monotonic() - item[0], 1))
+                age_seconds=round(age, 1))
 
 
 def allowed_origin(host, origin, local, peer):
     """Reject cross-site browser writes and arbitrary DNS-rebinding hostnames."""
     if not host or not origin or origin.lower() != "http://" + host.lower():
         return False
+    return allowed_host(host, local, peer)
+
+
+def allowed_host(host, local, peer):
     address, port = local[:2]
     name = socket.gethostname().lower().rstrip(".")
     hosts = {f"{address}:{port}", f"{name}:{port}", f"{name}.local:{port}"}
@@ -151,6 +166,13 @@ def station_control(payload):
     return worker(payload, 200)
 
 
+def unique_fields(pairs):
+    values = dict(pairs)
+    if len(values) != len(pairs):
+        raise ValueError("Duplicate field")
+    return values
+
+
 class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         if self.path not in ("/api/control", "/api/support", "/api/qr", "/api/settings/display", "/api/settings/identity", "/api/settings/hardware", "/api/settings/power", "/api/settings/bridge", "/api/settings/password", "/api/updates"):
@@ -165,19 +187,28 @@ class Handler(BaseHTTPRequestHandler):
                                       self.connection.getsockname(), self.client_address)):
             self.send_error(403)
             return
-        if (self.headers.get("Content-Type") != "application/json"
-                or self.headers.get("Transfer-Encoding")
+        if (self.headers.get_all("Content-Type") != ["application/json"]
+                or "Transfer-Encoding" in self.headers
                 or len(self.headers.get_all("Content-Length", [])) != 1):
             self.send_error(415)
             return
         try:
-            length = int(self.headers["Content-Length"])
+            size = self.headers["Content-Length"]
+            if not size.isascii() or not size.isdecimal():
+                raise ValueError("Invalid length")
+            length = int(size)
             if not 0 < length <= 512:
                 self.send_error(413)
                 return
-            payload = json.loads(self.rfile.read(length))
+            raw = self.rfile.read(length)
+            if len(raw) != length:
+                raise ValueError("Incomplete body")
+            payload = json.loads(raw.decode("utf-8"), object_pairs_hook=unique_fields)
+            if not isinstance(payload, dict):
+                raise ValueError("Expected object")
+            json.dumps(payload, allow_nan=False)
             if self.path == "/api/support":
-                if payload != {"collect": True}:
+                if set(payload) != {"collect"} or payload["collect"] is not True:
                     raise ValueError
                 data = worker({"action":"support"}, 60)
                 self.send_data(base64.b64decode(data["archive"],validate=True), "application/zip")
@@ -202,7 +233,7 @@ class Handler(BaseHTTPRequestHandler):
         except browser_settings.TooSoon as exc:
             self.send_data(json.dumps({"error": str(exc)}).encode(), "application/json", 429)
             return
-        except (ValueError, TypeError, KeyError, UnicodeError):
+        except (ValueError, TypeError, KeyError, UnicodeError, RecursionError):
             self.send_data(b'{"error":"Invalid settings or unavailable configuration"}',
                            "application/json", 400)
             return
@@ -214,6 +245,10 @@ class Handler(BaseHTTPRequestHandler):
         self.send_data(json.dumps(result).encode(), "application/json")
 
     def do_GET(self):
+        if (len(self.headers.get_all("Host", [])) != 1
+                or not allowed_host(self.headers["Host"], self.connection.getsockname(), self.client_address)):
+            self.send_error(403)
+            return
         if self.path == "/api/status":
             self.send_data(json.dumps(current()).encode(), "application/json")
         elif self.path == "/health":
@@ -223,16 +258,31 @@ class Handler(BaseHTTPRequestHandler):
                            200 if data["availability"] == "current" else 503)
         elif self.path in FILES:
             path, mime = FILES[self.path]
-            self.send_data((ROOT / path).read_bytes(), mime)
+            try:
+                stream = (ROOT / path).open("rb")
+            except OSError:
+                self.send_error(404)
+                return
+            with stream:
+                self.headers_for(os.fstat(stream.fileno()).st_size, mime, 200)
+                try:
+                    shutil.copyfileobj(stream, self.wfile, length=65536)
+                except (ConnectionError, TimeoutError):
+                    # Navigation or a cancelled download closes the socket.
+                    return
         else:
             self.send_error(404)
 
     def send_data(self, data, mime, status=200):
+        self.headers_for(len(data), mime, status)
+        self.wfile.write(data)
+
+    def headers_for(self, length, mime, status):
         self.send_response(status)
         self.send_header("Content-Type", mime)
         if mime == "application/zip":
             self.send_header("Content-Disposition", 'attachment; filename="qFT8-support.zip"')
-        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Content-Length", str(length))
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Referrer-Policy", "no-referrer")
@@ -240,7 +290,6 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Security-Policy",
                          "default-src 'self'; img-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
         self.end_headers()
-        self.wfile.write(data)
 
     def setup(self):
         super().setup()

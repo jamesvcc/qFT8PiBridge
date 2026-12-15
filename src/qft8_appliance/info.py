@@ -36,6 +36,13 @@ import time
 LIMIT = 65536
 
 
+def unique_fields(pairs):
+    data = dict(pairs)
+    if len(data) != len(pairs):
+        raise ValueError("Duplicate status field")
+    return data
+
+
 def fetch(path):
     connection = http.client.HTTPConnection("127.0.0.1", 13502, timeout=.6)
     try:
@@ -46,7 +53,8 @@ def fetch(path):
         data = response.read(LIMIT + 1)
         if len(data) > LIMIT:
             return None
-        document = json.loads(data)
+        document = json.loads(data, object_pairs_hook=unique_fields)
+        json.dumps(document, allow_nan=False)
         if not isinstance(document, dict):
             return None
         stamp = document.get("time_utc")
@@ -116,8 +124,21 @@ def select(doc):
 
 
 def snapshot():
-    data = select(fetch("/status"))
+    started = time.monotonic()
+    doc = fetch("/status")
+    data = select(doc)
     if data is not None:
         health = (fetch("/health") or {}).get("state")
+        if time.monotonic() - started > 3:
+            return None
         data["health"] = health if health in ("ok", "degraded", "fault") else None
+        # A disconnected bridge reports null client-only activity fields.
+        activity = doc.get("activity")
+        data["maintenance_idle"] = (
+            data["clients"] == 0 and data["listening"] is True
+            and data["keyed"] is False and data["health"] == "ok"
+            and isinstance(activity, dict) and "tx_armed" in activity
+            and (activity["tx_armed"] is None or activity["tx_armed"] is False)
+            and "state" in activity and activity["state"] in (None, "idle")
+        )
     return data

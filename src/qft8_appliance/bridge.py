@@ -41,9 +41,11 @@ from pathlib import Path
 # Standalone invocation with python -I uses only the installed, root-owned code.
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+    from qft8_appliance import info
     from qft8_appliance.bridge_transport import PORT, SOCKETS, classify, peer_address
     from qft8_appliance.settings import atomic, secure_path, revision
 else:
+    from . import info
     from .bridge_transport import PORT, SOCKETS, classify, peer_address
     from .settings import atomic, secure_path, revision
 
@@ -101,7 +103,7 @@ def proposed(old, name, tx_volume):
     return "\n".join(lines) + "\n"
 
 
-def owned_listener():
+def owned_listener(port=PORT):
     group = run_output("systemctl", "show", SERVICE, "-p", "ControlGroup", "--value")
     if not group.startswith("/") or group == "/" or ".." in Path(group).parts:
         return False
@@ -109,15 +111,15 @@ def owned_listener():
     pids = set()
     for path in [base / "cgroup.procs", *base.rglob("*/cgroup.procs")]:
         pids.update(path.read_text().split())
-    raw = run_output("ss", "-H", "-ltnp", "sport = :" + str(PORT))
+    raw = run_output("ss", "-H", "-ltnp", "sport = :" + str(port))
     lines = raw.splitlines()
     return bool(lines) and all(set(re.findall(r"pid=(\d+)", line)) & pids for line in lines)
 
 
 def idle_transport():
-    if not owned_listener():
+    if not owned_listener() or not owned_listener(13502):
         return False
-    return classify(run_output(*SOCKETS))["idle"]
+    return classify(run_output(*SOCKETS))["idle"] and (info.snapshot() or {}).get("maintenance_idle") is True
 
 
 def restart_and_verify():
@@ -186,7 +188,7 @@ def main():
             if input("Confirm station is idle (type yes): ").strip() != "yes":
                 raise ValueError("Cancelled; no changes made.")
             if not idle_transport():
-                raise ValueError("Bridge TCP listener ownership or absence of active connections not established.")
+                raise ValueError("Check qFT8 health, TX and client connections.")
             if args.action == "restart":
                 restart_and_verify()
             else:

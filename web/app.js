@@ -561,7 +561,8 @@ function bridgePeers(bridge) {
   return Array.isArray(peers) ? peers.join(', ') : '';
 }
 
-function connectionBlock(bridge) {
+function connectionBlock(s) {
+  const bridge = s.bridge;
   const count = known(bridge?.tcp_connections);
   if (count > 0) {
     const peers = bridgePeers(bridge);
@@ -570,7 +571,11 @@ function connectionBlock(bridge) {
   if (known(bridge?.tcp_listener) === false) return 'Bridge port closed';
   if (count !== 0 || known(bridge?.tcp_listener) !== true || known(bridge?.tcp_idle) == null)
     return 'Connection status unavailable';
-  return known(bridge.tcp_idle) === true ? '' : 'Connection closing';
+  if (known(bridge.tcp_idle) !== true) return 'Connection closing';
+  const info = known(s.information_server);
+  if (info?.clients > 0) return 'Disconnect the qFT8 client';
+  if (info?.keyed === true) return 'Stop transmitting';
+  return info?.maintenance_idle === true ? '' : 'Check qFT8 status and disable TX';
 }
 
 function sessionLabel(info) {
@@ -600,7 +605,7 @@ function tickSlot() {
   bar.setAttribute('width', phase * 20);
   label.textContent = (Math.floor(time/15000)%2 ? 'Odd' : 'Even')+' · '+Math.floor(phase)+' / 15 s';
 }
-setInterval(tickSlot,200);
+setInterval(() => { if (!document.hidden) tickSlot(); }, 200);
 
 function renderInstruments(strip,data,s) {
   slotClock = null;
@@ -680,7 +685,7 @@ function renderAccess(s) {
   const bridge = target.value === 'bridge';
   const reason = s.availability !== 'current' || !s.updates?.enabled || !s.identity?.browser_write
     ? 'Password changes unavailable' : bridge
-    ? ((Number(s.qft8_version?.split('.')[0]) > 3 || (s.qft8_version?.startsWith('3.') && Number(s.qft8_version.split('.')[1]) >= 47)) ? connectionBlock(s.bridge) : 'Install qFT8 3.47 first')
+    ? ((Number(s.qft8_version?.split('.')[0]) > 3 || (s.qft8_version?.startsWith('3.') && Number(s.qft8_version.split('.')[1]) >= 47)) ? connectionBlock(s) : 'Install qFT8 3.47 first')
     : recovery?.mode === 'lan' ? '' : 'Connect the station to your home network first';
   byId('target-hint').textContent = reason || (bridge ? 'Changing this password restarts the bridge.' : recovery.ssid);
   byId('password-save').disabled = Boolean(reason);
@@ -892,7 +897,7 @@ function renderUpdates(s) {
   byId('refresh-console').hidden = !info?.commit || info.commit === loadedRevision;
   const active = Object.keys(software).find(key=>['checking','installing'].includes(jobs[key]?.state));
   const pending = updateBusy || Boolean(active);
-  const blocked = connectionBlock(s.bridge);
+  const blocked = connectionBlock(s);
   for (const [key,view] of Object.entries(updatePanels)) {
     const job = jobs[key] || {};
     view.panel.hidden = false;
@@ -948,7 +953,7 @@ function renderTools(s) {
   const u = s.updates || {};
   const live = s.availability === 'current';
   const allowed = live && u.enabled && s.identity?.browser_write;
-  const block = live ? connectionBlock(s.bridge) : 'Waiting for station';
+  const block = live ? connectionBlock(s) : 'Waiting for station';
   const recovery = known(s.recovery);
   const idleActions = ['restart','reboot','shutdown','hotspot','join','rollback','clock'];
   byId('station-block').textContent = block;
@@ -1109,13 +1114,20 @@ function render(s) {
   dashboard(s);
 }
 let busy = false;
+let expiry;
 async function poll() {
   if (busy || document.hidden) return;
   busy = true;
+  const started = performance.now();
   try {
     const r = await fetch('/api/status', {cache:'no-store', signal:AbortSignal.timeout(4000)});
     if (!r.ok) throw Error('status');
-    render(await r.json());
+    const state = await r.json();
+    clearTimeout(expiry);
+    const remaining = 12000 - 1000 * (state.age_seconds ?? 0) - (performance.now() - started);
+    if (document.hidden || remaining <= 0) throw Error('stale');
+    render(state);
+    expiry = setTimeout(() => render({availability:'unavailable'}), remaining);
   } catch { render({availability:'unavailable'}); }
   finally { busy = false; }
 }

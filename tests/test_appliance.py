@@ -40,6 +40,7 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
+sys.path.insert(0, str(ROOT / "scripts"))
 from qft8_appliance import server, status
 
 spec = importlib.util.spec_from_file_location("installer", ROOT / "scripts/install.py")
@@ -146,6 +147,7 @@ class ApplianceTests(unittest.TestCase):
             app, state = root / "app", root / "state"
             old, new = app / "releases/old", app / "releases/new"
             old.mkdir(parents=True)
+            (old / "REVISION").write_text("fixture")
             new.mkdir()
             state.mkdir()
             installer.switch(app / "current", new)

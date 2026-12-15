@@ -129,7 +129,7 @@ class UpdateTests(unittest.TestCase):
 
     def test_clients_and_missing_listener_block_install(self):
         for sockets in ("", "ESTAB 0 0", "LISTEN 0 0\nSYN-RECV 0 0"):
-            with patch.object(updates, "command", return_value=sockets), self.assertRaises(updates.Refused):
+            with patch.object(updates.info, "snapshot", return_value={"maintenance_idle": True}), patch.object(updates.host, "bridge_listener", return_value=True), patch.object(updates, "command", return_value=sockets), self.assertRaises(updates.Refused):
                 updates.require_idle()
 
     def test_closing_bridge_socket_with_fresh_listener(self):
@@ -147,7 +147,7 @@ class UpdateTests(unittest.TestCase):
             with self.subTest(row=row):
                 raw = listener + "\n" + row
                 self.assertEqual(bridge.observe(lambda *args: raw)["idle"], allowed)
-                with patch.object(updates, "command", return_value=raw) as probe, \
+                with patch.object(updates.info, "snapshot", return_value={"maintenance_idle": True}), patch.object(updates, "command", return_value=raw) as probe, \
                         patch.object(updates.host, "bridge_listener", return_value=True), \
                         patch.object(updates.host, "console_ready", return_value=True):
                     if allowed:
@@ -155,11 +155,23 @@ class UpdateTests(unittest.TestCase):
                     else:
                         with self.assertRaises(updates.Refused):
                             updates.require_idle()
-                    probe.assert_called_once_with("ss", "-H", "-Otane", "sport = :13498")
+                    self.assertEqual(probe.call_count, 2 if allowed else 1)
+                    for call in probe.call_args_list:
+                        self.assertEqual(call.args, ("ss", "-H", "-Otane", "sport = :13498"))
         self.assertFalse(bridge.observe(lambda *args: orphan)["idle"])
         with patch.object(updates, "command", return_value=listener + "\n" + orphan), \
                 patch.object(updates.host, "bridge_listener", return_value=False), self.assertRaises(updates.Refused):
             updates.require_idle()
+
+    def test_late_client_or_listener_loss_blocks_maintenance(self):
+        listener = "LISTEN 0 50 *:13498 *:* ino:100"
+        for later in ("", listener + "\nESTAB 0 0", RuntimeError("Socket probe failed")):
+            with self.subTest(later=later), patch.object(updates.info, "snapshot", return_value={"maintenance_idle": True}), \
+                    patch.object(updates, "command", side_effect=[listener, later]), \
+                    patch.object(updates.host, "bridge_listener", return_value=True), \
+                    patch.object(updates.host, "console_ready", return_value=True):
+                with self.assertRaises(RuntimeError if isinstance(later, RuntimeError) else updates.Refused):
+                    updates.require_idle()
 
     def test_os_plan_must_match(self):
         with patch.object(updates, "command", return_value="Inst package [1] (2)"):

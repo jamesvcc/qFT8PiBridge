@@ -164,7 +164,7 @@ def capture(page, out):
     shot('support','Prepare a support ZIP','#network .tools:has(#collect)','collect Gather recent events')
     page.locator('#network details').evaluate('e=>e.open=true')
     shot('support','Find versions and licences','#network details','[href="/licence"] Read the licence|[href="/manual"] Open the offline book')
-    data.update(information_server=sample(dict(clients=0)),clock=sample('no'))
+    data.update(information_server=sample(dict(clients=0,maintenance_idle=True)),clock=sample('no'))
     data['bridge'].update(tcp_connections=sample(0),tcp_idle=sample(True),tcp_peers=sample([]))
     view('update')
     shot('update','Review the three software tracks','#update','channel Choose appliance releases|@channel Store your choice|@rollback Revert appliance code|update-appliance Check the console|update-bridge Review qFT8|update-os Review system packages')
@@ -225,6 +225,10 @@ def capture(page, out):
     page.on('dialog',lambda d:(prompts.append(d.message),d.dismiss()))
     page.locator('#settings-restore').click()
     assert prompts and 'Restore' in prompts[-1]
+    data.update(information_server=sample(None))
+    data['bridge'].update(tcp_connections=sample(0),tcp_idle=sample(True),tcp_peers=sample([]))
+    view('update')
+    shot('update','When bridge status is missing','#update-bridge','update-state-bridge Read the reason|[aria-describedby=update-state-bridge] Wait for fresh station readings')
     return figures
 
 

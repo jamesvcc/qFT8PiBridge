@@ -10,3 +10,5 @@
 | QDX, G90 with DE-19 and PebbleHF | Candidates | No qualification evidence | Not verified |
 
 Detection is an observation on one setup. Record configuration-specific evidence using [the test protocol](TESTING.md) before moving anything to qualified. No board is declared fully qualified here.
+
+Use the [grouped bench sessions](FIELD-ACCEPTANCE.md) and keep a distinct result for each combination. No physical qualification has been added by the December resilience work.

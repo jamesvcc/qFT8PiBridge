@@ -36,3 +36,7 @@ Baseline 10a64c5, 14 December 2026. Primary status assesses that revision before
 The 26 baseline entries include four compliant controls, 17 partial, two non-compliant, two unverified and one inapplicable publication action. Source adoption closes the missing repository instruction once merged. Owner and evidence checks address the dispatch defect. No release has been attempted to demonstrate a positive publication. Reassess these controls at the next authorised candidate. A passing synthetic test alone cannot convert unverified field evidence to compliant.
 
 The live ruleset at baseline required both named GitHub Actions results on an up-to-date pull request, resolved review conversations, linear history and protection against deletion and force push. It required zero approving reviews. Preserve that existing owner workflow pending a decision on independent reviewers and branch administration. Review applications with direct publication rights and repository write permissions separately. Platform-level manual releases remain an administrative risk.
+
+## Current reassessment
+
+The [15 December evidence register](RESILIENCE.md) supersedes the baseline dispositions for engineering work. Retain the rows above as the original comparison. The [Golden Path and bench sessions](FIELD-ACCEPTANCE.md) define outstanding physical evidence.

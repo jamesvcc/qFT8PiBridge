@@ -24,10 +24,16 @@ To inspect a persistent connection over SSH, run `sudo ss -H -Otanep "sport = :1
 
 ## Recovery
 
-Disable TX and disconnect operating clients before confirming. The worker checks the listener and connected sockets again before activation. This cannot establish actual RF state. Keep power and SSH available. The installer refuses incompatible unit definitions. Changes to the privileged installation files require a reviewed local install. The browser cannot modify systemd units or run a downloaded installer.
+Disable TX and disconnect operating clients before confirming. The worker checks the listener and connected sockets again before activation, including a second socket observation after the service health checks. A new connection or lost listener at that observation refuses maintenance. A later connection remains possible; keep clients disconnected throughout maintenance. This cannot establish actual RF state. Keep power and SSH available. The installer refuses incompatible unit definitions. Changes to the privileged installation files require a reviewed local install. The browser cannot modify systemd units or run a downloaded installer.
 
 If the console drops during activation, wait for verification and reconnect. Inspect the local worker log over SSH with `sudo journalctl -u 'qft8-updates@*.service' -b --no-pager -n 80`. Verify services with `./install.sh --verify`. Failed software activation attempts to switch back. If activation was interrupted, leave TX disabled and reboot for pending switch recovery. OS package changes have no automatic rollback. Keep a current SD card image.
 
 ## Qualification
 
 Automated checks cover confirmation, expiry, replay, busy transport, changed package plans, digest mismatch, activation and rollback. A real Pi upgrade, power interruption during a switch, OS package installation and radio commissioning remain hardware checks.
+
+## Station checks in the development build
+
+Install this change locally with the reviewed checkout. It changes the root helper. Keep independent access, physically inhibit TX and close all clients. An offer can still be checked while connected. Installation needs fresh, healthy, idle qFT8 status and service ownership on ports 13498 and 13502. The local installer can migrate a pre-3.47 bridge using its transport checks. For failed telemetry on a newer bridge, first verify idle locally and inhibit TX. Only then stop the bridge for offline repair. See [Recover or upgrade locally](manual/index.html#recovery).
+
+A combined upgrade records both previous targets in pending.json. Missing or redirected destinations stop boot recovery. Keep the record, preserve the card and inspect the recovery unit over SSH. The helper does not restore packages, service files, secrets or hardware profiles. One successful link switch alone does not establish station health.
