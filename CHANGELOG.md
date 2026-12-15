@@ -4,7 +4,16 @@ Record user-facing changes under Unreleased. Move them into a versioned section 
 
 ## Unreleased
 
-## 1.0.0-rc.1 · 15 December 2026 · Candidate preparation
+## 1.0.0-rc.1 · 15 December 2026 · Field release
+
+### Known issues
+
+- [#25](https://github.com/jamesvcc/qFT8PiBridge/issues/25) Beta can report an earlier build as current. Check the published revision `7c3bafa8` on Update.
+- [#26](https://github.com/jamesvcc/qFT8PiBridge/issues/26) Installer verification checks availability only. Compare the checkout, active revision and console after upgrading.
+- [#27](https://github.com/jamesvcc/qFT8PiBridge/issues/27) Archived RC1 manuals suggest a second checkout. Use [in-place recovery](https://jamesvcc.github.io/qFT8PiBridge/#recovery) in `~/qFT8PiBridge`.
+
+### Changes
+
 
 - Add a private hardware report in Station and a standalone sampling utility for new and existing installations.
 - Recognise release candidates on Beta and keep Stable on final releases. Beta 1 needs a local upgrade.

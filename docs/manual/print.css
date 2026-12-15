@@ -77,3 +77,4 @@ figure li::marker {color:#095958;font-weight:bold}
 section[data-part] > figure:first-of-type:not([class]) img {max-height:48mm}
 section[data-part] > figure.compact {break-inside:avoid}
 h2, h3 {break-after:avoid}
+h3.field-notes {break-before:page}
