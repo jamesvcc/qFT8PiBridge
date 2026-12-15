@@ -45,3 +45,5 @@ Push through a pull request. The required manual job builds both paper formats a
 ### Verify the published layout
 
 Package the plain offline reader first. Run prepare_pages on the staged public directory only. It adds a content hash to each reader asset URL so a revised chapter cannot reuse an obsolete stylesheet at the previous address. Run `python3 tests/browser_manual.py public` to check the staged URLs and layout. Run without arguments for the offline source. Check that the sidebar and article start alongside one another on desktop and that Chapters opens the navigation on a phone. A visible skip link before keyboard focus and two-column numbered contents above the article indicate a mismatched stylesheet.
+
+For Development and Beta, including RCs, include the exact tag and **Field test only.** in the last chapter. Explain unverified equipment and recovery. Follow the [channel rules](../standards/RELEASE.md).

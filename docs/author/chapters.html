@@ -214,6 +214,7 @@ cd qFT8PiBridge
 <p>You can check for software while a client is connected. Before installation, close every client, including apps running in the background. If an address remains on screen, check that device. A closing connection can take a little longer.</p>
 <p><b>Check qFT8 status and disable TX</b> means the Pi cannot confirm an idle bridge. Look at Radio. If a transmission is in progress, wait for it to finish and disable TX in the client. Disconnect, then allow a few seconds for a fresh reading. If the message stays, save a support ZIP and check the local information service. Never restart a station to clear a warning while its state is uncertain.</p>
 <h3>Choose an appliance channel</h3>
+<p>Development and Beta builds can reach you before field testing is complete. Keep a working card for trips. Try a new build at home with transmission disabled and use the hardware check to report your results.</p>
 <ul><li><b>Stable</b> follows published final releases.</li><li><b>Beta</b> is the default for this edition. It offers the newest eligible beta, release candidate or final release by version number.</li><li><b>Development</b> follows the latest commit on main. Use a spare card for this channel.</li></ul>
 <p>Choose Save channel, then check again. Changing channel does not downgrade the station. For the same version, beta comes before RC, and RC before final. RC10 follows RC2. A locally installed development build can share a version with a later tag. Compare revisions and install the exact tag locally if needed. A channel can be empty before the first release is published.</p>
 <h3>What each update changes</h3>
@@ -475,7 +476,7 @@ python3 tests/browser_power.py</code></pre>
 
 <h2 id="release-100-rc1">Release notes · 1.0 RC1</h2>
 <p><b>15 December 2026 · v1.0.0-rc.1 · Candidate build</b></p>
-<p>This candidate focuses on recovering a portable station, recognising new equipment and explaining blocked updates. See GitHub Releases for publication status and the exact source revision.</p>
+<p><b>Field test only.</b> Physical qualification is incomplete. Try RC1 on a spare card with TX disabled. Use Station to collect a hardware report. Keep your working card for field use.</p>
 <h3>What changed</h3>
 <ul><li>Station can prepare a private hardware ZIP. The command-line utility can also collect repeated readings and works without a running console.</li>
 <li>Beta now recognises release candidates. Stable continues to offer final releases only. Development follows main.</li>

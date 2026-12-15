@@ -196,10 +196,21 @@ def repository():
     print('Candidate',candidate())
 
 
+def publication_channel(tag, version):
+    require(tag == 'v' + version, 'Tag must match VERSION')
+    number = r'(?:0|[1-9][0-9]*)'
+    match = re.fullmatch(rf'v{number}\.{number}\.{number}(?:-(dev|alpha|beta|rc)\.{number})?', tag)
+    require(match, 'Unsupported release tag')
+    return {None: 'Stable', 'dev': 'Development', 'alpha': 'Development',
+            'beta': 'Beta', 'rc': 'Beta'}[match[1]]
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--base')
-    parser.add_argument('--qualify', action='store_true')
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--qualify', action='store_true', help='Require all nine qualification gates')
+    mode.add_argument('--publish-tag', help='Check channel requirements for the exact owner dispatch')
     parser.add_argument('--checks',type=Path)
     args = parser.parse_args()
     repository()
@@ -207,8 +218,18 @@ def main():
         impact(args.base)
     if args.checks:
         successful_checks(json.loads(args.checks.read_text()),git('rev-parse','HEAD').decode().strip())
-    if args.qualify:
+    if args.qualify or args.publish_tag is not None:
         require(not git('status','--porcelain','--untracked-files=no'), 'Dirty candidate')
+    if args.publish_tag is not None:
+        require(args.checks, 'Publication requires exact revision checks')
+        channel = publication_channel(args.publish_tag, VERSION)
+        if channel != 'Stable':
+            notes = (ROOT/'docs/author/chapters.html').read_text().rsplit('<h2 ', 1)[-1]
+            require(args.publish_tag in notes and 'Field test only.' in notes,
+                    'Include the tag and field test notice in the current release chapter')
+            print(channel, 'prerelease for field testing. No qualification claimed.')
+            return
+    if args.qualify or args.publish_tag is not None:
         require(git('ls-files', RECORD).strip(), 'No qualification record for this candidate: '+RECORD)
         reports = {p:git('show','HEAD:'+p).decode() for p in
                    git('ls-files','docs/qualification/*.md').decode().splitlines()}

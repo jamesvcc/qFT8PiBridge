@@ -21,3 +21,7 @@ Update, portable networking, support and local repair now explain blocked mainte
 ## RC1 preparation · 15 December 2026
 
 Station gains a separate, unprivileged hardware report. The new illustrated chapter explains the two private files, eight observations, command options, incomplete results and voluntary sharing. The utility reads an existing status snapshot plus Linux inventory. A missing appliance does not prevent inventory. The command reference links directly to the chapter. Refresh the native picker layout, About, the Update channel example, release history, cover, offline books and version metadata. Existing station wiring, radio data paths, seven Settings sections and upstream operating controls are unchanged. No physical hardware support is added by detection alone.
+
+## 15 December 2026 · Field releases
+
+Update the channel guide and RC1 release notes in every edition. Development and Beta can arrive before physical qualification. Recommend a spare card and TX inhibition. No new console, display, runtime, network, recovery, operator command or API behaviour. Illustrations unchanged because only the maintainer publication workflow and evidence requirements change.

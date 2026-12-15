@@ -8,7 +8,8 @@
 | Automated testing complete | Applicable tests and mandatory CI results inspected on the exact revision |
 | Physical hardware qualification complete | Dated station records for every claimed combination, including failures and recovery |
 | Documentation complete | Reviewed content and illustrations, offline and online reader checks, both paper editions and EPUB validated |
-| Release-ready | All applicable gates satisfied, independent review recorded, any permitted limitations explicitly accepted and exact candidate approved |
+| Development or Beta publication | Explicit owner decision, field-test notice, unresolved checks disclosed and [channel gates](RELEASE.md) passed. Physical qualification remains open |
+| Stable release-ready | All applicable gates satisfied, independent review recorded, any permitted limitations explicitly accepted and exact candidate approved |
 | Published | Verified tag and target, downloads, checksums, archive, website and recovery guidance |
 
 Apply on every change. Record evidence in the pull request.

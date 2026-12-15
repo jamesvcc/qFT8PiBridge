@@ -65,6 +65,8 @@ commands = '\n'.join(step.get('run','') for step in release['steps'])
 require(commands.index('sha256sum -c') < commands.index('gh release create') and
         commands.index('$(cat REVISION)') < commands.index('gh release create') and
         '--target "$GITHUB_SHA"' in commands,'Release must use the verified revision')
-require(any('--qualify' in step.get('run','') and '--checks' in step['run']
+require('--prerelease --latest=false' in commands, 'Field releases must stay off Latest')
+require(any('--publish-tag "$TAG"' in step.get('run','') and '--checks' in step['run']
+            and step['env']['TAG'] == '${{ inputs.publish_tag }}'
             for step in guard['steps']),'Require both release checks')
 print('Workflow dependencies, action pins and publication boundaries verified')

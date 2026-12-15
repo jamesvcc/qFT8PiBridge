@@ -9,7 +9,7 @@ Record user-facing changes under Unreleased. Move them into a versioned section 
 - Add a private hardware report in Station and a standalone sampling utility for new and existing installations.
 - Recognise release candidates on Beta and keep Stable on final releases. Beta 1 needs a local upgrade.
 - Verify extracted upstream files on reuse and bound staging space. Older caches require one verified reference download.
-- Refresh the field handbook, privacy instructions, upgrade guidance and picker layouts. Publication depends on documented qualification.
+- Refresh the field handbook, privacy instructions, upgrade guidance and picker layouts. Allow owner-approved Development and Beta field releases before physical qualification. Stable still requires full sign-off.
 
 - Block disruptive changes on conflicting bridge readings, expire stale console data and check again before a Wi-Fi switch.
 - Recover the previous appliance and bridge together after an interrupted local upgrade. Reject redirected recovery targets.
