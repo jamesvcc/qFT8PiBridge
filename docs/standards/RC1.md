@@ -1,6 +1,20 @@
 # 1.0 RC1 assessment
 
-Development version 1.0.0-rc.1, prepared 15 December 2026 from 74dee6a. The owner has authorised this release subject to the [standing gates](RELEASE.md). No additional publication permission is requested. Do not use this status page as a qualification report.
+[1.0.0-rc.1](https://github.com/jamesvcc/qFT8PiBridge/releases/tag/v1.0.0-rc.1) was published on 15 December 2026 at `7c3bafa8` under the [field release policy](RELEASE.md). This assessment is not a qualification report.
+
+### Defect evidence · 15 December 2026
+
+The operator reported a Zero 2 W with an earlier RC1 build active while the original checkout was at the tag. The Beta job returned current. A local installation from that checkout then selected the full published revision, verification passed and all five reported units were active. The operator subsequently removed the redundant checkout and its temporary backup, leaving the original source folder. This confirms one recovery path. It does not demonstrate automatic detection, retention of every setting or radio operation.
+
+| Issue | Register | Status and evidence needed |
+|---|---|---|
+| [#25](https://github.com/jamesvcc/qFT8PiBridge/issues/25) | 9.2, 12.1 | Observed on Beta. The equal-version return in `appliance_candidate()` precedes tag lookup. Test the earlier and published pair in both directions plus unavailable and divergent histories. |
+| [#26](https://github.com/jamesvcc/qFT8PiBridge/issues/26) | 9.1, 15.1 | Confirmed by inspection of `verify()`. Test target disagreement, a stale process, missing metadata and recovery after a failed activation. No failed activation was established in the operator report. |
+| [#27](https://github.com/jamesvcc/qFT8PiBridge/issues/27) | 10.1, 10.2 | Guidance corrected on main. Check a repeated upgrade with retained settings and all next-release downloads before closure. |
+
+[Operator workarounds](../KNOWN_ISSUES.md) · [Next candidate priorities](../../ROADMAP.md#rc2-priorities)
+
+### Qualification still required
 
 | Register IDs | Implementation and evidence | Remaining acceptance |
 |---|---|---|

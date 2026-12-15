@@ -1,0 +1,29 @@
+# Known issues in qFT8PiBridge 1.0 RC1
+
+Reviewed 15 December 2026 against [the published tag](https://github.com/jamesvcc/qFT8PiBridge/releases/tag/v1.0.0-rc.1). [GitHub Issues](https://github.com/jamesvcc/qFT8PiBridge/issues?q=is%3Aissue+is%3Aopen+label%3Abug) holds the live status and closure criteria. The references below apply to the appliance. The qFT8 application has a separate version.
+
+| What you see | Affected path | What to do |
+|---|---|---|
+| [#25](https://github.com/jamesvcc/qFT8PiBridge/issues/25) · Up to date on an earlier build | Beta when two builds have the same version | Check the eight characters under qFT8PiBridge on Update. Published RC1 is `7c3bafa8`. |
+| [#26](https://github.com/jamesvcc/qFT8PiBridge/issues/26) · Verification passes but the intended build is missing | Local installation and `./install.sh --verify` | [Compare revisions](UPDATES.md#check-the-active-revision) before relying on the installation. |
+| [#27](https://github.com/jamesvcc/qFT8PiBridge/issues/27) · Instructions ask for another folder | Original RC1 handbook on the Pi and in archived downloads | Keep `~/qFT8PiBridge`. Use the [corrected migration steps](https://jamesvcc.github.io/qFT8PiBridge/#recovery). |
+
+## How to tell them apart
+
+**An earlier build reports the same version.** Both `0f8e9de5` and `7c3bafa8` show `1.0.0-rc.1`. The Beta check stops at an equal version before looking up the tag. The runtime files in these two builds match, but their manuals differ. Use the local upgrade path for the earlier build. A different revision could be newer. Do not roll back simply because two identifiers differ.
+
+**The checkout advanced but the appliance did not.** Fetching a tag changes the source available to Git. The installer activates a staged copy under `/opt/qft8-appliance`. Verification tests readiness without changing that copy. A browser update can legitimately leave the checkout behind. If the console and active installation disagree after a reload, keep TX disabled, preserve SSH and [report the mismatch](../SUPPORT.md).
+
+**Two source folders exist.** A second checkout does not install a second service. Check the active revision first. If the published revision is running, no reinstall is needed. Retain local edits and backups. Never remove the active release directory. [PR #24](https://github.com/jamesvcc/qFT8PiBridge/pull/24) corrected the working guide. The original downloads retain their original checksums. [PR #28](https://github.com/jamesvcc/qFT8PiBridge/pull/28) added public corrections and publication checks.
+
+## Earlier reports and remaining work
+
+| Report | Disposition |
+|---|---|
+| Beta 1 cannot offer RC tags | [PR #22](https://github.com/jamesvcc/qFT8PiBridge/pull/22) added RC ordering. Beta 1 still needs one local migration. Equal-version detection is tracked separately under #25. |
+| A closing connection blocked maintenance | [PR #11](https://github.com/jamesvcc/qFT8PiBridge/pull/11) identifies peers. [PR #12](https://github.com/jamesvcc/qFT8PiBridge/pull/12) allows released sockets. An established connection still blocks maintenance by design. |
+| The online handbook loaded mismatched styles | [PR #18](https://github.com/jamesvcc/qFT8PiBridge/pull/18) changed how updated reader assets are loaded. Use the [current handbook](https://jamesvcc.github.io/qFT8PiBridge/). |
+| Battery tracking reset after interruptions and the manual full reference disappeared | [PR #6](https://github.com/jamesvcc/qFT8PiBridge/pull/6) and [PR #7](https://github.com/jamesvcc/qFT8PiBridge/pull/7) addressed the earlier monitor. RC1 estimates charge automatically. Endurance remains unqualified. |
+| Overview lost its live instruments | [PR #16](https://github.com/jamesvcc/qFT8PiBridge/pull/16) restored the summary. A client without status sharing can still leave readings blank. |
+
+See [RC1 assessment](standards/RC1.md) for the remaining hardware, privacy, accessibility, recovery and performance checks. Keep clients disconnected throughout maintenance because a new connection can arrive after the last check. Follow the [trusted network guidance](../SECURITY.md). Report suspected vulnerabilities privately.

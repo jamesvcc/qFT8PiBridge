@@ -85,3 +85,7 @@ The owner authorised Development and Beta publication on explicit instruction be
 ## 15 December 2026 · Defect traceability
 
 Track confirmed public defects as GitHub issues labelled `bug`. Require matching links and operator guidance in the current changelog and handbook release chapter before publication. Keep security disclosures private under SECURITY.md. Preserve the original release assets and record subsequent corrections as dated errata.
+
+## 15 December 2026 · Reading RC1 defect evidence
+
+Use GitHub Issues for live defect status, the RC1 assessment for evidence and the [known issues guide](../KNOWN_ISSUES.md) for operator decisions. Distinguish an earlier checkout, an active deployment and the console report. Historical engineering findings keep their original dates and dispositions.

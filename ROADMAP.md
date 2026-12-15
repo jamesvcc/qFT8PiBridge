@@ -1,8 +1,16 @@
 # qFT8PiBridge roadmap
 
-[Beta 1 release notes](https://jamesvcc.github.io/qFT8PiBridge/#release-090-beta1) · [Operator manual](https://jamesvcc.github.io/qFT8PiBridge/) · [Report a problem](https://github.com/jamesvcc/qFT8PiBridge/issues/new/choose)
+[RC1 release notes](https://jamesvcc.github.io/qFT8PiBridge/#release-100-rc1) · [Known issues](docs/KNOWN_ISSUES.md) · [Operator manual](https://jamesvcc.github.io/qFT8PiBridge/) · [Report a problem](https://github.com/jamesvcc/qFT8PiBridge/issues/new/choose)
 
-The first release is for a portable operator with a Pi beside the radio. Our next milestone is a full day away from home with no Internet connection. The next intended release is 1.0 RC1. The intermediate beta goals are now internal checks. Dates follow field results.
+RC1 is available for field testing. The next portable milestone is a full day away from home without Internet access. RC2 is a planning target. No release date or fix is guaranteed.
+
+### RC2 priorities
+
+- [#25](https://github.com/jamesvcc/qFT8PiBridge/issues/25) Distinguish two builds of the same version without offering a downgrade. Test a missing tag and an unavailable comparison.
+- [#26](https://github.com/jamesvcc/qFT8PiBridge/issues/26) Show intended, installed and running revisions after installation. Detect stale services and explain legitimate checkout differences after console updates.
+- [#27](https://github.com/jamesvcc/qFT8PiBridge/issues/27) Confirm the corrected in-place procedure ships in every edition. Repeat the upgrade and check retained settings.
+
+### Field and release evidence
 
 | Milestone | Operator outcome | Evidence needed to move on |
 | --- | --- | --- |

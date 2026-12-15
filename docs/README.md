@@ -2,6 +2,8 @@
 
 ## Operating the appliance
 
+- [RC1 known issues, workarounds and earlier reports](KNOWN_ISSUES.md)
+
 - [Install, verify, update and recover](manual/index.html)
 - [Update Raspberry Pi OS, qFT8 and the appliance](UPDATES.md)
 - [Configure the browser console](architecture/SETTINGS.md)

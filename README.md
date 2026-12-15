@@ -37,6 +37,8 @@ All editions are on the appliance under **Station → About qFT8PiBridge**. To r
 
 ## Installation
 
+Already running the appliance? Keep your existing folder and follow [Recover or upgrade locally](https://jamesvcc.github.io/qFT8PiBridge/#recovery). The commands below install the development branch on a new card.
+
 On a recoverable Raspberry Pi OS Trixie ARM64 test installation, with the radio idle or disconnected:
 
 ```bash
@@ -62,7 +64,11 @@ python3 src/qft8_appliance/qualification.py
 
 Start with [Check a new radio or accessory](https://jamesvcc.github.io/qFT8PiBridge/#hardware-check). Review both files before sharing. Include model, firmware, connection details and the symptom separately. Use the [hardware compatibility form](https://github.com/jamesvcc/qFT8PiBridge/issues/new?template=hardware.yml) for a short public summary. Keep reports out of public issues. Nothing uploads automatically.
 
-### 1.0 RC1 development build
+### 1.0 RC1 field release
+
+[RC1 release notes](https://github.com/jamesvcc/qFT8PiBridge/releases/tag/v1.0.0-rc.1) · [Known issues and workarounds](docs/KNOWN_ISSUES.md)
+
+The published appliance revision is `7c3bafa8`. If Update shows `0f8e9de5`, read the [upgrade checks](docs/UPDATES.md#check-the-active-revision) even if the card says **Up to date**.
 
 Owner-approved Development and Beta builds, including RC1, may precede physical qualification. Keep a spare card. [Release requirements](docs/standards/RELEASE.md) reserve full qualification for Stable. The version on main identifies the candidate under assessment. See [Releases](https://github.com/jamesvcc/qFT8PiBridge/releases) for published versions. Beta 1 requires a one-time local migration because its worker cannot select RC tags.
 

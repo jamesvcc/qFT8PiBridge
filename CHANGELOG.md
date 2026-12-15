@@ -1,8 +1,10 @@
 # Changelog
 
-Record user-facing changes under Unreleased. Move them into a versioned section only when preparing an approved release. Version numbers and release dates will follow the chosen release policy once development begins.
+Record user-facing changes under Unreleased. Move them into a versioned section only when preparing an approved release.
 
 ## Unreleased
+
+- Document the [RC1 update and verification workarounds](docs/KNOWN_ISSUES.md) in setup, maintenance and recovery. The original RC1 assets are unchanged. The updater and installer fixes remain open.
 
 ## 1.0.0-rc.1 · 15 December 2026 · Field release
 
