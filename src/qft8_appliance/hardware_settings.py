@@ -45,7 +45,7 @@ LOCK = threading.Lock()
 LAST_WRITE = 0.0
 GESTURES = ("a_short", "b_short", "a_long", "b_long", "both")
 DEFAULT = {"mode": "configured", "rotation": -1, "width": 240, "height": 240,
-           "actions": None}
+           "actions": None, "origin": -1, "grid": False}
 CATALOGUE = [
     {"id": "configured", "name": "Locally configured display",
      "description": "Use the existing hardware profile (ST7789, HDMI or image)."},
@@ -54,7 +54,9 @@ CATALOGUE = [
 ]
 
 
-def validate(mode, rotation, width, height, actions):
+def validate(mode, rotation, width, height, actions, origin=-1, grid=False):
+    if type(origin) is not int or origin not in (-1, 0, 80) or type(grid) is not bool:
+        raise ValueError("Choose a supported panel window.")
     if mode not in ("configured", "image", "headless"):
         raise ValueError("Unknown display mode.")
     if type(rotation) is not int or rotation not in (-1, 0, 90, 180, 270):
@@ -66,7 +68,7 @@ def validate(mode, rotation, width, height, actions):
             set(actions) != set(GESTURES) or any(a not in ACTIONS for a in actions.values())):
         raise ValueError("Invalid button mappings.")
     return {"mode": mode, "rotation": rotation, "width": width, "height": height,
-            "actions": actions}
+            "actions": actions, "origin": origin, "grid": grid}
 
 
 def load(path):
@@ -80,6 +82,9 @@ def load(path):
     if not isinstance(record, dict) or set(record) != {"current", "previous", "revision"}:
         raise ValueError("Invalid hardware preference record.")
     for key in ("current", "previous"):
+        if isinstance(record[key], dict):
+            record[key].setdefault("origin", -1)
+            record[key].setdefault("grid", False)
         if not isinstance(record[key], dict) or set(record[key]) != set(DEFAULT):
             raise ValueError("Invalid hardware preferences.")
         validate(**record[key])

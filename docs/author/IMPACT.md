@@ -41,3 +41,7 @@ Add symptoms and workarounds at installation, channel checking, local recovery a
 ## RC2 console · 15 December 2026
 
 Recaptured console panels and added FT4, SSB and Terminal examples. The new chapter covers Linux account permissions, dependencies, trust, setup arguments, disconnection, upgrade and removal from startup. The runtime updater, radio operation and portable power policy are unchanged.
+
+## RC3 field changes
+
+Revised the Terminal trust boundary and installer requirements, panel window choices, alignment pattern and hotspot reachability checks. Existing bridge operation and UPS measurement are unchanged because this work only changes login, presentation and network recovery.

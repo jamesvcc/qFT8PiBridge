@@ -98,6 +98,11 @@ class DisplayTests(unittest.TestCase):
         self.assertIn(("TCP clients", "1"), rows(sample)[1])
         self.assertIn(("CAT", "Unavailable"), page_rows(sample, "radio")[1])
         self.assertIn("Example", note)
+        sample["network"]["value"].insert(0, "10.0.0.2")
+        sample["recovery"]["value"]["associated"] = 2
+        fields = page_rows(sample, "network")[1]
+        self.assertIn(("Console", "192.168.50.1:8080"), fields)
+        self.assertIn(("Linked", "2"), fields)
 
     def test_spi_colour_encoding_and_profile_validation(self):
         self.assertEqual(rgb565(bytes([255, 0, 0, 0, 255, 0, 0, 0, 255])),

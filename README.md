@@ -92,6 +92,6 @@ qFT8PiBridge is free software: you may redistribute it and/or modify it under th
 
 This software is provided without warranty. Upstream software remains subject to its own licence; this project is independent of the qFT8 authors.
 
-## RC2 development
+## RC3 development
 
-Overview follows the mode shared by qFT8. The [Terminal guide](https://jamesvcc.github.io/qFT8PiBridge/#terminal) explains optional local setup for a separate HTTPS terminal. Use the existing checkout. The [roadmap](ROADMAP.md) tracks RC3 recovery and upgrade work. RC1 remains the published candidate.
+Use the existing checkout and run the installer over SSH. The network helper and terminal dependencies require local installation. Disable TX, disconnect clients and keep wired recovery available. The integrated HTTP terminal exposes your Linux login and commands to interception. Use only on an isolated network. See [security](SECURITY.md) and [field issues](docs/KNOWN_ISSUES.md).

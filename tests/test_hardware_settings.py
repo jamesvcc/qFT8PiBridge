@@ -45,6 +45,18 @@ class FakeDriver(NullDriver):
 
 
 class HardwareSettingsTests(unittest.TestCase):
+    def test_alignment_grid_and_limits(self):
+        from qft8_appliance.display import alignment_grid
+        grid = alignment_grid(240,240)
+        for x in (0,239):
+            for y in (0,239):
+                self.assertEqual(grid.getpixel((x,y)),(255,255,255))
+        for origin in (-1,0,80):
+            self.assertEqual(hs.validate(**{**hs.DEFAULT,"origin":origin})["origin"],origin)
+        for origin in (False,81,-2):
+            with self.assertRaises(ValueError):
+                hs.validate(**{**hs.DEFAULT,"origin":origin})
+
     def test_round_trip_and_restrictions(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "config"

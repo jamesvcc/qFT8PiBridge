@@ -35,6 +35,7 @@ import fcntl
 import hashlib
 import json
 import os
+import pwd
 import platform
 import re
 import shutil
@@ -603,8 +604,21 @@ def install():
     check_station()
     run("apt-get", "install", "--no-remove", "-y", *DEPS)
     if shutil.which("nmcli"):
-        run("apt-get", "install", "--no-remove", "-y", "dnsmasq-base")
+        run("apt-get", "install", "--no-remove", "-y", "dnsmasq-base", "iw")
     check_station()
+    print("Terminal uses unencrypted HTTP. Use only on an isolated network.")
+    login = Path("/etc/qft8-console-login")
+    hostkey = Path("/etc/ssh/ssh_host_ed25519_key.pub")
+    account = os.environ.get("SUDO_USER", "")
+    if hostkey.exists() and account and 1000 <= pwd.getpwnam(account).pw_uid < 65534:
+        run("apt-get", "install", "--no-remove", "-y", "python3-asyncssh", "python3-wsproto", "libjs-xterm")
+        login.mkdir(mode=0o755, exist_ok=True)
+        if not (login / "user").exists():
+            atomic_text(login / "user", account, 0o644)
+        if not (login / "known_hosts").exists():
+            atomic_text(login / "known_hosts", "127.0.0.1 " + hostkey.read_text(), 0o644)
+    else:
+        print("Terminal unavailable. Check SSH host key and installer account.")
     uid = setup_audio()
     before = (UPSTREAM / "current").resolve() if (UPSTREAM / "current").is_symlink() else None
     if before:

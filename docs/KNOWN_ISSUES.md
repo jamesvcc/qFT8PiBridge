@@ -31,3 +31,12 @@ See [RC1 assessment](standards/RC1.md) for the remaining hardware, privacy, acce
 ## RC2 carry-over
 
 All three entries remain open. RC3 targets revision handling, installer evidence and repeat in-place upgrade checks. Terminal setup and certificate renewal are separate local operations.
+
+## RC3 field checks
+
+- [#25](https://github.com/jamesvcc/qFT8PiBridge/issues/25) Compare tag and running revision for equal-version Beta builds.
+- [#26](https://github.com/jamesvcc/qFT8PiBridge/issues/26) Verify the active revision independently after installation.
+- [#27](https://github.com/jamesvcc/qFT8PiBridge/issues/27) Keep the existing checkout when following older RC1 guidance.
+- [#31](https://github.com/jamesvcc/qFT8PiBridge/issues/31) Mac hotspot joins can time out. Retain wired access and confirm the client address before leaving home.
+- [#32](https://github.com/jamesvcc/qFT8PiBridge/issues/32) Replacement TFTs can show stray rows. Use the alignment grid and restore the previous window if necessary.
+- [#33](https://github.com/jamesvcc/qFT8PiBridge/issues/33) The RC2 Terminal requires certificates. Use SSH until the integrated login is installed and checked.

@@ -199,6 +199,8 @@
     "area": "#settings details:nth-of-type(5)",
     "notes": {
       "#hw-mode": "Select installed, virtual or off",
+      "#hw-origin": "Choose panel window",
+      "#hw-grid": "Check the corners",
       "#hw-rotation": "Turn the image",
       "#hw-width": "Set pixel width",
       "#hw-height": "Set pixel height",
@@ -387,17 +389,16 @@
   },
   {
     "chapter": "terminal",
-    "title": "Start a secure session",
+    "title": "Open the embedded login",
     "file": "view-42.png",
     "area": "#terminal",
     "notes": {
-      "#secure-terminal": "Open the HTTPS sign-in page",
       "#terminal-guide": "Read setup instructions"
     }
   },
   {
     "chapter": "terminal",
-    "title": "Verify the Pi before signing in",
+    "title": "Sign in locally",
     "file": "view-43.png",
     "area": "#login",
     "notes": {

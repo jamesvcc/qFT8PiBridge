@@ -32,6 +32,10 @@ for (const button of document.querySelectorAll('[data-view]')) {
     for (const b of document.querySelectorAll('[data-view]')) b.removeAttribute('aria-current');
     button.setAttribute('aria-current', 'page');
     clearCode();
+    const shell = byId('pi-shell');
+    if (button.dataset.view === 'terminal') {
+      if (!shell.hasAttribute('src')) shell.src = '/terminal/login';
+    } else shell.removeAttribute('src');
     byId('wifi-key').value = byId('qr-key').value = '';
     if (button.dataset.view !== 'settings') byId('secret').value = byId('repeat').value = '';
     for (const name of ['overview','bridge','power','network','update','settings','terminal']) byId(name).hidden = name !== button.dataset.view;
@@ -194,7 +198,7 @@ const navIcons = {overview:'overview',bridge:'bridge',network:'network',power:'p
 for (const button of document.querySelectorAll('[data-view]'))
   button.prepend(icon(navIcons[button.dataset.view]));
 
-byId('secure-terminal').href = 'https://' + location.hostname + ':8443/';
+
 const disclosures = {
   'USB devices':['usb','Connected equipment'],
   'About qFT8PiBridge':['chip','Versions, licence and manual'],
@@ -285,7 +289,7 @@ function dashboard(s) {
     item('Temperature',numeric(known(s.system?.temperature_c),1,' °C')),
     item('Free space',numeric(known(s.system?.disk_available_gib),1,' GB')));
   const signal = hotspot ? null : known(s.wifi_dbm);
-  const wifi = item('Wi-Fi',hotspot ? 'Hotspot' : signal == null ? 'Unknown' : signal+' dBm');
+  const wifi = item('Wi-Fi',hotspot ? (Number.isInteger(recovery.associated) ? 'Hotspot · '+recovery.associated+' linked' : 'Hotspot') : signal == null ? 'Unknown' : signal+' dBm');
   const bars = svgNode('svg',{class:'signal',viewBox:'0 0 50 32','aria-hidden':true});
   [-100,-80,-70,-60].forEach((threshold,i)=>bars.append(svgNode('rect',{
     x:i*13,y:24-8*i,width:9,height:8+8*i,rx:2,fill:'currentColor',
@@ -444,9 +448,10 @@ for (const [key,label] of gestures) {
   byId('hw-actions').append(l,select);
 }
 let hwRevision = null, hwDirty = false, hwBusy = false, hwWritable = false;
-const hwIds = ['hw-mode','hw-rotation','hw-width','hw-height','hw-custom',...gestures.map(([key])=>'hw-'+key)];
+const hwIds = ['hw-mode','hw-origin','hw-grid','hw-rotation','hw-width','hw-height','hw-custom',...gestures.map(([key])=>'hw-'+key)];
 function hwControls() {
   for (const id of hwIds) byId(id).disabled = !hwWritable || hwBusy;
+  for (const key of ['hw-origin','hw-grid']) byId(key).disabled ||= byId('hw-mode').value !== 'configured';
   byId('hw-rotation').disabled ||= byId('hw-mode').value !== 'configured';
   for (const id of ['hw-width','hw-height']) byId(id).disabled ||= byId('hw-mode').value !== 'image';
   for (const id of ['hw-width','hw-height']) {
@@ -467,6 +472,8 @@ function renderHardwareSettings(s) {
     s.display_output?.state === 'fallback' ? 'Using the backup display' : '';
   if (valid && (hwRevision !== cfg.revision || !hwDirty)) {
     byId('hw-mode').value = cfg.mode;
+    byId('hw-origin').value = cfg.origin ?? -1;
+    byId('hw-grid').checked = !!cfg.grid;
     byId('hw-rotation').value = cfg.rotation;
     byId('hw-width').value = cfg.width;
     byId('hw-height').value = cfg.height;
@@ -495,6 +502,7 @@ byId('hardware-form').addEventListener('submit', e => {
   if (!hwRevision || !confirm('Apply display output changes? The radio and network will remain unchanged.')) return;
   const mapping = byId('hw-custom').checked ? Object.fromEntries(gestures.map(([k])=>[k,byId('hw-'+k).value])) : null;
   saveHardware({action:'apply',revision:hwRevision,mode:byId('hw-mode').value,
+    origin:Number(byId('hw-origin').value),grid:byId('hw-grid').checked,
     rotation:Number(byId('hw-rotation').value),width:Number(byId('hw-width').value),
     height:Number(byId('hw-height').value),actions:mapping});
 });

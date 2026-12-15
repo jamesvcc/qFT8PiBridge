@@ -53,7 +53,7 @@ bridge client connection listening install maintenance update activated failed a
 power display battery thermal memory oom clock sync dhcp wlan firmware i2c spi gpio voltage
 alsa pulse underrun overrun network link carrier crash killed read write shutdown removed found
 missing port radio cat stale file directory traceback assertion calibration low stuck degraded
-authentication handshake encrypt corrupt pending recovery station hardware monitoring""".split()
+association associated dnsmasq dhcpdiscover dhcpoffer dhcprequest dhcpack deauthenticated authentication handshake encrypt corrupt pending recovery station hardware monitoring""".split()
 ERRORS = ("OSError", "PermissionError", "ValueError", "KeyError", "TypeError", "ImportError",
           "RuntimeError", "TimeoutError", "ConnectionError", "FileNotFoundError", "IOException")
 
@@ -122,11 +122,11 @@ def snapshot(data):
                              "low_voltage_warning warning_mv shunt_ohms capacity_mah unmeasured_seconds"),
                 display=select(data.get("display_output",{}),"mode backend state"),
                 settings={key:select(data.get(key) or {}, fields) for key, fields in (
-                    ("hardware_settings", "state mode rotation width height"),
+                    ("hardware_settings", "state mode rotation width height origin grid"),
                     ("display_settings", "state page interval"),
                     ("power_settings", "state mode shunt interval warning_mv"),
                     ("bridge_settings", "state tx_volume"))},
-                network=select(value("recovery"),"mode"), wifi_dbm=value("wifi_dbm") or None,
+                network=select(value("recovery"),"mode associated"), wifi_dbm=value("wifi_dbm") or None,
                 synced=value("clock") or None, software=select(updates, "os_name commit channel reboot enabled"),
                 jobs={k:select(v,"state checked") for k,v in (updates.get("jobs") or {}).items() if k in ("os","appliance","bridge")})
 
@@ -183,6 +183,8 @@ def bundle():
             for unit in UNITS:
                 add("journal/"+unit.replace("@*",""), lambda: events("-b", "-u", unit+".service")
                     if unit not in ("pipewire","wireplumber") else events("-b","--user-unit="+unit+".service"))
+            add("journal/wireless",lambda: events("-b","-u","wpa_supplicant.service"))
+            add("journal/leases",lambda: events("-b","-t","dnsmasq-dhcp"))
             add("journal/audio-server",lambda: events("-b","--user-unit=pipewire-pulse.service"))
             add("journal/usb",lambda: events("-k","-b","--grep=usb|ttyACM|ttyUSB|snd|voltage|throttl"))
             add("journal/kernel",lambda: events("-k","-b","-p","warning"))

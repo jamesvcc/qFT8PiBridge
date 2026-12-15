@@ -134,7 +134,7 @@ def profile_text(info):
         "\nuuid=" + info["uuid"] + "\ntype=wifi\ninterface-name=" +
         info["device"] + "\nautoconnect=false\n\n[wifi]\nmode=ap\nssid=" +
         info["ssid"] + "\nband=bg\n\n[wifi-security]\nkey-mgmt=wpa-psk\n"
-        "proto=rsn;\npmf=2\npsk-flags=0\npsk=" + info["password"] +
+        "proto=rsn;\npairwise=ccmp;\ngroup=ccmp;\npmf=2\npsk-flags=0\npsk=" + info["password"] +
         "\n\n[ipv4]\nmethod=shared\naddress1=" +
         info["address"] + "/24\n\n[ipv6]\nmethod=disabled\n"
     )
@@ -207,8 +207,10 @@ def provision():
         write(CONFIG, json.dumps(info) + "\n", 0o600)
     info = json.loads(CONFIG.read_text())
     path = profile_path(info)
-    if not path.exists():
-        write(path, profile_text(info), 0o600)
+    desired = profile_text(info)
+    legacy = desired.replace("pairwise=ccmp;\ngroup=ccmp;\n", "")
+    if not path.exists() or path.read_text() == legacy:
+        write(path, desired, 0o600)
     cmd("nmcli", "connection", "load", str(path))
     verify_profile(info)
     return True
@@ -219,6 +221,8 @@ def decision(info, observed, force=False, wait_elapsed=True, active=None):
         return "unknown"
     if active == info.get("uuid") and active is not None and (info["device"], info["address"]) in observed:
         return "hotspot"
+    if active is not None and active == info.get("uuid"):
+        return "unavailable"
     if observed and not force:
         return "lan"
     if not force and not wait_elapsed:
@@ -226,10 +230,20 @@ def decision(info, observed, force=False, wait_elapsed=True, active=None):
     return "activate"
 
 
+def hotspot_health(info):
+    """Report association count only. Never retain station identifiers."""
+    try:
+        rows = cmd("iw", "dev", info["device"], "station", "dump").splitlines()
+        return sum(row.startswith("Station ") for row in rows)
+    except (OSError, subprocess.SubprocessError):
+        return None
+
+
 def publish(mode, info):
     RUNTIME.mkdir(mode=0o755, exist_ok=True)
     RUNTIME.chmod(0o755)
     write(RUNTIME / "status.json", json.dumps({
+        "associated": hotspot_health(info) if mode == "hotspot" else None,
         "mode": mode, "ssid": info["ssid"], "address": info["address"],
         "monotonic": time.monotonic(),
     }) + "\n", 0o644)
@@ -261,6 +275,8 @@ def expose_networks():
 def activate(info, uid):
     cmd("nmcli", "--wait", "25", "connection", "up", "uuid", uid,
         "ifname", info["device"], timeout=32)
+    if uid == info["uuid"] and (info["device"], info["address"]) not in addresses():
+        raise RuntimeError("Hotspot address unavailable")
     if active_uuid(info["device"]) != uid:
         raise RuntimeError("Connection did not activate")
 

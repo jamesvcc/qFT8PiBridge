@@ -30,7 +30,7 @@
 const get = id => document.getElementById(id);
 let socket, terminal, observer;
 get('host').textContent = location.hostname;
-get('connect').disabled = false;
+get('connect').disabled = typeof Terminal === 'undefined' || typeof FitAddon === 'undefined';
 
 function closeSession(message) {
   const old = socket;
@@ -42,7 +42,7 @@ function closeSession(message) {
   get('screen').replaceChildren();
   get('session').hidden = true;
   get('login').hidden = false;
-  get('connect').disabled = false;
+  get('connect').disabled = typeof Terminal === 'undefined' || typeof FitAddon === 'undefined';
   get('password').value = '';
   get('state').textContent = message;
   get('password').focus();
@@ -79,7 +79,7 @@ get('login').onsubmit = event => {
   if (socket) return;
   get('connect').disabled = true;
   get('state').textContent = 'Connecting…';
-  const ws = new WebSocket('wss://'+location.host+'/session');
+  const ws = new WebSocket('ws://'+location.host+'/terminal/session');
   socket = ws;
   ws.binaryType = 'arraybuffer';
   ws.onopen = () => {
@@ -99,3 +99,12 @@ get('login').onsubmit = event => {
 get('clear').onclick = () => { terminal.clear(); terminal.focus(); };
 get('disconnect').onclick = () => closeSession('Disconnected');
 window.addEventListener('pagehide', () => closeSession('Signed out'));
+
+for (const [id,key] of [['esc',27],['interrupt',3],['tab-key',9]]) {
+  get(id).onclick = () => {
+    if (socket?.readyState === WebSocket.OPEN && terminal) {
+      socket.send(Uint8Array.of(key));
+      terminal.focus();
+    }
+  };
+}

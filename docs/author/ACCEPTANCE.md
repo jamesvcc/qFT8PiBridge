@@ -34,3 +34,7 @@ All inventoried controls and 33 selected status labels have chapter references. 
 ### Governance regression
 
 At first load, Tab reaches Skip to article and Enter moves focus to the reading area. Check this again with keyboard navigation and assistive technology on each target browser. The build samples chapter headings, prose, code, captions and list text across the committed and generated editions. The transfer inventory reports file sizes independently of any Pi hardware claim. See the [baseline register](https://github.com/jamesvcc/qFT8PiBridge/blob/main/docs/standards/COMPLIANCE.md) for open qualification work.
+
+## RC3 development
+
+Synthetic SSH and browser tests do not qualify the Zero 2 W. Hardware checks remain open for client association, DHCP, support collection, panel alignment, sustained sessions, screen readers and recovery. Do not rely on field access until the target clients can reconnect offline.

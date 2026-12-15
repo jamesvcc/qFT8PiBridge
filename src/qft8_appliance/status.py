@@ -209,7 +209,7 @@ def collect():
     try:
         record = json.loads(Path("/run/qft8-recovery/status.json").read_text())
         if 0 <= time.monotonic() - record["monotonic"] <= 100:
-            recovery = {k: record[k] for k in ("mode", "ssid", "address")}
+            recovery = {k: record.get(k) for k in ("mode", "ssid", "address", "associated")}
     except (OSError, ValueError, KeyError, TypeError):
         pass
     telemetry = info.snapshot() if service == "active" else None

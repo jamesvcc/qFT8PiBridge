@@ -69,6 +69,16 @@ class NetworkTests(unittest.TestCase):
         self.assertEqual(decision(info, None), "unknown")
         self.assertEqual(decision(info, [("wlan0", "10.0.0.1")], force=True), "activate")
 
+    def test_hotspot_requires_address(self):
+        info = {"device":"wlan0","uuid":"ap","address":"192.168.50.1"}
+        self.assertEqual(decision(info, [], active="ap"), "unavailable")
+        self.assertEqual(decision(info, [("eth0","10.0.0.2")], active="ap"), "unavailable")
+        from unittest.mock import patch
+        with patch.object(network, "cmd", return_value="Station private1\nStation private2"):
+            self.assertEqual(network.hotspot_health(info), 2)
+        with patch.object(network, "cmd", side_effect=FileNotFoundError):
+            self.assertIsNone(network.hotspot_health(info))
+
     def test_subnet_avoids_conflict(self):
         self.assertEqual(choose_subnet([{"dst": "192.168.50.0/24"}]),
                          "192.168.51.1")
@@ -118,6 +128,6 @@ class NetworkTests(unittest.TestCase):
         info = {"uuid": "fixture", "device": "wlan0", "ssid": "Example",
                 "password": "exampleabc23", "address": "192.168.50.1"}
         profile = network.profile_text(info)
-        for setting in ("autoconnect=false", "band=bg", "proto=rsn;",
+        for setting in ("autoconnect=false", "band=bg", "pairwise=ccmp;", "group=ccmp;", "proto=rsn;",
                         "key-mgmt=wpa-psk", "pmf=2", "psk-flags=0"):
             self.assertIn(setting, profile)

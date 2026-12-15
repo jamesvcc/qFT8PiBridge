@@ -343,3 +343,4 @@ section summary:focus-visible, #secure-terminal:focus-visible { outline:3px soli
   .operating:not(:empty) { grid-template-columns:repeat(auto-fit,minmax(115px,1fr)); }
   .operating strong { font-size:1.1rem; }
 }
+#pi-shell { display:block; border:0; border-radius:16px; width:100%; height:75vh; height:75dvh; min-height:480px; }

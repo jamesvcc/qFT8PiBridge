@@ -27,23 +27,25 @@
 # =============================================================================
 
 import asyncio
+import sys
 import importlib.util
 from pathlib import Path
-import ssl
-import subprocess
+
+
 import tempfile
 import unittest
 from unittest.mock import patch
 
-available = all(importlib.util.find_spec(lib) for lib in ('aiohttp','asyncssh'))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+available = all(importlib.util.find_spec(lib) for lib in ('aiohttp','asyncssh','wsproto'))
 
 
 @unittest.skipUnless(available, 'Install python3-aiohttp and python3-asyncssh')
 class TerminalTest(unittest.IsolatedAsyncioTestCase):
     async def test_login_and_pty(self):
         import asyncssh
-        from aiohttp import ClientSession, WSServerHandshakeError, web
-        from terminal.server import application
+        from aiohttp import ClientSession, WSServerHandshakeError
+        from qft8_appliance import terminal
 
         class Fixture(asyncssh.SSHServer):
             def begin_auth(self, user):
@@ -81,30 +83,26 @@ class TerminalTest(unittest.IsolatedAsyncioTestCase):
             kw['port'] = listener.get_port()
             return original(host, **kw)
 
+        from qft8_appliance import server, terminal
+        import threading
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
-        cert = Path(temp.name)/'cert'
-        secret = cert.with_suffix('.key')
-        subprocess.run(['openssl','req','-x509','-newkey','rsa:2048','-nodes',
-            '-subj','/CN=localhost','-addext','subjectAltName=IP:127.0.0.1',
-            '-keyout',secret,'-out',cert], stderr=subprocess.DEVNULL, check=True)
-        tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
-        tls.load_cert_chain(cert,secret)
-        trust = ssl.create_default_context(cafile=str(cert))
-        keys = b'127.0.0.1 ' + key.export_public_key()
-        app = web.AppRunner(application('pi.local','operator',keys))
-        await app.setup()
-        self.addAsyncCleanup(app.cleanup)
-        await web.TCPSite(app,'127.0.0.1',0,ssl_context=tls).start()
-        url = 'https://127.0.0.1:%s/' % app.addresses[0][1]
-        origin = 'https://pi.local:8443'
-        async with ClientSession(headers={'Host':'pi.local:8443'}) as client:
+        config = Path(temp.name)
+        (config/'user').write_text('operator')
+        (config/'known_hosts').write_bytes(b'127.0.0.1 ' + key.export_public_key())
+        self.enterContext(patch.object(terminal, 'CONFIG', config))
+        self.enterContext(patch.object(terminal, 'RETRY', 0))
+        app = server.LimitedServer(('127.0.0.1',0),server.Handler)
+        threading.Thread(target=app.serve_forever,daemon=True).start()
+        self.addCleanup(app.server_close)
+        self.addAsyncCleanup(asyncio.to_thread,app.shutdown)
+        origin = 'http://127.0.0.1:%s' % app.server_port
+        async with ClientSession() as client:
             def login(source=origin):
-                return client.ws_connect(url+'session',origin=source,ssl=trust)
-
-            async with client.get(url,ssl=trust) as page:
+                return client.ws_connect(origin+'/terminal/session',origin=source)
+            async with client.get(origin+'/terminal/login') as page:
                 self.assertEqual(page.status,200)
-                self.assertIn("frame-ancestors 'none'", page.headers['Content-Security-Policy'])
+                self.assertIn("frame-ancestors 'self'",page.headers['Content-Security-Policy'])
             with self.assertRaises(WSServerHandshakeError) as denied:
                 await login('http://pi.local:8080')
             self.assertEqual(denied.exception.status,403)

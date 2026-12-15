@@ -181,12 +181,14 @@ def page_rows(status, page):
         recovery = value(status, "recovery") or {}
         addresses = value(status, "network")
         hotspot = recovery.get("mode") == "hotspot"
+        if hotspot and recovery.get("address"):
+            addresses = [recovery["address"]]
         return "Maintenance hotspot" if hotspot else "Network", [
             ("Mode", fmt(recovery.get("mode"))),
             ("Address", addresses[0] if addresses else ("None" if addresses == [] else "Unavailable")),
             ("SSID", fmt(recovery.get("ssid")) if hotspot else "Not reported"),
             ("Console", (addresses[0] + ":8080") if addresses else "Unavailable"),
-            ("UTC sync", fmt(value(status, "clock"))),
+            ("Linked", fmt(recovery.get("associated"))) if hotspot else ("UTC sync", fmt(value(status, "clock"))),
         ], ""
     if page == "power":
         power = value(status, "power") or {}
@@ -451,6 +453,23 @@ class NullDriver:
         pass
 
 
+def alignment_grid(width, height):
+    from PIL import Image, ImageDraw
+    image = Image.new("RGB", (width, height), "#0b2035")
+    draw = ImageDraw.Draw(image)
+    for i in range(1, 8):
+        draw.line((width*i//8, 0, width*i//8, height), "#486678")
+        draw.line((0, height*i//8, width, height*i//8), "#486678")
+    draw.rectangle((0, 0, width-1, height-1), outline="white", width=2)
+    for x, y, label, colour in [(4,4,"TL","red"),(width-28,4,"TR","green"),
+                                 (4,height-28,"BL","blue"),(width-28,height-28,"BR","purple")]:
+        draw.rectangle((x,y,x+23,y+23),fill=colour)
+        draw.text((x+5,y+5),label,fill="white")
+    draw.text((width//2-12,8),"TOP",fill="white")
+    draw.ellipse((width//2-15,height//2-15,width//2+15,height//2+15),outline="white")
+    return image
+
+
 class ManagedOutput:
     """Switch between local hardware, image and null without changing wiring."""
 
@@ -493,6 +512,7 @@ class ManagedOutput:
 
     def configure(self, prefs, revision):
         self.close()
+        self.grid = prefs.get("grid", False)
         self.mode = prefs["mode"]
         self.actions = prefs.get("actions")
         self.revision = revision
@@ -500,7 +520,9 @@ class ManagedOutput:
         try:
             Path(self.output).unlink(missing_ok=True)
             if self.mode == "configured":
-                self.driver = self.factory(prefs["rotation"])
+                self.driver = (self.factory(prefs["rotation"], prefs["origin"])
+                               if self.local_backend == "st7789" and prefs.get("origin", -1) != -1
+                               else self.factory(prefs["rotation"]))
                 self.backend = self.local_backend
             elif self.mode == "image":
                 self.driver = ImageDriver(self.output, prefs["width"], prefs["height"])
@@ -643,10 +665,14 @@ def run(driver, once=False, splash_only=False, page="auto", interval=8, buttons=
                 phase = 0
                 status, selected = {"availability": "unavailable"}, "overview"
                 model = (selected, page_rows(status, selected))
+            grid = getattr(driver, "grid", False) and driver.backend == "st7789"
+            if grid:
+                model = ("grid", driver.revision)
             if isinstance(driver, ManagedOutput) and driver.backend == "none":
                 previous_model = None
             elif model != previous_model:
-                image = render(status, driver.width, driver.height, selected, phase)
+                image = (alignment_grid(driver.width, driver.height) if grid else
+                         render(status, driver.width, driver.height, selected, phase))
                 digest = hashlib.sha256(image.tobytes()).digest()
                 if digest != previous:
                     driver.present(image)
@@ -681,7 +707,7 @@ def main():
     args = parser.parse_args()
     if not 3 <= args.interval <= 60:
         parser.error("--interval must be 3-60 seconds")
-    def factory(rotation=-1):
+    def factory(rotation=-1, origin=-1):
         if args.backend == "image":
             return ImageDriver(args.output, args.width, args.height)
         if args.backend == "hdmi":
@@ -692,6 +718,10 @@ def main():
         config = profile(args.profile)
         if rotation != -1:
             config["rotation"] = rotation
+        if origin != -1:
+            if (config["width"],config["height"],config["ram_height"]) != (240,240,320):
+                raise ValueError("Select the installed profile for this panel.")
+            config["y_offset"] = origin
         return ST7789Driver(config)
 
     managed = (os.environ.get("DISPLAY_MANAGED") == "1" and not args.once and not args.splash)
