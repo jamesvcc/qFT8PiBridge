@@ -27,3 +27,7 @@ Reviewed 15 December 2026 against [the published tag](https://github.com/jamesvc
 | Overview lost its live instruments | [PR #16](https://github.com/jamesvcc/qFT8PiBridge/pull/16) restored the summary. A client without status sharing can still leave readings blank. |
 
 See [RC1 assessment](standards/RC1.md) for the remaining hardware, privacy, accessibility, recovery and performance checks. Keep clients disconnected throughout maintenance because a new connection can arrive after the last check. Follow the [trusted network guidance](../SECURITY.md). Report suspected vulnerabilities privately.
+
+## RC2 carry-over
+
+All three entries remain open. RC3 targets revision handling, installer evidence and repeat in-place upgrade checks. Terminal setup and certificate renewal are separate local operations.

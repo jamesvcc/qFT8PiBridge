@@ -89,3 +89,7 @@ Track confirmed public defects as GitHub issues labelled `bug`. Require matching
 ## 15 December 2026 · Reading RC1 defect evidence
 
 Use GitHub Issues for live defect status, the RC1 assessment for evidence and the [known issues guide](../KNOWN_ISSUES.md) for operator decisions. Distinguish an earlier checkout, an active deployment and the console report. Historical engineering findings keep their original dates and dispositions.
+
+## Owner amendment · 15 December 2026 · §§6–7
+
+The owner authorises Terminal as a seventh workspace with a full interactive Linux shell only in a separately authenticated, encrypted service. This supersedes the shell prohibition solely for that service. The archived standard remains verbatim. The trusted LAN HTTP console must never accept shell input, issue login tokens, embed a credential form or proxy terminal traffic. Keep the authenticated page top-level and independent of console updates. Preserve all other safety and release gates.

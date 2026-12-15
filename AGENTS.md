@@ -35,3 +35,7 @@ Record a specific reason for any unaffected area. Never waive a failed build or 
 Apply the [owner amendment of 15 December 2026](docs/standards/RELEASE.md) with the permanent standard. Explicitly authorised Development and Beta prereleases, including RCs, may precede field qualification. Retain all automated checks. Require full qualification for Stable.
 
 Track confirmed public defects in [GitHub Issues](https://github.com/jamesvcc/qFT8PiBridge/issues) and follow [known issues and corrections](docs/standards/RELEASE.md#known-issues-and-corrections). Link bugs in both the changelog and the manual release chapter. Preserve private security reporting.
+
+## Owner amendment · 15 December 2026 · §§6–7
+
+The owner authorises Terminal as a seventh workspace with a full interactive Linux shell only in a separately authenticated, encrypted service. This supersedes the shell prohibition solely for that service. The archived standard remains verbatim. The trusted LAN HTTP console must never accept shell input, issue login tokens, embed a credential form or proxy terminal traffic. Keep the authenticated page top-level and independent of console updates. Preserve all other safety and release gates.

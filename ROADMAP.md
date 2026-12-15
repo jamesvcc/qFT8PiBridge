@@ -4,7 +4,15 @@
 
 RC1 is available for field testing. The next portable milestone is a full day away from home without Internet access. RC2 is a planning target. No release date or fix is guaranteed.
 
-### RC2 priorities
+### RC2 · Console and Terminal
+
+- Keep qFT8 as the operating interface. Check mode and activity with FT4, FT8, SSB, unknown and limited clients. Review expanded panels, keyboard use, zoom and mobile layouts in both appearances.
+- Exercise the optional HTTPS terminal on a Zero 2 W and Pi 5. Check certificate renewal, denied origins, SSH host-key changes, disconnects, idle expiry and memory under load. Confirm a default installation has no listener on 8443.
+
+### RC3 · Upgrades, recovery and field evidence
+
+- Rehearse in-place installation, interrupted maintenance, update history and rollback. Design an encrypted backup and restore with an operator-selected password and verify credentials, network and display preferences on spare media.
+- Repeat offline hotspot, UPS endurance, recovery, client and accessibility checks. Audit diagnostic ZIP privacy, documentation and release automation before Stable.
 
 - [#25](https://github.com/jamesvcc/qFT8PiBridge/issues/25) Distinguish two builds of the same version without offering a downgrade. Test a missing tag and an unavailable comparison.
 - [#26](https://github.com/jamesvcc/qFT8PiBridge/issues/26) Show intended, installed and running revisions after installation. Detect stale services and explain legitimate checkout differences after console updates.

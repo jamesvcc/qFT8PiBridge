@@ -1,0 +1,45 @@
+/*
+ * =============================================================================
+ *  qFT8PiBridge
+ *  Raspberry Pi Appliance for qFT8 Bridge
+ * =============================================================================
+ *
+ *  Copyright (C) 2026 James Currie-Cathey (G5JCC)
+ *
+ *  SPDX-License-Identifier: GPL-3.0-or-later
+ *
+ *  This program is free software: you can redistribute it and/or modify
+ *  it under the terms of the GNU General Public License as published by
+ *  the Free Software Foundation, either version 3 of the License, or
+ *  (at your option) any later version.
+ *
+ *  This program is distributed in the hope that it will be useful,
+ *  but WITHOUT ANY WARRANTY; without even the implied warranty of
+ *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ *
+ *  See the LICENSE file for the full licence terms.
+ *
+ *  Project:     https://github.com/jamesvcc/qFT8PiBridge
+ *  Author:      James Currie-Cathey (G5JCC)
+ *  Maintainer:  James Currie-Cathey (G5JCC)
+ *
+ *  Purpose:     Support the isolated Pi terminal.
+ *
+ * =============================================================================
+ */
+
+* { box-sizing:border-box; }
+body { margin:0; background:#0b2035; color:#f4f7fa; font:1rem/1.5 system-ui,sans-serif; }
+header,#toolbar { display:flex; align-items:center; flex-wrap:wrap; gap:12px; padding:12px 4vw; }
+header { border-bottom:1px solid #385367; }
+#state { margin-left:auto; color:#59d5cd; }
+form { margin:10vh auto; width:min(90%,25rem); padding:28px; background:#fff; color:#0b2035; border-radius:20px; }
+h1 { margin:0; font-size:1.6rem; }
+input,button { border:1px solid #718393; border-radius:10px; font:inherit; padding:10px 16px; }
+button { background:#087971; color:white; border:none; font-weight:600; cursor:pointer; }
+form input,form button { width:100%; margin:6px 0 12px; }
+button:disabled { opacity:.65; }
+:focus-visible { outline:3px solid #dc913c; outline-offset:3px; }
+#toolbar { justify-content:flex-end; }
+#clear { background:transparent; }
+#screen { height:calc(100vh - 165px); height:calc(100dvh - 165px); min-height:120px; margin:0 2vw; }

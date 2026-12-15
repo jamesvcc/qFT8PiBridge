@@ -23,3 +23,7 @@ The installer enables [confirmed updates](docs/UPDATES.md) on the same unauthent
 ## Portable station and support access
 
 With browser settings and maintenance enabled, every allowed LAN client can manage saved Wi-Fi profiles, issue restart and shutdown requests, change an unsynchronised clock and collect a support ZIP. QR codes for joining a hotspot contain the entered key. Treat them like passwords. Support files can disclose hardware, software, frequency, timing and faults. Inspect them and send them privately. Never post diagnostic archives to public issues.
+
+## Optional Terminal
+
+The owner approved a separate interactive Linux login on 15 December 2026. Only the HTTPS origin on port 8443 accepts the password and binary terminal traffic. Use a verified bookmark, a trusted certificate, a restricted network and a dedicated non-admin account. HTTP links can be altered in transit. Never enter credentials on port 8080. Restrict both services by firewall. The local gateway handles the password in memory and forwards it to pinned loopback SSH. The SSH account retains all its privileges and can bypass station interlocks. SSH logs and shell history follow the Pi configuration. No terminal transcript is collected by the gateway. A client occupying the single connection can deny service. Disable with `sudo systemctl disable --now qft8-terminal.service`.

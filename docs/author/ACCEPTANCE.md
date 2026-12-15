@@ -1,5 +1,11 @@
 # Field edition acceptance record
 
+**RC2 development · 15 December 2026**
+
+Seven workspaces include the separate secure Terminal launch. Browser fixtures cover FT4, voice and expanded disclosures. Loopback SSH evidence covers a synthetic PTY only. Physical acceptance, screen readers, certificate enrolment, radio operation, target memory use and field recovery remain open.
+
+## Historical RC1 review
+
 **Appliance 1.0.0-rc.1 · updated RC1 guidance · 15 December 2026**
 
 Scope is the Pi appliance. The upstream qFT8 operating application has its own manual. This guide describes how its reporting capabilities affect the console. The original tag and release assets remain historical records.

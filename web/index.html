@@ -31,7 +31,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>qFT8PiBridge</title><link rel="icon" href="/icon.svg"><link rel="stylesheet" href="/tokens.css"><link rel="stylesheet" href="/style.css"><script defer src="/app.js"></script></head>
 <body><header><img src="/icon.svg" alt="" width="42" height="42"><div><strong>qFT8PiBridge</strong><small id="appliance-label">G5JCC · Appliance</small></div><a href="/manual">User manual</a></header>
-<main><nav aria-label="Console"><button aria-current="page" data-view="overview">Overview</button><button data-view="bridge">Radio</button><button data-view="power">Power</button><button data-view="network">Station</button><button data-view="update">Update</button><button data-view="settings">Settings</button></nav><button class="keep" id="keep" hidden>Keep connection</button><p role="status" id="notice"></p><a id="refresh-console" href="/" hidden>New console installed · Reload</a>
+<main><nav aria-label="Console"><button aria-current="page" data-view="overview">Overview</button><button data-view="bridge">Radio</button><button data-view="power">Power</button><button data-view="network">Station</button><button data-view="update">Update</button><button data-view="settings">Settings</button><button data-view="terminal">Terminal</button></nav><button class="keep" id="keep" hidden>Keep connection</button><p role="status" id="notice"></p><a id="refresh-console" href="/" hidden>New console installed · Reload</a>
 <section id="overview"><div class="section-heading"><h1 id="headline">Starting</h1><span id="summary" role="status"></span></div>
 <div id="faults" role="status"></div><div class="item" id="session-overview" hidden></div><div class="grid path" id="station"></div><a id="overview-power" href="#power" hidden></a><div class="grid" id="cards"></div></section>
 
@@ -91,6 +91,16 @@
 <button data-command="rollback" hidden>Restore previous appliance</button>
 <progress id="working" aria-label="Checking or installing" hidden></progress></div>
 <div id="update-appliance" class="item software" hidden></div><div id="update-bridge" class="item software" hidden></div><div id="update-os" class="item software" hidden></div></section>
+<section id="terminal" hidden>
+<h1>Terminal</h1>
+<div class="item shell-card">
+<h2>Pi login</h2>
+<p>Open a private session in a new tab. Sign in with the Linux account configured on this Pi.</p>
+<a id="secure-terminal" target="_blank" rel="noopener noreferrer">Open secure terminal ↗</a>
+<p class="note">Check the address and certificate before signing in.</p>
+</div>
+<p>First time? Enable Terminal on the Pi using the <a id="terminal-guide" href="/manual#terminal">setup guide</a>.</p>
+</section>
 <section id="settings" hidden><h1>Settings</h1><details class="item tools"><summary>Wi-Fi and hotspot</summary>
 <label for="hotspot-name">Hotspot name</label><input id="hotspot-name" maxlength="32">
 <button data-command="rename">Rename hotspot</button>

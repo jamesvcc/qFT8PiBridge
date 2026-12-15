@@ -71,7 +71,7 @@ def check(path,content):
 def console_inventory(ui, interactive, chapters, views):
     js=(ROOT/'web/app.js').read_text()
     pages={'overview':'overview','bridge':'radio','network':'station',
-           'settings':'preferences','power':'power','update':'update'}
+           'settings':'preferences','power':'power','update':'update','terminal':'terminal'}
     require({s['id'] for s in ui.select('section')}==pages.keys(),'Update page map')
     require({a['data-view'] for a in ui.select('[data-view]')}==pages.keys(),'Update navigation')
     warnings={'Pi clock out of sync':'field','Radio unavailable':'modes',
@@ -79,10 +79,10 @@ def console_inventory(ui, interactive, chapters, views):
               'TX armed':'modes','Bridge fault':'faults'}
     require(set(re.findall(r"flags[.]push[(]'([^']+)'[)]",js))==warnings.keys(),
             'Map every station warning')
-    instruments={'Audio in':'level_dbfs','FT8 slot':'observed_at','Wi-Fi':'wifi_dbm',
+    instruments={'Audio in':'level_dbfs','FT8 slot':'observed_at','FT4 slot':'observed_at','Mode':'mode','Wi-Fi':'wifi_dbm',
                  'Last slot':'slot_decodes','10 min':'recent_decodes','Client offset':'offset_ms',
                  'Pi clock':'clock','TX':'tx_armed'}
-    require(set(re.findall(r"tile[(]'[^']+','([^']+)'",js))==instruments.keys()-{'FT8 slot','Audio in'},
+    require(set(re.findall(r"tile[(]'[^']+','([^']+)'",js))==instruments.keys()-{'FT8 slot','FT4 slot','Mode','Audio in'},
             'Update instrument tile reference')
     signals={'instruments':instruments,
              'power':{'Reserve':'battery_percent','Time':'runtime_minutes','Voltage':'bus_voltage_v',
@@ -220,7 +220,7 @@ def compile_book():
             require(word.lower() in doc.find(id=key).parent.get_text().lower(),(key,word))
     options={}
     files={}
-    for pattern in ('src/**/*.py','scripts/*.py','web/*','systemd/**/*','install.sh','assets/brand/tokens.css','VERSION'):
+    for pattern in ('src/**/*.py','scripts/*.py','web/*','terminal/*','systemd/**/*','install.sh','assets/brand/tokens.css','VERSION'):
         for f in sorted(ROOT.glob(pattern)):
             if not f.is_file():
                 continue

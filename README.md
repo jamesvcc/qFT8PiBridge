@@ -91,3 +91,7 @@ Copyright (C) 2026 James Currie-Cathey (G5JCC).
 qFT8PiBridge is free software: you may redistribute it and/or modify it under the terms of the [GNU General Public License](LICENSE) as published by the Free Software Foundation, either version 3 of the License or (at your option) any later version. SPDX identifier: `GPL-3.0-or-later`.
 
 This software is provided without warranty. Upstream software remains subject to its own licence; this project is independent of the qFT8 authors.
+
+## RC2 development
+
+Overview follows the mode shared by qFT8. The [Terminal guide](https://jamesvcc.github.io/qFT8PiBridge/#terminal) explains optional local setup for a separate HTTPS terminal. Use the existing checkout. The [roadmap](ROADMAP.md) tracks RC3 recovery and upgrade work. RC1 remains the published candidate.

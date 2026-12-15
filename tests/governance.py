@@ -111,7 +111,7 @@ def impact(base):
         return any(name.startswith(paths) for name in changed)
     policy = touches('AGENTS.md','PROJECT_STANDARD.md','docs/standards/', '.github/workflows/',
                      '.github/main.ruleset.json','tests/governance.py')
-    if policy or touches('src/', 'scripts/', 'systemd/', 'web/', 'assets/', 'install.sh', 'VERSION',
+    if policy or touches('terminal/', 'src/', 'scripts/', 'systemd/', 'web/', 'assets/', 'install.sh', 'VERSION',
                          'docs/display/', 'docs/power/', 'docs/architecture/'):
         diff = git('diff','--unified=0',base,'HEAD','--','docs/author/IMPACT.md').decode()
         notes = ' '.join(line[1:] for line in diff.splitlines() if line.startswith('+') and not line.startswith('+++'))

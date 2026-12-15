@@ -148,7 +148,7 @@ def capture(page, out):
         print(name,title,int(rect['height']),flush=True)
     view('overview')
     shot('start','Choose a workspace','nav','|'.join(f'[data-view={v}] {d}' for v,d in zip(
-        'overview bridge power network update settings'.split(),['Read the station','Inspect the radio','Check reserve','Manage the Pi','Maintain software','Change preferences'])))
+        'overview bridge power network update settings terminal'.split(),['Read the station','Inspect the radio','Check reserve','Manage the Pi','Maintain software','Change preferences','Open Terminal'])))
     shot('instruments','A shared FT8 session','#session-overview','.client-line Check the client and encryption|.signal-meter Read capture level|.slot-lane Follow the UTC interval|.operating Compare reception, timing and TX')
     shot('overview','Station at a glance','#station')
     shot('overview','Equipment readings','#cards')
@@ -235,6 +235,25 @@ def capture(page, out):
     page.locator('#check-hardware').click()
     page.locator('#hardware-download').wait_for(state='visible')
     shot('hardware-check','Record a new setup','#hardware-check','hardware-case Choose the observation|check-hardware Prepare a private report|hardware-download Save the ZIP for review')
+    data=fixture()
+    for mode in ('SSB','FT4'):
+        data['information_server']['value'].update(mode=mode,slot_decodes=None,recent_decodes=None)
+        view('overview')
+        shot('instruments',mode+' on a phone','#session-overview')
+    page.set_viewport_size(dict(width=760,height=1100))
+    page.emulate_media(color_scheme='light')
+    view('terminal')
+    shot('terminal','Start a secure session','#terminal','secure-terminal Open the HTTPS sign-in page|terminal-guide Read setup instructions')
+    def secure_asset(route):
+        name=route.request.url.split('/')[-1] or 'index.html'
+        if name in ('index.html','terminal.css','terminal.js'):
+            route.fulfill(path=ROOT/'terminal'/name)
+        else:
+            route.abort()
+    page.route('https://field.local:8443/**',secure_asset)
+    page.goto('https://field.local:8443/')
+    page.locator('#connect').wait_for()
+    shot('terminal','Verify the Pi before signing in','#login','password Linux account password|connect Start the session')
     return figures
 
 

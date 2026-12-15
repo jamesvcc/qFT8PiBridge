@@ -37,3 +37,7 @@ Document issues 25–27 with symptoms and workarounds in the final release chapt
 ## 15 December 2026 · RC1 defect audit
 
 Add symptoms and workarounds at installation, channel checking, local recovery and installer reference. Distinguish local upgrade expectations from an independent checkout after console updates. Link operator support, the engineering assessment and the roadmap to the three open bugs. No observable controls, graphics, hardware, service contracts or credential handling changed. The existing illustrations still show the relevant controls.
+
+## RC2 console · 15 December 2026
+
+Recaptured console panels and added FT4, SSB and Terminal examples. The new chapter covers Linux account permissions, dependencies, trust, setup arguments, disconnection, upgrade and removal from startup. The runtime updater, radio operation and portable power policy are unchanged.

@@ -11,3 +11,7 @@ Earlier commits were offered under MIT; that prior grant remains in effect for c
 The validation workflow uses GitHub Actions checkout. It is a development tool, not part of an appliance distribution.
 
 The publication job emits source.spdx.json, a file-level SPDX 2.3 inventory with SHA-1 and SHA-256 checksums for the exact source archive. Individual file licence conclusions are left as NOASSERTION pending review. This does not replace licence review or describe later OS packages, qFT8 downloads or the build host. The development workflow uses Playwright, Chromium, Beautiful Soup, PyYAML, Pillow, librsvg, DejaVu, Pandoc, Poppler, WeasyPrint and EPUBCheck. These are build or validation dependencies. Check embedded font terms and notices as part of the release evidence.
+
+## Optional terminal
+
+Debian supplies python3-aiohttp, python3-asyncssh and libjs-xterm with the fit addon. See the corresponding copyright files in /usr/share/doc on the Pi for licence notices. No browser assets are fetched from a CDN.

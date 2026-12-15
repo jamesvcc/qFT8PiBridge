@@ -4,6 +4,23 @@ Record user-facing changes under Unreleased. Move them into a versioned section 
 
 ## Unreleased
 
+## 1.0.0-rc.2 · 15 December 2026 · In development
+
+### Added
+
+- Optional Terminal workspace with independent HTTPS login, an SSH-backed interactive terminal and local setup. Off by default.
+
+### Changed
+
+- Keep mode and activity visible across qFT8 modes. Time FT4 and FT8 from the synchronised station clock. Align disclosure rows in Radio, Station and Settings.
+
+### Known issues
+
+- [#25](https://github.com/jamesvcc/qFT8PiBridge/issues/25) Compare revisions when Beta reports the same version.
+- [#26](https://github.com/jamesvcc/qFT8PiBridge/issues/26) Verify the active revision separately.
+- [#27](https://github.com/jamesvcc/qFT8PiBridge/issues/27) Keep the existing checkout when following older RC1 instructions.
+
+
 - Document the [RC1 update and verification workarounds](docs/KNOWN_ISSUES.md) in setup, maintenance and recovery. The original RC1 assets are unchanged. The updater and installer fixes remain open.
 
 ## 1.0.0-rc.1 · 15 December 2026 · Field release
