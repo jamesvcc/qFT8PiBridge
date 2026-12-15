@@ -45,3 +45,7 @@ Recaptured console panels and added FT4, SSB and Terminal examples. The new chap
 ## RC3 field changes
 
 Revised the Terminal trust boundary and installer requirements, panel window choices, alignment pattern and hotspot reachability checks. Existing bridge operation and UPS measurement are unchanged because this work only changes login, presentation and network recovery.
+
+## 15 December 2026 · Standing merge authority
+
+This decision changes how maintainers complete reviewed work. Console behaviour, installation, hardware, manuals and release publication are unchanged. No operator steps or illustrations change.
