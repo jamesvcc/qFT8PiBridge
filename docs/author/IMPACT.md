@@ -49,3 +49,7 @@ Revised the Terminal trust boundary and installer requirements, panel window cho
 ## 15 December 2026 · Standing merge authority
 
 This decision changes how maintainers complete reviewed work. Console behaviour, installation, hardware, manuals and release publication are unchanged. No operator steps or illustrations change.
+
+## Hotspot join investigation · #31
+
+Updated network utility instructions, recovery steps and sanitised support event interpretation. The CLI uses existing Station controls. No changes to console visuals, display, radio, hardware wiring or update flow. The field join remains unqualified.

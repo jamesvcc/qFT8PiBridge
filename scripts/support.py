@@ -74,6 +74,10 @@ def events(*args):
         msg = str(entry.get("MESSAGE", ""))[:8192]
         words = set(re.findall("[a-z]+", msg.lower()))
         flags = [w for w in EVENTS if w in words]
+        for event in ("AP-ENABLED", "AP-DISABLED", "AP-STA-CONNECTED",
+                      "AP-STA-DISCONNECTED", "AP-STA-POSSIBLE-PSK-MISMATCH"):
+            if event in msg.split():
+                flags.append(event)
         flags.extend(e for e in ERRORS if e in msg)
         frame = re.search(r'/(appliance|battery|power|network|server|display|maintenance|status|info|bridge|radio|install|settings)\.py", line (\d+)', msg)
         if not flags and not frame and int(entry.get("PRIORITY", 6)) > 4:

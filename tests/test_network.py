@@ -115,6 +115,19 @@ class NetworkTests(unittest.TestCase):
                 self.assertIn("psk=" + secret, profile.read_text())
                 self.assertNotIn(secret, str(cmd.call_args_list))
 
+                cmd.side_effect = ["", info["uuid"], secret, "2 (optional)", ""]
+                with self.assertRaises(RuntimeError):
+                    network.rotate_password(secret, compatibility=True)
+                self.assertIn("pmf=2", profile.read_text())
+                self.assertNotIn("compatibility", json.loads(network.CONFIG.read_text()))
+                for setting, value in [(True, "1"), (None, "1"), (False, "2")]:
+                    cmd.side_effect = ["", info["uuid"], secret, value]
+                    network.rotate_password(secret, compatibility=setting)
+                    self.assertIn("pmf=" + value, profile.read_text())
+                    self.assertIn("proto=rsn;", profile.read_text())
+                    self.assertEqual(json.loads(network.CONFIG.read_text())["compatibility"], value == "1")
+                    self.assertNotIn(secret, str(cmd.call_args_list))
+
     def test_loaded_password_must_match(self):
         info = {"uuid": "fixture", "password": "exampleabc23"}
         with patch.object(network, "cmd", side_effect=["fixture", info["password"]]):

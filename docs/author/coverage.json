@@ -503,7 +503,8 @@
     ],
     "src/qft8_appliance/network.py": [
       "mode.add_argument('--provision', action='store_true')",
-      "mode.add_argument('--rotate-password', action='store_true', help='Choose a new password while on the home LAN')"
+      "mode.add_argument('--rotate-password', action='store_true', help='Choose a new password while on the home LAN')",
+      "mode.add_argument('--hotspot-mode', choices=('standard', 'compatibility'), help='Choose a replacement password and set PMF optional or disabled')"
     ],
     "src/qft8_appliance/power.py": [
       "parser.add_argument('--monitor', action='store_true')",
@@ -1020,7 +1021,7 @@
     "src/qft8_appliance/hardware_settings.py": "be05279a4eb3b6d6afe80c2f4118d6121fd09a88a4fab4762aed7a2cc0dcfb0a",
     "src/qft8_appliance/identity.py": "9e923e12cf83b9d817dc45bd36e0c4a1edea96a421422fe8989c55737b2af7fa",
     "src/qft8_appliance/info.py": "2d20575947203d774669867d9655cc835e014dbc5696569e7e7c79bc48ad80f4",
-    "src/qft8_appliance/network.py": "af65174e8065db613b1d8bbc0dc2320abcedac942debd6093bb23c6de6f3d6df",
+    "src/qft8_appliance/network.py": "58d7d9d8c53ca134013989a9e87cc21fbef6c2153a833d0f1f3c90239e0b5e77",
     "src/qft8_appliance/power.py": "6cb012992c1a72cd8dd1859de83fb532095461bbae748654bc3c0a66a1b75f59",
     "src/qft8_appliance/power_settings.py": "9e56b123cbc57d91f021ceff60132e04ade379f2a737afd7710c9f4fea423cd3",
     "src/qft8_appliance/qualification.py": "92208cbece62ede98addae3c8e1813b023bfb5eda9007b8629a2f82e3e4d8f5d",
@@ -1038,7 +1039,7 @@
     "scripts/install.py": "d41e6a43f02c57215d80ef77b69fe95c67f27cfaaf74be462659d4d7e1628eb5",
     "scripts/maintenance.py": "ea830c0fc08e5d118816d74465f9be4391738a397214fc25995b8cf739ab8b26",
     "scripts/recover_install.py": "c213b5df0423c5887a26a8bafde869eba5e94d47aec172007c9ef085b32c2db7",
-    "scripts/support.py": "736f61961c4194556fde508f0a290ed07093d5e4dfa9c59b1fcc76ca78766afc",
+    "scripts/support.py": "ced732774fb607e891e918e9f069fb621edc22257e824bb38c920b2f1ddc540e",
     "web/app.js": "c708a0719a17c162d8f2824ec4de96ac4a76cd47f07f647bd45c3fe1238bc53a",
     "web/index.html": "53f4e6e22d747d35bd1a9b5220e25b46857c879a20290589c258f81e5c49ffae",
     "web/login.html": "617774cba7103ed5cf89d94f4b5341733cf6d72e66e35dbd52230d974ff30b04",

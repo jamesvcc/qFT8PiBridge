@@ -4,6 +4,8 @@ Record user-facing changes under Unreleased. Move them into a versioned section 
 
 ## Unreleased
 
+- Add an opt-in WPA2 compatibility profile and include hotspot join events in support ZIPs. Mac and iPhone joins remain under investigation ([#31](https://github.com/jamesvcc/qFT8PiBridge/issues/31)).
+
 ## 1.0.0-rc.3 · 15 December 2026 · Development
 
 - Check hotspot address ownership and show associated device counts where available.

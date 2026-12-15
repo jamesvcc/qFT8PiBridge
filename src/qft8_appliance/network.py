@@ -129,12 +129,13 @@ def profile_path(info):
 
 
 def profile_text(info):
+    pmf = 1 if info.get("compatibility") is True else 2
     return (
         "[connection]\nid=qft8-recovery-" + info["uuid"] +
         "\nuuid=" + info["uuid"] + "\ntype=wifi\ninterface-name=" +
         info["device"] + "\nautoconnect=false\n\n[wifi]\nmode=ap\nssid=" +
         info["ssid"] + "\nband=bg\n\n[wifi-security]\nkey-mgmt=wpa-psk\n"
-        "proto=rsn;\npairwise=ccmp;\ngroup=ccmp;\npmf=2\npsk-flags=0\npsk=" + info["password"] +
+        f"proto=rsn;\npairwise=ccmp;\ngroup=ccmp;\npmf={pmf}\npsk-flags=0\npsk=" + info["password"] +
         "\n\n[ipv4]\nmethod=shared\naddress1=" +
         info["address"] + "/24\n\n[ipv6]\nmethod=disabled\n"
     )
@@ -152,7 +153,7 @@ def verify_profile(info):
         raise RuntimeError("Recovery password differs from the loaded NetworkManager profile.")
 
 
-def rotate_password(password):
+def rotate_password(password, *, compatibility=None):
     if not re.fullmatch(r"[A-Za-z0-9.!@#_+?=-]{8,63}", password):
         raise ValueError("Invalid hotspot password")
     if os.geteuid() != 0:
@@ -169,10 +170,17 @@ def rotate_password(password):
         path = profile_path(info)
         previous = path.read_text()
         updated = dict(info, password=password)
+        if compatibility is not None:
+            updated["compatibility"] = compatibility
         try:
             write(path, profile_text(updated), 0o600)
             cmd("nmcli", "connection", "load", str(path))
             verify_profile(updated)
+            if compatibility is not None:
+                loaded = cmd("nmcli", "-g", "802-11-wireless-security.pmf",
+                             "connection", "show", "uuid", info["uuid"])
+                if loaded.split(" ", 1)[0] != ("1" if compatibility else "2"):
+                    raise RuntimeError("NetworkManager did not apply the requested PMF setting.")
             write(CONFIG, json.dumps(updated) + "\n", 0o600)
         except BaseException:
             write(path, previous, 0o600)
@@ -461,10 +469,18 @@ if __name__ == "__main__":
     mode.add_argument("--provision", action="store_true")
     mode.add_argument("--rotate-password", action="store_true",
                       help="Choose a new password while on the home LAN")
+    mode.add_argument("--hotspot-mode", choices=("standard", "compatibility"),
+                      help="Choose a replacement password and set PMF optional or disabled")
     args = parser.parse_args()
-    if args.rotate_password:
+    if args.rotate_password or args.hotspot_mode:
         try:
-            rotate_password(choose_password("Hotspot"))
+            compatibility = None
+            if args.hotspot_mode:
+                compatibility = args.hotspot_mode == "compatibility"
+                if compatibility:
+                    print("Compatibility disables protected management frames. WPA2 remains on.")
+            rotate_password(choose_password("Hotspot"), compatibility=compatibility)
+            print("Hotspot profile verified. Rejoin with the new password.")
         except (OSError, RuntimeError, ValueError, subprocess.SubprocessError) as exc:
             raise SystemExit("Recovery password change stopped: " + str(exc)) from None
     elif args.provision:

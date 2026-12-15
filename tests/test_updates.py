@@ -210,6 +210,16 @@ class UpdateTests(unittest.TestCase):
                 self.assertEqual(link.resolve(), target)
             self.assertFalse(list(self.root.glob("*pending.json")))
 
+    def test_hotspot_failure_preserves_signal_only(self):
+        from scripts import support
+        event = "AP-STA-POSSIBLE-PSK-MISMATCH"
+        row = {"__REALTIME_TIMESTAMP": "123", "MESSAGE": "wlan0: " + event + " aa:bb:cc:dd:ee:ff PrivateExample"}
+        with patch.object(support, "run", return_value=json.dumps(row)):
+            result = support.events()
+        self.assertIn(event, result[0]["signals"])
+        self.assertNotIn("PrivateExample", str(result))
+        self.assertNotIn("aa:bb", str(result))
+
     def test_private_support_bundle(self):
         import base64
         import io
