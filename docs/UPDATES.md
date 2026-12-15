@@ -24,7 +24,7 @@ To inspect a persistent connection over SSH, run `sudo ss -H -Otanep "sport = :1
 
 ## Recovery
 
-Disable TX and disconnect operating clients before confirming. The worker checks the listener and connected sockets again before activation. This cannot establish actual RF state. Keep power and SSH available. The installer refuses incompatible unit definitions. Changes to the privileged installation files require a reviewed local install. The browser cannot modify systemd units or run a downloaded installer.
+Disable TX and disconnect operating clients before confirming. The worker checks the listener and connected sockets again before activation, including a second socket observation after the service health checks. A new connection or lost listener at that observation refuses maintenance. A later connection remains possible; keep clients disconnected throughout maintenance. This cannot establish actual RF state. Keep power and SSH available. The installer refuses incompatible unit definitions. Changes to the privileged installation files require a reviewed local install. The browser cannot modify systemd units or run a downloaded installer.
 
 If the console drops during activation, wait for verification and reconnect. Inspect the local worker log over SSH with `sudo journalctl -u 'qft8-updates@*.service' -b --no-pager -n 80`. Verify services with `./install.sh --verify`. Failed software activation attempts to switch back. If activation was interrupted, leave TX disabled and reboot for pending switch recovery. OS package changes have no automatic rollback. Keep a current SD card image.
 
