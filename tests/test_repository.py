@@ -38,6 +38,15 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class RepositoryTests(unittest.TestCase):
+    def test_beta_migration_keeps_the_original_checkout(self):
+        source = (ROOT / "docs/author/chapters.html").read_text()
+        upgrade = source.split("<h3>Moving from Beta 1 to RC1</h3>", 1)[1].split("<h2 ", 1)[0]
+        for step in ("cd ~/qFT8PiBridge", "git fetch origin main tag v1.0.0-rc.1",
+                     "git merge --ff-only", "/opt/qft8-appliance/current/REVISION", "./install.sh --verify"):
+            self.assertIn(step, upgrade)
+        for unsafe in ("git clone", "git reset --hard", "git checkout --detach", "git switch --detach"):
+            self.assertNotIn(unsafe, upgrade)
+
     def test_required_project_files(self):
         required = (
             "README.md",

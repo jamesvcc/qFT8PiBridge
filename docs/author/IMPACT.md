@@ -25,3 +25,7 @@ Station gains a separate, unprivileged hardware report. The new illustrated chap
 ## 15 December 2026 · Field releases
 
 Update the channel guide and RC1 release notes in every edition. Development and Beta can arrive before physical qualification. Recommend a spare card and TX inhibition. No new console, display, runtime, network, recovery, operator command or API behaviour. Illustrations unchanged because only the maintainer publication workflow and evidence requirements change.
+
+## 15 December 2026 · Upgrade in the existing folder
+
+Correct the Beta 1 migration in Recover or upgrade locally. Keep main attached and check the running revision before reinstalling. The original RC1 downloads remain historical. This correction changes no installer, console, display, network, API or hardware behaviour. Illustrations remain accurate because the change concerns SSH commands only.

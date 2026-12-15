@@ -234,11 +234,17 @@ cd qFT8PiBridge
 <h2 id="recovery">Recover or upgrade locally</h2>
 <h3>Moving from Beta 1 to RC1</h3>
 <p>Use SSH for this upgrade. The Beta 1 updater cannot identify release candidates and the maintenance service has changed. Make a restorable card image first. Save the original revision and check your bridge name, Wi-Fi profiles and display preferences. Keep the card powered and retain an independent connection. Disable TX, physically inhibit transmission and close all clients.</p>
-<p>The commands below follow development on main. For the exact public candidate, first confirm <code>v1.0.0-rc.1</code> appears under GitHub Releases. In a separate clean checkout of that tag run the installer and verification. If the tag is absent, stay on your existing release unless you intend to test development code.</p>
-<pre><code>cd ~
-git clone --branch v1.0.0-rc.1 --single-branch \
-  https://github.com/jamesvcc/qFT8PiBridge.git qFT8-RC1 &amp;&amp;
-cd ~/qFT8-RC1 &amp;&amp; ./install.sh &amp;&amp; ./install.sh --verify</code></pre>
+<p>Stay in your original folder on main. Check for local changes and read the installed revision. If the folder has edits, the branch differs or you already run a later version, stop here. Keep your work.</p>
+<pre><code>cd ~/qFT8PiBridge &amp;&amp; git status -sb
+cat /opt/qft8-appliance/current/REVISION</code></pre>
+<p>Bring main forward to the published RC1 revision. This keeps the same folder and branch for future updates. If the final check fails, stop. Your checkout may already be ahead.</p>
+<pre><code>cd ~/qFT8PiBridge &amp;&amp;
+git fetch origin main tag v1.0.0-rc.1 &amp;&amp;
+git merge --ff-only refs/tags/v1.0.0-rc.1 &amp;&amp;
+test "$(git rev-parse HEAD)" = "$(git rev-parse refs/tags/v1.0.0-rc.1^{commit})" &amp;&amp;
+git log -1 --oneline</code></pre>
+<p>Expect <code>7c3bafa</code>. If the installed revision already starts with that value, run only <code>./install.sh --verify</code>. Otherwise upgrade Beta 1 in place.</p>
+<pre><code>./install.sh &amp;&amp; ./install.sh --verify</code></pre>
 <p>The first installation with an older cache may download the current qFT8 package again to check the installed files. If the comparison fails, stop and keep the card. Do not delete the checksum or replace individual files. Save the message and restore the known working image if necessary. A checksum verifies matching bytes. It does not identify the publisher.</p>
 <p>After verification reload the browser, confirm the appliance version and revision on Update, check your settings and reconnect in receive mode. Reopen the offline guide. Keep the original card until the new setup works at home and without Internet access.</p>
 <p>After an interrupted local upgrade, the boot helper uses one record for the previous appliance and bridge. It checks both locations before changing either link. If recovery stops, retain the card and the record. Use SSH to inspect <code>sudo journalctl -u qft8-install-recovery.service -b</code>. A first installation has no previous pair. Rerun the installer with the station physically inhibited. Restore a known working card if the previous files are missing. System packages, credentials and service files are outside this rollback.</p>
