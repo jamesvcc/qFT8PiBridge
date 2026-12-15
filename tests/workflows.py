@@ -66,6 +66,10 @@ require(commands.index('sha256sum -c') < commands.index('gh release create') and
         commands.index('$(cat REVISION)') < commands.index('gh release create') and
         '--target "$GITHUB_SHA"' in commands,'Release must use the verified revision')
 require('--prerelease --latest=false' in commands, 'Field releases must stay off Latest')
+require(guard['permissions'].get('issues') == 'read', 'Read-only issue inventory')
+require(any('--open-bugs' in step.get('run','') and '--paginate --slurp' in step['run']
+            and 'state=open&labels=bug' in step['run'] for step in guard['steps']),
+        'Check every page of open bugs before publication')
 require(any('--publish-tag "$TAG"' in step.get('run','') and '--checks' in step['run']
             and step['env']['TAG'] == '${{ inputs.publish_tag }}'
             for step in guard['steps']),'Require both release checks')

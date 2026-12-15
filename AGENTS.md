@@ -33,3 +33,5 @@ This applies to people and development agents on every increment. Follow the [De
 Record a specific reason for any unaffected area. Never waive a failed build or invent acceptance evidence. Use synthetic captures without live transmission, private data or real credentials. Require both protected checks. Publish only an explicitly approved matching revision. Preserve prior assets.
 
 Apply the [owner amendment of 15 December 2026](docs/standards/RELEASE.md) with the permanent standard. Explicitly authorised Development and Beta prereleases, including RCs, may precede field qualification. Retain all automated checks. Require full qualification for Stable.
+
+Track confirmed public defects in [GitHub Issues](https://github.com/jamesvcc/qFT8PiBridge/issues) and follow [known issues and corrections](docs/standards/RELEASE.md#known-issues-and-corrections). Link bugs in both the changelog and the manual release chapter. Preserve private security reporting.

@@ -81,3 +81,7 @@ Reuse existing observations for a contributor report, separate from support jour
 ## 15 December 2026 · Owner decision on field releases
 
 The owner authorised Development and Beta publication on explicit instruction before physical qualification. This includes RC1 on Beta. The nine-gate dossier and independent qualification sign-off apply to Stable. Keep software, security, documentation, integrity and operational safeguards for every build. Preserve outstanding findings and the original permanent standard. See [release control](../standards/RELEASE.md).
+
+## 15 December 2026 · Defect traceability
+
+Track confirmed public defects as GitHub issues labelled `bug`. Require matching links and operator guidance in the current changelog and handbook release chapter before publication. Keep security disclosures private under SECURITY.md. Preserve the original release assets and record subsequent corrections as dated errata.

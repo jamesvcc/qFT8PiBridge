@@ -134,6 +134,7 @@ jobs:
     permissions:
       contents: read
       checks: read
+      issues: read
     steps:
       - name: Require the owner for both initial dispatch and retries
         env:
@@ -154,7 +155,8 @@ jobs:
           [[ "$TAG" == "v$(cat VERSION)" ]]
           [[ "$(git rev-parse HEAD)" == "$GITHUB_SHA" ]]
           gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/check-runs?filter=latest&per_page=100" > "$RUNNER_TEMP/checks.json"
-          python3 tests/governance.py --checks "$RUNNER_TEMP/checks.json" --publish-tag "$TAG"
+          gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/issues?state=open&labels=bug&per_page=100" > "$RUNNER_TEMP/bugs.json"
+          python3 tests/governance.py --open-bugs "$RUNNER_TEMP/bugs.json" --checks "$RUNNER_TEMP/checks.json" --publish-tag "$TAG"
   prerelease:
     name: Publish approved release
     if: github.actor == 'jamesvcc' && github.triggering_actor == 'jamesvcc' && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.publish_tag != ''

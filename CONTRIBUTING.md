@@ -62,3 +62,7 @@ Check **Settings → Rules → Rulesets** and **Security** after applying. Confi
 ## Documentation impact on every contribution
 
 Apply the [Definition of Done](docs/development/DONE.md). Read [how to publish the handbook](docs/author/README.md) before editing. Change the author source, regenerate the offline set and include evidence with the implementation. A behaviour change needs an explanation an operator can use. Give a specific reason where no illustration or text changes. The protected documentation job compares source, inventory, capture targets and edition hashes before building all formats.
+
+## Defect tracking
+
+Use the [bug template](https://github.com/jamesvcc/qFT8PiBridge/issues/new?template=bug.yml) for public faults. Never attach unreviewed station data or credentials. Report vulnerabilities privately under [SECURITY.md](SECURITY.md). Maintainers follow the [known issue procedure](docs/standards/RELEASE.md#known-issues-and-corrections) through publication and closure.

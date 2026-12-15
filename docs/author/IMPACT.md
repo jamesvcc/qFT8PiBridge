@@ -29,3 +29,7 @@ Update the channel guide and RC1 release notes in every edition. Development and
 ## 15 December 2026 · Upgrade in the existing folder
 
 Correct the Beta 1 migration in Recover or upgrade locally. Keep main attached and check the running revision before reinstalling. The original RC1 downloads remain historical. This correction changes no installer, console, display, network, API or hardware behaviour. Illustrations remain accurate because the change concerns SSH commands only.
+
+## 15 December 2026 · RC1 known issues
+
+Document issues 25–27 with symptoms and workarounds in the final release chapter. Start the issue summary on a fresh printed page. The publication check reads public bug numbers and verifies the two sets of references. No operator control, command, display, illustration, API, network, installation or radio behaviour changes.

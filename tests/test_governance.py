@@ -70,6 +70,19 @@ class GovernanceTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'field test notice'):
             run(version, '--publish-tag', 'v' + version, '--checks', 'checks.json')
 
+    def test_known_issues_cover_all_pages_and_only_current_notes(self):
+        url = 'https://github.com/jamesvcc/qFT8PiBridge/issues/25'
+        pages = [[{'pull_request': {}}], [{'number': 25}]]
+        notes = f'<h2 id="release">RC</h2><h3>Known issues</h3><a href="{url}">#25</a>'
+        log = f'## 1.0.0 · Field release\n[#25]({url})'
+        policy.known_issues(pages, notes, log, '1.0.0')
+        policy.known_issues([[]], '', '', '1.0.0')
+        for data, chapter, changes in [([], notes, log), (pages, notes + '<h2 id="next">Next</h2>', log),
+                                       (pages, notes.replace('/25', '/250'), log),
+                                       (pages, notes, log.replace('1.0.0', '1.0.01'))]:
+            with self.assertRaises(ValueError):
+                policy.known_issues(data, chapter, changes, '1.0.0')
+
     def test_policy_and_matrix(self):
         policy.repository()
 

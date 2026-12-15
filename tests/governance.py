@@ -205,6 +205,24 @@ def publication_channel(tag, version):
             'beta': 'Beta', 'rc': 'Beta'}[match[1]]
 
 
+def known_issues(pages, chapters, changelog, version):
+    """Require the current edition to identify every open public bug."""
+    require(isinstance(pages, list) and pages and all(isinstance(p, list) for p in pages),
+            'Expected pages from GitHub issues')
+    current = chapters.rsplit('<h2 ', 1)[-1]
+    section = re.search(r'<h3\b[^>]*>Known issues[^<]*</h3>(.*?)(?=<h3>|\Z)', current, re.S)
+    entry = re.search(r'^## ' + re.escape(version) + r'(?=\s).*?(?=^## |\Z)', changelog, re.M | re.S)
+    for page in pages:
+        for issue in page:
+            if 'pull_request' in issue:
+                continue
+            number = issue['number']
+            require(type(number) is int and number > 0, 'Invalid GitHub issue number')
+            url = f'https://github.com/jamesvcc/qFT8PiBridge/issues/{number}'
+            require(section and f'href="{url}"' in section[1], f'Add #{number} to manual Known issues')
+            require(entry and f']({url})' in entry[0], f'Add #{number} to current changelog')
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--base')
@@ -212,7 +230,11 @@ def main():
     mode.add_argument('--qualify', action='store_true', help='Require all nine qualification gates')
     mode.add_argument('--publish-tag', help='Check channel requirements for the exact owner dispatch')
     parser.add_argument('--checks',type=Path)
+    parser.add_argument('--open-bugs', type=Path, help='Check paginated open bug records against this edition')
     args = parser.parse_args()
+    if args.open_bugs:
+        known_issues(json.loads(args.open_bugs.read_text()), (ROOT/'docs/author/chapters.html').read_text(),
+                     (ROOT/'CHANGELOG.md').read_text(), VERSION)
     repository()
     if args.base:
         impact(args.base)
