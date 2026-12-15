@@ -10,7 +10,8 @@
       "[data-view=power]": "Check reserve",
       "[data-view=network]": "Manage the Pi",
       "[data-view=update]": "Maintain software",
-      "[data-view=settings]": "Change preferences"
+      "[data-view=settings]": "Change preferences",
+      "[data-view=terminal]": "Open Terminal"
     }
   },
   {
@@ -368,6 +369,40 @@
       "#hardware-case": "Choose the observation",
       "#check-hardware": "Prepare a private report",
       "#hardware-download": "Save the ZIP for review"
+    }
+  },
+  {
+    "chapter": "instruments",
+    "title": "SSB on a phone",
+    "file": "view-40.png",
+    "area": "#session-overview",
+    "notes": {}
+  },
+  {
+    "chapter": "instruments",
+    "title": "FT4 on a phone",
+    "file": "view-41.png",
+    "area": "#session-overview",
+    "notes": {}
+  },
+  {
+    "chapter": "terminal",
+    "title": "Start a secure session",
+    "file": "view-42.png",
+    "area": "#terminal",
+    "notes": {
+      "#secure-terminal": "Open the HTTPS sign-in page",
+      "#terminal-guide": "Read setup instructions"
+    }
+  },
+  {
+    "chapter": "terminal",
+    "title": "Verify the Pi before signing in",
+    "file": "view-43.png",
+    "area": "#login",
+    "notes": {
+      "#password": "Linux account password",
+      "#connect": "Start the session"
     }
   }
 ]

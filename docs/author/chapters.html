@@ -38,7 +38,7 @@
 <li><b>Something has stopped working?</b> Start with Overview and Radio. If you need help, collect a support ZIP before restarting. Find a fault gives checks in the order they are useful.</li></ul>
 <h3>Which version am I using?</h3>
 <p>Under Station, open About qFT8PiBridge. The appliance version identifies the console and this manual. The qFT8 version identifies the program running on the Pi. Radio shows the connected client’s version when it supplies one. These three versions can differ.</p>
-<p>This updated guide covers the 1.0 RC1 field release. See Known issues in the final chapter for corrections to the original downloads. Illustrations use example readings and addresses. The release history at the back runs from the first beta to the current candidate.</p>
+<p>This updated guide covers the 1.0 RC2 development build. See Known issues in the final chapter for corrections to the original downloads. Illustrations use example readings and addresses. The release history at the back runs from the first beta to the current candidate.</p>
 <h3>Choose a route</h3>
 <p>For a first installation follow <a href="#install">Install and verify</a> through <a href="#first-rx">First reception</a>. If you already have a working station, start at <a href="#modes">What the bridge knows</a>. Before leaving home read <a href="#wifi">Portable operation</a> and <a href="#field">Clock and station controls</a>.</p>
 <p>Console illustrations use controlled examples. Versions, addresses and levels in them are illustrative. Numbers refer to the adjacent key. Read the numbered items in order when using a screen reader. The <a href="https://github.com/jamesvcc/qFT8PiBridge/releases/tag/v0.9.0-beta.1">original release</a> retains the first printing.</p>
@@ -94,12 +94,12 @@ cd qFT8PiBridge
 <h2 id="instruments">Overview instruments</h2>
 <p><b>Frequency and mode.</b> The large number is the client’s reported dial frequency. The line below gives band, operating mode and radio mode. In this example FT8 is running on 15 metres with the transceiver in USB-D. The badge at the right follows activity. The client line identifies shared status and bridge encryption.</p>
 <p><b>Audio in.</b> Each fresh reading moves the segmented bar over −90 to 0 dBFS. More lit segments mean a higher digital input level. The upper segments are copper. Clipping is an explicit report from the client. No reading leaves the scale empty. The Pi samples status every few seconds, so brief peaks can pass between readings.</p>
-<p><b>FT8 slot.</b> Watch the copper bar fill over 15 seconds. Even slots start at 00 and 30 seconds, odd at 15 and 45. The display uses the synchronised Pi clock and advances between snapshots. It appears for shared FT8 status. It cannot predict when a client will transmit.</p>
+<p><b>FT8 slot.</b> Watch the copper bar fill over 15 seconds. Even slots start at 00 and 30 seconds, odd at 15 and 45. The display uses the synchronised Pi clock and advances between snapshots. For FT4 the same bar runs twice as fast, over 7.5 seconds. Waiting for clock means the Pi cannot supply a synchronised time. The bar shows the UTC interval. It cannot predict when a client will transmit.</p>
 <p><b>Below the bars.</b> Wi-Fi gives the Pi’s signal. Last slot and 10 min count decodes over different periods. Client offset is in milliseconds. TX shows Disarmed, Armed or On air when known. A dash means there is no current reading. Check the radio itself before maintenance.</p>
 <h3>Is −72.7 dBFS a warning?</h3>
 <p>No. dBFS compares digital audio with full scale. Zero is the ceiling and more negative numbers mean quieter input. On a dummy load −72.7 dBFS can simply be receiver noise. There is no low-level alarm at that number. On an aerial with a busy waterfall, compare the selected input with the radio before adjusting gain. If Clipping appears, reduce receive audio at its source and check again. Changing TX volume will not fix receive clipping.</p>
 <p>The bar has 32 steps. Copper marks the upper end and the word Clipping comes from qFT8. A dash or No reading means there is no sample to plot. Zero decodes is a measured count. Compare several slots before diagnosing a fault.</p>
-<p>Wi-Fi uses dBm, received power relative to one milliwatt. Bars light at −100, −80, −70 and −60 dBm. A less negative value is stronger. In hotspot mode the tile identifies the hotspot instead. The slot bar advances every 0.2 seconds and returns to Waiting after 12 seconds without a fresh timing reference. It needs shared FT8 status and a synchronised Pi.</p>
+<p>Wi-Fi uses dBm, received power relative to one milliwatt. Bars light at −100, −80, −70 and −60 dBm. A less negative value is stronger. In hotspot mode the tile identifies the hotspot instead. The slot bar advances every 0.2 seconds and returns to Waiting after 12 seconds without a fresh timing reference. It needs shared FT8 or FT4 status and a synchronised Pi. For SSB and every other reported mode, read the mode beside the band and rig setting. Follow the activity badge, input level and TX tile. Mode unavailable means the client has supplied no operating mode. The console never guesses from the dial frequency.</p>
 <h2 id="overview">Overview cards and warnings</h2>
 <p>The top strip shows the appliance identity and the User manual link. Select a tab to change view. On a narrow phone the tabs wrap onto two rows. A Keep connection button can appear above all tabs during a network change. If a new console has been installed, select Reload before making further changes.</p>
 <h3>Follow the connection from left to right</h3>
@@ -159,6 +159,25 @@ cd qFT8PiBridge
 <h3>Finish a session</h3>
 <ol><li>Disable automatic operation and TX. Confirm the radio is idle and disconnect qFT8 on every device.</li><li>Choose <b>Restart bridge</b> to reopen the bridge service, or <b>Restart appliance</b> to reboot Linux. Wait for the console before reconnecting.</li><li>At the end of the day select <b>Shut down</b>. Wait for the Pi to halt before removing power. Loss of the browser alone does not confirm shutdown.</li></ol>
 <p>If a control is disabled, look for a device still connected. A phone can keep a connection in the background. Disconnect in the app. For a lost connection see Recover.</p>
+<h2 id="terminal">Terminal · Sign in to the Pi</h2>
+<p>Use Terminal for Linux maintenance. Operate the radio in qFT8. Before working, disable TX, close clients and keep a separate SSH connection available. Shell commands can interrupt the station or change files without the console’s confirmation prompts.</p>
+<h3>Enable once from SSH</h3>
+<p>Terminal is off by default. On a private IPv4 network choose one ordinary Linux account that already accepts SSH passwords on port 22. Prefer a dedicated account without sudo. If your Pi requires keys, keep using SSH. Leave its login policy intact.</p>
+<p>Choose a stable address such as <code>qft8-field.local</code>. Obtain a TLS certificate from your own trusted certificate authority with that DNS name in the subject alternative name. For a fixed private IPv4 address use an IP alternative name. Trust the issuer on your browser device before leaving home. Keep the signing key off the Pi. Store the server chain and matching unencrypted private key as root-only PEM files outside the checkout.</p>
+<p>From the existing reviewed checkout, replace the four arguments with the Linux account, host, certificate chain and key. The example uses an account named operator. The setup script takes no password or additional switches.</p>
+<pre>cd ~/qFT8PiBridge
+sudo bash terminal/setup.sh operator \
+  qft8-field.local /root/pi-chain.pem /root/pi-key.pem</pre>
+<p>Setup checks SSH and the certificate, installs the Debian libraries, copies the service into <code>/opt/qft8-terminal</code> and pins the Pi’s Ed25519 SSH public key. The account, host and TLS material live in <code>/etc/qft8-terminal</code>. Keep port 8443 private. Use a firewall to limit it to your management devices. Do not forward it from the internet.</p>
+<h3>Open a session</h3>
+<ol><li>Open the console using the configured hostname. Choose Terminal, then Open secure terminal. A separate HTTPS tab contains the interactive screen. Bookmark the verified HTTPS address for direct access.</li>
+<li>Check the host, port 8443 and certificate against your trusted setup. Stop at any warning. Enter the configured Linux account’s password only on this HTTPS page and choose Connect. Bridge and hotspot passwords do not apply.</li>
+<li>At the prompt, try <code>whoami</code> and <code>pwd</code>. The shell has the account’s normal permissions, including any sudo rights. Clear view clears local scrollback. It leaves shell history and running commands alone.</li>
+<li>Finish work and type <code>exit</code> or choose Disconnect. Closing the tab also drops the connection. Detached processes can continue. One browser can connect at a time. Sessions end after ten minutes without input or two hours in total.</li></ol>
+<h3>If the session fails</h3>
+<p>Wait ten seconds after a failed login. Check the account, certificate dates, address, existing session and SSH service. From SSH run <code>systemctl status qft8-terminal</code>. A changed host key requires independent verification. Re-run setup from the reviewed checkout after updating Terminal, renewing certificates or deliberately replacing the SSH key. The appliance Update and rollback controls leave this separate service unchanged.</p>
+<pre>sudo systemctl disable --now qft8-terminal.service</pre>
+<p>This closes access across reboots. Installed files remain. Never send private keys, passwords or screenshots containing shell history with a report.</p>
 <h2 id="settings">Identity and passwords</h2>
 <p>Open <b>Settings → Station name and callsign</b>. Enter a short appliance name and optional callsign. Save and check the heading. Restore previous identity reverses the last saved change. The network hostname and the callsign used for contacts remain separate.</p>
 <h3>Choose two different passwords</h3>
@@ -465,11 +484,14 @@ python3 tests/browser_power.py</code></pre>
 <p>For operating controls consult the <a href="https://github.com/lquesada/qFT8/blob/v3.47/docs/manual/index.html">qFT8 3.47 manual source</a>. For appliance changes see the <a href="https://github.com/jamesvcc/qFT8PiBridge">project repository</a>. These external links require Internet access.</p>
 <h2 id="roadmap">Roadmap</h2>
 <p>This plan follows the questions operators need answered before relying on the Pi away from home. Milestones describe proposed work. Dates will follow field results.</p>
-<h3>RC1 field checks</h3>
+<h3>RC2 · Console and Terminal</h3>
+<p>Review the single-column Settings panels and live mode strip on phone and desktop. Check Terminal on a private network, including failed login, idle timeout, disconnection and certificate renewal.</p>
+<h3>RC3 · Recovery and field checks</h3>
+<p>Compare installed and published revisions, rehearse in-place upgrades and rollback, and test encrypted settings backups with an operator-chosen password. Keep a separate copy until restore has been verified.</p>
 <p>Start with a clean Zero 2 W card, a QMX and the Waveshare C. Check first installation, cold boot without home Wi-Fi, hotspot access, incorrect Wi-Fi credentials, automatic recovery and the return to the home network. Repeat with both a sharing client and a bridge-only client. Verify the offline manual and collect a support ZIP without Internet access.</p>
-<h3>RC1 equipment checks</h3>
+<h3>RC3 equipment checks</h3>
 <p>Publish a matrix of combinations actually used. Record Pi model, OS, radio, client, cable or hub, audio and display. Exercise reconnects, power loss during updates and rollback on spare media. Compare battery predictions with observed running time under different loads. Check screen readability and button operation outdoors.</p>
-<h3>Release candidate · Rehearse upgrades</h3>
+<h3>RC3 · Rehearse upgrades</h3>
 <p>Repeat clean installs and upgrades from Beta 1, confirm password and profile retention, inspect diagnostic bundles for private data, and check all manual editions against the shipped controls. Record failures with a reproducible case and a workaround where possible.</p>
 <h3>1.0 · Publish the supported combinations</h3>
 <p>Promote a candidate when the documented installation, receive, recovery and update paths work on the declared combinations and blocking faults are resolved. Keep experimental hardware clearly identified. Report feedback through the project issue tracker. Send sensitive evidence privately.</p>
@@ -505,3 +527,15 @@ python3 tests/browser_power.py</code></pre>
 <p><b>Original RC1 downloads suggest a second folder</b> (<a href="https://github.com/jamesvcc/qFT8PiBridge/issues/27">#27</a>). Stay in <code>~/qFT8PiBridge</code>. The corrected recovery chapter uses this folder throughout. If the published revision is already active, skip reinstallation.</p>
 <h3>Known limitations</h3>
 <p>A client can reconnect after the final check. Keep the station idle throughout maintenance. Runtime rollback cannot restore system packages or credentials. Hardware detection alone cannot establish compatibility, radio readiness or battery endurance. Check the published hardware matrix before relying on a particular combination.</p>
+
+<h2 id="release-100-rc2">Release notes · 1.0 RC2</h2>
+<p><b>15 December 2026 · v1.0.0-rc.2 · In development</b></p>
+<p><b>Field test only.</b> This candidate has no physical qualification. Use spare media and retain SSH access.</p>
+<h3>Added</h3>
+<p>Terminal opens a private HTTPS workspace with an interactive Linux login. It requires separate setup and remains off on existing installations. See <a href="#terminal">Terminal</a>.</p>
+<h3>Changed</h3>
+<p>Overview shows the shared mode across operating standards. FT4 joins FT8 with a timed bar. Radio, Station and Settings use labelled disclosure rows with a common reading order.</p>
+<h3>Known issues</h3>
+<p><a href="https://github.com/jamesvcc/qFT8PiBridge/issues/25">#25</a> Beta may miss a revised build with the same version. Compare the revision on Update with the published tag.</p>
+<p><a href="https://github.com/jamesvcc/qFT8PiBridge/issues/26">#26</a> Verification can pass on an earlier build. Compare the installed revision before relying on it.</p>
+<p><a href="https://github.com/jamesvcc/qFT8PiBridge/issues/27">#27</a> Earlier RC1 instructions used a second directory. Follow <a href="#recovery">in-place recovery</a> in the existing checkout. Repeat installation and retention checks are planned for RC3.</p>

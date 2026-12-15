@@ -297,3 +297,49 @@ select, .tools select, #settings select {
     background-repeat: no-repeat;
   }
 }
+
+/* Shared disclosure rows */
+nav { grid-template-columns: repeat(7,minmax(0,1fr)); }
+#settings:not([hidden]) { grid-template-columns:minmax(0,1fr); gap:10px; }
+#settings > details.item + details.item { margin-top:0; }
+section details.item { padding: 10px 18px; }
+section details.item > summary {
+  display:grid; grid-template-columns:auto 1fr auto; gap:14px;
+  align-items:center; list-style:none; cursor:pointer; font-weight:600;
+  min-height:56px; line-height:1.35; color:var(--theme-heading);
+}
+section summary::-webkit-details-marker { display:none; }
+section summary small { font-size:.86rem; font-weight:400; margin-top:3px; }
+section summary .glyph {
+  width:22px; height:22px; box-sizing:content-box; padding:9px; border-radius:12px;
+  color:var(--theme-accent); background:var(--theme-background);
+}
+section summary::after {
+  content:""; width:8px; height:8px; margin-right:5px;
+  border:solid var(--theme-muted); border-width:0 2px 2px 0; transform:rotate(-45deg);
+}
+section details[open] > summary::after { transform:rotate(45deg); }
+section details[open].item { border-color:var(--theme-accent); padding-bottom:18px; }
+section details[open].item > summary { padding-bottom:10px; border-bottom:1px solid var(--theme-border); margin-bottom:16px; }
+section summary:focus-visible, #secure-terminal:focus-visible { outline:3px solid var(--theme-link); outline-offset:4px; }
+.slot-lane { min-height:1.6rem; overflow-wrap:anywhere; }
+.slot-lane.untimed { justify-content:space-between; font-weight:600; }
+.slot-lane.untimed span { font-weight:400; }
+.shell-card { padding:clamp(20px,5vw,42px); }
+.shell-card h2 { margin:0; }
+#secure-terminal { display:inline-block; padding:12px 18px; color:var(--theme-button-text); background:var(--theme-button); font-weight:600; border-radius:var(--radius-medium); text-decoration:none; }
+@media (prefers-reduced-motion:no-preference) { section summary::after { transition:transform .16s ease; } }
+@media (max-width:640px) {
+  nav { grid-template-columns:repeat(4,minmax(0,1fr)); }
+  nav button { font-size:.78rem; overflow-wrap:anywhere; }
+  section details.item { padding:10px 12px; }
+  section details.item > summary { gap:10px; }
+}
+#settings details.tools > input, #settings #wifi-list { display:block; width:100%; }
+#settings details.tools > h3 { margin:20px 0 10px; padding-top:16px; border-top:1px solid var(--theme-border); }
+#settings details.tools > button { margin-top:12px; }
+#settings button[data-command="forget"] { color:var(--theme-error); background:var(--theme-background); }
+@media (min-width:720px) {
+  .operating:not(:empty) { grid-template-columns:repeat(auto-fit,minmax(115px,1fr)); }
+  .operating strong { font-size:1.1rem; }
+}

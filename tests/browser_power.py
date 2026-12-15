@@ -118,7 +118,7 @@ def check(page):
     update(station)
     for width in (320,375,768,1080):
         page.set_viewport_size({"width":width,"height":800})
-        for view in ("overview","bridge","network","settings","update","power"):
+        for view in ("overview","bridge","network","settings","update","terminal","power"):
             page.locator('[data-view="'+view+'"]').click()
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), (width,view)
     expect(page.locator("#audio-alert")).to_contain_text("unavailable")
@@ -135,6 +135,17 @@ def check(page):
     update(station)
     page.locator('[data-view="overview"]').click()
     expect(page.locator("#session-overview")).to_contain_text("14 decodes")
+    lane = page.locator('#session-overview .slot-lane')
+    for mode,period in [('FT4','7.5 s'),('FT8','15 s'),('SSB',None),('OTHER',None)]:
+        update(dict(station, observed_at=15, clock=sample('yes'),
+                    information_server=sample(dict(data,mode=mode))))
+        expect(lane).to_contain_text(mode)
+        expect(lane.locator('svg')).to_have_count(int(bool(period)))
+        if period:
+            expect(lane).to_contain_text(period)
+    update(dict(station,clock=sample('no')))
+    expect(lane).to_contain_text('Waiting for clock')
+    update(station)
     expect(page.locator("#session-overview .signal-meter")).to_contain_text("-77.8 dBFS")
     update(dict(station, information_server=sample(dict(data,activity="idle",tx_armed=True))))
     expect(page.locator("#session-overview")).to_contain_text("Idle")

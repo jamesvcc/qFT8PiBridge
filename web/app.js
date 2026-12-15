@@ -34,11 +34,12 @@ for (const button of document.querySelectorAll('[data-view]')) {
     clearCode();
     byId('wifi-key').value = byId('qr-key').value = '';
     if (button.dataset.view !== 'settings') byId('secret').value = byId('repeat').value = '';
-    for (const name of ['overview','bridge','power','network','update','settings']) byId(name).hidden = name !== button.dataset.view;
+    for (const name of ['overview','bridge','power','network','update','settings','terminal']) byId(name).hidden = name !== button.dataset.view;
   });
 }
 const icons = {
   update:'M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5',
+  terminal:'M3 4h18v16H3zM7 9l3 3-3 3m6 0h4',
   overview:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
   settings:'M3 7h4m4 0h10M3 17h10m4 0h4M7 5h4v4H7zM13 15h4v4h-4z',
   ok:'M4 12l5 5L20 6', missing:'M12 4v10m0 5v1', unknown:'M7 8a5 5 0 1 1 7 5q-2 1-2 3m0 4h.1',
@@ -189,9 +190,32 @@ function renderPower(s) {
 }
 
 const navIcons = {overview:'overview',bridge:'bridge',network:'network',power:'power',
-  update:'update',settings:'settings'};
+  update:'update',settings:'settings',terminal:'terminal'};
 for (const button of document.querySelectorAll('[data-view]'))
   button.prepend(icon(navIcons[button.dataset.view]));
+
+byId('secure-terminal').href = 'https://' + location.hostname + ':8443/';
+const disclosures = {
+  'USB devices':['usb','Connected equipment'],
+  'About qFT8PiBridge':['chip','Versions, licence and manual'],
+  'Wi-Fi and hotspot':['network','Home and field connections'],
+  'Passwords':['link','Bridge and hotspot access'],
+  'Station name and callsign':['bridge','Station identity'],
+  'Display pages':['overview','First page and rotation interval'],
+  'Screen and buttons':['screen','Output, orientation and shortcuts'],
+  'Battery':['power','Monitor and low battery alert'],
+  'Bridge profile':['settings','qFT8 connection settings']
+};
+for (const row of document.querySelectorAll('details > summary')) {
+  const title = row.textContent.trim();
+  const entry = disclosures[title];
+  if (!entry) continue;
+  const copy = document.createElement('span'), note = document.createElement('small');
+  note.textContent = entry[1];
+  note.setAttribute('aria-hidden','true');
+  copy.append(title,note);
+  row.replaceChildren(icon(entry[0]),copy);
+}
 
 function indicator(symbol, label, actual, expected) {
   const card = item(label, actual ?? 'Unknown');
@@ -592,7 +616,7 @@ function sessionLabel(info) {
 let slotClock = null;
 function tickSlot() {
   if (!slotClock || document.hidden) return;
-  const {start, utc, bar, label} = slotClock;
+  const {start, utc, bar, label, period} = slotClock;
   const elapsed = performance.now() - start;
   if (elapsed > 12000) {
     bar.setAttribute('width',0);
@@ -601,9 +625,9 @@ function tickSlot() {
     return;
   }
   const time = utc + elapsed;
-  const phase = (time % 15000) / 1000;
-  bar.setAttribute('width', phase * 20);
-  label.textContent = (Math.floor(time/15000)%2 ? 'Odd' : 'Even')+' · '+Math.floor(phase)+' / 15 s';
+  const phase = (time % period) / 1000;
+  bar.setAttribute('width', phase * 300000 / period);
+  label.textContent = (Math.floor(time/period)%2 ? 'Odd' : 'Even')+' · '+Math.floor(phase)+' / '+period/1000+' s';
 }
 setInterval(() => { if (!document.hidden) tickSlot(); }, 200);
 
@@ -633,16 +657,25 @@ function renderInstruments(strip,data,s) {
   signal.append('Audio in',bars,level == null ? 'No reading' : data.clipping ? 'Clipping' : numeric(level,1,' dBFS'));
   if (sharing && data.clipping) signal.classList.add('armed');
   strip.append(signal);
-  if (sharing && data.mode === 'FT8' && Number.isFinite(s.observed_at) && known(s.clock)==='yes') {
+  const mode = live && sharing ? data.mode?.trim() : '';
+  const period = mode?.toUpperCase()==='FT8' ? 15000 : mode?.toUpperCase()==='FT4' ? 7500 : null;
+  if (period && Number.isFinite(s.observed_at) && known(s.clock)==='yes') {
     const lane = document.createElement('div'), label = document.createElement('span');
     lane.className = 'slot-lane';
     const track = svgNode('svg',{viewBox:'0 0 300 8',preserveAspectRatio:'none','aria-hidden':true});
     const bar = svgNode('rect',{width:0,height:8,rx:4,fill:'currentColor'});
     track.append(svgNode('rect',{width:300,height:8,rx:4,fill:'currentColor',opacity:.18}),bar);
-    lane.append('FT8 slot',track,label);
+    lane.append(mode+' slot',track,label);
     strip.append(lane);
-    slotClock = {start:performance.now(),utc:(s.observed_at+(s.age_seconds||0))*1000,bar,label};
+    slotClock = {start:performance.now(),utc:(s.observed_at+(s.age_seconds||0))*1000,bar,label,period};
     tickSlot();
+  } else {
+    const lane = document.createElement('div'), state = document.createElement('span');
+    lane.className = 'slot-lane untimed';
+    state.textContent = period ? 'Waiting for clock' :
+      live && sharing ? [data.band,data.radio_mode].filter(Boolean).join(' · ') || '—' : '—';
+    lane.append(mode || 'Mode unavailable',state);
+    strip.append(lane);
   }
   const stats = document.createElement('div');
   stats.className = 'operating';
@@ -665,8 +698,8 @@ function renderInstruments(strip,data,s) {
   wifi.lastChild.prepend(strength);
   const decodes = n=>Number.isFinite(n) ? n+(n===1?' decode':' decodes') : '—';
   if (sharing) {
-    tile('audio','Last slot',decodes(data.slot_decodes));
-    tile('pulse','10 min',decodes(data.recent_decodes));
+    if (period || Number.isFinite(data.slot_decodes)) tile('audio','Last slot',decodes(data.slot_decodes));
+    if (period || Number.isFinite(data.recent_decodes)) tile('pulse','10 min',decodes(data.recent_decodes));
     tile('clock','Client offset',data.offset_ms==null?'—':data.offset_ms+' ms');
   } else {
     tile('clock','Pi clock',!live || !known(s.clock) ? '—' : known(s.clock)==='yes'?'In sync':'Out of sync');
@@ -762,7 +795,9 @@ function renderSession(s) {
     detail.textContent = mode;
     headline.append(detail);
   }
-  strip.append(headline.cloneNode(true));
+  const preview = headline.cloneNode(true);
+  if (!/^(FT4|FT8)$/i.test(data.mode || "")) preview.querySelector("small")?.remove();
+  strip.append(preview);
   renderInstruments(strip,data,s);
   panel.append(headline);
   const grid = document.createElement('div');
