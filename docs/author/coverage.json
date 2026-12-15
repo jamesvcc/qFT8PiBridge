@@ -935,7 +935,7 @@
     "scripts/diagrams.py": "cb72338cddd6acc26cd54929d661e4f5ff1b4c6a63386434eb28bf4bb51f7a16",
     "scripts/handbook.py": "82b068d4043053fd2fd76e4e5cd0968ee50ed9c95ecaf43b0e3936aedb79ea8c",
     "scripts/install.py": "8d67c89b1f31382d5d9a708aa30b794405c942ed5d940fd5c82c547094ad3b23",
-    "scripts/maintenance.py": "89e966b21492ae8007646174e98b34018448c0154cf2758eaaa6f82efd4b3929",
+    "scripts/maintenance.py": "2ec05ff8ecf6c3b9fcfa7fcb25a81a8628ec98bd162831b3e5c2374bdb4d3051",
     "scripts/recover_install.py": "c213b5df0423c5887a26a8bafde869eba5e94d47aec172007c9ef085b32c2db7",
     "scripts/support.py": "f647e2ea48bc8e16fe49f0ac8a9d2bdf54df9f57376491baa4606266475ddac8",
     "web/app.js": "b914f87f4b08395e40bf8b362f97d2f7657e725d71fd095371c219592abc6097",

@@ -45,7 +45,7 @@ On the same Python 3.12 host and the same 2,196,032-byte original A4 file, one w
 
 The software exercise uses synthetic radio evidence, temporary directories and a loopback HTTP server. It does not touch the operator's radio, change network profiles, install packages on a Pi or validate electrical behaviour. No candidate is selected while the open gates remain.
 
-Local verification on 15 December covered 116 isolated tests, workflow and governance checks, console automation and all 41 chapters in both direct and Pages-staged form at 375 and 1280 pixels. The two 64-page A4 and 68-page Letter editions passed text sampling and size checks. EPUBCheck 5.2.1 reported zero errors and warnings. All three downloads match the edition manifest. Re-run after changes and use the review checks for the exact remote revision.
+Local verification on 15 December covered 117 isolated tests, workflow and governance checks, console automation and all 41 chapters in both direct and Pages-staged form at 375 and 1280 pixels. The two 64-page A4 and 68-page Letter editions passed text sampling and size checks. EPUBCheck 5.2.1 reported zero errors and warnings. All three downloads match the edition manifest. Re-run after changes and use the review checks for the exact remote revision.
 
 | Priority | Closed | Software verified, physical pending | In progress | Blocked | Open |
 |---|---:|---:|---:|---:|---:|

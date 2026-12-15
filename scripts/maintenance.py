@@ -47,7 +47,6 @@ if __package__:
 else:
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import install as host
-    import info
 
 REPO = "https://github.com/jamesvcc/qFT8PiBridge.git"
 APT = ["apt-get", "--no-remove", "--with-new-pkgs"]
@@ -160,10 +159,12 @@ def candidate(component):
 def require_idle():
     if __package__:
         from src.qft8_appliance.bridge_transport import SOCKETS, classify
+        api = info
     else:
         # This copy is installed next to the worker by the local installer.
         from bridge_transport import SOCKETS, classify
-    if (info.snapshot() or {}).get("maintenance_idle") is not True or not host.bridge_listener(13502):
+        import info as api
+    if (api.snapshot() or {}).get("maintenance_idle") is not True or not host.bridge_listener(13502):
         raise Refused("Check qFT8 status and disable TX")
     if not classify(command(*SOCKETS))["idle"]:
         raise Refused("Disconnect bridge clients first")

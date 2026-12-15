@@ -30,6 +30,8 @@ import http.client
 import json
 from pathlib import Path
 import sys
+import shutil
+import subprocess
 import tempfile
 import threading
 import unittest
@@ -46,6 +48,28 @@ class Resilience(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name)
+
+    def test_installer_and_isolated_worker_import_paths(self):
+        # The installer imports maintenance for its digest before installing
+        # the standalone worker. The installed service runs with python -I.
+        local = "import sys; sys.path[:0]=['scripts','src']; import maintenance; maintenance.infrastructure(maintenance.host.ROOT)"
+        subprocess.run([sys.executable, "-I", "-c", local], cwd=ROOT, check=True, timeout=10)
+        for name in ("scripts/maintenance.py", "scripts/install.py",
+                     "src/qft8_appliance/info.py", "src/qft8_appliance/bridge_transport.py"):
+            shutil.copyfile(ROOT/name, self.root/Path(name).name)
+        worker = """
+import sys
+sys.path.insert(0, str(__import__('pathlib').Path.cwd()))
+import maintenance, info
+info.snapshot = lambda: None
+try:
+    maintenance.require_idle()
+except maintenance.Refused:
+    pass
+else:
+    raise AssertionError('Worker accepted missing status')
+"""
+        subprocess.run([sys.executable, "-I", "-c", worker], cwd=self.root, check=True, timeout=10)
 
     def test_interlock(self):
         for change, value, allowed in [
