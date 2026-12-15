@@ -97,3 +97,7 @@ The owner authorises Terminal as a seventh workspace with a full interactive Lin
 ## Superseding owner decision · 15 December 2026 · RC3
 
 The owner explicitly accepts HTTP for the integrated interactive Terminal. This replaces the earlier HTTPS requirement for Terminal in sections 6 and 7. Use the same private port 8080 with no external tab, certificate, extra management account or Internet dependency. Keep the ordinary console login-free. Require an existing non-root Linux login through pinned loopback SSH, exact Host and Origin checks, resource limits and disconnection cleanup. HTTP exposes credentials, output and session integrity to network interception. Use an isolated network. Do not expose either interface publicly.
+
+## 15 December 2026 · Merge authority
+
+The owner explicitly approved PR #34 and delegated future protected merges of owner-requested changes to Codex without a second owner prompt. The scope and checks are recorded in AGENTS.md. The RC3 HTTP Terminal remains an approved design decision. A new security exception needs an owner decision. Retain the existing branch rules and owner-only release workflow.

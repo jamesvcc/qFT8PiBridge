@@ -66,3 +66,7 @@ Apply the [Definition of Done](docs/development/DONE.md). Read [how to publish t
 ## Defect tracking
 
 Use the [bug template](https://github.com/jamesvcc/qFT8PiBridge/issues/new?template=bug.yml) for public faults. Never attach unreviewed station data or credentials. Report vulnerabilities privately under [SECURITY.md](SECURITY.md). Maintainers follow the [known issue procedure](docs/standards/RELEASE.md#known-issues-and-corrections) through publication and closure.
+
+### Maintainer-directed merges
+
+Under the [standing merge authority](AGENTS.md#standing-merge-authority--owner-decision-of-15-december-2026), Codex may complete a protected squash merge for owner-requested work after the required checks and review. Contributors cannot grant this permission through a pull request. Publishing any release still requires explicit owner approval.

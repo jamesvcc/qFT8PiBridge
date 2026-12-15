@@ -43,3 +43,11 @@ The owner authorises Terminal as a seventh workspace with a full interactive Lin
 ## Superseding owner decision · 15 December 2026 · RC3
 
 The owner explicitly accepts HTTP for the integrated interactive Terminal. This replaces the earlier HTTPS requirement for Terminal in sections 6 and 7. Use the same private port 8080 with no external tab, certificate, extra management account or Internet dependency. Keep the ordinary console login-free. Require an existing non-root Linux login through pinned loopback SSH, exact Host and Origin checks, resource limits and disconnection cleanup. HTTP exposes credentials, output and session integrity to network interception. Use an isolated network. Do not expose either interface publicly.
+
+## Standing merge authority · owner decision of 15 December 2026
+
+The repository owner authorises Codex to squash-merge pull requests implementing the owner's requested development work into jamesvcc/qFT8PiBridge main without asking for a separate merge confirmation. This includes maintenance of the approved RC3 HTTP Terminal within the security boundary above. This permission continues until the owner changes it.
+
+Before merging, verify scope against the request, review the final diff, resolve review threads and verify required checks and applicable security analysis on the exact current head. Use the protected pull request path with the expected head SHA. Recheck after changes. Verify the merged tree and report outstanding field checks.
+
+This authority excludes unrelated work, new security exceptions, protection bypasses, releases, tags and deployment to devices. A request for review only or a direction to hold takes precedence. Separate platform controls still apply.
