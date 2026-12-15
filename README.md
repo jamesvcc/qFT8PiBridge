@@ -52,6 +52,22 @@ The installer preserves the current network and installs the latest stable qFT8 
 
 For a dedicated SPI panel see the [experimental ST7789 guide](docs/display/ST7789.md). Do not use an unverified pin configuration.
 
+## Trying a new radio, screen or UPS?
+
+Open **Station → Hardware check**, choose what you observed and download your private hardware ZIP. You can also run the utility before installing the appliance. From a recent checkout on the Pi use your normal account.
+
+```sh
+python3 src/qft8_appliance/qualification.py
+```
+
+Start with [Check a new radio or accessory](https://jamesvcc.github.io/qFT8PiBridge/#hardware-check). Review both files before sharing. Include model, firmware, connection details and the symptom separately. Use the [hardware compatibility form](https://github.com/jamesvcc/qFT8PiBridge/issues/new?template=hardware.yml) for a short public summary. Keep reports out of public issues. Nothing uploads automatically.
+
+### 1.0 RC1 development build
+
+The version on main identifies the candidate under assessment. See [Releases](https://github.com/jamesvcc/qFT8PiBridge/releases) for published versions. Beta 1 requires a one-time local migration because its worker cannot select RC tags.
+
+The latest maintenance checks require a local installer update. Read [the upgrade notes](docs/UPDATES.md) first. See the [engineering register](docs/standards/RESILIENCE.md) and [field acceptance procedure](docs/standards/FIELD-ACCEPTANCE.md) for the evidence behind hardware claims.
+
 ## Get involved
 
 - [Project documentation](docs/README.md)
@@ -69,19 +85,3 @@ Copyright (C) 2026 James Currie-Cathey (G5JCC).
 qFT8PiBridge is free software: you may redistribute it and/or modify it under the terms of the [GNU General Public License](LICENSE) as published by the Free Software Foundation, either version 3 of the License or (at your option) any later version. SPDX identifier: `GPL-3.0-or-later`.
 
 This software is provided without warranty. Upstream software remains subject to its own licence; this project is independent of the qFT8 authors.
-
-### Trying a new radio, screen or UPS?
-
-Open **Station → Hardware check**, choose what you observed and download your private hardware ZIP. You can also run the utility before installing the appliance. From a recent checkout on the Pi use your normal account.
-
-```sh
-python3 src/qft8_appliance/qualification.py
-```
-
-Start with [Check a new radio or accessory](https://jamesvcc.github.io/qFT8PiBridge/#hardware-check). Review both files before sharing. Include model, firmware, connection details and the symptom separately. Keep reports out of public issues. Nothing uploads automatically.
-
-### 1.0 RC1 development build
-
-The version on main identifies the candidate under assessment. See [Releases](https://github.com/jamesvcc/qFT8PiBridge/releases) for published versions. Beta 1 requires a one-time local migration because its worker cannot select RC tags.
-
-The latest maintenance checks require a local installer update. Read [the upgrade notes](docs/UPDATES.md) first. See the [engineering register](docs/standards/RESILIENCE.md) and [field acceptance procedure](docs/standards/FIELD-ACCEPTANCE.md) for the evidence behind hardware claims.

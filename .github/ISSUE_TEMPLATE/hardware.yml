@@ -1,0 +1,80 @@
+# =============================================================================
+#  qFT8PiBridge
+#  Raspberry Pi Appliance for qFT8 Bridge
+# =============================================================================
+#
+#  Copyright (C) 2026 James Currie-Cathey (G5JCC)
+#
+#  SPDX-License-Identifier: GPL-3.0-or-later
+#
+#  This program is free software: you can redistribute it and/or modify
+#  it under the terms of the GNU General Public License as published by
+#  the Free Software Foundation, either version 3 of the License, or
+#  (at your option) any later version.
+#
+#  This program is distributed in the hope that it will be useful,
+#  but WITHOUT ANY WARRANTY; without even the implied warranty of
+#  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+#
+#  See the LICENSE file for the full licence terms.
+#
+#  Project:     https://github.com/jamesvcc/qFT8PiBridge
+#  Author:      James Currie-Cathey (G5JCC)
+#  Maintainer:  James Currie-Cathey (G5JCC)
+#
+#  Purpose:     Invite sanitised hardware observations from operators.
+#
+# =============================================================================
+
+name: Hardware compatibility
+description: Tell us about a working or unrecognised setup.
+title: "[Hardware] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This form is public. Please leave out ZIP files, logs, serial numbers, callsigns, passwords, network names and addresses.
+        Use [Hardware check](https://jamesvcc.github.io/qFT8PiBridge/#hardware-check) on the Pi.
+        Share a short summary here and arrange a private transfer with the maintainer if needed.
+  - type: input
+    id: equipment
+    attributes:
+      label: Equipment
+      description: Pi model, interface, radio, firmware, accessory and cable or hub.
+    validations:
+      required: true
+  - type: input
+    id: software
+    attributes:
+      label: Software
+      description: OS, appliance revision, upstream qFT8 and client versions. Say if the appliance is not installed.
+    validations:
+      required: true
+  - type: dropdown
+    id: observation
+    attributes:
+      label: What did you notice?
+      options:
+        - New equipment
+        - Working as expected
+        - Device missing
+        - Audio problem
+        - Radio control problem
+        - Display problem
+        - Battery problem
+        - Network problem
+    validations:
+      required: true
+  - type: textarea
+    id: findings
+    attributes:
+      label: Expected and observed behaviour
+      description: Which parts worked? Which readings were missing? Summarise the steps and any changes between checks. No attachments.
+    validations:
+      required: true
+  - type: checkboxes
+    id: evidence
+    attributes:
+      label: Optional private follow-up
+      options:
+        - label: I have a reviewed hardware report available for private follow-up.
