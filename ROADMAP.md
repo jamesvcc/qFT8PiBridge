@@ -51,3 +51,14 @@ Use [the compliance register](docs/standards/COMPLIANCE.md) for findings, eviden
 ## Field qualification from RC1 to Stable
 
 Follow the [current findings](docs/standards/RESILIENCE.md) and [Golden Path](docs/standards/FIELD-ACCEPTANCE.md). Priorities are physical maintenance interlocks, recovery on spare media, trusted-network isolation, reference radio and display coverage, and independent review. Candidate selection follows evidence on one frozen revision. No date or additional hardware support is promised.
+
+## RC3 priority order · 15 December 2026
+
+First establish offline Mac, iPhone and iPad reachability from association through address allocation to the console and bridge. Then check the replacement screen across all rotations and the embedded Terminal across keyboard and touch devices. Keep the earlier upgrade, recovery, privacy and endurance milestones open.
+
+- [#25](https://github.com/jamesvcc/qFT8PiBridge/issues/25) Compare tag and running revision for equal-version Beta builds.
+- [#26](https://github.com/jamesvcc/qFT8PiBridge/issues/26) Verify the active revision independently after installation.
+- [#27](https://github.com/jamesvcc/qFT8PiBridge/issues/27) Keep the existing checkout when following older RC1 guidance.
+- [#31](https://github.com/jamesvcc/qFT8PiBridge/issues/31) Mac hotspot joins can time out. Retain wired access and confirm the client address before leaving home.
+- [#32](https://github.com/jamesvcc/qFT8PiBridge/issues/32) Replacement TFTs can show stray rows. Use the alignment grid and restore the previous window if necessary.
+- [#33](https://github.com/jamesvcc/qFT8PiBridge/issues/33) The RC2 Terminal requires certificates. Use SSH until the integrated login is installed and checked.

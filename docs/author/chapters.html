@@ -38,7 +38,7 @@
 <li><b>Something has stopped working?</b> Start with Overview and Radio. If you need help, collect a support ZIP before restarting. Find a fault gives checks in the order they are useful.</li></ul>
 <h3>Which version am I using?</h3>
 <p>Under Station, open About qFT8PiBridge. The appliance version identifies the console and this manual. The qFT8 version identifies the program running on the Pi. Radio shows the connected client’s version when it supplies one. These three versions can differ.</p>
-<p>This updated guide covers the 1.0 RC2 development build. See Known issues in the final chapter for corrections to the original downloads. Illustrations use example readings and addresses. The release history at the back runs from the first beta to the current candidate.</p>
+<p>This updated guide covers the 1.0 RC3 development build. See Known issues in the final chapter for corrections to the original downloads. Illustrations use example readings and addresses. The release history at the back runs from the first beta to the current candidate.</p>
 <h3>Choose a route</h3>
 <p>For a first installation follow <a href="#install">Install and verify</a> through <a href="#first-rx">First reception</a>. If you already have a working station, start at <a href="#modes">What the bridge knows</a>. Before leaving home read <a href="#wifi">Portable operation</a> and <a href="#field">Clock and station controls</a>.</p>
 <p>Console illustrations use controlled examples. Versions, addresses and levels in them are illustrative. Numbers refer to the adjacent key. Read the numbered items in order when using a screen reader. The <a href="https://github.com/jamesvcc/qFT8PiBridge/releases/tag/v0.9.0-beta.1">original release</a> retains the first printing.</p>
@@ -161,23 +161,14 @@ cd qFT8PiBridge
 <p>If a control is disabled, look for a device still connected. A phone can keep a connection in the background. Disconnect in the app. For a lost connection see Recover.</p>
 <h2 id="terminal">Terminal · Sign in to the Pi</h2>
 <p>Use Terminal for Linux maintenance. Operate the radio in qFT8. Before working, disable TX, close clients and keep a separate SSH connection available. Shell commands can interrupt the station or change files without the console’s confirmation prompts.</p>
-<h3>Enable once from SSH</h3>
-<p>Terminal is off by default. On a private IPv4 network choose one ordinary Linux account that already accepts SSH passwords on port 22. Prefer a dedicated account without sudo. If your Pi requires keys, keep using SSH. Leave its login policy intact.</p>
-<p>Choose a stable address such as <code>qft8-field.local</code>. Obtain a TLS certificate from your own trusted certificate authority with that DNS name in the subject alternative name. For a fixed private IPv4 address use an IP alternative name. Trust the issuer on your browser device before leaving home. Keep the signing key off the Pi. Store the server chain and matching unencrypted private key as root-only PEM files outside the checkout.</p>
-<p>From the existing reviewed checkout, replace the four arguments with the Linux account, host, certificate chain and key. The example uses an account named operator. The setup script takes no password or additional switches.</p>
-<pre>cd ~/qFT8PiBridge
-sudo bash terminal/setup.sh operator \
-  qft8-field.local /root/pi-chain.pem /root/pi-key.pem</pre>
-<p>Setup checks SSH and the certificate, installs the Debian libraries, copies the service into <code>/opt/qft8-terminal</code> and pins the Pi’s Ed25519 SSH public key. The account, host and TLS material live in <code>/etc/qft8-terminal</code>. Keep port 8443 private. Use a firewall to limit it to your management devices. Do not forward it from the internet.</p>
-<h3>Open a session</h3>
-<ol><li>Open the console using the configured hostname. Choose Terminal, then Open secure terminal. A separate HTTPS tab contains the interactive screen. Bookmark the verified HTTPS address for direct access.</li>
-<li>Check the host, port 8443 and certificate against your trusted setup. Stop at any warning. Enter the configured Linux account’s password only on this HTTPS page and choose Connect. Bridge and hotspot passwords do not apply.</li>
-<li>At the prompt, try <code>whoami</code> and <code>pwd</code>. The shell has the account’s normal permissions, including any sudo rights. Clear view clears local scrollback. It leaves shell history and running commands alone.</li>
-<li>Finish work and type <code>exit</code> or choose Disconnect. Closing the tab also drops the connection. Detached processes can continue. One browser can connect at a time. Sessions end after ten minutes without input or two hours in total.</li></ol>
-<h3>If the session fails</h3>
-<p>Wait ten seconds after a failed login. Check the account, certificate dates, address, existing session and SSH service. From SSH run <code>systemctl status qft8-terminal</code>. A changed host key requires independent verification. Re-run setup from the reviewed checkout after updating Terminal, renewing certificates or deliberately replacing the SSH key. The appliance Update and rollback controls leave this separate service unchanged.</p>
-<pre>sudo systemctl disable --now qft8-terminal.service</pre>
-<p>This closes access across reboots. Installed files remain. Never send private keys, passwords or screenshots containing shell history with a report.</p>
+<h3>Install from the existing checkout</h3>
+<p>These changes require a local installation. If you enabled the optional RC2 HTTPS service, first run <code>sudo systemctl disable --now qft8-terminal.service</code>. Keep your SSH session open. From the reviewed RC3 checkout run <code>./install.sh</code> and then <code>./install.sh --verify</code>.</p>
+<p>The installer selects the ordinary Linux user running the installer through sudo, pins the existing SSH host key and installs local browser assets. The account must already accept SSH passwords. Key-only systems can continue using regular SSH. The Pi needs no external connection during use.</p>
+<h3>Connect</h3>
+<p><b>HTTP is unencrypted.</b> Anyone able to intercept traffic could capture the Linux password, read commands or change their effect. Use only on an isolated network. Choose Terminal, enter the Linux password and select Connect. The browser connects on port 8080. The console passes input to a single interactive SSH session on the Pi. Linux permissions and sudo rules apply.</p>
+<p>Check <code>whoami</code> and <code>pwd</code>. Esc leaves a prompt, Ctrl C interrupts the foreground program and Tab requests completion. Clear view removes scrollback. Shell history remains. Disconnect or leave the tab to end the connection. Detached jobs may continue. Sessions close after ten minutes without input or two hours overall.</p>
+<h3>If login fails</h3>
+<p>Close other sessions and wait ten seconds. Check SSH, the installer account in <code>/etc/qft8-console-login/user</code> and local xterm assets. If the host key changed, verify the Pi independently. Never send passwords or shell history in a support report.</p>
 <h2 id="settings">Identity and passwords</h2>
 <p>Open <b>Settings → Station name and callsign</b>. Enter a short appliance name and optional callsign. Save and check the heading. Restore previous identity reverses the last saved change. The network hostname and the callsign used for contacts remain separate.</p>
 <h3>Choose two different passwords</h3>
@@ -198,6 +189,9 @@ sudo bash terminal/setup.sh operator \
 <ul><li>Wi-Fi and hotspot manages network names, saved Wi-Fi keys and connection trials. Passwords replaces the hotspot or bridge password.</li><li>Display pages chooses what appears. Screen and buttons controls where it appears and how to navigate.</li><li>Battery changes sensor preferences. Software channel selection lives under Update.</li></ul>
 <p>Disabled controls can mean a stale snapshot, an incompatible service or a missing browser preferences drop-in. After upgrading an older station use the local installation procedure once.</p>
 <h2 id="wifi">Wi-Fi and portable operation</h2>
+<h3>If a Mac times out</h3>
+<p>Keep a wired path available. Check the hotspot name and join promptly during the two-minute trial. Station shows the number of linked devices when the adapter reports it. A link alone does not prove address allocation. On the Mac open Wi-Fi Details and TCP/IP. A self-assigned 169.254 address means a usable DHCP lease is missing. Renew the lease. For a saved network with old credentials, forget the network and rejoin.</p>
+<p>Open the displayed Pi address with HTTP on port 8080. Confirm the connection before the timer expires. The hotspot can work without Internet access. Check the offline manual and qFT8 connection separately. If it fails, let the previous network return. Record the time, client OS and last successful step. Collect a support ZIP on the recovered network.</p>
 <p>Open <b>Settings → Wi-Fi and hotspot</b> at home. Give the hotspot a distinctive name. Start network names with a letter or digit and use up to 32 simple characters including spaces, dots, underscores, plus and minus. The console manages only networks saved here. Existing home profiles stay under Raspberry Pi OS control.</p>
 <h3>Add a second network</h3>
 <ol><li>Enter its name and personal Wi-Fi key (8–63 printable characters). Save network. To replace the key, save the same name while disconnected from it.</li><li>Disconnect radio clients. Select the saved network and choose <b>Join network</b>. Expect the browser connection to drop.</li><li>Join that network on your phone or computer. Reopen the console and select <b>Keep connection</b> within two minutes. A confirmed Wi-Fi profile can reconnect at boot.</li></ol>
@@ -216,6 +210,8 @@ sudo bash terminal/setup.sh operator \
 <pre><code>DISPLAY_INPUT_PROFILE=/etc/qft8-display/buttons.json</code></pre>
 <p>In Settings choose Display pages for a fixed page or timed rotation. Preview and apply. Screen and buttons selects installed, virtual or off, orientation, image size and existing button actions. Short presses step pages. The example uses long presses for pause and sleep, both buttons for Overview. Restore previous configuration if needed.</p>
 <h2 id="screens">Display pages, screen and buttons</h2>
+<h3>Align a replacement TFT</h3>
+<p>While idle, choose the configured ST7789 display and enable Show alignment grid. Apply. Check the white border, four labelled corners and centre circle. If one third shows noise on a 240 × 240 panel with 320 memory rows, try Top, row 0. If still clipped, try Bottom, row 80. Apply after each change. Rotation turns the picture within that window. Installed profile restores the original mapping. Clear the grid and apply again before operating. Check every page and restart before relying on the screen.</p>
 <p><b>Display pages.</b> Choose Automatic rotation or pin Overview, Radio, Network, System or Power. Rotation interval accepts 3–60 seconds and defaults to 8. Select Preview change, check current and proposed values, then Apply changes. Restore previous recovers the preceding page preference. Rotation changes the page on a timer. Orientation turns the image on its panel.</p>
 <p><b>Screen and buttons.</b> Installed screen uses the configured backend. Virtual image writes a PNG. Screen off suppresses physical output and leaves the console running. Use panel profile keeps its orientation. On ST7789 choose 0°, 90°, 180° or 270° to override it. For virtual output set width and height to 128–800 pixels each, with a maximum of 384,000 pixels in total. For example, 800 × 480 fits.</p>
 <p><b>Override configured button actions.</b> First install a wiring profile. Map short A, short B, long A, long B and both buttons separately. Hold a button for one second for a long press. A mapping changes the function of a wired input. It cannot select a GPIO pin.</p>
@@ -485,7 +481,7 @@ python3 tests/browser_power.py</code></pre>
 <h2 id="roadmap">Roadmap</h2>
 <p>This plan follows the questions operators need answered before relying on the Pi away from home. Milestones describe proposed work. Dates will follow field results.</p>
 <h3>RC2 · Console and Terminal</h3>
-<p>Review the single-column Settings panels and live mode strip on phone and desktop. Check Terminal on a private network, including failed login, idle timeout, disconnection and certificate renewal.</p>
+<p>Review the single-column Settings panels and live mode strip on phone and desktop. Check Terminal on a private network, including failed login, idle timeout and disconnection.</p>
 <h3>RC3 · Recovery and field checks</h3>
 <p>Compare installed and published revisions, rehearse in-place upgrades and rollback, and test encrypted settings backups with an operator-chosen password. Keep a separate copy until restore has been verified.</p>
 <p>Start with a clean Zero 2 W card, a QMX and the Waveshare C. Check first installation, cold boot without home Wi-Fi, hotspot access, incorrect Wi-Fi credentials, automatic recovery and the return to the home network. Repeat with both a sharing client and a bridge-only client. Verify the offline manual and collect a support ZIP without Internet access.</p>
@@ -539,3 +535,16 @@ python3 tests/browser_power.py</code></pre>
 <p><a href="https://github.com/jamesvcc/qFT8PiBridge/issues/25">#25</a> Beta may miss a revised build with the same version. Compare the revision on Update with the published tag.</p>
 <p><a href="https://github.com/jamesvcc/qFT8PiBridge/issues/26">#26</a> Verification can pass on an earlier build. Compare the installed revision before relying on it.</p>
 <p><a href="https://github.com/jamesvcc/qFT8PiBridge/issues/27">#27</a> Earlier RC1 instructions used a second directory. Follow <a href="#recovery">in-place recovery</a> in the existing checkout. Repeat installation and retention checks are planned for RC3.</p>
+
+<h2 id="release-100-rc3">Release notes · 1.0 RC3</h2>
+<p>15 December 2026 · v1.0.0-rc.3 · Development</p>
+<p><b>Field test only.</b> Physical acceptance remains open. Use the existing checkout for a local installation and keep SSH available.</p>
+<h3>Changes</h3>
+<p>Station reports hotspot associations where available. Settings adds TFT alignment. Terminal now uses the existing console over unencrypted HTTP. Keep the network isolated.</p>
+<h3>Known issues</h3>
+<p><a href="https://github.com/jamesvcc/qFT8PiBridge/issues/25">#25</a> Compare tag and running revision for equal-version Beta builds.</p>
+<p><a href="https://github.com/jamesvcc/qFT8PiBridge/issues/26">#26</a> Verify the active revision independently after installation.</p>
+<p><a href="https://github.com/jamesvcc/qFT8PiBridge/issues/27">#27</a> Keep the existing checkout when following older RC1 guidance.</p>
+<p><a href="https://github.com/jamesvcc/qFT8PiBridge/issues/31">#31</a> Mac hotspot joins can time out. Retain wired access and confirm the client address before leaving home.</p>
+<p><a href="https://github.com/jamesvcc/qFT8PiBridge/issues/32">#32</a> Replacement TFTs can show stray rows. Use the alignment grid and restore the previous window if necessary.</p>
+<p><a href="https://github.com/jamesvcc/qFT8PiBridge/issues/33">#33</a> The RC2 Terminal requires certificates. Use SSH until the integrated login is installed and checked.</p>

@@ -14,4 +14,4 @@ The publication job emits source.spdx.json, a file-level SPDX 2.3 inventory with
 
 ## Optional terminal
 
-Debian supplies python3-aiohttp, python3-asyncssh and libjs-xterm with the fit addon. See the corresponding copyright files in /usr/share/doc on the Pi for licence notices. No browser assets are fetched from a CDN.
+Debian supplies python3-wsproto, python3-asyncssh and libjs-xterm with the fit addon. See the corresponding copyright files in /usr/share/doc on the Pi for licence notices. No browser assets are fetched from a CDN.

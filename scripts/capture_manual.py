@@ -83,7 +83,7 @@ PANELS = [
  ('settings','Change a password','target Choose the hotspot or bridge|secret Enter the new secret|repeat Type it again|password-save Check the impact before confirming'),
  ('settings','Label the station','identity-name Set the console title|identity-call Add an optional callsign|identity-save Save both labels|identity-restore Recover the last pair'),
  ('display','Select a local page','display-page Rotate or pin a page|display-interval Set seconds per page|settings-preview Review the change|settings-apply Commit the preview|settings-restore Undo the last save'),
- ('screens','Set up the screen','hw-mode Select installed, virtual or off|hw-rotation Turn the image|hw-width Set pixel width|hw-height Set pixel height|hw-custom Override the button map|hw-a_short Tap A|hw-b_short Tap B|hw-a_long Hold A|hw-b_long Hold B|hw-both Hold both|hw-save Apply output and buttons|hw-restore Recover the previous setup'),
+ ('screens','Set up the screen','hw-mode Select installed, virtual or off|hw-origin Choose panel window|hw-grid Check the corners|hw-rotation Turn the image|hw-width Set pixel width|hw-height Set pixel height|hw-custom Override the button map|hw-a_short Tap A|hw-b_short Tap B|hw-a_long Hold A|hw-b_long Hold B|hw-both Hold both|hw-save Apply output and buttons|hw-restore Recover the previous setup'),
  ('power-controls','Configure the monitor','power-mode Select monitoring mode|power-shunt Match the sensing resistor|power-interval Set seconds between readings|power-warning Set an optional warning in mV|power-save Apply monitoring changes|power-restore Recover the previous profile'),
  ('preferences','Propose bridge settings','bridge-name Name the proposed bridge|bridge-volume Set proposed TX audio level|bridge-save Save for local review|bridge-restore Return to the last proposal')
 ]
@@ -106,7 +106,7 @@ g.fillStyle='white';g.fillText(String(i+1),u,b+1);
 
 def capture(page, out):
     data=fixture()
-    files={'/':'web/index.html','/app.js':'web/app.js','/style.css':'web/style.css',
+    files={'/terminal/login':'web/login.html','/terminal.js':'web/terminal.js','/terminal.css':'web/terminal.css','/':'web/index.html','/app.js':'web/app.js','/style.css':'web/style.css',
            '/tokens.css':'assets/brand/tokens.css','/icon.svg':'assets/brand/icon.svg'}
     def route(r):
         path=r.request.url.removeprefix('http://localhost')
@@ -243,17 +243,9 @@ def capture(page, out):
     page.set_viewport_size(dict(width=760,height=1100))
     page.emulate_media(color_scheme='light')
     view('terminal')
-    shot('terminal','Start a secure session','#terminal','secure-terminal Open the HTTPS sign-in page|terminal-guide Read setup instructions')
-    def secure_asset(route):
-        name=route.request.url.split('/')[-1] or 'index.html'
-        if name in ('index.html','terminal.css','terminal.js'):
-            route.fulfill(path=ROOT/'terminal'/name)
-        else:
-            route.abort()
-    page.route('https://field.local:8443/**',secure_asset)
-    page.goto('https://field.local:8443/')
-    page.locator('#connect').wait_for()
-    shot('terminal','Verify the Pi before signing in','#login','password Linux account password|connect Start the session')
+    shot('terminal','Open the embedded login','#terminal','terminal-guide Read setup instructions')
+    page.goto('http://localhost/terminal/login')
+    shot('terminal','Sign in locally','#login','password Linux account password|connect Start the session')
     return figures
 
 

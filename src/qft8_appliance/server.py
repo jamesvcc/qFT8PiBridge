@@ -43,7 +43,14 @@ from pathlib import Path
 from .status import ROOT, collect
 from . import qualification, browser_settings, identity, hardware_settings, power_settings, bridge_settings
 
+XTERM = Path("/usr/share/javascript/xterm")
 FILES = {
+    "/terminal/login": ("web/login.html", "text/html; charset=utf-8"),
+    "/terminal.js": ("web/terminal.js", "text/javascript"),
+    "/terminal.css": ("web/terminal.css", "text/css"),
+    "/xterm.js": (XTERM/"xterm.js", "text/javascript"),
+    "/fit.js": (XTERM/"addons/fit/xterm-addon-fit.js", "text/javascript"),
+    "/xterm.css": (XTERM/"xterm.css", "text/css"),
     "/": ("web/index.html", "text/html; charset=utf-8"),
     "/app.js": ("web/app.js", "text/javascript; charset=utf-8"),
     "/style.css": ("web/style.css", "text/css; charset=utf-8"),
@@ -263,6 +270,10 @@ class Handler(BaseHTTPRequestHandler):
                 or not allowed_host(self.headers["Host"], self.connection.getsockname(), self.client_address)):
             self.send_error(403)
             return
+        if self.path == "/terminal/session":
+            from .terminal import upgrade
+            upgrade(self)
+            return
         if self.path == "/api/status":
             self.send_data(json.dumps(current()).encode(), "application/json")
         elif self.path == "/health":
@@ -302,6 +313,12 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Referrer-Policy", "no-referrer")
         self.send_header("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+        if self.path == "/terminal/login":
+            self.send_header("Content-Security-Policy",
+                "default-src 'self'; style-src 'self' 'unsafe-inline'; base-uri 'none'; "
+                "form-action 'none'; frame-ancestors 'self'; object-src 'none'")
+            self.end_headers()
+            return
         self.send_header("Content-Security-Policy",
                          "default-src 'self'; img-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
         self.end_headers()

@@ -149,6 +149,22 @@
           "headless"
         ]
       },
+      "hw-origin": {
+        "chapter": "screens",
+        "limits": {},
+        "choices": [
+          "-1",
+          "0",
+          "80"
+        ]
+      },
+      "hw-grid": {
+        "chapter": "screens",
+        "limits": {
+          "type": "checkbox"
+        },
+        "choices": []
+      },
       "hw-rotation": {
         "chapter": "screens",
         "limits": {},
@@ -299,7 +315,7 @@
       }
     }
   },
-  "version": "1.0.0-rc.2",
+  "version": "1.0.0-rc.3",
   "chapters": {
     "start": "Start here",
     "layout": "Station layout",
@@ -345,7 +361,8 @@
     "roadmap": "Roadmap",
     "release-090-beta1": "Release notes · 0.9 Beta 1",
     "release-100-rc1": "Release notes · 1.0 RC1",
-    "release-100-rc2": "Release notes · 1.0 RC2"
+    "release-100-rc2": "Release notes · 1.0 RC2",
+    "release-100-rc3": "Release notes · 1.0 RC3"
   },
   "controls": {
     "/manual": "start",
@@ -380,7 +397,6 @@
     "[data-command=\"channel\"]": "update",
     "https://github.com/jamesvcc/qFT8PiBridge/releases": "offers",
     "[data-command=\"rollback\"]": "update",
-    "#secure-terminal": "terminal",
     "#terminal-guide": "terminal",
     "summary-2": "wifi",
     "#hotspot-name": "wifi",
@@ -409,6 +425,8 @@
     "#settings-restore": "display",
     "summary-6": "screens",
     "#hw-mode": "screens",
+    "#hw-origin": "screens",
+    "#hw-grid": "screens",
     "#hw-rotation": "screens",
     "#hw-width": "screens",
     "#hw-height": "screens",
@@ -781,6 +799,8 @@
       "area": "#settings details:nth-of-type(5)",
       "notes": {
         "#hw-mode": "Select installed, virtual or off",
+        "#hw-origin": "Choose panel window",
+        "#hw-grid": "Check the corners",
         "#hw-rotation": "Turn the image",
         "#hw-width": "Set pixel width",
         "#hw-height": "Set pixel height",
@@ -969,17 +989,16 @@
     },
     {
       "chapter": "terminal",
-      "title": "Start a secure session",
+      "title": "Open the embedded login",
       "file": "view-42.png",
       "area": "#terminal",
       "notes": {
-        "#secure-terminal": "Open the HTTPS sign-in page",
         "#terminal-guide": "Read setup instructions"
       }
     },
     {
       "chapter": "terminal",
-      "title": "Verify the Pi before signing in",
+      "title": "Sign in locally",
       "file": "view-43.png",
       "area": "#login",
       "notes": {
@@ -995,39 +1014,37 @@
     "src/qft8_appliance/bridge_settings.py": "91bd7939c9b046f9fe8083f5d6e104c32f2edcc40e0fc808f0fc5606414f11b6",
     "src/qft8_appliance/bridge_transport.py": "a77f3f3c90ff16306fc8c261760a08faa3040c3edc769cfb41f1967b2ce2bcca",
     "src/qft8_appliance/browser_settings.py": "ba851d5f44d7747e98268ccb231214d21ac8aecbea3460c89165beee4ee8ce59",
-    "src/qft8_appliance/display.py": "a8da2c2f9f2c86fdf00d97ec37bed45864a783cc39e1942884ff04bc06d39e92",
+    "src/qft8_appliance/display.py": "40badbdefe88f6ce70a5ebb9684eb94e4d47e76b09d436eb79037eb9e077c81e",
     "src/qft8_appliance/display_input.py": "62a73b6122e038c1e51d4181aa4b22f7d82f29526b2e88fe1777a21a63240203",
     "src/qft8_appliance/hardware.py": "95a5ab284a640a3e7a3ff2ebf343ad98bbf6bb8b645cadeea2d14c7c93dcfc2b",
-    "src/qft8_appliance/hardware_settings.py": "657e1a96501c82574526130c08d1a9d6f1cfda8c325f3f7508df4aa01440636d",
+    "src/qft8_appliance/hardware_settings.py": "be05279a4eb3b6d6afe80c2f4118d6121fd09a88a4fab4762aed7a2cc0dcfb0a",
     "src/qft8_appliance/identity.py": "9e923e12cf83b9d817dc45bd36e0c4a1edea96a421422fe8989c55737b2af7fa",
     "src/qft8_appliance/info.py": "2d20575947203d774669867d9655cc835e014dbc5696569e7e7c79bc48ad80f4",
-    "src/qft8_appliance/network.py": "a9521824f16a2c29a217e79ad4d537777a8c5d53c35c6e2a77aed2269670c916",
+    "src/qft8_appliance/network.py": "af65174e8065db613b1d8bbc0dc2320abcedac942debd6093bb23c6de6f3d6df",
     "src/qft8_appliance/power.py": "6cb012992c1a72cd8dd1859de83fb532095461bbae748654bc3c0a66a1b75f59",
     "src/qft8_appliance/power_settings.py": "9e56b123cbc57d91f021ceff60132e04ade379f2a737afd7710c9f4fea423cd3",
     "src/qft8_appliance/qualification.py": "92208cbece62ede98addae3c8e1813b023bfb5eda9007b8629a2f82e3e4d8f5d",
     "src/qft8_appliance/radio.py": "6919be4f359f44d1bea9d8f86b90be366d08f92bfd0249489cc46e17d2cee8d8",
-    "src/qft8_appliance/server.py": "b79800a3a70c6a324e838d1caef88aa00da9c17aa79dc82476fd8c99fc3b614a",
+    "src/qft8_appliance/server.py": "19a6c303851c2b90f0a6ff5e6a9a217861c5b298b631ea029832719ebf91a917",
     "src/qft8_appliance/settings.py": "1c9dfea6365de3b6edf044b148ead9b2df255cb42c00bfc9bf1b7cb98c13af2a",
     "src/qft8_appliance/st7789.py": "044de22d10ab2675ae83f02da448abf00cfd10a3772ca4c115855c61437145b4",
-    "src/qft8_appliance/status.py": "31bc213cc0d7d4b22873ecb983e904c083bd6a74904ec6fb33441cfe3d44b7af",
+    "src/qft8_appliance/status.py": "3fedadaa5f065ba60b906bca53da25471b1e07b9d4e26f404b8c1c2f33b3e1c5",
+    "src/qft8_appliance/terminal.py": "309f371c6938c0823f7c7f84e1d75f20f016d4091d4598e80e7ccdfa632ccb16",
     "scripts/build_manual.py": "a227c8258cc26abc9a9f9ad01009162af1a48ca6fcbcce86b342e1dc4c7bd2b7",
-    "scripts/capture_manual.py": "4492ab6cf3dd4c9721a9cd05f8aac50675650775351dcba0a36060ed0e565722",
+    "scripts/capture_manual.py": "0793f7de7047965ede8266c63e331b8c2f6bcd6df6ac67d70ddfe20597809885",
     "scripts/configure_github.py": "642d2026d4e908eb74c282bb49571d7aacd502b8304922092ab6e04cc8e934c8",
     "scripts/diagrams.py": "cb72338cddd6acc26cd54929d661e4f5ff1b4c6a63386434eb28bf4bb51f7a16",
     "scripts/handbook.py": "d0f3c2950c6b889369c7aed146a23f7f3cd4577a4e5fcf7579014805e5fc1df5",
-    "scripts/install.py": "0a3c0fa4fa38d68e7eae8e80cc958c3fa216db54e0e44fba962833c3f11cd84c",
+    "scripts/install.py": "d41e6a43f02c57215d80ef77b69fe95c67f27cfaaf74be462659d4d7e1628eb5",
     "scripts/maintenance.py": "ea830c0fc08e5d118816d74465f9be4391738a397214fc25995b8cf739ab8b26",
     "scripts/recover_install.py": "c213b5df0423c5887a26a8bafde869eba5e94d47aec172007c9ef085b32c2db7",
     "scripts/support.py": "f647e2ea48bc8e16fe49f0ac8a9d2bdf54df9f57376491baa4606266475ddac8",
-    "web/app.js": "2fe0a6f0607ffc5e7ed4e6811195746eb403b10cf93ce0d690d255743ba0ee79",
-    "web/index.html": "10f9f700708b5b95e61dd6d2cfb385294df8e6210113ded8e23c5d847ff2fea9",
-    "web/style.css": "94f536c34721080476ce56305cc2a503c1464da183196c2577a601fe80ea17ba",
-    "terminal/index.html": "cac3df3cea3caf15b13ec090b56cbf7f7690613ae425f2492aeef307764a021d",
-    "terminal/qft8-terminal.service": "3f7e9faaa4b5ffcd9ecafde4cb5e12a89e801cf63daf6a039cfd99ce7b6f8705",
-    "terminal/server.py": "5adfe6e013898141e377a7836c32507bf72eb3cfdabcbb9e5df3af035c123c23",
-    "terminal/setup.sh": "cb5d4eda8ae1f0828e5972ccd948b3a72d330045caa23d9ac8378599ad03014b",
-    "terminal/terminal.css": "dc8f4f44e1b33ae394fe728c36e5799005f20ecf9c855da5f854fdf87d5539e5",
-    "terminal/terminal.js": "49cbcbe271530bf4dbee924727c85fbf5b3e7fcb49e87e8bfca7e54f38062a77",
+    "web/app.js": "c708a0719a17c162d8f2824ec4de96ac4a76cd47f07f647bd45c3fe1238bc53a",
+    "web/index.html": "53f4e6e22d747d35bd1a9b5220e25b46857c879a20290589c258f81e5c49ffae",
+    "web/login.html": "617774cba7103ed5cf89d94f4b5341733cf6d72e66e35dbd52230d974ff30b04",
+    "web/style.css": "6a602f031c20de87f937d2352b72abd93199d900407454bcc841e1c55b6c0fd3",
+    "web/terminal.css": "9a39cfef70cbf73e450fe1b29364fba5d2753e8901bf3ba62a6cf523ef759713",
+    "web/terminal.js": "f91ac0a1d42a8a01ba7eca8f5000693e0aea8d8ec227c4d03fa63e063be0b170",
     "systemd/qft8-appliance.service": "b6aa1bd07273efd5792632fce3a340c04f2a15a421aed2deb53971f0f5d32a12",
     "systemd/qft8-appliance.service.d/preferences.conf": "9a0fb20b6f06955de6e08c1b79ac1194d9a062d88efe4be9eaf58da7fd1cc49f",
     "systemd/qft8-bridge.service": "2f88479e6607c63d963e3b8c20b7d242d7aa5afbe0f44a0538cfcdaa17a49d5b",
@@ -1043,10 +1060,10 @@
     "systemd/qft8-updates@.service": "f8eb2ee95ecb1a6cf624dc09a60afa0698dac7054f9a41dfa10714c1001725e2",
     "install.sh": "d9e8a40f56cb6458aaf7f98d46715a64456c229345715f0e5c692e49018a7113",
     "assets/brand/tokens.css": "5efb0238e80901f5a73be0505cd1a12b7cd6d71bbc87f9f36a26f5ec04ac0619",
-    "VERSION": "0c654c00f94741d78169de333d4d9e866be0667b41f9c54cafe3c6b700b15a43"
+    "VERSION": "d458c8db8288a8a159c5b25dbea651430713bd1417c213dd83048058fe5fe228"
   },
   "illustrations": {
-    "cover.png": "7895cfa2d7dc60a7a5c4e70013a1b8822a15f68cbb49ee76b4cef5ddd3bc5408",
+    "cover.png": "0d8abd39ae6112a99490227555f12b8595b9311e529cc7e1f64e994f1ce387ab",
     "icons.png": "dadb569a4d3357a2add93e5d3f9139414a47340ade0c98cd674110a9b47456a9",
     "instruments.png": "1a92d235e4e471ac977d9cfceed5f7cd6f46234ce029be9b701ccae3a55ac208",
     "panel-network.png": "c8ffd6f3da8412de992384607adcf888beda97cb42118c2bea9f127c300998c0",
@@ -1077,21 +1094,21 @@
     "view-10.png": "2ee8b099a23abd7eff1092ea23e8a99daad990f6576df791e2a42ec667469ab5",
     "view-11.png": "583b44ccabc296e597f8b48014c131818819689a1b62da32a5f33b4a978e736d",
     "view-12.png": "ea6b08781c308fffc2fe53e77e43cb3d365791c6c7c6f27d5091ebbac9054d23",
-    "view-13.png": "10fc3a9d3b7a0ec3171fb6a6db600e3cc82e73f6b44c8bc6ba5c8acdc073bb88",
-    "view-14.png": "80d52f0bb01ef5a9617167a51eec79dad2f6e3a20aed0ccc383f3538cd6e816f",
+    "view-13.png": "e412124f1098b19216a5d9f82cb77b586815f1f6375e9d8374c97a8f66a82d3b",
+    "view-14.png": "93f144bc2beabf255a3a830a853aca827ea18fa92f747f7bff99a4bdc77129bc",
     "view-15.png": "14026902aed4caf5755d6f012d8d734c85f19b5ec1f3075250da69d68f807f52",
     "view-16.png": "328d00c1c09ab724e2d2a829535f0eaf20ba67bc5dd6ac97e42c7a12189c1e86",
     "view-17.png": "cf028ac9abf8f07652d09a0fc51f925817ba93257cc1dc7c61fb219ceb5554f0",
     "view-18.png": "11c00be78b5e6c303a99576c2058b700954c0ae43229628ee4e0e56136bb768c",
-    "view-19.png": "53d112f42ee1fb56855bba608a0fc14a1bca64afb4335393f056727ebcf48969",
+    "view-19.png": "8b2d694d33071c93b33ce018c3f4e0c1342aeaa65ae56e291a80c1f587cb0916",
     "view-20.png": "4af4dd926df319620e55eecde9f917992df4f1acc19a97bca8afc89611fda3ba",
     "view-21.png": "69400fe5a103db2eee636d18c0355dd17e773ed090fd9ddcd4c06673edd4d10a",
-    "view-22.png": "3a88e124e916136cf1a000376680ce775a46ef31e30705d49bbc6257f1787f7e",
-    "view-23.png": "7b5e89261b677305b9cb9c0e2385c1af244ad6e622e06608863da64b57b1484a",
+    "view-22.png": "71b0e0c06fb9034395d8bf2b5a3e878e76ae5d7a0582db9275d888cc11b2e76b",
+    "view-23.png": "b0eb1b7f966f364e2d67a79b49d092fc8d08d5fc9e7b125cc92f089152086024",
     "view-24.png": "d5946c025736a4a9b33f70619024a8c483c7a213400ba78c8300ec2d64ad7ea5",
-    "view-25.png": "dfdd97540d8a4720b246abfc1b45a913e116f6e6f2b5f0be5c9d39083ff65d3b",
+    "view-25.png": "b97710464cacc3795d58108a2801891fac64b9aaf188622630b60491c1523983",
     "view-26.png": "48da89eec69d69360a27eb44dc79e61c7e8ac15c74178d0d4d3e024fd672f1df",
-    "view-27.png": "b0828ef1d927ffbaba29feda490b039b4d062da9a343707a566e5dd85888b757",
+    "view-27.png": "1fef89d4b709f424f44e21fe2105cd53d687a4f18a7c912461778faaa4a174e4",
     "view-28.png": "c94dbce478293888c8af065b8c488e6ab42d90cd605bb234ce5b6a62e7a788bf",
     "view-29.png": "50879bfc48d08e5dfcc019594ec1f4759fae6e61523f8cdadea4316a812136b2",
     "view-30.png": "f74b157964db9e0a6ff3191654df5a97ec22cdc4c7d3b562ec4f3743d142ecc0",
@@ -1106,7 +1123,7 @@
     "view-39.png": "6cd26f6024674df6ebfe28b928f6195afdc5865a1f5079e73a26ebbd0924b673",
     "view-40.png": "eca48900b5397b66a0bc295619e6c10246506455fcd5b79ca1d673393db83447",
     "view-41.png": "12d30a8f922af26c222d75aa9e4ebdab9b82bc33d7d7a30b80a7443f4908c7c2",
-    "view-42.png": "54b18d1b2572540fdf419a6041f0d9c66e871d46008276e593f78f479e80b994",
-    "view-43.png": "238f42b83b03a51c5e5418c22323f4f60808f57e596a28fd67a86c5a3317c1a2"
+    "view-42.png": "b01584f48f96e7057bf2d7ced2718bee50189732889c121d2bb0c5277769bb1c",
+    "view-43.png": "a408f5798fe3b665b6c66668c87f080f04310e574aff41ff118817bb4fdc055c"
   }
 }

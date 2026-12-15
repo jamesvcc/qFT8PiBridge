@@ -42,4 +42,4 @@ button:disabled { opacity:.65; }
 :focus-visible { outline:3px solid #dc913c; outline-offset:3px; }
 #toolbar { justify-content:flex-end; }
 #clear { background:transparent; }
-#screen { height:calc(100vh - 165px); height:calc(100dvh - 165px); min-height:120px; margin:0 2vw; }
+#screen { height:calc(100vh - 165px); height:calc(100dvh - 216px); min-height:120px; margin:0 2vw; }

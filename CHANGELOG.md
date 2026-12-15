@@ -4,6 +4,21 @@ Record user-facing changes under Unreleased. Move them into a versioned section 
 
 ## Unreleased
 
+## 1.0.0-rc.3 · 15 December 2026 · Development
+
+- Check hotspot address ownership and show associated device counts where available.
+- Select the TFT memory window independently of rotation and check alignment.
+- Integrate a Linux terminal on the existing HTTP origin. Local installation required. Passwords and traffic are unencrypted.
+
+### Known issues
+
+- [#25](https://github.com/jamesvcc/qFT8PiBridge/issues/25) Compare tag and running revision for equal-version Beta builds.
+- [#26](https://github.com/jamesvcc/qFT8PiBridge/issues/26) Verify the active revision independently after installation.
+- [#27](https://github.com/jamesvcc/qFT8PiBridge/issues/27) Keep the existing checkout when following older RC1 guidance.
+- [#31](https://github.com/jamesvcc/qFT8PiBridge/issues/31) Mac hotspot joins can time out. Retain wired access and confirm the client address before leaving home.
+- [#32](https://github.com/jamesvcc/qFT8PiBridge/issues/32) Replacement TFTs can show stray rows. Use the alignment grid and restore the previous window if necessary.
+- [#33](https://github.com/jamesvcc/qFT8PiBridge/issues/33) The RC2 Terminal requires certificates. Use SSH until the integrated login is installed and checked.
+
 ## 1.0.0-rc.2 · 15 December 2026 · In development
 
 ### Added
