@@ -154,7 +154,7 @@ jobs:
           [[ "$TAG" == "v$(cat VERSION)" ]]
           [[ "$(git rev-parse HEAD)" == "$GITHUB_SHA" ]]
           gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/check-runs?filter=latest&per_page=100" > "$RUNNER_TEMP/checks.json"
-          python3 tests/governance.py --checks "$RUNNER_TEMP/checks.json" --qualify
+          python3 tests/governance.py --checks "$RUNNER_TEMP/checks.json" --publish-tag "$TAG"
   prerelease:
     name: Publish approved release
     if: github.actor == 'jamesvcc' && github.triggering_actor == 'jamesvcc' && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.publish_tag != ''
@@ -192,7 +192,7 @@ jobs:
           title="${title/.0-beta./ Beta }"
           title="${title/-beta./ Beta }"
           flags=()
-          if [[ "$TAG" == *-* ]]; then flags+=(--prerelease); fi
+          if [[ "$TAG" == *-* ]]; then flags+=(--prerelease --latest=false); fi
           gh release create "$TAG" "${flags[@]}" --target "$GITHUB_SHA" \
             --title "qFT8PiBridge $title" --notes-file RELEASE.md \
             qFT8PiBridge-manual-*.pdf qFT8PiBridge-manual.epub \

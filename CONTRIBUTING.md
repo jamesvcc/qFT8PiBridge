@@ -56,7 +56,7 @@ Check **Settings → Rules → Rulesets** and **Security** after applying. Confi
 
 1. Set VERSION, update CHANGELOG.md and append a dated release chapter at the end of docs/author/chapters.html. Keep earlier releases in chronological order and update the contents links. Cover highlights, migration, known limits and recovery.
 2. Follow [the publication guide](docs/author/README.md) and run `python3 scripts/build_manual.py dist`. Inspect both PDFs, the EPUB and RELEASE.md. Copy the PDFs and EPUB into docs/manual, commit the offline editions and review the changes through a pull request.
-3. Follow the [release evidence procedure](docs/standards/RELEASE.md). Once qualification and main checks pass, the owner can approve this exact revision and open Actions → Manual validation → Run workflow on main. Enter the exact tag, including the initial v. Leaving the field empty rebuilds only. Publication is restricted to matching dev, alpha, beta, rc and stable versions on the current main revision.
+3. Follow the [release evidence procedure](docs/standards/RELEASE.md). Once the applicable channel requirements and main checks pass, the owner can approve this exact revision and open Actions → Manual validation → Run workflow on main. Enter the exact tag, including the initial v. Leaving the field empty rebuilds only. Publication is restricted to matching dev, alpha, beta, rc and stable versions on the current main revision.
 4. Confirm the release status, checksums, asset downloads and Pages links. Never replace a published tag. Correct mistakes in a subsequent release.
 
 ## Documentation impact on every contribution

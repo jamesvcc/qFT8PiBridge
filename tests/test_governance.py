@@ -33,6 +33,43 @@ import governance as policy
 
 
 class GovernanceTests(unittest.TestCase):
+    def test_publication_channels(self):
+        for suffix, channel in [('', 'Stable'), ('-dev.1', 'Development'), ('-alpha.2', 'Development'),
+                                ('-beta.1', 'Beta'), ('-rc.1', 'Beta')]:
+            version = '1.0.0' + suffix
+            self.assertEqual(policy.publication_channel('v' + version, version), channel)
+        for version in ['1.0', '1.0.0-rc', '1.0.0-preview.1', '01.0.0', '1.0.0-beta.01', '1.0.0-rc.1\n']:
+            with self.assertRaises(ValueError):
+                policy.publication_channel('v' + version, version)
+        with self.assertRaises(ValueError):
+            policy.publication_channel('v1.0.0-beta.1', '1.0.0')
+
+    def test_dispatch_requires_checks_and_reserves_full_gate_for_stable(self):
+        from unittest.mock import MagicMock
+        root = MagicMock()
+        checks = {'total_count': len(policy.CHECKS), 'check_runs': [
+            dict(name=name, app={'id': 15368}, head_sha='abc', conclusion='success')
+            for name in policy.CHECKS]}
+        def run(version, *args):
+            with patch('sys.argv', ['policy', *args]), patch.object(policy, 'VERSION', version), \
+                 patch.object(policy, 'ROOT', root), patch.object(policy, 'repository'), \
+                 patch.object(policy, 'git', side_effect=lambda cmd,*a: b'abc' if cmd == 'rev-parse' else b''), \
+                 patch.object(policy.Path, 'read_text', return_value=policy.json.dumps(checks)):
+                policy.main()
+        for suffix in ('dev', 'alpha', 'beta', 'rc'):
+            version = '1.0.0-' + suffix + '.1'
+            root.__truediv__.return_value.read_text.return_value = 'Field test only. v' + version
+            with self.assertRaisesRegex(ValueError, 'revision checks'):
+                run(version, '--publish-tag', 'v' + version)
+            run(version, '--publish-tag', 'v' + version, '--checks', 'checks.json')
+        with self.assertRaisesRegex(ValueError, 'qualification record'):
+            run('1.0.0', '--publish-tag', 'v1.0.0', '--checks', 'checks.json')
+        with self.assertRaisesRegex(ValueError, 'qualification record'):
+            run(version, '--qualify')
+        root.__truediv__.return_value.read_text.return_value = 'v' + version
+        with self.assertRaisesRegex(ValueError, 'field test notice'):
+            run(version, '--publish-tag', 'v' + version, '--checks', 'checks.json')
+
     def test_policy_and_matrix(self):
         policy.repository()
 

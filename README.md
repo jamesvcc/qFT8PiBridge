@@ -64,7 +64,7 @@ Start with [Check a new radio or accessory](https://jamesvcc.github.io/qFT8PiBri
 
 ### 1.0 RC1 development build
 
-The version on main identifies the candidate under assessment. See [Releases](https://github.com/jamesvcc/qFT8PiBridge/releases) for published versions. Beta 1 requires a one-time local migration because its worker cannot select RC tags.
+Owner-approved Development and Beta builds, including RC1, may precede physical qualification. Keep a spare card. [Release requirements](docs/standards/RELEASE.md) reserve full qualification for Stable. The version on main identifies the candidate under assessment. See [Releases](https://github.com/jamesvcc/qFT8PiBridge/releases) for published versions. Beta 1 requires a one-time local migration because its worker cannot select RC tags.
 
 The latest maintenance checks require a local installer update. Read [the upgrade notes](docs/UPDATES.md) first. See the [engineering register](docs/standards/RESILIENCE.md) and [field acceptance procedure](docs/standards/FIELD-ACCEPTANCE.md) for the evidence behind hardware claims.
 
