@@ -64,6 +64,18 @@
 <button data-command="reboot">Restart appliance</button>
 <button data-command="shutdown" class="danger">Shut down</button>
 <p id="station-block"></p></div>
+<div class="item tools" id="hardware-check"><h2>Hardware check</h2>
+<p>Trying a new setup? Save a snapshot of the Pi, USB devices and radio connections. No logs or passwords.</p>
+<label for="hardware-case">What did you notice?</label>
+<select id="hardware-case">
+<option value="inventory">New equipment</option><option value="working">Working as expected</option>
+<option value="missing">Device missing</option><option value="audio">Audio problem</option>
+<option value="cat">Radio control problem</option><option value="display">Display problem</option>
+<option value="power">Battery problem</option><option value="network">Network problem</option>
+</select>
+<button id="check-hardware">Check hardware</button>
+<a id="hardware-download" hidden>Download hardware ZIP</a>
+<p id="hardware-note" role="status"></p></div>
 <div class="item tools"><h2>Report a problem</h2>
 <p>Collect recent events and equipment status. Review the ZIP before sharing.</p>
 <button id="collect">Collect support bundle</button>

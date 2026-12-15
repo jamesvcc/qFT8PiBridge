@@ -319,6 +319,26 @@ def obtain_upstream():
     switch(current, stage_upstream(release["version"], release["sha256"]))
 
 
+def upstream_digest(root):
+    """Fingerprint the extracted code, relative links and executable bits."""
+    digest = hashlib.sha256()
+    for path in sorted(root.rglob("*")):
+        if path.is_symlink():
+            if not path.resolve(strict=True).is_relative_to(root):
+                raise RuntimeError("Unsafe upstream link.")
+            kind = ["link", os.readlink(path)]
+        elif path.is_file():
+            with path.open("rb") as stream:
+                kind = ["file", bool(path.stat().st_mode & 0o111),
+                        hashlib.file_digest(stream, "sha256").hexdigest()]
+        elif path.is_dir():
+            kind = ["directory"]
+        else:
+            raise RuntimeError("Unsupported upstream file.")
+        digest.update(json.dumps([str(path.relative_to(root)), kind]).encode() + b"\n")
+    return digest.hexdigest()
+
+
 def stage_upstream(version, checksum):
     if not re.fullmatch(r"\d+\.\d+(?:\.\d+)?", version) or not re.fullmatch(r"[a-f0-9]{64}", checksum):
         raise ValueError("Invalid upstream release.")
@@ -329,27 +349,52 @@ def stage_upstream(version, checksum):
     dest = versions / version
     if versions.resolve() != versions or dest.is_symlink():
         raise RuntimeError("Unexpected upstream link.")
-    if not dest.exists():
+    receipt = versions / ("." + version + "-" + checksum + ".tree")
+    if receipt.is_symlink():
+        raise RuntimeError("Unexpected upstream receipt link.")
+    if not dest.exists() or not receipt.is_file():
+        # Older installations have only an archive checksum. Re-establish
+        # the reference from verified bytes, never from the installed copy.
         with tempfile.TemporaryDirectory(dir=versions) as d:
             tmp = Path(d)
             archive = tmp / package
             print(f"Downloading official qFT8 {version} from upstream.", flush=True)
             with urllib.request.urlopen(url, timeout=60) as response, archive.open("wb") as out:
-                shutil.copyfileobj(response, out)
+                total = 0
+                while chunk := response.read(65536):
+                    total += len(chunk)
+                    if total > 512 * 1024**2:
+                        raise RuntimeError("Upstream archive exceeds staging limit.")
+                    out.write(chunk)
             with archive.open("rb") as stream:
                 if hashlib.file_digest(stream, "sha256").hexdigest() != checksum:
                     raise RuntimeError("Upstream archive SHA-256 does not match.")
             extract = tmp / "extract"
             extract.mkdir()
             with tarfile.open(archive, "r:gz") as tar:
-                tar.extractall(extract, filter="data")
+                remaining = min(1024**3, shutil.disk_usage(versions).free - 256*1024**2)
+                for index, member in enumerate(tar):
+                    remaining -= member.size
+                    if remaining < 0 or index >= 50000:
+                        raise RuntimeError("Archive exceeds available staging space.")
+                    tar.extract(member, extract, filter="data")
             candidates = [p for p in extract.glob("*/qFT8") if p.is_file()]
             if len(candidates) != 1:
                 raise RuntimeError("Unexpected upstream archive layout.")
             if not os.access(candidates[0], os.X_OK):
                 raise RuntimeError("Upstream launcher is not executable.")
-            (candidates[0].parent / ".archive-sha256").write_text(checksum)
-            os.rename(candidates[0].parent, dest)
+            package_root = candidates[0].parent
+            if package_root.is_symlink() or candidates[0].is_symlink():
+                raise RuntimeError("Invalid upstream launcher.")
+            with (package_root / ".archive-sha256").open("x") as marker:
+                marker.write(checksum)
+            expected = upstream_digest(package_root)
+            if not dest.exists():
+                os.rename(package_root, dest)
+                sync_dir(versions)
+            atomic_text(receipt, expected)
+    if upstream_digest(dest) != receipt.read_text():
+        raise RuntimeError("Installed qFT8 files differ from the verified package. Retain the card for local repair.")
     if not (dest / "qFT8").is_file():
         raise RuntimeError("Incomplete upstream package.")
     if (dest / ".archive-sha256").is_symlink() or (dest / ".archive-sha256").read_text() != checksum:

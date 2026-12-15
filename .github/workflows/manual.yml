@@ -187,6 +187,8 @@ jobs:
             exit 1
           fi
           title="${TAG#v}"
+          title="${title/.0-rc./ RC}"
+          title="${title/-rc./ RC}"
           title="${title/.0-beta./ Beta }"
           title="${title/-beta./ Beta }"
           flags=()

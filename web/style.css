@@ -256,7 +256,7 @@ section input, section select, section form, #settings .item { min-width: 0; max
 .tools { margin-block: 14px; }
 .tools label { display: block; margin-block: 12px 4px; }
 .tools input,.tools select { font: inherit; color: inherit; background: var(--theme-panel); padding: 10px; border-radius: var(--radius-small); border: 1px solid var(--theme-border); }
-.tools button,.keep,#download { display: inline-block; background: var(--theme-button); color: var(--theme-button-text); margin: 6px 6px 6px 0; padding: 10px 14px; border-radius: var(--radius-small); }
+.tools button,.keep,#download,#hardware-download { display: inline-block; background: var(--theme-button); color: var(--theme-button-text); margin: 6px 6px 6px 0; padding: 10px 14px; border-radius: var(--radius-small); }
 .tools button:disabled { opacity: .55; cursor: not-allowed; }
 .tools .danger { background: var(--theme-error); color: var(--theme-panel); }
 #faults span { display: inline-flex; color: var(--theme-error); font-weight: 700; gap: 6px; margin: 4px 18px 14px 0; }
@@ -275,4 +275,25 @@ section input, section select, section form, #settings .item { min-width: 0; max
 @media(max-width:540px) {
   .slot-lane { font-size:.78rem; gap:6px; }
   .operating > :last-child:nth-child(5) { grid-column:span 2; display:flex; align-items:center; gap:.65rem; }
+}
+
+/* Leave room for the native picker and the full line of text on small screens. */
+select, .tools select, #settings select {
+  box-sizing: border-box;
+  min-height: 44px;
+  max-width: 100%;
+  line-height: 1.35;
+}
+#hardware-check select { display: block; width: 100%; }
+#hardware-check button, #hardware-download { margin-top: 12px; }
+@media (forced-colors: none) {
+  select, .tools select, #settings select, #settings form select {
+    appearance: none;
+    padding: 9px 34px 9px 10px;
+    background-image: linear-gradient(45deg, transparent 50%, currentColor 50%),
+                      linear-gradient(135deg, currentColor 50%, transparent 50%);
+    background-position: right 18px center, right 12px center;
+    background-size: 6px 6px;
+    background-repeat: no-repeat;
+  }
 }

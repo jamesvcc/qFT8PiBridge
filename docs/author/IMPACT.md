@@ -17,3 +17,7 @@ A new keyboard test reproduced a reader focus defect. Scrolling the active sideb
 ## Station resilience · 15 December 2026
 
 Update, portable networking, support and local repair now explain blocked maintenance, stale readings, access restrictions and the two-component rollback boundary. Capture 38 shows the unavailable bridge state with numbered callouts. The ten existing data paths, branding and control names remain valid. The printed and reflowable books come from the same source. The original Beta 1 tag remains unchanged.
+
+## RC1 preparation · 15 December 2026
+
+Station gains a separate, unprivileged hardware report. The new illustrated chapter explains the two private files, eight observations, command options, incomplete results and voluntary sharing. The utility reads an existing status snapshot plus Linux inventory. A missing appliance does not prevent inventory. The command reference links directly to the chapter. Refresh the native picker layout, About, the Update channel example, release history, cover, offline books and version metadata. Existing station wiring, radio data paths, seven Settings sections and upstream operating controls are unchanged. No physical hardware support is added by detection alone.

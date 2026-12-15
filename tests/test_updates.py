@@ -237,6 +237,28 @@ class UpdateTests(unittest.TestCase):
                 for name in z.namelist():
                     self.assertNotIn(private.encode(), z.read(name))
 
+    def test_rc_channel_selection(self):
+        versions = ["0.9.0-beta.1", "1.0.0-beta.9", "1.0.0-rc.1", "1.0.0-rc.10", "1.0.0"]
+        self.assertEqual(sorted(reversed(versions), key=updates.version_key), versions)
+        for invalid in ("1.0.0-rc.01", "1.0-rc.1", "1.0.0-alpha.1", "1.0.0-rc", "v1.0.0"):
+            with self.assertRaises(ValueError):
+                updates.version_key(invalid)
+        folder = updates.host.APP / "current"
+        folder.mkdir(parents=True)
+        (folder / "VERSION").write_text(versions[0])
+        (folder / "REVISION").write_text("a"*40)
+        releases = [dict(tag_name="v"+v, prerelease="-" in v, draft=False) for v in versions[1:-1]+["0.9.0"]]
+        releases.extend([dict(tag_name="v2.0.0-rc.1", prerelease=False, draft=False),
+                         dict(tag_name="v3.0.0", prerelease=False, draft=True)])
+        for channel, expected in (("beta", "1.0.0-rc.10"), ("stable", "0.9.0")):
+            with patch.object(updates, "channel", return_value=channel), patch.object(
+                    updates.host, "github_json", return_value=releases), patch.object(
+                    updates, "command", return_value="b"*40+" refs/tags/v"+expected):
+                self.assertEqual(updates.appliance_candidate(), ("b"*40, "v"+expected, True))
+                (folder / "VERSION").write_text("1.0.0")
+                self.assertFalse(updates.appliance_candidate()[2])
+                (folder / "VERSION").write_text(versions[0])
+
     def test_release_channels(self):
         self.assertLess(updates.version_key("0.9.0-beta.9"), updates.version_key("0.9.0-beta.10"))
         self.assertLess(updates.version_key("0.9.0-beta.10"), updates.version_key("0.9.0"))

@@ -8,7 +8,7 @@ Follow the [operator manual](manual/index.html#update). Upgrade older installati
 | qFT8 | Query the [official release](https://github.com/lquesada/qFT8/releases/latest) | Fetch the matching ARM64 archive, verify SHA-256 and switch the bridge |
 | qFT8PiBridge | Compare the installed commit with the selected channel | Clone the fixed repository, match the reviewed commit and stage the runtime using the local installer |
 
-Stable follows final tags, Beta includes published beta tags and final releases, and Development tracks main. A channel change clears the appliance offer. The local checkout remains independent.
+Stable follows final tags, Beta includes published beta, RC and final releases, and Development tracks main. A channel change clears the appliance offer. The local checkout remains independent.
 
 ## Access
 
@@ -37,3 +37,9 @@ Automated checks cover confirmation, expiry, replay, busy transport, changed pac
 Install this change locally with the reviewed checkout. It changes the root helper. Keep independent access, physically inhibit TX and close all clients. An offer can still be checked while connected. Installation needs fresh, healthy, idle qFT8 status and service ownership on ports 13498 and 13502. The local installer can migrate a pre-3.47 bridge using its transport checks. For failed telemetry on a newer bridge, first verify idle locally and inhibit TX. Only then stop the bridge for offline repair. See [Recover or upgrade locally](manual/index.html#recovery).
 
 A combined upgrade records both previous targets in pending.json. Missing or redirected destinations stop boot recovery. Keep the record, preserve the card and inspect the recovery unit over SSH. The helper does not restore packages, service files, secrets or hardware profiles. One successful link switch alone does not establish station health.
+
+## Beta 1 to 1.0 RC1
+
+Check the [release list](https://github.com/jamesvcc/qFT8PiBridge/releases) before selecting a tag. The version on main may precede publication. Use the [local migration procedure](manual/index.html#recovery). Make a restorable image, retain independent access, physically inhibit TX and close all clients. Confirm version, revision, credential retention and a receive-only session afterwards. Keep a known working card. Selecting a different channel does not downgrade an installed build.
+
+Within the same version the order is beta, RC, final. Sequence numbers are numeric. Drafts, prerelease flag mismatches and unsupported labels are excluded. A cached qFT8 package from an older installer needs a fresh verified reference download. Reuse compares the extracted files, executable flags and links. A mismatch stops installation and leaves the suspect copy in place for local investigation. Verify the network and storage before starting. The download limit is 512 MiB, with up to 1 GiB expanded, at most 50,000 entries and 256 MiB reserved during extraction.

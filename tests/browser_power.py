@@ -65,6 +65,8 @@ def check(page):
             route.fulfill(path=ROOT / FILES[path])
         elif path == "/api/status":
             route.fulfill(json=current)
+        elif path == "/api/hardware-check":
+            route.fulfill(content_type="application/zip", body=b"fixture")
         elif path == "/api/updates":
             posts.append(route.request.post_data_json)
             route.fulfill(json={"revision":"accepted"})
@@ -237,6 +239,14 @@ def check(page):
         apply.click()
     assert sent.value.post_data_json == dict(action="install", component="bridge",
                                             revision="checked", confirmed=True)
+    page.locator('[data-view="network"]').click()
+    page.locator("#hardware-case").select_option("audio")
+    with page.expect_request("http://localhost/api/hardware-check") as report:
+        page.locator("#check-hardware").click()
+    assert report.value.post_data_json == {"case": "audio"}
+    expect(page.locator("#hardware-download")).to_be_visible()
+    page.locator("#hardware-case").select_option("inventory")
+    expect(page.locator("#hardware-download")).to_be_hidden()
     update({"availability":"unavailable"})
     expect(page.locator(".meter")).to_have_count(0)
     expect(page.locator("#checks .ok")).to_have_count(0)
