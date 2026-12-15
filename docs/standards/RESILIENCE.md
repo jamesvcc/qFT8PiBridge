@@ -56,3 +56,5 @@ Local verification on 15 December covered 117 isolated tests, workflow and gover
 ## RC1 development update · 15 December 2026
 
 The table above is the 74dee6a checkpoint. For the RC1 changes, use [the RC1 assessment](RC1.md) alongside those dispositions. In particular the new release selector addresses the RC ordering gap under 9.2. The previous limitation applied to Beta 1. Qualification still requires evidence from the actual candidate.
+
+For the [RC1 defect evidence](RC1.md#defect-evidence--15-december-2026), see the dated assessment. The historical counts above exclude later GitHub issues. The [operator guide to known issues](../KNOWN_ISSUES.md) separates those defects from outstanding field checks.

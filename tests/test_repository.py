@@ -47,6 +47,20 @@ class RepositoryTests(unittest.TestCase):
         for unsafe in ("git clone", "git reset --hard", "git checkout --detach", "git switch --detach"):
             self.assertNotIn(unsafe, upgrade)
 
+    def test_rc1_defect_history(self):
+        chapters = (ROOT / "docs/author/chapters.html").read_text()
+        release = chapters.split('<h2 id="release-100-rc1">', 1)[1].split('<h2 ', 1)[0]
+        log = (ROOT / "CHANGELOG.md").read_text().split('## 1.0.0-rc.1 ', 1)[1].split('\n## ', 1)[0]
+        assessment = (ROOT / "docs/standards/RC1.md").read_text()
+        guide = (ROOT / "docs/KNOWN_ISSUES.md").read_text()
+        for number in (25, 26, 27):
+            url = f'https://github.com/jamesvcc/qFT8PiBridge/issues/{number}'
+            for document in (release, log, assessment, guide):
+                self.assertIn(url, document)
+        for revision in ('0f8e9de5', '7c3bafa8'):
+            self.assertIn(revision, guide)
+            self.assertIn(revision, release)
+
     def test_required_project_files(self):
         required = (
             "README.md",

@@ -6,9 +6,23 @@ Follow the [operator manual](manual/index.html#update). Upgrade older installati
 | --- | --- | --- |
 | Raspberry Pi OS | Refresh APT and simulate the current release upgrade | Recheck the package plan, allow new dependencies, refuse removals and preserve local configuration files |
 | qFT8 | Query the [official release](https://github.com/lquesada/qFT8/releases/latest) | Fetch the matching ARM64 archive, verify SHA-256 and switch the bridge |
-| qFT8PiBridge | Compare the installed commit with the selected channel | Clone the fixed repository, match the reviewed commit and stage the runtime using the local installer |
+| qFT8PiBridge | Compare versions on Stable and Beta, or compare the main revision on Development | Clone the fixed repository, match the reviewed commit and stage the runtime using the local installer |
 
 Stable follows final tags, Beta includes published beta, RC and final releases, and Development tracks main. A channel change clears the appliance offer. The local checkout remains independent.
+
+## Check the active revision
+
+On RC1 a green **Up to date** result can hide a different build with the same version ([#25](https://github.com/jamesvcc/qFT8PiBridge/issues/25)). The installer checks readiness without confirming the target revision ([#26](https://github.com/jamesvcc/qFT8PiBridge/issues/26)). Run these read-only checks on the Pi.
+
+```bash
+git -C ~/qFT8PiBridge rev-parse HEAD
+cat /opt/qft8-appliance/current/REVISION
+curl -fsS http://localhost:8080/api/status | python3 -c 'import json,sys; print(json.load(sys.stdin)["updates"]["commit"])'
+```
+
+1. The first line is the source checkout. After installing from that checkout, expect the second line to match it exactly. A console update can leave the checkout behind.
+2. The second line identifies the active deployment. The third line comes from the running console and should match its first eight characters. Reload Update if the browser shows an older value. If the mismatch persists, keep TX disabled and [contact support](../SUPPORT.md).
+3. For published RC1 expect `7c3bafa8`. For `0f8e9de5` or Beta 1 use the [local procedure](https://jamesvcc.github.io/qFT8PiBridge/#recovery). Keep your existing folder even if an archived manual suggests a second checkout ([#27](https://github.com/jamesvcc/qFT8PiBridge/issues/27)). Do not reset an unfamiliar or newer build to the tag.
 
 ## Access
 
@@ -32,7 +46,7 @@ If the console drops during activation, wait for verification and reconnect. Ins
 
 Automated checks cover confirmation, expiry, replay, busy transport, changed package plans, digest mismatch, activation and rollback. A real Pi upgrade, power interruption during a switch, OS package installation and radio commissioning remain hardware checks.
 
-## Station checks in the development build
+## Station checks in RC1
 
 Install this change locally with the reviewed checkout. It changes the root helper. Keep independent access, physically inhibit TX and close all clients. An offer can still be checked while connected. Installation needs fresh, healthy, idle qFT8 status and service ownership on ports 13498 and 13502. The local installer can migrate a pre-3.47 bridge using its transport checks. For failed telemetry on a newer bridge, first verify idle locally and inhibit TX. Only then stop the bridge for offline repair. See [Recover or upgrade locally](manual/index.html#recovery).
 
@@ -40,6 +54,6 @@ A combined upgrade records both previous targets in pending.json. Missing or red
 
 ## Beta 1 to 1.0 RC1
 
-Check the [release list](https://github.com/jamesvcc/qFT8PiBridge/releases) before selecting a tag. The version on main may precede publication. Use the [local migration procedure](manual/index.html#recovery). Make a restorable image, retain independent access, physically inhibit TX and close all clients. Confirm version, revision, credential retention and a receive-only session afterwards. Keep a known working card. Selecting a different channel does not downgrade an installed build.
+Check the [release list](https://github.com/jamesvcc/qFT8PiBridge/releases) before selecting a tag. The version on main may precede publication. Use the [local migration procedure](manual/index.html#recovery). Make a restorable image, retain independent access, physically inhibit TX and close all clients. Confirm version, revision, credential retention and a receive-only session afterwards. Keep a known working card. Changing channel clears the offer. Development follows main regardless of version ordering.
 
 Within the same version the order is beta, RC, final. Sequence numbers are numeric. Drafts, prerelease flag mismatches and unsupported labels are excluded. A cached qFT8 package from an older installer needs a fresh verified reference download. Reuse compares the extracted files, executable flags and links. A mismatch stops installation and leaves the suspect copy in place for local investigation. Verify the network and storage before starting. The download limit is 512 MiB, with up to 1 GiB expanded, at most 50,000 entries and 256 MiB reserved during extraction.

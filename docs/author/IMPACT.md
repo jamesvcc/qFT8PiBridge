@@ -33,3 +33,7 @@ Correct the Beta 1 migration in Recover or upgrade locally. Keep main attached a
 ## 15 December 2026 · RC1 known issues
 
 Document issues 25–27 with symptoms and workarounds in the final release chapter. Start the issue summary on a fresh printed page. The publication check reads public bug numbers and verifies the two sets of references. No operator control, command, display, illustration, API, network, installation or radio behaviour changes.
+
+## 15 December 2026 · RC1 defect audit
+
+Add symptoms and workarounds at installation, channel checking, local recovery and installer reference. Distinguish local upgrade expectations from an independent checkout after console updates. Link operator support, the engineering assessment and the roadmap to the three open bugs. No observable controls, graphics, hardware, service contracts or credential handling changed. The existing illustrations still show the relevant controls.

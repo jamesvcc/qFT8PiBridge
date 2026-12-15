@@ -1,6 +1,10 @@
 # Support
 
-qFT8PiBridge is preparing 1.0 RC1. For the development installer, see the [installation instructions](README.md#installation) and [operator guides](docs/README.md). No stable release has been published.
+[1.0 RC1](https://github.com/jamesvcc/qFT8PiBridge/releases/tag/v1.0.0-rc.1) is available for field testing. For the development installer, see the [installation instructions](README.md#installation) and [operator guides](docs/README.md). No stable release has been published.
+
+## Before opening an issue
+
+Check [known issues and workarounds](docs/KNOWN_ISSUES.md). If you have the same problem, add new evidence to the existing issue. For an upgrade problem, include the channel, whether you used SSH or Update, the version and the first eight characters of the active and console revisions. [Check the active revision](docs/UPDATES.md#check-the-active-revision) without reinstalling. Do not paste a complete terminal session.
 
 For project questions, proposed features or reproducible defects, use the [issue tracker](https://github.com/jamesvcc/qFT8PiBridge/issues/new/choose). For questions about the upstream qFT8 application itself, consult its [upstream project](https://github.com/lquesada/qFT8).
 
