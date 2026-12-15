@@ -165,6 +165,9 @@ def require_idle():
         raise Refused("Disconnect bridge clients first")
     if not host.bridge_listener() or not host.console_ready():
         raise Refused("Check bridge and console health first")
+    # Health probes can take time; do not rely on the earlier socket snapshot.
+    if not classify(command(*SOCKETS))["idle"]:
+        raise Refused("Disconnect bridge clients first")
 
 
 def stage_app(sha, branch="main"):
