@@ -44,3 +44,13 @@ Use a spare Pi and cloned media with the radio physically disconnected, independ
 ## D · Reader and accessibility
 
 Use a phone in sunlight, desktop keyboard, VoiceOver and Apple Books. Visit every tab and the blocked update example in both colour schemes. Verify focus order, disabled reasons, enlarged text, motion preferences and screen-reader names. Follow each numbered key to its control. With networking off open all chapters, search and navigate back. Check both paper sizes at actual size, including the longest figures, page turns, contents and release history. Fail on missing assets, clipping, inaccessible controls or instructions requiring colour alone. Retain the failing chapter, page, browser and capture. Revert to the previous verified edition for field use.
+
+## Capturing a contributor baseline
+
+Use [Hardware check](../manual/index.html#hardware-check) at the start of each session and when the symptom appears. To collect 31 observations with a minute between them, run the following on the Pi from the checkout.
+
+```sh
+python3 src/qft8_appliance/qualification.py --case inventory --samples 31 --interval 60 --output baseline.zip
+```
+
+Keep the report with the private run record. Compare elapsed times, USB IDs, audio nodes, CPU, memory, temperature and clock status. Check missing observations explicitly. The console provides a single sample. The recorder cannot measure RF, audio quality, battery capacity or service recovery by itself. Verify those independently. Unknown hardware can be reported without installing a driver. Review the two files and send them privately only if you choose.

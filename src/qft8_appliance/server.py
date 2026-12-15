@@ -41,7 +41,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from .status import ROOT, collect
-from . import browser_settings, identity, hardware_settings, power_settings, bridge_settings
+from . import qualification, browser_settings, identity, hardware_settings, power_settings, bridge_settings
 
 FILES = {
     "/": ("web/index.html", "text/html; charset=utf-8"),
@@ -61,6 +61,7 @@ FILES = {
        for name in ("qFT8PiBridge-manual-A4.pdf", "qFT8PiBridge-manual-Letter.pdf", "qFT8PiBridge-manual.epub")},
     "/manual": ("docs/manual/index.html", "text/html; charset=utf-8"),
 }
+REPORT_LOCK = threading.Lock()
 snapshot = None
 SNAPSHOT_PATH = Path("/run/qft8-appliance/status.json")
 
@@ -175,7 +176,7 @@ def unique_fields(pairs):
 
 class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
-        if self.path not in ("/api/control", "/api/support", "/api/qr", "/api/settings/display", "/api/settings/identity", "/api/settings/hardware", "/api/settings/power", "/api/settings/bridge", "/api/settings/password", "/api/updates"):
+        if self.path not in ("/api/control", "/api/hardware-check", "/api/support", "/api/qr", "/api/settings/display", "/api/settings/identity", "/api/settings/hardware", "/api/settings/power", "/api/settings/bridge", "/api/settings/password", "/api/updates"):
             self.send_error(501)
             return
         if self.path != "/api/updates" and not browser_settings.enabled():
@@ -207,6 +208,19 @@ class Handler(BaseHTTPRequestHandler):
             if not isinstance(payload, dict):
                 raise ValueError("Expected object")
             json.dumps(payload, allow_nan=False)
+            if self.path == "/api/hardware-check":
+                if set(payload) != {"case"} or payload["case"] not in qualification.CASES:
+                    raise ValueError
+                if not REPORT_LOCK.acquire(blocking=False):
+                    self.send_error(429)
+                    return
+                try:
+                    data = qualification.report(payload["case"], [current()])
+                    blob = qualification.archive(data)
+                finally:
+                    REPORT_LOCK.release()
+                self.send_data(blob, "application/zip")
+                return
             if self.path == "/api/support":
                 if set(payload) != {"collect"} or payload["collect"] is not True:
                     raise ValueError
@@ -281,7 +295,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(status)
         self.send_header("Content-Type", mime)
         if mime == "application/zip":
-            self.send_header("Content-Disposition", 'attachment; filename="qFT8-support.zip"')
+            name = "hardware" if self.path == "/api/hardware-check" else "support"
+            self.send_header("Content-Disposition", f'attachment; filename="qFT8-{name}.zip"')
         self.send_header("Content-Length", str(length))
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")

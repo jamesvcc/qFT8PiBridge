@@ -23,7 +23,7 @@ Overview shows the radio and client together. A sharing client supplies the freq
 
 Use Settings for passwords, networks and the optional screen. Update checks the appliance, upstream qFT8 and OS packages separately. Operation stays in the [qFT8 client](https://github.com/lquesada/qFT8).
 
-**Beta software for a trusted network.** The console uses HTTP without a login. Anyone who can reach it on the LAN can change passwords, install updates and shut down the Pi. Keep SSH access and a spare SD card. [Read the security guidance](SECURITY.md).
+**Prerelease software for a trusted network.** The console uses HTTP without a login. Anyone who can reach it on the LAN can change passwords, install updates and shut down the Pi. Keep SSH access and a spare SD card. [Read the security guidance](SECURITY.md).
 
 [Project standard](PROJECT_STANDARD.md) · [Quality gates](docs/standards/README.md) · [Compliance assessment](docs/standards/COMPLIANCE.md)
 
@@ -70,6 +70,18 @@ qFT8PiBridge is free software: you may redistribute it and/or modify it under th
 
 This software is provided without warranty. Upstream software remains subject to its own licence; this project is independent of the qFT8 authors.
 
-### Development build
+### Trying a new radio, screen or UPS?
+
+Open **Station → Hardware check**, choose what you observed and download your private hardware ZIP. You can also run the utility before installing the appliance. From a recent checkout on the Pi use your normal account.
+
+```sh
+python3 src/qft8_appliance/qualification.py
+```
+
+Start with [Check a new radio or accessory](https://jamesvcc.github.io/qFT8PiBridge/#hardware-check). Review both files before sharing. Include model, firmware, connection details and the symptom separately. Keep reports out of public issues. Nothing uploads automatically.
+
+### 1.0 RC1 development build
+
+The version on main identifies the candidate under assessment. See [Releases](https://github.com/jamesvcc/qFT8PiBridge/releases) for published versions. Beta 1 requires a one-time local migration because its worker cannot select RC tags.
 
 The latest maintenance checks require a local installer update. Read [the upgrade notes](docs/UPDATES.md) first. See the [engineering register](docs/standards/RESILIENCE.md) and [field acceptance procedure](docs/standards/FIELD-ACCEPTANCE.md) for the evidence behind hardware claims.

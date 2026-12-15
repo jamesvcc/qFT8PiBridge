@@ -91,10 +91,10 @@ def channel():
 
 
 def version_key(version):
-    m = re.fullmatch(r"(\d+)\.(\d+)\.(\d+)(?:-beta\.(\d+))?", version)
+    m = re.fullmatch(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(?:-(beta|rc)\.(0|[1-9][0-9]*))?", version)
     if not m:
         raise ValueError("Invalid version")
-    return tuple(map(int, m.groups()[:3])) + (m[4] is None, int(m[4] or 0))
+    return tuple(map(int, m.groups()[:3])) + ({"beta": 0, "rc": 1, None: 2}[m[4]], int(m[5] or 0))
 
 
 def appliance_candidate():
@@ -114,7 +114,8 @@ def appliance_candidate():
                     key = version_key(tag[1:])
                 except ValueError:
                     continue
-                if key[3] == release["prerelease"] or (selected == "stable" and not key[3]):
+                is_preview = key[3] < 2
+                if release["prerelease"] is not is_preview or (selected == "stable" and is_preview):
                     continue
                 choices.append((key, tag))
             if len(releases) < 100:

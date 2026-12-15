@@ -42,7 +42,7 @@ VERSION = (ROOT/'VERSION').read_text().strip()
 GROUPS = {'start':'Start here','status':'Read the station','settings':'Personalise the Pi',
           'update':'Maintenance','faults':'Solve a problem','flow':'Inside the appliance',
           'commands':'Command reference','terms':'Reference and releases'}
-CLI = dict(install='commands',configure_github='maintainers',bridge='bridge-cli',display='display-cli',
+CLI = dict(qualification='hardware-check',install='commands',configure_github='maintainers',bridge='bridge-cli',display='display-cli',
            settings='settings-cli',network='network-cli',power='sensors',radio='sensors',
            server='workers',maintenance='workers',support='workers',recover_install='workers',
            build_manual='maintainers',capture_manual='maintainers',handbook='maintainers',diagrams='maintainers')
@@ -50,7 +50,7 @@ STATES = {'modes':'Waiting for client|Bridge only|Radio unavailable|Connected|Id
           'instruments':'Armed|Disarmed|Clipping|On air|No reading|Even|Odd',
           'power-controls':'Sampling|Tracking|Charging|Checking charge|Idle|Setup|Low voltage',
           'offers':'Checking|Installing|Up to date|No eligible upgrades|Check again|Installed|Restart required|Failed'}
-EXTRA = {'#keep':'wifi','#refresh-console':'overview','#overview-power':'power','#hide-qr':'field',
+EXTRA = {'#hardware-download':'hardware-check','#keep':'wifi','#refresh-console':'overview','#overview-power':'power','#hide-qr':'field',
          '#download':'support','/manual':'start','/licence':'support',
          'https://github.com/jamesvcc/qFT8PiBridge/releases':'offers'}
 for i,c in enumerate('radio support wifi settings settings display screens power-controls preferences'.split()):

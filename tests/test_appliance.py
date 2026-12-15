@@ -116,7 +116,8 @@ class ApplianceTests(unittest.TestCase):
             data = dest / "data"
             data.write_text("fixture")
             data.chmod(0o600)
-            with patch.object(installer, "UPSTREAM", upstream), patch.object(
+            (dest.parent / (".3.47-" + "a"*64 + ".tree")).write_text(installer.upstream_digest(dest))
+            with patch.object(installer.urllib.request, "urlopen", side_effect=AssertionError("Unexpected network access")), patch.object(installer, "UPSTREAM", upstream), patch.object(
                 installer.shutil, "chown"
             ) as chown, patch.object(installer, "run") as run, patch.object(
                 installer, "latest_bridge", return_value=dict(version="3.47", sha256="a"*64)):
@@ -136,7 +137,7 @@ class ApplianceTests(unittest.TestCase):
                 first = installer.stage_release()
                 self.assertEqual(first, installer.stage_release())
                 self.assertTrue((first / "web/index.html").is_file())
-                self.assertEqual((first / "VERSION").read_text(), "0.9.0-beta.1\n")
+                self.assertEqual((first / "VERSION").read_text(), (ROOT / "VERSION").read_text())
                 installer.switch(app / "current", first)
                 self.assertEqual((app / "current").resolve(), first)
                 self.assertEqual((first / "web/index.html").stat().st_mode & 0o777, 0o644)

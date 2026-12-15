@@ -358,5 +358,16 @@
       "#update-state-bridge": "Read the reason",
       "[aria-describedby=update-state-bridge]": "Wait for fresh station readings"
     }
+  },
+  {
+    "chapter": "hardware-check",
+    "title": "Record a new setup",
+    "file": "view-39.png",
+    "area": "#hardware-check",
+    "notes": {
+      "#hardware-case": "Choose the observation",
+      "#check-hardware": "Prepare a private report",
+      "#hardware-download": "Save the ZIP for review"
+    }
   }
 ]

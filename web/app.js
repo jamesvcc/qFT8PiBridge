@@ -1066,6 +1066,33 @@ byId('wifi-qr').onclick = () => code(true);
 byId('console-qr').onclick = () => code(false);
 byId('hide-qr').onclick = clearCode;
 document.addEventListener('visibilitychange',()=>{ if (document.hidden) clearCode(); });
+const hardwareCase = byId('hardware-case');
+const hardwareDownload = byId('hardware-download');
+function clearHardwareReport() {
+  if (hardwareDownload.href) URL.revokeObjectURL(hardwareDownload.href);
+  hardwareDownload.removeAttribute('href');
+  hardwareDownload.hidden = true;
+  byId('hardware-note').textContent = '';
+}
+hardwareCase.onchange = clearHardwareReport;
+byId('check-hardware').onclick = async () => {
+  const button = byId('check-hardware'), note = byId('hardware-note');
+  button.disabled = hardwareCase.disabled = true;
+  clearHardwareReport();
+  note.textContent = 'Reading equipment…';
+  try {
+    const response = await post('hardware-check', {case:hardwareCase.value}, 12000);
+    if (!response.ok || response.headers.get('Content-Type') !== 'application/zip') throw new Error();
+    hardwareDownload.href = URL.createObjectURL(await response.blob());
+    hardwareDownload.download = 'qFT8-hardware-'+new Date().toISOString().replace(/:/g,'-')+'.zip';
+    hardwareDownload.hidden = false;
+    note.textContent = 'Ready. Read both files before sharing. Nothing has been sent.';
+  } catch {
+    note.textContent = 'Check failed. Try again or use the command in the manual.';
+  } finally {
+    button.disabled = hardwareCase.disabled = false;
+  }
+};
 byId('collect').onclick = async () => {
   const link = byId('download'), note = byId('collect-note');
   collecting = byId('collect').disabled = true;

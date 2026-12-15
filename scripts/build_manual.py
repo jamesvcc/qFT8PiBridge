@@ -96,7 +96,7 @@ def build(destination):
             'Distributed with qFT8PiBridge under GPL-3.0-or-later. See LICENSE in the source distribution. '
             'qFT8 is supplied separately by its author.</p>'
             '<p>For the Zero 2 W and later compatible Raspberry Pi boards. '
-            'This revised guide describes the first public beta. Keep a backup of your station card.</p></section>'
+            'Check the version on the Station tab before starting. Keep a backup of your station card.</p></section>'
             '<section class="contents"><h1>Contents</h1><p>Operator and technical manual · ' +
             version + ' · G5JCC</p><ol>' + contents + '</ol></section>' + body + '</body></html>'
         )

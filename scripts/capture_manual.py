@@ -112,6 +112,8 @@ def capture(page, out):
         path=r.request.url.removeprefix('http://localhost')
         if path in files:
             r.fulfill(path=ROOT/files[path])
+        elif path=='/api/hardware-check':
+            r.fulfill(content_type='application/zip',body=b'fixture')
         elif path=='/api/status':
             r.fulfill(json=data)
         else:
@@ -229,6 +231,10 @@ def capture(page, out):
     data['bridge'].update(tcp_connections=sample(0),tcp_idle=sample(True),tcp_peers=sample([]))
     view('update')
     shot('update','When bridge status is missing','#update-bridge','update-state-bridge Read the reason|[aria-describedby=update-state-bridge] Wait for fresh station readings')
+    view('network')
+    page.locator('#check-hardware').click()
+    page.locator('#hardware-download').wait_for(state='visible')
+    shot('hardware-check','Record a new setup','#hardware-check','hardware-case Choose the observation|check-hardware Prepare a private report|hardware-download Save the ZIP for review')
     return figures
 
 

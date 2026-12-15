@@ -2,14 +2,14 @@
 
 [Beta 1 release notes](https://jamesvcc.github.io/qFT8PiBridge/#release-090-beta1) · [Operator manual](https://jamesvcc.github.io/qFT8PiBridge/) · [Report a problem](https://github.com/jamesvcc/qFT8PiBridge/issues/new/choose)
 
-The first release is for a portable operator with a Pi beside the radio. Our next milestone is a full day away from home with no Internet connection. The stages below are proposals. Field evidence determines when each is ready.
+The first release is for a portable operator with a Pi beside the radio. Our next milestone is a full day away from home with no Internet connection. The next intended release is 1.0 RC1. The intermediate beta goals are now internal checks. Dates follow field results.
 
 | Milestone | Operator outcome | Evidence needed to move on |
 | --- | --- | --- |
 | 0.9 Beta 1 | Install a station, see live radio status, manage it locally and collect diagnostics. | Reproducible software checks, offline handbook and downloadable release assets. |
-| Next beta | Arrive on site, power up, join the hotspot, operate and reconnect at home. | Clean Zero 2 W installation, offline boot, failed Wi-Fi trial and recovery, both sharing and bridge-only clients, offline ZIP and manual checks. |
-| Equipment beta | Know which combinations have been tried and how long the station will run. | Published hardware matrix, measured UPS endurance, USB reconnects, outdoor screen and button checks and interrupted updates on spare media. |
-| Release candidate | Upgrade from Beta 1 without losing a working station. | Clean install and upgrade rehearsals, credential and profile retention, rollback, privacy review and handbook checks against shipped controls. |
+| RC1 portable checks | Arrive on site, power up, join the hotspot, operate and reconnect at home. | Clean Zero 2 W installation, offline boot, failed Wi-Fi trial and recovery, both sharing and bridge-only clients, offline ZIP and manual checks. |
+| RC1 equipment checks | Know which combinations have been tried and how long the station will run. | Published hardware matrix, measured UPS endurance, USB reconnects, outdoor screen and button checks and interrupted updates on spare media. |
+| 1.0 RC1 | Upgrade from Beta 1 without losing a working station. | Clean install and upgrade rehearsals, credential and profile retention, rollback, privacy review and handbook checks against shipped controls. |
 | 1.0 | Choose a supported configuration with a documented recovery path. | Resolve release blockers and publish tested combinations, remaining restrictions and repeatable recovery results. |
 
 ## Documentation at each milestone
@@ -32,6 +32,6 @@ Use [the compliance register](docs/standards/COMPLIANCE.md) for findings, eviden
 2. **P1 · Before capability claims.** Benchmark Zero 2 W and Pi 5. Qualify the hotspot round trip, USB reconnection, panels and battery endurance. Review accessibility, print, Apple Books, support redaction, upstream compatibility, dependencies and licences. Decide how non-beta prerelease tags should reach operators.
 3. **P2 · Ongoing.** Recheck live protections, authorship, historical downloads, credentials and equipment evidence after relevant changes. Record retests against the actual candidate.
 
-## Reliability before the next candidate
+## Qualification before RC1 publication
 
 Follow the [current findings](docs/standards/RESILIENCE.md) and [Golden Path](docs/standards/FIELD-ACCEPTANCE.md). Priorities are physical maintenance interlocks, recovery on spare media, trusted-network isolation, reference radio and display coverage, and independent review. Candidate selection follows evidence on one frozen revision. No date or additional hardware support is promised.
