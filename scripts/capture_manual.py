@@ -255,6 +255,16 @@ def capture(page, out):
     page.goto('http://localhost/')
     view('update')
     shot('offers','Wait for an appliance update','#update-appliance','force-update Retry a busy installer')
+    data.update(display_output=dict(light='on',state='active',buttons='ready'),
+                lighting=dict(dim=60,shade=40,sleep=300,battery_sleep=120,wake=True,revision=REV),
+                network_timing=[60,300],connection=sample(dict(mode='Wi-Fi',ssid='Field demo',address='192.0.2.8')))
+    view('settings')
+    page.locator('#lighting').evaluate('e=>e.open=true')
+    shot('screens','Set screen timers','#lighting','light-on Wake the screen|light-off Sleep immediately|dim Choose the dim delay|shade Set the image level|sleep Choose the sleep delay|battery_sleep Override on battery|wake Wake on a new warning|light-save Save timers')
+    view('network')
+    shot('wifi','Choose recovery delays','#recovery-options','fallback-delay Wait for Wi-Fi|retry-delay Retry an unattended connection|timing-save Save both intervals')
+    view('bridge')
+    shot('radio','Restart an idle bridge','#radio-recovery','recover-radio Confirm the restart')
     return figures
 
 

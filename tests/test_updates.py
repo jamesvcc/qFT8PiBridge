@@ -99,6 +99,36 @@ class UpdateTests(unittest.TestCase):
             context.start()
             self.addCleanup(context.stop)
 
+    def test_recovery_timing_validation_and_stale_write(self):
+        net = updates.hotspot_module()
+        with patch.object(net, "TIMING", self.root/"timing"):
+            payload = dict(action="control", command="timing", confirmed=True,
+                           previous=[30,300], values=[120,0])
+            replies = []
+            updates.control(payload, replies.append)
+            self.assertEqual(net.timing(), [120,0])
+            self.assertTrue(replies)
+            with self.assertRaises(updates.Refused):
+                updates.control(payload, replies.append)
+            for invalid in ([0,0], [60,False], ["60",600], [300,20]):
+                with self.assertRaises(updates.Refused):
+                    updates.control(dict(payload, previous=[120,0], values=invalid), replies.append)
+
+    def test_install_history_and_stages(self):
+        with patch.object(updates, "LAST", self.root/"last"):
+            for i in range(12):
+                updates.record_result("bridge", str(i), "installed")
+            history = json.loads((self.root/"qft8-update-history").read_text())
+            self.assertEqual(len(history), 10)
+            self.assertEqual(history[0]["label"], "11")
+        stages = []
+        with patch.object(updates.host, "preflight"), patch.object(updates, "require_idle"), \
+                patch.object(updates, "appliance_candidate", return_value=("a"*40, "v7", True)), \
+                patch.object(updates, "stage_app"), patch.object(updates, "activate"):
+            updates.install("appliance", dict(target="a"*40, label="v7"), stages.append)
+        self.assertEqual(stages, ["Checking station","Verifying offer","Downloading and staging",
+                                  "Activating and checking services"])
+
     def test_button_request_is_local_and_requires_idle(self):
         from src.qft8_appliance import server
         packet = {"action":"button-network"}

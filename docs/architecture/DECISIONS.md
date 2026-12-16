@@ -127,3 +127,7 @@ Owner decision superseding hotspot-only codes and runtime-only updates. Keep key
 ## Battery scope · 16 December 2026
 
 The owner removed battery endurance testing, battery calibration work and improvements to remaining runtime estimates based on measured consumption from the roadmap and release criteria. Existing UPS monitoring, sensor settings, warnings and runtime estimates remain unchanged. Historical measurements remain evidence only. No battery life claim follows from this change.
+
+## RC7 · Field development
+
+Preserve commissioned GPIO ownership. Use the existing binary line for sleep, with image dimming in the renderer only. Keep one-shot commands separate from saved preferences for RC6 rollback. Sample connection types and UPS power in bounded memory. Store ten installation outcomes without shell output. Only an explicit restart through the existing idle checks can interrupt a bridge session.

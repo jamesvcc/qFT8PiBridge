@@ -120,6 +120,7 @@ def compile_book():
     chapters={}
     figure=0
     controls=dict(EXTRA)
+    controls['summary-9']='screens'
     for shot in views:
         controls.update(dict.fromkeys(shot['notes'],shot['chapter']))
     ui=BeautifulSoup((ROOT/'web/index.html').read_text(),'html.parser')

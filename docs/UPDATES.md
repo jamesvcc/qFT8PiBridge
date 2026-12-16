@@ -1,5 +1,11 @@
 # Software updates
 
+## RC7 · Field development
+
+Use a backed-up card on a trusted network. Inhibit TX and disconnect clients. From RC6, choose Development for the merged main build or Beta once a candidate is published. Save the channel, check for updates and verify the offered revision before installing. Reload and check the running revision. For a failed switch use Recover appliance when offered. Keep independent access and a known working card.
+
+The RC7 worker records ten installation outcomes. The installing worker determines which stages are reported. The first RC6 upgrade uses its original progress display.
+
 ## RC6 · 16 December 2026
 
 The physical display shows the active network even with recovery paused. Scan Join Wi-Fi on home Wi-Fi or the hotspot and Open console on wired or wireless connections. A successful button switch keeps the new network. Web switches retain their two-minute trial. Update can wait for a busy installer and recover interrupted switches.

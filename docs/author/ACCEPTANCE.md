@@ -54,3 +54,7 @@ The physical display shows the active network even with recovery paused. Scan Jo
 Back up the card, inhibit TX and close operating clients. RC5 and earlier need one local installation to replace the old worker. The installer recognises the original RC4 bridge unit and preserves unknown edits. With RC6 installed, use Update for compatible appliance releases including managed services. Keep the network and screen private. A photograph can reveal the home Wi-Fi password.
 
 Development only. Revised panel illustrations and Update views use fixtures. Verify phone scans, button persistence, lock contention, power loss, rollback and screen reader access on hardware before qualification.
+
+## RC7 · Field development
+
+The owner observed a successful RC6 install on a Zero 2 W, readable pages on a 240 × 240 ST7789 and sleep by holding B. The configured backlight uses GPIO22. Treat wake, network timing, physical upgrade and rollback on RC7 as unverified. Check the installed profile on a spare card before field use.

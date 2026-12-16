@@ -101,6 +101,8 @@ def report(path=REPORT, now=None):
         age = (time.monotonic() if now is None else now) - record["monotonic"]
         if 0 <= age <= 12:
             result = {k: record[k] for k in ("mode", "backend", "revision", "state")}
+            if record.get("light") in ("on", "off", "dim", "unsupported"):
+                result["light"] = record["light"]
             if record.get("buttons") in ("ready", "missing", "failed"):
                 result["buttons"] = record["buttons"]
             return result
@@ -152,3 +154,53 @@ def change(payload, path=PATH, throttle=True):
                                  "revision": uuid.uuid4().hex[:16]}) + "\n", 0o600)
         LAST_WRITE = time.monotonic()
         return current(path, True)
+
+
+LIGHT_PATH = PATH.with_name("lighting.json")
+LIGHT = dict(dim=0, sleep=0, battery_sleep=-1, shade=40, wake=True)
+DELAYS = (0, 30, 60, 120, 300, 600, 1800)
+
+
+def validate_light(data):
+    if (not isinstance(data, dict) or set(data) != set(LIGHT) or
+            type(data["wake"]) is not bool or
+            any(type(data[k]) is not int for k in ("dim", "sleep", "battery_sleep", "shade")) or
+            data["dim"] not in DELAYS or data["sleep"] not in DELAYS or
+            data["battery_sleep"] not in (-1, *DELAYS) or data["shade"] not in (20, 40, 60, 80)):
+        raise ValueError("Invalid screen timers")
+    return data
+
+
+def lighting(path=LIGHT_PATH):
+    try:
+        data = json.loads(path.read_text())
+        prefs = validate_light(data["prefs"])
+        if not re.fullmatch("[a-f0-9]{16}", data["revision"]):
+            raise ValueError()
+        return dict(**prefs, revision=data["revision"])
+    except FileNotFoundError:
+        return dict(**LIGHT, revision=revision(LIGHT))
+    except (ValueError, KeyError, TypeError, OSError):
+        return {}
+
+
+def change_light(payload, path=LIGHT_PATH):
+    if not isinstance(payload, dict) or set(payload) != {"action", "revision", "prefs"}:
+        raise ValueError("Invalid display request")
+    action = payload["action"]
+    if action not in ("save", "on", "off"):
+        raise ValueError("Invalid backlight action")
+    prefs = validate_light(payload["prefs"])
+    with LOCK:
+        current = lighting(path)
+        if not current or payload["revision"] != current["revision"]:
+            raise Conflict("Screen preferences changed. Refresh and try again.")
+        if action != "save" and any(prefs[k] != current[k] for k in LIGHT):
+            raise ValueError("Save preferences first")
+        # Only the timers persist. A one-shot command expires with the display session.
+        if action == "save":
+            atomic(path, json.dumps(dict(prefs=prefs, revision=uuid.uuid4().hex[:16])), 0o600)
+        else:
+            atomic(path.with_name("light-request.json"),
+                   json.dumps(dict(action=action, at=time.time(), id=uuid.uuid4().hex)), 0o600)
+        return lighting(path)

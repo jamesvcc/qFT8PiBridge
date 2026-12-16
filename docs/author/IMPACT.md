@@ -73,3 +73,7 @@ Development only. Revised panel illustrations and Update views use fixtures. Ver
 ## Battery scope · 16 December 2026
 
 The roadmap and field checks now exclude battery endurance trials, calibration work and runtime forecast improvements. Existing readings, settings and operator procedures remain unchanged, so the manual and its illustrations need no revision.
+
+## RC7 · Field development
+
+Reviewed screen timers, network intervals, update progress, USB recovery and battery samples. Updated the operating chapters and regenerated annotated console views, the Network panel and all reader editions. No changes to sensor or runtime calculations.
