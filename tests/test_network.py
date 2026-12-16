@@ -109,7 +109,7 @@ class NetworkTests(unittest.TestCase):
                     network.rotate_password(secret)
                 self.assertEqual(profile.read_text(), "original")
                 self.assertEqual(json.loads(network.CONFIG.read_text()), info)
-                cmd.side_effect = ["", info["uuid"], secret]
+                cmd.side_effect = ["", info["uuid"], secret, "1 (disable)"]
                 network.rotate_password(secret)
                 self.assertEqual(json.loads(network.CONFIG.read_text())["password"], secret)
                 self.assertIn("psk=" + secret, profile.read_text())
@@ -117,7 +117,7 @@ class NetworkTests(unittest.TestCase):
 
     def test_loaded_password_must_match(self):
         info = {"uuid": "fixture", "password": "exampleabc23"}
-        with patch.object(network, "cmd", side_effect=["fixture", info["password"]]):
+        with patch.object(network, "cmd", side_effect=["fixture", info["password"], "1"]):
             network.verify_profile(info)
         with patch.object(network, "cmd", side_effect=["fixture", "different"]):
             with self.assertRaisesRegex(RuntimeError, "differs") as error:
@@ -129,5 +129,29 @@ class NetworkTests(unittest.TestCase):
                 "password": "exampleabc23", "address": "192.168.50.1"}
         profile = network.profile_text(info)
         for setting in ("autoconnect=false", "band=bg", "pairwise=ccmp;", "group=ccmp;", "proto=rsn;",
-                        "key-mgmt=wpa-psk", "pmf=2", "psk-flags=0"):
+                        "key-mgmt=wpa-psk", "pmf=1", "psk-flags=0"):
             self.assertIn(setting, profile)
+
+    def test_existing_hotspot_migration_and_rollback(self):
+        info = {"uuid": "00000000-0000-4000-8000-000000000002", "device": "wlan0",
+                "ssid": "Mountain station", "password": "Example!+42", "address": "192.168.55.1"}
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            with patch.multiple(network, CONFIG=root/"cfg", KEYFILES=root), patch.object(network, "cmd") as cmd:
+                network.write(network.CONFIG, json.dumps(info), 0o600)
+                path = network.profile_path(info)
+                home = root / "home.nmconnection"
+                home.write_text("pmf=2")
+                old = network.profile_text(info).replace("pmf=1", "pmf=2").replace("band=bg", "band=bg\nchannel=6")
+                network.write(path, old, 0o600)
+                cmd.side_effect = ["", info["uuid"], info["password"], "2", ""]
+                with self.assertRaisesRegex(RuntimeError, "PMF"):
+                    network.provision()
+                self.assertEqual(path.read_text(), old)
+                for _ in range(2):
+                    cmd.side_effect = ["", info["uuid"], info["password"], "1"]
+                    self.assertTrue(network.provision())
+                    self.assertEqual(path.read_text(), old.replace("pmf=2", "pmf=1"))
+                    self.assertEqual(home.read_text(), "pmf=2")
+                    self.assertEqual(json.loads(network.CONFIG.read_text()), info)
+                self.assertNotIn(info["password"], str(cmd.call_args_list))

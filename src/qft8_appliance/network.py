@@ -128,16 +128,26 @@ def profile_path(info):
     return KEYFILES / ("qft8-recovery-" + uid + ".nmconnection")
 
 
+HOTSPOT_SECURITY = ("key-mgmt=wpa-psk", "proto=rsn;", "pairwise=ccmp;", "group=ccmp;", "pmf=1")
+
+
 def profile_text(info):
     return (
         "[connection]\nid=qft8-recovery-" + info["uuid"] +
         "\nuuid=" + info["uuid"] + "\ntype=wifi\ninterface-name=" +
         info["device"] + "\nautoconnect=false\n\n[wifi]\nmode=ap\nssid=" +
-        info["ssid"] + "\nband=bg\n\n[wifi-security]\nkey-mgmt=wpa-psk\n"
-        "proto=rsn;\npairwise=ccmp;\ngroup=ccmp;\npmf=2\npsk-flags=0\npsk=" + info["password"] +
+        info["ssid"] + "\nband=bg\n\n[wifi-security]\n" +
+        "\n".join(HOTSPOT_SECURITY) + "\npsk-flags=0\npsk=" + info["password"] +
         "\n\n[ipv4]\nmethod=shared\naddress1=" +
         info["address"] + "/24\n\n[ipv6]\nmethod=disabled\n"
     )
+
+
+def verify_hotspot_security(info):
+    value = cmd("nmcli", "-g", "802-11-wireless-security.pmf",
+                "connection", "show", "uuid", info["uuid"])
+    if value.split(" ", 1)[0] != "1":
+        raise RuntimeError("Hotspot PMF setting could not be verified.")
 
 
 def verify_profile(info):
@@ -150,6 +160,7 @@ def verify_profile(info):
                  "uuid", info["uuid"])
     if not secrets.compare_digest(actual, info["password"]):
         raise RuntimeError("Recovery password differs from the loaded NetworkManager profile.")
+    verify_hotspot_security(info)
 
 
 def rotate_password(password):
@@ -208,11 +219,30 @@ def provision():
     info = json.loads(CONFIG.read_text())
     path = profile_path(info)
     desired = profile_text(info)
-    legacy = desired.replace("pairwise=ccmp;\ngroup=ccmp;\n", "")
-    if not path.exists() or path.read_text() == legacy:
-        write(path, desired, 0o600)
-    cmd("nmcli", "connection", "load", str(path))
-    verify_profile(info)
+    previous = path.read_text() if path.exists() else None
+    # NetworkManager can reformat the keyfile after a local edit. Preserve
+    # unrelated fields and limit migration to the appliance security group.
+    updated = desired
+    if previous is not None:
+        before, sep, section = previous.partition("[wifi-security]\n")
+        if not sep or ("uuid=" + info["uuid"]) not in before.splitlines():
+            raise RuntimeError("Unexpected recovery profile. Check its UUID and Wi-Fi security.")
+        security, boundary, rest = section.partition("\n[")
+        keys = {setting.partition("=")[0] for setting in HOTSPOT_SECURITY}
+        lines = [line for line in security.split("\n")
+                 if line.partition("=")[0].strip() not in keys]
+        security = "\n".join([*HOTSPOT_SECURITY, *lines])
+        updated = before + sep + security + boundary + rest
+    try:
+        if previous != updated:
+            write(path, updated, 0o600)
+        cmd("nmcli", "connection", "load", str(path))
+        verify_profile(info)
+    except BaseException:
+        if previous is not None and previous != updated:
+            write(path, previous, 0o600)
+            cmd("nmcli", "connection", "load", str(path))
+        raise
     return True
 
 

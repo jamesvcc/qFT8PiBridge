@@ -4,6 +4,8 @@ Record user-facing changes under Unreleased. Move them into a versioned section 
 
 ## Unreleased
 
+- Use WPA2-CCMP with PMF off for the appliance hotspot on installation, upgrade, rename and password change. Home Wi-Fi is unaffected. Local installation required. Support ZIPs include hotspot join events. Further field checks are tracked in ([#31](https://github.com/jamesvcc/qFT8PiBridge/issues/31)).
+
 ## 1.0.0-rc.3 · 15 December 2026 · Development
 
 - Check hotspot address ownership and show associated device counts where available.

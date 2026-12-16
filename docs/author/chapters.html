@@ -438,8 +438,12 @@ cat /run/qft8-radio-audio/status.json | python3 -m json.tool</code></pre>
 systemctl status qft8-network.timer --no-pager
 sudo python3 "$helper" --help</code></pre>
 <p><b>--provision</b> is the installer operation. It looks for a NetworkManager Wi-Fi interface able to provide an access point. On first use it asks for a hotspot name and password. It picks the first free subnet from 192.168.50.0/24 through 192.168.59.0/24 and uses the .1 address. Later runs reload and verify the existing profile.</p>
-<p><b>--rotate-password</b> prompts twice for a replacement key. Use the home network with the hotspot inactive. Keep it separate from the bridge password. The two flags are mutually exclusive.</p>
+<p><b>--rotate-password</b> prompts twice for a replacement key. Use the home network with the hotspot inactive. Keep it separate from the bridge password. Choose one operation per invocation.</p>
 <pre><code>sudo python3 "$helper" --rotate-password</code></pre>
+<h3>When a hotspot join times out</h3>
+<p>The appliance hotspot uses WPA2 with AES (CCMP). Protected management frames (PMF) are disabled for client compatibility. Nearby devices could force a disconnect. Keep the password private and use SSH for sensitive work. This setting applies only to the appliance hotspot. Home Wi-Fi retains its own security settings.</p>
+<p>Install this change locally with <code>./install.sh</code> from the existing checkout while connected at home. The installer updates the hotspot profile and checks the saved password and PMF setting. There is no mode to choose. Renaming the hotspot or changing its password retains this policy.</p>
+<p>With TX disabled and clients disconnected, choose Station → Start hotspot. Join the displayed network and open the displayed address on port 8080. Leave Keep connection untouched for a two-minute trial. After returning home, collect a support ZIP if joining failed. In journal/wireless.json, AP-STA-POSSIBLE-PSK-MISMATCH indicates a possible key exchange failure. Forget the network on the client and rejoin with the current password.</p>
 <p><b>No arguments</b> performs one recovery pass. Leave this to qft8-network.timer. It first runs about a minute after boot and normally repeats 30 seconds after the last pass. It allows a connection attempt to finish before starting a hotspot.</p>
 <h3>Forced recovery</h3>
 <p>If a configured Pi joins an unreachable network, shut it down safely. On the card’s boot partition create an empty file called <code>qft8-force-hotspot</code>. Boot the Pi, join the recorded hotspot and correct the connection. Remove the marker before returning to normal operation.</p>
@@ -545,6 +549,6 @@ python3 tests/browser_power.py</code></pre>
 <p><a href="https://github.com/jamesvcc/qFT8PiBridge/issues/25">#25</a> Compare tag and running revision for equal-version Beta builds.</p>
 <p><a href="https://github.com/jamesvcc/qFT8PiBridge/issues/26">#26</a> Verify the active revision independently after installation.</p>
 <p><a href="https://github.com/jamesvcc/qFT8PiBridge/issues/27">#27</a> Keep the existing checkout when following older RC1 guidance.</p>
-<p><a href="https://github.com/jamesvcc/qFT8PiBridge/issues/31">#31</a> Mac hotspot joins can time out. Retain wired access and confirm the client address before leaving home.</p>
+<p><a href="https://github.com/jamesvcc/qFT8PiBridge/issues/31">#31</a> RC3 hotspot joins can time out on Mac and iPhone. On a Zero 2 W, both clients obtained addresses with PMF disabled after password rotation. Other hardware still needs verification. Retain wired access and confirm the client address before leaving home.</p>
 <p><a href="https://github.com/jamesvcc/qFT8PiBridge/issues/32">#32</a> Replacement TFTs can show stray rows. Use the alignment grid and restore the previous window if necessary.</p>
 <p><a href="https://github.com/jamesvcc/qFT8PiBridge/issues/33">#33</a> The RC2 Terminal requires certificates. Use SSH until the integrated login is installed and checked.</p>
