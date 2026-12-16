@@ -4,7 +4,7 @@ Record user-facing changes under Unreleased. Move them into a versioned section 
 
 ## Unreleased
 
-- Add an opt-in WPA2 compatibility profile and include hotspot join events in support ZIPs. Mac and iPhone joins remain under investigation ([#31](https://github.com/jamesvcc/qFT8PiBridge/issues/31)).
+- Use WPA2-CCMP with PMF off for the appliance hotspot on installation, upgrade, rename and password change. Home Wi-Fi is unaffected. Local installation required. Support ZIPs include hotspot join events. Further field checks are tracked in ([#31](https://github.com/jamesvcc/qFT8PiBridge/issues/31)).
 
 ## 1.0.0-rc.3 · 15 December 2026 · Development
 

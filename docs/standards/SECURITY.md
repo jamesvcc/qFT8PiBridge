@@ -11,3 +11,5 @@ The owner authorises Terminal as a seventh workspace with a full interactive Lin
 ## Superseding owner decision · 15 December 2026 · RC3
 
 The owner explicitly accepts HTTP for the integrated interactive Terminal. This replaces the earlier HTTPS requirement for Terminal in sections 6 and 7. Use the same private port 8080 with no external tab, certificate, extra management account or Internet dependency. Keep the ordinary console login-free. Require an existing non-root Linux login through pinned loopback SSH, exact Host and Origin checks, resource limits and disconnection cleanup. HTTP exposes credentials, output and session integrity to network interception. Use an isolated network. Do not expose either interface publicly.
+
+The appliance-owned hotspot always uses WPA2-PSK with RSN, CCMP and PMF disabled. Verify PMF after loading the profile. No mode switch is permitted. Preserve home network profiles and keep credentials private. See the fixed portable hotspot decision in docs/architecture/DECISIONS.md.

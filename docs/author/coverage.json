@@ -503,8 +503,7 @@
     ],
     "src/qft8_appliance/network.py": [
       "mode.add_argument('--provision', action='store_true')",
-      "mode.add_argument('--rotate-password', action='store_true', help='Choose a new password while on the home LAN')",
-      "mode.add_argument('--hotspot-mode', choices=('standard', 'compatibility'), help='Choose a replacement password and set PMF optional or disabled')"
+      "mode.add_argument('--rotate-password', action='store_true', help='Choose a new password while on the home LAN')"
     ],
     "src/qft8_appliance/power.py": [
       "parser.add_argument('--monitor', action='store_true')",
@@ -1021,7 +1020,7 @@
     "src/qft8_appliance/hardware_settings.py": "be05279a4eb3b6d6afe80c2f4118d6121fd09a88a4fab4762aed7a2cc0dcfb0a",
     "src/qft8_appliance/identity.py": "9e923e12cf83b9d817dc45bd36e0c4a1edea96a421422fe8989c55737b2af7fa",
     "src/qft8_appliance/info.py": "2d20575947203d774669867d9655cc835e014dbc5696569e7e7c79bc48ad80f4",
-    "src/qft8_appliance/network.py": "58d7d9d8c53ca134013989a9e87cc21fbef6c2153a833d0f1f3c90239e0b5e77",
+    "src/qft8_appliance/network.py": "7c43c9f651cf2c98597115793a1c7c57374f75c2359a63115dac0e6c8a44e0cd",
     "src/qft8_appliance/power.py": "6cb012992c1a72cd8dd1859de83fb532095461bbae748654bc3c0a66a1b75f59",
     "src/qft8_appliance/power_settings.py": "9e56b123cbc57d91f021ceff60132e04ade379f2a737afd7710c9f4fea423cd3",
     "src/qft8_appliance/qualification.py": "92208cbece62ede98addae3c8e1813b023bfb5eda9007b8629a2f82e3e4d8f5d",

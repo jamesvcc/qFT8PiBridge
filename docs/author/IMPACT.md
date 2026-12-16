@@ -52,4 +52,4 @@ This decision changes how maintainers complete reviewed work. Console behaviour,
 
 ## Hotspot join investigation · #31
 
-Updated network utility instructions, recovery steps and sanitised support event interpretation. The CLI uses existing Station controls. No changes to console visuals, display, radio, hardware wiring or update flow. The field join remains unqualified.
+Documented the fixed WPA2 hotspot policy, local profile migration, trial recovery and sanitised support events. No mode selector is exposed. No changes to console visuals, display, radio, hardware wiring or update flow. The field join remains unqualified.
