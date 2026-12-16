@@ -155,3 +155,54 @@ class NetworkTests(unittest.TestCase):
                     self.assertEqual(home.read_text(), "pmf=2")
                     self.assertEqual(json.loads(network.CONFIG.read_text()), info)
                 self.assertNotIn(info["password"], str(cmd.call_args_list))
+
+    def test_lan_reannounces_once_and_checks_local_address(self):
+        with tempfile.TemporaryDirectory() as directory, patch.object(network, "cmd") as run, \
+                patch.object(network, "RUNTIME", Path(directory)), \
+                patch.object(network, "addresses", return_value=[("wlan0", "192.0.2.9")]):
+            status = network.RUNTIME / "status.json"
+            status.write_text('{"mode":"hotspot"}')
+            info = dict(ssid="Demo", address="192.168.50.1")
+            network.publish("lan", info)
+            self.assertEqual(json.loads(status.read_text())["mdns"], "refreshing")
+            run.assert_called_once_with("systemctl", "--no-block", "restart", "avahi-daemon.service", timeout=3)
+            run.return_value = "unit.local 192.0.2.9"
+            network.publish("lan", info)
+            self.assertEqual(json.loads(status.read_text())["mdns"], "resolved")
+            run.return_value = "unit.local 192.168.50.1"
+            for _ in range(4):
+                network.publish("lan", info)
+            self.assertEqual(sum(c.args[0] == "systemctl" for c in run.call_args_list), 2)
+            self.assertEqual(json.loads(status.read_text())["mdns"], "unresolved")
+            run.side_effect = OSError()
+            network.publish("lan", info)
+            self.assertEqual(json.loads(status.read_text())["mode"], "lan")
+
+    def test_home_profile_skip_access_points(self):
+        with tempfile.TemporaryDirectory() as folder, patch.object(network, "ETC", Path(folder)), \
+                patch.object(network, "cmd") as call:
+            (network.ETC / "last-home").write_text("home")
+            call.side_effect = ["wired:ethernet:yes\nap:wifi:yes\nother:wifi:yes\nhome:802-11-wireless:yes", "infrastructure"]
+            self.assertEqual(network.home_profile({"uuid":"ap"}), "home")
+            self.assertEqual(call.call_args.args[-1], "home")
+            call.side_effect = ["ap:wifi:yes\ntest:wifi:yes", "ap"]
+            with self.assertRaises(RuntimeError):
+                network.home_profile({"uuid":"ap"})
+
+    def test_button_trials_restore_previous_profile(self):
+        for start, target in [("home","ap"), ("ap","home")]:
+            with tempfile.TemporaryDirectory() as folder:
+                p = Path(folder)
+                (p/"cfg").write_text('{"device":"wlan0","uuid":"ap"}')
+                from unittest.mock import Mock
+                activate, idle = Mock(), Mock()
+                with patch.multiple(network, ETC=p, CONFIG=p/"cfg", RUNTIME=p, MARKER=p/"marker",
+                                    TRIAL=p/"trial", ACCEPT=p/"accept", SAVED=p/"saved", activate=activate,
+                                    active_uuid=Mock(return_value=start), publish=Mock(),
+                                    home_profile=Mock(return_value="home"),
+                                    addresses=Mock(return_value=[("wlan0","192.0.2.4")])), \
+                        patch.object(network.time,"sleep"):
+                    network.wifi("button", None, None, Mock(), idle)
+                    self.assertEqual([c.args[1] for c in activate.call_args_list], [target, start])
+                    idle.assert_called_once()
+                    self.assertFalse(network.TRIAL.exists())

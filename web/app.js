@@ -442,8 +442,9 @@ const defaultActions = {a_short:'previous',b_short:'next',a_long:'pause',b_long:
 for (const [key,label] of gestures) {
   const l = document.createElement('label'); l.htmlFor = 'hw-' + key; l.textContent = label;
   const select = document.createElement('select'); select.id = 'hw-' + key;
-  for (const action of actions) {
-    const option = document.createElement('option'); option.value = option.textContent = action; select.append(option);
+  for (const action of key.endsWith('_short') ? actions : [...actions, 'network']) {
+    const option = document.createElement('option'); option.value = action;
+    option.textContent = action === 'network' ? 'Switch hotspot / home Wi-Fi' : action; select.append(option);
   }
   byId('hw-actions').append(l,select);
 }
@@ -469,7 +470,9 @@ function renderHardwareSettings(s) {
   const valid = cfg?.state === 'known' && /^[0-9a-f]{16}$/.test(cfg.revision);
   hwWritable = valid && cfg.browser_write === true;
   byId('hardware-config-status').textContent = !valid ? 'Screen unavailable' :
-    s.display_output?.state === 'fallback' ? 'Using the backup display' : '';
+    s.display_output?.state === 'fallback' ? 'Using the backup display' :
+    ({ready:'Buttons ready',missing:'Buttons need a wiring profile. Run the installer over SSH.',
+      failed:'Buttons unavailable. Check the wiring profile and GPIO access.'})[s.display_output?.buttons] || '';
   if (valid && (hwRevision !== cfg.revision || !hwDirty)) {
     byId('hw-mode').value = cfg.mode;
     byId('hw-origin').value = cfg.origin ?? -1;

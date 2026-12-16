@@ -45,7 +45,7 @@ LOCK = Path("/run/qft8-support.lock")
 STATUS = Path("/run/qft8-appliance/status.json")
 UNITS = ("qft8-appliance", "qft8-bridge", "qft8-power", "qft8-display",
          "qft8-network", "qft8-radio-audio", "qft8-install-recovery", "qft8-updates@*",
-         "NetworkManager", "systemd-timesyncd", "pipewire", "wireplumber")
+         "NetworkManager", "avahi-daemon", "systemd-timesyncd", "pipewire", "wireplumber")
 EVENTS = """failed error exception denied stopped starting started restart timeout unreachable
 refused connected disconnected charging reset interruption unavailable invalid overflow throttled
 undervoltage warning busy locked serial permission device usb audio capture playback pipewire
@@ -53,7 +53,7 @@ bridge client connection listening install maintenance update activated failed a
 power display battery thermal memory oom clock sync dhcp wlan firmware i2c spi gpio voltage
 alsa pulse underrun overrun network link carrier crash killed read write shutdown removed found
 missing port radio cat stale file directory traceback assertion calibration low stuck degraded
-association associated dnsmasq dhcpdiscover dhcpoffer dhcprequest dhcpack deauthenticated authentication handshake encrypt corrupt pending recovery station hardware monitoring""".split()
+collision conflict registering withdrawing multicast joining association associated dnsmasq dhcpdiscover dhcpoffer dhcprequest dhcpack deauthenticated authentication handshake encrypt corrupt pending recovery station hardware monitoring""".split()
 ERRORS = ("OSError", "PermissionError", "ValueError", "KeyError", "TypeError", "ImportError",
           "RuntimeError", "TimeoutError", "ConnectionError", "FileNotFoundError", "IOException")
 
@@ -124,13 +124,13 @@ def snapshot(data):
                 power=select(value("power"), "backend bus_voltage_v shunt_voltage_mv battery_current_ma "
                              "battery_percent runtime_minutes sampling_interval average_draw_ma estimate_state "
                              "low_voltage_warning warning_mv shunt_ohms capacity_mah unmeasured_seconds"),
-                display=select(data.get("display_output",{}),"mode backend state"),
+                display=select(data.get("display_output",{}),"mode backend state buttons"),
                 settings={key:select(data.get(key) or {}, fields) for key, fields in (
                     ("hardware_settings", "state mode rotation width height origin grid"),
                     ("display_settings", "state page interval"),
                     ("power_settings", "state mode shunt interval warning_mv"),
                     ("bridge_settings", "state tx_volume"))},
-                network=select(value("recovery"),"mode associated"), wifi_dbm=value("wifi_dbm") or None,
+                network=select(value("recovery"),"mode associated mdns"), wifi_dbm=value("wifi_dbm") or None,
                 synced=value("clock") or None, software=select(updates, "os_name commit channel reboot enabled"),
                 jobs={k:select(v,"state checked") for k,v in (updates.get("jobs") or {}).items() if k in ("os","appliance","bridge")})
 

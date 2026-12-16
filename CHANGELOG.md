@@ -4,7 +4,25 @@ Record user-facing changes under Unreleased. Move them into a versioned section 
 
 ## Unreleased
 
-- Use WPA2-CCMP with PMF off for the appliance hotspot on installation, upgrade, rename and password change. Home Wi-Fi is unaffected. Local installation required. Support ZIPs include hotspot join events. Further field checks are tracked in ([#31](https://github.com/jamesvcc/qFT8PiBridge/issues/31)).
+## 1.0.0-rc.4 · 16 December 2026 · Beta
+
+**Field test only.** Install locally in your existing checkout. Disable TX, disconnect operating clients, retain SSH by IP and back up the card first. The network helper, display inputs and maintenance worker require this local upgrade. The browser updater cannot replace them.
+
+- Refresh Avahi on return to the LAN and check the local IPv4 answer.
+- Keep WPA2-CCMP with PMF disabled for the appliance hotspot. Nearby devices can force disconnection.
+- Enable verified display wiring locally, show button readiness and support a held network shortcut with two-minute recovery.
+- Include filtered discovery and hotspot events in support archives.
+
+### Known issues
+
+- [#25](https://github.com/jamesvcc/qFT8PiBridge/issues/25) An equal-version Beta can hide an older revision. Compare the installed revision with the tag.
+- [#26](https://github.com/jamesvcc/qFT8PiBridge/issues/26) Installer verification checks service health. Check REVISION separately.
+- [#27](https://github.com/jamesvcc/qFT8PiBridge/issues/27) Older RC1 instructions created an extra folder. Keep the existing checkout.
+- [#31](https://github.com/jamesvcc/qFT8PiBridge/issues/31) RC3 hotspot joins can time out. Both Apple clients joined with PMF off on one Zero 2 W. Recheck offline bridge access before travel.
+- [#32](https://github.com/jamesvcc/qFT8PiBridge/issues/32) If the panel clips an edge, use the alignment grid and adjust the memory window. All rotations need field checks.
+- [#33](https://github.com/jamesvcc/qFT8PiBridge/issues/33) RC2 Terminal requires certificates. Install locally for the integrated Terminal or use SSH. Mobile and offline checks remain open.
+- [#37](https://github.com/jamesvcc/qFT8PiBridge/issues/37) If the local name fails after a switch, use the displayed IP on port 8080. Verify from another device after recovery.
+- [#38](https://github.com/jamesvcc/qFT8PiBridge/issues/38) If button presses do nothing, check the input profile and Buttons ready in Settings. Use Station while physical tests remain open.
 
 ## 1.0.0-rc.3 · 15 December 2026 · Development
 

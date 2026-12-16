@@ -183,7 +183,7 @@ def page_rows(status, page):
         hotspot = recovery.get("mode") == "hotspot"
         if hotspot and recovery.get("address"):
             addresses = [recovery["address"]]
-        return "Maintenance hotspot" if hotspot else "Network", [
+        return status.get("button_notice") or ("Maintenance hotspot" if hotspot else "Network"), [
             ("Mode", fmt(recovery.get("mode"))),
             ("Address", addresses[0] if addresses else ("None" if addresses == [] else "Unavailable")),
             ("SSID", fmt(recovery.get("ssid")) if hotspot else "Not reported"),
@@ -541,9 +541,21 @@ class ManagedOutput:
         try:
             atomic(path, json.dumps({"monotonic": time.monotonic(), "mode": self.mode,
                     "backend": self.backend, "revision": self.revision,
-                    "state": self.state}) + "\n", 0o644)
+                    "state": self.state, "buttons": getattr(self, "buttons", "missing")}) + "\n", 0o644)
         except OSError:
             pass
+
+
+def request_network():
+    from .server import worker
+    try:
+        response = worker({"action": "button-network"}, 12)
+        if response.get("switching"):
+            return "Switching Wi-Fi"
+    except Exception:
+        # A rejected switch must never take down the independent display.
+        print("Network switch refused or unavailable", file=sys.stderr)
+    return "Check Station"
 
 
 def run(driver, once=False, splash_only=False, page="auto", interval=8, buttons=None):
@@ -578,6 +590,7 @@ def run(driver, once=False, splash_only=False, page="auto", interval=8, buttons=
         original_actions = dict(buttons.gestures.actions) if buttons is not None else None
         if buttons is not None and isinstance(driver, ManagedOutput):
             buttons.gestures.actions = driver.actions or original_actions
+        notice, notice_until = "", 0
         last_report = 0
         last_sleep = False
         can_sleep = getattr(driver, "can_sleep", False)
@@ -587,11 +600,18 @@ def run(driver, once=False, splash_only=False, page="auto", interval=8, buttons=
             now = time.monotonic()
             if buttons is not None:
                 try:
-                    nav.act(buttons.poll(now), now, can_sleep)
+                    action = buttons.poll(now)
+                    if action == "network" and not nav.sleeping:
+                        notice = request_network()
+                        notice_until = time.monotonic() + 5
+                    else:
+                        nav.act(action, now, can_sleep)
                 except OSError as exc:
                     print("Optional display input unavailable: " + str(exc), file=sys.stderr)
                     buttons.close()
                     buttons = None
+                    if isinstance(driver, ManagedOutput):
+                        driver.buttons = "failed"
                     nav.sleeping = False
             if now >= next_read:
                 status = read_snapshot()
@@ -640,6 +660,11 @@ def run(driver, once=False, splash_only=False, page="auto", interval=8, buttons=
                 next_read = now + 1
             nav.tick(now)
             selected = page_for(status, 0, interval, nav.page)
+            if now < notice_until:
+                selected = "network"
+                status = dict(status, button_notice=notice)
+            elif "button_notice" in status:
+                status.pop("button_notice")
             # A fault or recovery condition overrides user-selected sleep.
             priority = (status.get("availability") != "current" or
                         value(status, "bridge", "process") != "active" or
@@ -680,7 +705,7 @@ def run(driver, once=False, splash_only=False, page="auto", interval=8, buttons=
                 previous_model = model
             if once:
                 return
-            time.sleep(.05 if buttons is not None else 1)
+            time.sleep(.02 if buttons is not None else 1)
     finally:
         try:
             if buttons is not None:
@@ -746,6 +771,8 @@ def main():
             buttons = GPIOButtons(config)
         except (OSError, ValueError, TypeError, KeyError, ImportError) as exc:
             print("Optional display input unavailable: " + str(exc), file=sys.stderr)
+    if managed:
+        driver.buttons = "ready" if buttons is not None else "failed" if args.input_profile else "missing"
     run(driver, args.once, args.splash, args.page, args.interval, buttons)
 
 

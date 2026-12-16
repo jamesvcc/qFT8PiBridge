@@ -1,4 +1,15 @@
-# Known issues in qFT8PiBridge 1.0 RC1
+# RC4 field issues · 16 December 2026
+
+- [#25](https://github.com/jamesvcc/qFT8PiBridge/issues/25) An equal-version Beta can hide an older revision. Compare the installed revision with the tag.
+- [#26](https://github.com/jamesvcc/qFT8PiBridge/issues/26) Installer verification checks service health. Check REVISION separately.
+- [#27](https://github.com/jamesvcc/qFT8PiBridge/issues/27) Older RC1 instructions created an extra folder. Keep the existing checkout.
+- [#31](https://github.com/jamesvcc/qFT8PiBridge/issues/31) RC3 hotspot joins can time out. Both Apple clients joined with PMF off on one Zero 2 W. Recheck offline bridge access before travel.
+- [#32](https://github.com/jamesvcc/qFT8PiBridge/issues/32) If the panel clips an edge, use the alignment grid and adjust the memory window. All rotations need field checks.
+- [#33](https://github.com/jamesvcc/qFT8PiBridge/issues/33) RC2 Terminal requires certificates. Install locally for the integrated Terminal or use SSH. Mobile and offline checks remain open.
+- [#37](https://github.com/jamesvcc/qFT8PiBridge/issues/37) If the local name fails after a switch, use the displayed IP on port 8080. Verify from another device after recovery.
+- [#38](https://github.com/jamesvcc/qFT8PiBridge/issues/38) If button presses do nothing, check the input profile and Buttons ready in Settings. Use Station while physical tests remain open.
+
+## Historical RC1 notes
 
 Reviewed 15 December 2026 against [the published tag](https://github.com/jamesvcc/qFT8PiBridge/releases/tag/v1.0.0-rc.1). [GitHub Issues](https://github.com/jamesvcc/qFT8PiBridge/issues?q=is%3Aissue+is%3Aopen+label%3Abug) holds the live status and closure criteria. The references below apply to the appliance. The qFT8 application has a separate version.
 

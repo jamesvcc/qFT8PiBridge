@@ -431,6 +431,10 @@ def process(request, reply):
             raise Refused("Maintenance already running")
         if any((host.STATE / name).exists() for name in ("pending.json", "bridge-pending.json")):
             raise Refused("Finish local recovery first")
+        if request == {"action": "button-network"}:
+            require_idle()
+            hotspot_module().wifi("button", None, None, reply, require_idle)
+            return
         if isinstance(request, dict) and request.get("action") == "control":
             control(request, reply)
             return

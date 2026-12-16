@@ -53,3 +53,7 @@ This decision changes how maintainers complete reviewed work. Console behaviour,
 ## Hotspot join investigation · #31
 
 Documented the fixed WPA2 hotspot policy, local profile migration, trial recovery and sanitised support events. No mode selector is exposed. No changes to console visuals, display, radio, hardware wiring or update flow. The field join remains unqualified.
+
+## RC4 · 16 December 2026
+
+Updated hotspot policy, manual setup, troubleshooting, diagrams review, upgrade steps, support scope, roadmap and release history. Recaptured version and button views. The existing network and maintenance channels remain in use. No changes to RF, upstream qFT8 controls, battery estimation or panel geometry. Physical tests remain open.

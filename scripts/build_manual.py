@@ -144,6 +144,7 @@ def build(destination):
         notes = body.rsplit("<h2 ", 1)[1].split("</h2>", 1)[1].split("</section>")[0]
         if not headings[-1][0].startswith("release-") or "v"+version not in notes:
             raise ValueError("Append the current release notes at the back of the manual")
+        notes = notes.replace('href="#', 'href="https://jamesvcc.github.io/qFT8PiBridge/#')
         subprocess.run(("pandoc", "-f", "html", "-t", "gfm", "--wrap=none",
                         "-o", str(destination / "RELEASE.md")), input=notes, text=True, check=True)
 

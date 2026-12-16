@@ -35,6 +35,7 @@ import json
 import os
 import re
 import secrets
+import socket
 import subprocess
 import tempfile
 import time
@@ -269,10 +270,41 @@ def hotspot_health(info):
         return None
 
 
+def refresh_name(mode, previous):
+    """Re-announce on LAN return. Limit repairs to one per continuous failure."""
+    if mode != "lan":
+        return "idle"
+    try:
+        if previous in ("hotspot", "waiting", "unavailable", None):
+            cmd("systemctl", "--no-block", "restart", "avahi-daemon.service", timeout=3)
+            return "refreshing"
+        name = socket.gethostname().split(".")[0] + ".local"
+        result = cmd("avahi-resolve-host-name", "-4", "--", name, timeout=4)
+        if result.split()[-1:] and result.split()[-1] in {ip for _, ip in addresses()}:
+            return "resolved"
+    except (OSError, ValueError, subprocess.SubprocessError):
+        pass
+    return "unresolved"
+
+
+def name_status(mode):
+    try:
+        old = json.loads((RUNTIME / "status.json").read_text())
+    except (OSError, ValueError):
+        old = {}
+    previous = old.get("mode") if isinstance(old, dict) else None
+    result = refresh_name(mode, previous)
+    if (result == "unresolved" and previous == "lan"
+            and old.get("mdns") not in ("unresolved", "refreshing")):
+        return refresh_name(mode, None)
+    return result
+
+
 def publish(mode, info):
     RUNTIME.mkdir(mode=0o755, exist_ok=True)
     RUNTIME.chmod(0o755)
     write(RUNTIME / "status.json", json.dumps({
+        "mdns": name_status(mode),
         "associated": hotspot_health(info) if mode == "hotspot" else None,
         "mode": mode, "ssid": info["ssid"], "address": info["address"],
         "monotonic": time.monotonic(),
@@ -311,6 +343,24 @@ def activate(info, uid):
         raise RuntimeError("Connection did not activate")
 
 
+def home_profile(info):
+    """Use a remembered station or an autoconnect infrastructure profile."""
+    remembered = ETC / "last-home"
+    preferred = remembered.read_text().strip() if remembered.exists() else ""
+    rows = cmd("nmcli", "-t", "-f", "UUID,TYPE,AUTOCONNECT", "connection", "show")
+    candidates = []
+    for row in rows.splitlines():
+        uid, kind, auto = row.split(":")
+        if (kind in ("wifi", "802-11-wireless") and uid != info["uuid"]
+                and (auto == "yes" or uid == preferred)):
+            candidates.append(uid)
+    for uid in sorted(candidates, key=lambda item: item != preferred):
+        if cmd("nmcli", "-g", "802-11-wireless.mode", "connection", "show",
+               "uuid", uid) in ("infrastructure", "", "--"):
+            return uid
+    raise RuntimeError("No saved home Wi-Fi")
+
+
 def wifi(action, name, password, reply, check_idle):
     """Caller holds the install lock. Only console-owned profiles are editable."""
     info = json.loads(CONFIG.read_text())
@@ -318,7 +368,14 @@ def wifi(action, name, password, reply, check_idle):
     previous = active_uuid(info["device"])
     if MARKER.exists() or TRIAL.exists():
         raise RuntimeError("Network changes paused")
-    if action != "hotspot":
+    if action == "button":
+        if previous == info["uuid"]:
+            action = "home"
+        elif previous and addresses():
+            action = "hotspot"
+        else:
+            raise RuntimeError("Wait for Wi-Fi")
+    if action not in ("hotspot", "home"):
         name = ssid_text(name)
     if action == "rename":
         if previous == info["uuid"] or not addresses():
@@ -373,7 +430,8 @@ def wifi(action, name, password, reply, check_idle):
         write(SAVED, json.dumps(saved), 0o600)
         expose_networks()
     else:
-        uid = info["uuid"] if action == "hotspot" else saved[name]
+        uid = (info["uuid"] if action == "hotspot" else
+               home_profile(info) if action == "home" else saved[name])
         if uid == previous:
             raise RuntimeError("Already connected")
         expose_networks()
@@ -391,7 +449,11 @@ def wifi(action, name, password, reply, check_idle):
                 # profile here would interrupt the newly active client.
                 TRIAL.unlink(missing_ok=True)
                 return
+            if action == "hotspot" and previous:
+                write(ETC / "last-home", previous, 0o600)
             activate(info, uid)
+            if action == "home" and not any(dev == info["device"] for dev, _ in addresses()):
+                raise RuntimeError("No home address")
             publish("hotspot" if uid == info["uuid"] else "lan", info)
             write(RUNTIME / "confirm", token, 0o644)
             for _ in range(120):

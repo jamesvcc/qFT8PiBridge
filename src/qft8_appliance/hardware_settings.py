@@ -65,7 +65,9 @@ def validate(mode, rotation, width, height, actions, origin=-1, grid=False):
             not 128 <= width <= 800 or not 128 <= height <= 800 or width * height > 384000):
         raise ValueError("Preview geometry must be 128-800 pixels and at most 384000 pixels.")
     if actions is not None and (not isinstance(actions, dict) or
-            set(actions) != set(GESTURES) or any(a not in ACTIONS for a in actions.values())):
+            set(actions) != set(GESTURES) or any(
+                a not in ACTIONS or (a == "network" and key.endswith("_short"))
+                for key, a in actions.items())):
         raise ValueError("Invalid button mappings.")
     return {"mode": mode, "rotation": rotation, "width": width, "height": height,
             "actions": actions, "origin": origin, "grid": grid}
@@ -98,7 +100,10 @@ def report(path=REPORT, now=None):
         record = json.loads(path.read_text())
         age = (time.monotonic() if now is None else now) - record["monotonic"]
         if 0 <= age <= 12:
-            return {k: record[k] for k in ("mode", "backend", "revision", "state")}
+            result = {k: record[k] for k in ("mode", "backend", "revision", "state")}
+            if record.get("buttons") in ("ready", "missing", "failed"):
+                result["buttons"] = record["buttons"]
+            return result
     except (OSError, ValueError, TypeError, KeyError):
         pass
     return {"state": "unavailable"}
