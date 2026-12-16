@@ -59,7 +59,7 @@ RECOVERY_UNITS = ("qft8-network.service", "qft8-network.timer")
 BOOT_RECOVERY = "qft8-install-recovery.service"
 SOURCES = ("VERSION", "src", "web", "assets/brand", "docs/manual", "LICENSE")
 DEPS = ("qrencode", "ca-certificates", "pipewire", "pipewire-pulse", "wireplumber",
-        "pulseaudio-utils", "alsa-utils", "iproute2", "avahi-daemon",
+        "pulseaudio-utils", "alsa-utils", "iproute2", "avahi-daemon", "avahi-utils",
         "libasound2t64", "libx11-6", "libxext6", "libxi6", "libxrender1",
         "libxtst6", "libfreetype6", "fontconfig")
 
@@ -242,6 +242,24 @@ def latest_bridge():
     return {"version": version, "sha256": assets[0]["digest"][7:]}
 
 
+def configure_buttons(panel):
+    """Only enable the reference wiring on explicit local confirmation."""
+    env = panel.read_text()
+    if re.search(r"^\s*DISPLAY_INPUT_PROFILE\s*=", env, re.M):
+        return
+    buttons = panel.with_name("buttons.json")
+    if not buttons.exists():
+        if input("Two active-low buttons wired to gpiochip0 GPIO 23 and 24 [y/N]? ").strip().lower() not in ("yes", "y"):
+            return
+        atomic_text(buttons, (ROOT / "docs/display/buttons.example.json").read_text(), 0o644)
+    elif input("Enable existing buttons.json wiring [y/N]? ").strip().lower() not in ("yes", "y"):
+        return
+    from qft8_appliance.display_input import input_profile
+    input_profile(buttons)
+    atomic_text(panel, env.rstrip() + "\nDISPLAY_INPUT_PROFILE=" + str(buttons) + "\n",
+                stat.S_IMODE(panel.stat().st_mode))
+
+
 def options(first):
     sys.path.insert(0, str(ROOT / "src"))
     from qft8_appliance import network, identity
@@ -296,6 +314,7 @@ def options(first):
         selected.append("qft8-display")
         if panel.exists() and "st7789" in panel.read_text():
             run("usermod", "-aG", "spi,gpio", "qft8-appliance")
+            configure_buttons(panel)
     files = [name + ".service" for name in selected] + ["qft8-appliance.service.d/preferences.conf"]
     files.extend(name + ".service.d/management.conf" for name in selected if name != "qft8-radio-audio")
     for name in files:
@@ -641,6 +660,7 @@ def install():
     recovery = Path("/usr/local/lib/qft8-network-recovery.py")
     recovery.parent.mkdir(parents=True, exist_ok=True)
     atomic_text(recovery, (ROOT / "src/qft8_appliance/network.py").read_text(), 0o644)
+    run("systemctl", "enable", "--now", "avahi-daemon.service")
     run("/usr/bin/python3", str(recovery), "--provision")
     if (ETC / "recovery.json").exists():
         run("systemctl", "enable", "--now", "qft8-network.timer")

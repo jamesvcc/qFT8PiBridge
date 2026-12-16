@@ -107,3 +107,7 @@ The owner explicitly approved PR #34 and delegated future protected merges of ow
 The owner selected a single WPA2-PSK / RSN / CCMP profile with PMF disabled on all appliance hotspots. There is no installer, CLI or browser mode selector. Preserve this policy on migration, rename and password rotation. Never apply it to saved client Wi-Fi profiles. The trusted private field-use model accepts reduced protection against forged disconnects. This does not authorise an open hotspot or public console exposure.
 
 On RC3, a Zero 2 W on Trixie issued two leases and served the console after password rotation with PMF disabled. Restoring optional PMF with the same credentials produced no leases. This is evidence for this unit only. Track further physical qualification in #31.
+
+## RC4 · 16 December 2026
+
+Use the existing local maintenance socket for a held display gesture, with a separate request unavailable to HTTP, installer locking, station idle checks and the same trial rollback as Station. No arbitrary profile or command comes from GPIO. Confirm reference wiring locally. On LAN return reannounce with Avahi, probe IPv4 via avahi-utils and limit repeated restarts. Never reset NetworkManager to repair discovery.

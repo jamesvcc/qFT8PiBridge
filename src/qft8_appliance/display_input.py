@@ -32,7 +32,7 @@ import json
 import re
 from pathlib import Path
 
-ACTIONS = ("previous", "next", "pause", "sleep", "overview", "none")
+ACTIONS = ("previous", "next", "pause", "sleep", "overview", "none", "network")
 
 
 def input_profile(path):
@@ -49,7 +49,8 @@ def input_profile(path):
         raise ValueError("active_low must be a boolean.")
     actions = config["actions"]
     if set(actions) != {"a_short", "b_short", "a_long", "b_long", "both"} or any(
-            action not in ACTIONS for action in actions.values()):
+            action not in ACTIONS or (action == "network" and key.endswith("_short"))
+            for key, action in actions.items()):
         raise ValueError("Invalid display input actions.")
     return config
 
@@ -77,8 +78,12 @@ class Gestures:
             if any(self.stable) and not any(old):
                 self.started, self.chord, self.fired = now, False, False
                 self.button = "a" if self.stable[0] else "b"
-            if all(self.stable):
+            if all(self.stable) and not self.chord:
+                self.started = now
                 self.chord = True
+            if self.chord and any(self.stable) and not all(self.stable):
+                # A partial release cancels the chord until both inputs are up.
+                self.fired = True
             if not any(self.stable) and self.started is not None:
                 result = None
                 if not self.fired:
@@ -87,10 +92,12 @@ class Gestures:
                     # A chord requires a deliberate hold, not simultaneous taps.
                     if not self.chord or now - self.started >= self.long_press:
                         result = self.actions[key]
+                        if result == "network":
+                            result = None  # Only fire while physically held.
                 self.started = None
                 return result
         # Fire a held gesture without waiting for release; do not repeat it.
-        if self.started is not None and not self.fired and now - self.started >= self.long_press:
+        if self.started is not None and not self.fired and self.raw == self.stable and now - self.started >= self.long_press:
             if all(self.stable) or (any(self.stable) and not self.chord):
                 self.fired = True
                 return self.actions["both" if self.chord else self.button + "_long"]
@@ -112,7 +119,7 @@ class GPIOButtons:
                                          config={self.pins: settings})
 
     def poll(self, now):
-        states = self.lines.get_values(self.pins)
+        states = self.lines.get_values(list(self.pins))
         return self.gestures.update([v == self.value.ACTIVE for v in states], now)
 
     def close(self):

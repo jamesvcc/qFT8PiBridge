@@ -2,12 +2,12 @@
 
 [RC1 release notes](https://jamesvcc.github.io/qFT8PiBridge/#release-100-rc1) · [Known issues](docs/KNOWN_ISSUES.md) · [Operator manual](https://jamesvcc.github.io/qFT8PiBridge/) · [Report a problem](https://github.com/jamesvcc/qFT8PiBridge/issues/new/choose)
 
-RC1 is available for field testing. The next portable milestone is a full day away from home without Internet access. RC2 is a planning target. No release date or fix is guaranteed.
+RC4 focuses on local discovery, portable hotspot recovery and physical controls. Prove the return home after three switches before the next portable endurance trial.
 
 ### RC2 · Console and Terminal
 
 - Keep qFT8 as the operating interface. Check mode and activity with FT4, FT8, SSB, unknown and limited clients. Review expanded panels, keyboard use, zoom and mobile layouts in both appearances.
-- Exercise the optional HTTPS terminal on a Zero 2 W and Pi 5. Check certificate renewal, denied origins, SSH host-key changes, disconnects, idle expiry and memory under load. Confirm a default installation has no listener on 8443.
+- Exercise the integrated HTTP Terminal on isolated networks with a Zero 2 W and Pi 5. Check denied origins, SSH host-key changes, disconnects, idle expiry and memory under load. Confirm a default installation has no listener on 8443.
 
 ### RC3 · Upgrades, recovery and field evidence
 
@@ -52,7 +52,7 @@ Use [the compliance register](docs/standards/COMPLIANCE.md) for findings, eviden
 
 Follow the [current findings](docs/standards/RESILIENCE.md) and [Golden Path](docs/standards/FIELD-ACCEPTANCE.md). Priorities are physical maintenance interlocks, recovery on spare media, trusted-network isolation, reference radio and display coverage, and independent review. Candidate selection follows evidence on one frozen revision. No date or additional hardware support is promised.
 
-## RC3 priority order · 15 December 2026
+## RC4 priority order · 16 December 2026
 
 First establish offline Mac, iPhone and iPad reachability from association through address allocation to the console and bridge. Then check the replacement screen across all rotations and the embedded Terminal across keyboard and touch devices. Keep the earlier upgrade, recovery, privacy and endurance milestones open.
 
@@ -62,3 +62,6 @@ First establish offline Mac, iPhone and iPad reachability from association throu
 - [#31](https://github.com/jamesvcc/qFT8PiBridge/issues/31) Mac hotspot joins can time out. Retain wired access and confirm the client address before leaving home.
 - [#32](https://github.com/jamesvcc/qFT8PiBridge/issues/32) Replacement TFTs can show stray rows. Use the alignment grid and restore the previous window if necessary.
 - [#33](https://github.com/jamesvcc/qFT8PiBridge/issues/33) The RC2 Terminal requires certificates. Use SSH until the integrated login is installed and checked.
+
+- [#37](https://github.com/jamesvcc/qFT8PiBridge/issues/37) If the local name fails after a switch, use the displayed IP on port 8080. Verify from another device after recovery.
+- [#38](https://github.com/jamesvcc/qFT8PiBridge/issues/38) If button presses do nothing, check the input profile and Buttons ready in Settings. Use Station while physical tests remain open.

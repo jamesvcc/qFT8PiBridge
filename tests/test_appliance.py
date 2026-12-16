@@ -49,6 +49,20 @@ spec.loader.exec_module(installer)
 
 
 class ApplianceTests(unittest.TestCase):
+    def test_installer_only_enables_confirmed_button_wiring(self):
+        with tempfile.TemporaryDirectory() as folder:
+            panel = Path(folder) / "display.env"
+            panel.write_text("DISPLAY_BACKEND=st7789\n")
+            with patch("builtins.input", return_value="no"):
+                installer.configure_buttons(panel)
+            self.assertFalse(panel.with_name("buttons.json").exists())
+            with patch("builtins.input", return_value="yes") as prompt:
+                installer.configure_buttons(panel)
+                installer.configure_buttons(panel)
+                prompt.assert_called_once()
+            self.assertIn("DISPLAY_INPUT_PROFILE=", panel.read_text())
+            self.assertIn("DISPLAY_BACKEND=st7789", panel.read_text())
+
     def test_system_instruments(self):
         with patch.object(status, "_previous_cpu", None), patch.object(Path, "read_text", side_effect=[
                 "cpu 10 0 10 80 0 0 0 0", "cpu 30 0 15 155 0 0 0 0",

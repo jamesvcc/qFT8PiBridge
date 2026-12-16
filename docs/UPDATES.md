@@ -1,5 +1,11 @@
 # Software updates
 
+## RC4 field candidate
+
+Install locally in your existing checkout. Disable TX, disconnect operating clients, retain SSH by IP and back up the card first. The network helper, display inputs and maintenance worker require this local upgrade. The browser updater cannot replace them.
+
+On an ST7789 installation without a configured input profile, the installer offers the two active-low buttons on gpiochip0 lines 23 and 24. Confirm only if the wiring matches. It can enable an existing buttons.json instead. Other wiring requires a verified local profile. Existing input assignments are retained.
+
 Follow the [operator manual](manual/index.html#update). Upgrade older installations locally once to install the new services. Both local installs and qFT8 checks look up the latest stable ARM64 build from lquesada/qFT8. Missing asset digests stop installation.
 
 | Update tab | Check | Apply |

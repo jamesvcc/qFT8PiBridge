@@ -92,3 +92,18 @@ class InputTests(unittest.TestCase):
             path.write_text(json.dumps(config))
             with self.assertRaises(ValueError):
                 input_profile(path)
+
+    def test_partial_release_cancels_network_request(self):
+        g = Gestures(dict(ACTIONS, both="network"))
+        for t, keys in [(0,(1,1)),(.1,(1,1)),(.3,(0,1)),(.4,(0,1)),(2,(0,0)),(2.1,(0,0))]:
+            self.assertIsNone(g.update(keys,t))
+
+    def test_network_only_on_deliberate_hold(self):
+        from qft8_appliance import hardware_settings as hs
+        with self.assertRaises(ValueError):
+            hs.validate(**{**hs.DEFAULT, "actions":dict(ACTIONS, a_short="network")})
+        g = Gestures(dict(ACTIONS, both="network"))
+        for t, keys in [(0,(1,0)),(.1,(1,0)),(.8,(1,1)),(.9,(1,1)),(1.2,(1,1))]:
+            self.assertIsNone(g.update(keys,t))
+        self.assertEqual(g.update((1,1),2), "network")
+        self.assertIsNone(g.update((1,1),3))

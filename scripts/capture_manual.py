@@ -66,7 +66,9 @@ def fixture():
             memory_used_percent=57,disk_used_percent=11,uptime_minutes=85,
             memory_available_mib=209,disk_available_gib=15,load_1m=.56).items()},
         identity=settings(name="Field demo",callsign=""),display_settings=settings(page="auto",interval=8),
-        hardware_settings=settings(mode="image",rotation=0,width=240,height=240,actions={}),
+        display_output=dict(state="active",buttons="ready"),
+        hardware_settings=settings(mode="image",rotation=0,width=240,height=240,actions=dict(
+            a_short="previous",b_short="next",a_long="pause",b_long="sleep",both="network")),
         bridge_settings=settings(name="Field demo",tx_volume=25),
         power_settings=settings(mode="configured",shunt="0.01",capacity_mah=1000,interval=3),
         power=dict(revision=REV,**sample(dict(estimate_state="tracking",direction="discharging",

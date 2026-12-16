@@ -1,6 +1,10 @@
 # Field edition acceptance record
 
-**RC2 development · 15 December 2026**
+## RC4 · 16 December 2026
+
+RC3 field observations confirm two leases, web access and automatic return on one Zero 2 W and a replacement display at origin zero. RC4 adds a local discovery check and optional button wiring. Physical input, client-side discovery, idle refusal and offline reconnection require hardware testing. Synthetic views cover the new selector.
+
+**Historical RC2 development · 15 December 2026**
 
 Seven workspaces include the separate secure Terminal launch. Browser fixtures cover FT4, voice and expanded disclosures. Loopback SSH evidence covers a synthetic PTY only. Physical acceptance, screen readers, certificate enrolment, radio operation, target memory use and field recovery remain open.
 

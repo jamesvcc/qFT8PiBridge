@@ -51,6 +51,17 @@ class UpdateTests(unittest.TestCase):
             context.start()
             self.addCleanup(context.stop)
 
+    def test_button_request_is_local_and_requires_idle(self):
+        from src.qft8_appliance import server
+        packet = {"action":"button-network"}
+        with self.assertRaises(ValueError):
+            server.station_control(packet)
+        with patch.object(updates, "require_idle", side_effect=updates.Refused("Busy")), \
+                patch.object(updates, "hotspot_module") as module:
+            with self.assertRaises(updates.Refused):
+                updates.process(packet, lambda result: None)
+            module.assert_not_called()
+
     def test_password_changes_are_scoped_and_write_only(self):
         from src.qft8_appliance import network, server
         request = dict(action="password", target="hotspot", password="Example.2026")
