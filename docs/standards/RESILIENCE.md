@@ -19,7 +19,7 @@ Reviewed [main at 15e1123](https://github.com/jamesvcc/qFT8PiBridge/commit/15e11
 | 4.1 | P2 | Integration | Old or malformed data could look live | R and V reject stalled, duplicate and invalid samples | Repeat stale and disconnect cases on each upstream build in A. Client semantics may change | W |
 | 4.2 | P1 | Integration | Competing access could interrupt receive | V retains separate passive services | A and B-bench must show sole serial ownership and uninterrupted audio | W |
 | 5.1 | P0 | Station safety | A client could arrive during health checks | R adds qFT8 health, activity, ownership and second socket check | C must refuse conflicts and show no disruption. Final race remains. Physical inhibition required | W |
-| 5.2 | P1 | Power | Age and load change useful capacity | V and R reject non-finite UPS data | A needs reference traces and owner tolerances. No endurance claim | I |
+| 5.2 | P1 | Power | Age and load change useful capacity | V and R reject non-finite UPS data | A checks missing readings and estimate labels. No endurance claim | I |
 | 6.1 | P0 | Security | Foreign hosts could retrieve telemetry | R restricts reads and rejects ambiguous framing | C must show network isolation. Private routed clients can still act without login | W |
 | 6.2 | P1 | Security | Errors can include arguments or user data | R checks archive filtering. Maintenance logs exception class only | Inspect real redacted exports in C. Novel journal content remains a risk | I |
 | 7.1 | P1 | UX | Retained live readings could mislead | V adds expiry and blocked reasons. B capture 38 | G and D must demonstrate recovery without a stale active display | W |
