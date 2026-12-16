@@ -129,6 +129,30 @@ def check(page):
         for view in ("overview","bridge","network","settings","update","terminal","power"):
             page.locator('[data-view="'+view+'"]').click()
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), (width,view)
+    # Exercise every disclosure, including the dynamically built gesture fields.
+    page.locator('[data-view="settings"]').click()
+    expect(page.locator('#settings summary .glyph')).to_have_count(8)
+    page.locator('#settings details').evaluate_all('nodes=>nodes.forEach(n=>n.open=true)')
+    for width, appearance in [(320,'dark'),(375,'light'),(768,'dark'),(1080,'light')]:
+        page.set_viewport_size(dict(width=width,height=800))
+        page.emulate_media(color_scheme=appearance)
+        assert page.evaluate("""() => document.documentElement.scrollWidth <= innerWidth &&
+          [...document.querySelectorAll('#settings .field-row')].every(row =>
+            !row.offsetWidth || row.scrollWidth <= row.clientWidth + 1)"""), width
+    assert page.evaluate("""() => [...document.querySelectorAll('section input,section select')].every(el =>
+        el.labels.length && fieldHelp[el.id]?.length>25 &&
+        el.closest('.field-row').querySelector('button[type=button].help-dot'))""")
+    for button in page.locator('#settings .help-dot:visible').all():
+        button.click()
+        expect(page.locator('#field-guide')).to_be_visible()
+        assert len(page.locator('#guide-copy').inner_text()) > 25
+        page.keyboard.press('Escape')
+        expect(button).to_be_focused()
+    page.locator('#settings details').evaluate_all('nodes=>nodes.forEach(n=>n.open=false)')
+    page.locator('[data-view="overview"]').click()
+    page.locator('#cards .reading-help').first.click()
+    page.locator('#guide-done').click()
+    expect(page.locator('#field-guide')).to_be_hidden()
     expect(page.locator("#audio-alert")).to_contain_text("unavailable")
     expect(page.locator("#radio-cards")).not_to_contain_text("ttyACM0")
     expect(page.locator("#details")).to_have_count(0)

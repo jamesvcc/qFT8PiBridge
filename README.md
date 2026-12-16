@@ -1,5 +1,13 @@
 # qFT8PiBridge
 
+## RC8 · Console and HDMI field candidate
+
+Settings groups network and identity, display, and power and radio. Select a question mark to explain a field before changing it. HDMI Automatic keeps the station dashboard in view. Choose Network for connection codes.
+
+[Console audit](docs/RC8-CONSOLE-AUDIT.md) · [RC8 to RC9 test sheet](docs/RC8-FIELD-TESTS.md) · [HDMI example](docs/manual/panel-hdmi.png)
+
+HDMI images use simulated readings. Physical wake, HDMI output, phone scans, offline recovery and rollback still require field checks. A screen photograph can reveal a Wi-Fi password.
+
 ## RC7 · Field development
 
 Control the backlight, dim the image and set separate sleep delays for normal and battery use. Choose hotspot recovery delays. Review connection changes, recent power readings, bridge recovery guidance and update progress.

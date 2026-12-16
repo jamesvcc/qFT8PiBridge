@@ -303,6 +303,108 @@ def status_signal(label, reading):
     return "text", ""
 
 
+def hdmi_model(status):
+    """Only visible data enters the redraw key. Never retain stale radio readings."""
+    if status.get("availability") != "current":
+        return ("Station unavailable", "Check the console", "warning", "", ())
+    info = value(status, "information_server") or {}
+    active = value(status, "bridge", "process") == "active"
+    shared = active and info.get("clients") == 1 and info.get("sharing") is True
+    _, _, note = rows(status)
+    error = not active or info.get("health") == "fault"
+    tx = info.get("keyed") is True or info.get("activity") == "transmitting"
+    armed = info.get("tx_armed") is True
+    if tx:
+        state = "Transmitting"
+    elif error:
+        state = "Bridge fault" if active else "Check bridge"
+    elif armed:
+        state = "TX armed"
+    elif info.get("clients") == 0:
+        state = "Waiting for client"
+    elif shared:
+        state = str(info.get("activity") or "Connected").capitalize()
+    else:
+        state = "Bridge only" if info.get("sharing") is False else "Status unknown"
+    tone = "error" if tx or error else "warning" if armed else "accent"
+    radio, readings, _ = page_rows(status, "radio")
+    if error or not shared:
+        radio = "qFT8 bridge"
+        if not active:
+            readings = []
+    fields = dict(readings)
+    link = live_link(status)
+    address = link.get("address")
+    power = power_indicator(status)
+    clock = value(status, "clock")
+    power_label = {"charging": "Charging", "discharging": "On battery"}.get(
+        (value(status, "power") or {}).get("direction"), "Power")
+    if (value(status, "power") or {}).get("low_voltage_warning"):
+        power_label = "Low voltage"
+    cards = [
+        ("Bridge", ("Healthy" if info.get("health") == "ok" else info.get("health") or "Unknown") if active else "Check service",
+         "error" if error else "success" if info.get("health") == "ok" else "muted"),
+        ("UTC sync", {"yes": "In sync", "no": "Check clock"}.get(clock, "Unknown"),
+         "success" if clock == "yes" else "warning"),
+        (power_label, power[0].lstrip("+-") if power else "No monitor", power[1] if power else "muted"),
+    ]
+    if shared and not error:
+        cards += [("CAT", "Connected" if fields["CAT"] == "ok" else fields["CAT"], "success" if fields["CAT"] == "ok" else "warning"),
+                  ("Audio in", fields["Audio"], "warning" if fields["Audio"] in ("Closed", "Clipping") else "text"),
+                  ("Decodes · 10 min", fields["10 min"], "text")]
+    else:
+        cards += [("Clients", str(info.get("clients", "Unknown")) if active else "Unknown", "text"),
+                  ("Serial", fields.get("Serial", "Unknown") if not shared else "Unknown", "text"),
+                  ("Audio in", fields.get("Capture", "Unknown"), "text")]
+    cards += [("Network", link["mode"], "accent"),
+              ("Console", str(address)+":8080" if address else "No address", "text")]
+    detail = fields.get("Mode", "") if shared and not error else note
+    if armed and not tx and error:
+        detail = "TX armed · " + detail
+    return radio, state, tone, detail, tuple(cards)
+
+
+def hdmi_image(model, width, height):
+    """Scale from a 16:9 canvas. Keep the two address tiles wide on 4:3 displays."""
+    from PIL import Image, ImageDraw, ImageFont
+    palette = TOKENS["theme"]["dark"]
+    image = Image.new("RGB", (width, height), palette["background"])
+    draw = ImageDraw.Draw(image)
+    title, state, tone, detail, cards = model
+    scale = min(width / 1280, height / 720)
+    pad = max(3, round(38 * scale))
+    gap = max(2, round(16 * scale))
+
+    def line(x, y, text, size, ink, space, bold=False):
+        name = "DejaVuSans-Bold.ttf" if bold else "DejaVuSans.ttf"
+        font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/"+name,
+                                  max(7, round(size * scale)))
+        text = str(text)[:128]
+        while font.size > max(7, round(17 * scale)) and draw.textlength(text, font=font) > space:
+            font = font.font_variant(size=font.size-1)
+        if draw.textlength(text, font=font) > space:
+            while text and draw.textlength(text+"…", font=font) > space:
+                text = text[:-1]
+            text += "…"
+        draw.text((x, y), text, fill=palette[ink], font=font, anchor="lm")
+
+    usable = width - pad*2
+    line(pad, height*.07, "qFT8PiBridge", 26, "muted", usable*.48, True)
+    line(width//2, height*.07, state, 32, tone, usable*.5, True)
+    line(pad, height*.195, title, 78, "heading", usable, True)
+    line(pad, height*.30, detail, 31, "accent", usable)
+    for i, (label, reading, colour) in enumerate(cards):
+        count = 3 if i < 6 else 2
+        row, col = divmod(i, 3) if i < 6 else (2, i-6)
+        w = (usable + gap) / count
+        h = (height*.65 - pad + gap) / 3
+        x, y = round(pad+col*w), round(height*.35+row*h)
+        draw.rounded_rectangle((x,y,x+w-gap,y+h-gap), radius=gap, fill=palette["panel"])
+        line(x+gap, y+(h-gap)*.29, label, 22, "muted", w-3*gap)
+        line(x+gap, y+(h-gap)*.68, reading, 34, colour, w-3*gap, True)
+    return image
+
+
 def render(status, width, height, page="overview", phase=0):
     from PIL import Image, ImageDraw, ImageFont
 
@@ -824,7 +926,12 @@ def run(driver, once=False, splash_only=False, page="auto", interval=8, buttons=
                     nav.index = pages.index(old_page) if old_page in pages else 0
                 next_read = now + 1
             nav.interval = max(8, interval) if nav.page in ("join", "console") else interval
-            nav.tick(now)
+            # HDMI Auto stays on Overview. Manual page and QR requests still win.
+            monitor = getattr(driver, "backend", None) == "hdmi"
+            if not monitor:
+                nav.tick(now)
+            elif not nav.paused and now - nav.changed >= nav.interval:
+                nav.index = 0
             selected = page_for(status, 0, interval, nav.page)
             if now < notice_until:
                 selected = "network"
@@ -844,15 +951,22 @@ def run(driver, once=False, splash_only=False, page="auto", interval=8, buttons=
                 driver.set_sleep(False)
                 previous = previous_model = None
                 last_sleep = False
+            if monitor and status.get("network_trial") and selected == "overview":
+                selected = "network"
             qr_choice = selected
             if selected in ("join", "console"):
                 selected = "network"
+            dashboard = monitor and selected == "overview" and not status.get("network_trial")
             try:
                 charging = (value(status, "power") or {}).get("direction") == "charging"
                 phase = int(now) % 3 if selected == "power" and charging else 0
                 metrics = status.get("system") if selected == "system" else None
                 model = (selected, page_rows(status, selected), power_indicator(status), phase, metrics)
+                if dashboard:
+                    monitor_data = hdmi_model(status)
+                    model = ("hdmi", monitor_data)
             except (KeyError, TypeError, ValueError, AttributeError, IndexError):
+                dashboard = False
                 phase = 0
                 status, selected = {"availability": "unavailable"}, "overview"
                 model = (selected, page_rows(status, selected))
@@ -872,6 +986,7 @@ def run(driver, once=False, splash_only=False, page="auto", interval=8, buttons=
                 previous_model = None
             elif model != previous_model:
                 image = (alignment_grid(driver.width, driver.height) if grid else
+                         hdmi_image(monitor_data, driver.width, driver.height) if dashboard else
                          render(status, driver.width, driver.height, selected, phase))
                 if label:
                     try:

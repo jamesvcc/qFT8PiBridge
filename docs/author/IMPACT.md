@@ -77,3 +77,7 @@ The roadmap and field checks now exclude battery endurance trials, calibration w
 ## RC7 · Field development
 
 Reviewed screen timers, network intervals, update progress, USB recovery and battery samples. Updated the operating chapters and regenerated annotated console views, the Network panel and all reader editions. No changes to sensor or runtime calculations.
+
+## RC8 · Console and HDMI
+
+Reviewed all seven workspaces and the embedded login. Rebuilt the settings, instrument, status and support illustrations from synthetic inputs. Added help, HDMI and alignment examples. Updated the field guide, console audit and printable test record. The service profile, SPI wiring, operating limits, network policy and update protocol are unchanged. The existing procedures for those areas remain applicable.

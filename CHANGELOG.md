@@ -4,6 +4,19 @@ Record user-facing changes under Unreleased. Move them into a versioned section 
 
 ## Unreleased
 
+## 1.0.0-rc.8 · 16 December 2026 · Beta
+
+**Field test only.** Settings groups network and identity, display, and power and radio. Select a question mark to explain a field before changing it. HDMI Automatic keeps the station dashboard in view. Choose Network for connection codes.
+
+Use a backup card. Inhibit TX, disconnect clients and keep independent access. On RC7 select Development only after the intended revision reaches main, or Beta after publication. Save the channel, check the revision and install. Reload and verify the running revision. Use Recover appliance if offered after interruption. Keep the original card for recovery.
+
+HDMI images use simulated readings. Physical wake, HDMI output, phone scans, offline recovery and rollback still require field checks. A screen photograph can reveal a Wi-Fi password.
+
+### Known issues
+
+- [#31](https://github.com/jamesvcc/qFT8PiBridge/issues/31) RC3 hotspot joins can time out. Both Apple clients joined with PMF off on one Zero 2 W. Recheck offline bridge access before travel.
+- [#37](https://github.com/jamesvcc/qFT8PiBridge/issues/37) If the local name fails after a switch, use the displayed IP on port 8080. Verify from another device after recovery.
+
 ## 1.0.0-rc.7 · 16 December 2026 · Beta
 
 **Field test only.** Control the backlight, dim the image and set separate sleep delays for normal and battery use. Choose hotspot recovery delays. Review connection changes, recent power readings, bridge recovery guidance and update progress.
