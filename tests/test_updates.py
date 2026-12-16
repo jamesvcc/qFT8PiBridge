@@ -258,6 +258,67 @@ class UpdateTests(unittest.TestCase):
                 for name in z.namelist():
                     self.assertNotIn(private.encode(), z.read(name))
 
+    def test_same_version_ancestry(self):
+        folder = updates.host.APP / "current"
+        folder.mkdir(parents=True)
+        (folder / "VERSION").write_text("1.0.0-rc.1")
+        old, new = "0f8e9de5dcd88a12397f917aad2f8ed2379655fc", "7c3bafa8323680f121781accb00f61e6d195a891"
+        tag = "v1.0.0-rc.1"
+        rows = f"{old} refs/tags/{tag}\n{new} refs/tags/{tag}^{{}}"
+        releases = [dict(tag_name=tag, prerelease=True, draft=False)]
+        for state in ("ahead", "behind", "diverged", None, "equal"):
+            (folder / "REVISION").write_text(new if state == "equal" else old)
+            with patch.object(updates, "channel", return_value="beta"), patch.object(
+                    updates.host, "github_json", side_effect=[releases, {"status": state}]), patch.object(
+                    updates, "command", return_value=rows):
+                if state in ("ahead", "equal"):
+                    self.assertEqual(updates.appliance_candidate(), (new, tag, state == "ahead"))
+                else:
+                    with self.assertRaises(updates.Refused):
+                        updates.appliance_candidate()
+
+    def test_running_revision(self):
+        from io import BytesIO
+        folder = updates.host.APP / "current"
+        folder.mkdir(parents=True)
+        with self.assertRaises(OSError):
+            updates.host.verify_revision()
+        (folder / "VERSION").write_text("test")
+        (folder / "REVISION").write_text("a"*40)
+        for running in ("a", "b"):
+            body = json.dumps(dict(status="current", version="test", revision=running*40))
+            with patch.object(updates.host.urllib.request, "urlopen", return_value=BytesIO(body.encode())):
+                if running == "a":
+                    updates.host.verify_revision()
+                else:
+                    with self.assertRaises(RuntimeError):
+                        updates.host.verify_revision()
+        with self.assertRaises(RuntimeError):
+            updates.host.verify_revision("b"*40)
+
+    def test_hotspot_credentials_are_display_only(self):
+        from unittest.mock import Mock
+        from src.qft8_appliance import server
+        import struct
+        peer = Mock()
+        peer.getsockopt.return_value = struct.pack("3i", 19, 0, 0)
+        net = Mock()
+        net.CONFIG.read_text.return_value = json.dumps(dict(device="wifi", uuid="ap",
+            address="192.168.4.1", ssid="example", password="fixture-only"))
+        with patch.object(updates, "command", return_value="20") as pid, patch.object(
+                updates, "hotspot_module", return_value=net):
+            with self.assertRaises(updates.Refused):
+                updates.display_credentials(peer)
+            pid.return_value = "19"
+            net.active_uuid.return_value = "home"
+            with self.assertRaises(updates.Refused):
+                updates.display_credentials(peer)
+            net.active_uuid.return_value = "ap"
+            self.assertEqual(set(updates.display_credentials(peer)), {"address", "ssid", "password"})
+            net.verify_profile.assert_called_once()
+        with self.assertRaises(ValueError):
+            server.station_control({"action": "display-hotspot"})
+
     def test_rc_channel_selection(self):
         versions = ["0.9.0-beta.1", "1.0.0-beta.9", "1.0.0-rc.1", "1.0.0-rc.10", "1.0.0"]
         self.assertEqual(sorted(reversed(versions), key=updates.version_key), versions)

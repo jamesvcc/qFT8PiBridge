@@ -279,7 +279,9 @@
       "Audio fault": "radio",
       "Client clock out of sync": "field",
       "TX armed": "modes",
-      "Bridge fault": "faults"
+      "Bridge fault": "faults",
+      "Client link lost": "recovery",
+      "Previous link loss": "recovery"
     },
     "instruments": {
       "instruments": {
@@ -315,7 +317,7 @@
       }
     }
   },
-  "version": "1.0.0-rc.4",
+  "version": "1.0.0-rc.5",
   "chapters": {
     "start": "Start here",
     "layout": "Station layout",
@@ -363,7 +365,8 @@
     "release-100-rc1": "Release notes · 1.0 RC1",
     "release-100-rc2": "Release notes · 1.0 RC2",
     "release-100-rc3": "Release notes · 1.0 RC3",
-    "release-100-rc4": "Release notes · 1.0 RC4"
+    "release-100-rc4": "Release notes · 1.0 RC4",
+    "release-100-rc5": "Release notes · 1.0 RC5"
   },
   "controls": {
     "/manual": "start",
@@ -534,7 +537,7 @@
     ],
     "scripts/install.py": [
       "mode.add_argument('--check', action='store_true', help='Check OS and board only')",
-      "mode.add_argument('--verify', action='store_true', help='Check running services and listener only')"
+      "mode.add_argument('--verify', action='store_true', help='Check services, listener and active revision')"
     ]
   },
   "diagrams": {
@@ -1015,18 +1018,18 @@
     "src/qft8_appliance/bridge_settings.py": "91bd7939c9b046f9fe8083f5d6e104c32f2edcc40e0fc808f0fc5606414f11b6",
     "src/qft8_appliance/bridge_transport.py": "a77f3f3c90ff16306fc8c261760a08faa3040c3edc769cfb41f1967b2ce2bcca",
     "src/qft8_appliance/browser_settings.py": "ba851d5f44d7747e98268ccb231214d21ac8aecbea3460c89165beee4ee8ce59",
-    "src/qft8_appliance/display.py": "afab34e9f78bd6424d7bbadb29134f607c88b16cab02ac608cecdf4422493201",
+    "src/qft8_appliance/display.py": "e136b0b554d2037c3ff57502279648f4e9029f70f0e52b9cb17b3d4d427f940c",
     "src/qft8_appliance/display_input.py": "b94145012a52ec6cb00e2a24044718448655dcdd51b469747948cc11973fcf55",
     "src/qft8_appliance/hardware.py": "95a5ab284a640a3e7a3ff2ebf343ad98bbf6bb8b645cadeea2d14c7c93dcfc2b",
     "src/qft8_appliance/hardware_settings.py": "bbd25956b938bd542ac0b7820c66984d7d798c51797460fc6acccc0f4a58d934",
     "src/qft8_appliance/identity.py": "9e923e12cf83b9d817dc45bd36e0c4a1edea96a421422fe8989c55737b2af7fa",
-    "src/qft8_appliance/info.py": "2d20575947203d774669867d9655cc835e014dbc5696569e7e7c79bc48ad80f4",
+    "src/qft8_appliance/info.py": "f41caa21d96f15330f2c0b4336b702eb101203a1a59b2a7b6b13ddad958e8303",
     "src/qft8_appliance/network.py": "f270453e2d82eee6b9fbcf1a0d9e22a33d8de2ff3fd4a65f5dd853d400318971",
     "src/qft8_appliance/power.py": "6cb012992c1a72cd8dd1859de83fb532095461bbae748654bc3c0a66a1b75f59",
     "src/qft8_appliance/power_settings.py": "9e56b123cbc57d91f021ceff60132e04ade379f2a737afd7710c9f4fea423cd3",
     "src/qft8_appliance/qualification.py": "92208cbece62ede98addae3c8e1813b023bfb5eda9007b8629a2f82e3e4d8f5d",
     "src/qft8_appliance/radio.py": "6919be4f359f44d1bea9d8f86b90be366d08f92bfd0249489cc46e17d2cee8d8",
-    "src/qft8_appliance/server.py": "19a6c303851c2b90f0a6ff5e6a9a217861c5b298b631ea029832719ebf91a917",
+    "src/qft8_appliance/server.py": "77b915affc0673d2538fb4ce66be5797b116c8ab6918733728e19bcac53b38a5",
     "src/qft8_appliance/settings.py": "1c9dfea6365de3b6edf044b148ead9b2df255cb42c00bfc9bf1b7cb98c13af2a",
     "src/qft8_appliance/st7789.py": "044de22d10ab2675ae83f02da448abf00cfd10a3772ca4c115855c61437145b4",
     "src/qft8_appliance/status.py": "9d8414b7b636b4a5f51abab465f647532308a5e73e6f6f48183cc6a23ff1af05",
@@ -1035,12 +1038,12 @@
     "scripts/capture_manual.py": "d5b6627a3b58d9c919c2c7ff1c9dcb7c11f38d99cc6e4607836c3ab645819575",
     "scripts/configure_github.py": "642d2026d4e908eb74c282bb49571d7aacd502b8304922092ab6e04cc8e934c8",
     "scripts/diagrams.py": "cb72338cddd6acc26cd54929d661e4f5ff1b4c6a63386434eb28bf4bb51f7a16",
-    "scripts/handbook.py": "d0f3c2950c6b889369c7aed146a23f7f3cd4577a4e5fcf7579014805e5fc1df5",
-    "scripts/install.py": "c961f0e7fd4b85b546158d8d7469eb6754c96bb4c817634e2bf1b85b07f7c52a",
-    "scripts/maintenance.py": "eec9ed82fe5de205f0abcde43a8e91c9d681a7e8f4d291275318f8516844da35",
+    "scripts/handbook.py": "f95cd0713d3ba2f1d1da6edc7899c9849173999d0d037cc8cddf0f3ce21ac440",
+    "scripts/install.py": "00f5e0e38609f27132befd4e356d532a9defbb7b9a484f19eab42f339427c5d9",
+    "scripts/maintenance.py": "94f8cac3cf57c5d25eadb9a214643cfa7b3b20bdae54811598180971b810b21f",
     "scripts/recover_install.py": "c213b5df0423c5887a26a8bafde869eba5e94d47aec172007c9ef085b32c2db7",
     "scripts/support.py": "cb05bd6d82e8037f8a87dd03dd3cb3e82ea8097eb5aff9b1a61da0f0ed8f5c58",
-    "web/app.js": "f98f518d309490a386042c55b8d8c1aac6eb75187fe77bdd5473cd0e1b7308c5",
+    "web/app.js": "b4a1eb3573321892710a23308fce42828a4e9a6e8215af398ad68b06423146b7",
     "web/index.html": "53f4e6e22d747d35bd1a9b5220e25b46857c879a20290589c258f81e5c49ffae",
     "web/login.html": "617774cba7103ed5cf89d94f4b5341733cf6d72e66e35dbd52230d974ff30b04",
     "web/style.css": "6a602f031c20de87f937d2352b72abd93199d900407454bcc841e1c55b6c0fd3",
@@ -1048,7 +1051,7 @@
     "web/terminal.js": "f91ac0a1d42a8a01ba7eca8f5000693e0aea8d8ec227c4d03fa63e063be0b170",
     "systemd/qft8-appliance.service": "b6aa1bd07273efd5792632fce3a340c04f2a15a421aed2deb53971f0f5d32a12",
     "systemd/qft8-appliance.service.d/preferences.conf": "9a0fb20b6f06955de6e08c1b79ac1194d9a062d88efe4be9eaf58da7fd1cc49f",
-    "systemd/qft8-bridge.service": "2f88479e6607c63d963e3b8c20b7d242d7aa5afbe0f44a0538cfcdaa17a49d5b",
+    "systemd/qft8-bridge.service": "ca3d1d20d2286ccfffb879978d905dea9a179b41a5c72246700f89d64406aa3a",
     "systemd/qft8-display.service": "4c89759168d0aeca38c36db5fe3bead944b9b5fa67a20d092419041a9c8b915d",
     "systemd/qft8-display.service.d/management.conf": "9ce8375b398f49fb91235db06b697f1c29c286f9591f4b8fe0e7febc661cf238",
     "systemd/qft8-install-recovery.service": "7ee38cdfdbbddbaa69d5956950dab57af789a8a8cdb248c129f7c0bc235234c9",
@@ -1061,10 +1064,10 @@
     "systemd/qft8-updates@.service": "f8eb2ee95ecb1a6cf624dc09a60afa0698dac7054f9a41dfa10714c1001725e2",
     "install.sh": "d9e8a40f56cb6458aaf7f98d46715a64456c229345715f0e5c692e49018a7113",
     "assets/brand/tokens.css": "5efb0238e80901f5a73be0505cd1a12b7cd6d71bbc87f9f36a26f5ec04ac0619",
-    "VERSION": "88ea7d36adb579694883db250b37e012ebf9dfcb5938032d92cc5b843a548a11"
+    "VERSION": "716bf12bab16380fee453f79b476edef39c14ebb81334085d08eb88549c8489f"
   },
   "illustrations": {
-    "cover.png": "aa6c0930e15d6b1c6d9df97ff31ecc7cf49670ba0b95aadb7cdfea7fa0ca8988",
+    "cover.png": "abd0edea453f79781c765be83c2d956754615255417cab3bb01f6211afee561d",
     "icons.png": "dadb569a4d3357a2add93e5d3f9139414a47340ade0c98cd674110a9b47456a9",
     "instruments.png": "1a92d235e4e471ac977d9cfceed5f7cd6f46234ce029be9b701ccae3a55ac208",
     "panel-network.png": "c8ffd6f3da8412de992384607adcf888beda97cb42118c2bea9f127c300998c0",

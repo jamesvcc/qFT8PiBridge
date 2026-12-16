@@ -469,6 +469,21 @@ def console_ready():
         return False
 
 
+def verify_revision(expected=None):
+    active = APP / "current"
+    revision = (active / "REVISION").read_text().strip()
+    version = (active / "VERSION").read_text().strip()
+    if not re.fullmatch("[0-9a-f]{40}", revision) or not version or (
+            expected is not None and expected != revision):
+        raise RuntimeError("Unexpected active appliance revision. Check the local installation.")
+    with urllib.request.urlopen("http://127.0.0.1:8080/health", timeout=2) as response:
+        data = json.load(response)
+    if (not isinstance(data, dict) or data.get("status") != "current"
+            or data.get("revision") != revision or data.get("version") != version):
+        raise RuntimeError("Running appliance differs from active release. Check services over SSH.")
+    print("Verified appliance", version, revision)
+
+
 def verify():
     for _ in range(30):
         try:
@@ -566,9 +581,12 @@ def check_station():
     version = (UPSTREAM / "current").resolve(strict=True).name
     if not re.fullmatch(r"\d+\.\d+(?:\.\d+)?", version):
         raise RuntimeError("Unknown qFT8 installation.")
-    if tuple(map(int, version.split("."))) >= (3, 47) and (
-            not bridge_listener(13502) or not (info.snapshot() or {}).get("maintenance_idle")):
-        raise RuntimeError("Check qFT8 status and disable TX before installing.")
+    if tuple(map(int, version.split("."))) >= (3, 47):
+        if not bridge_listener(13502):
+            raise RuntimeError("qFT8 information listener unavailable. Check the bridge service.")
+        reading = info.snapshot()
+        if (reading or {}).get("maintenance_idle") is not True:
+            raise RuntimeError(info.maintenance_reason(reading))
     if not bridge_listener() or not classify(output(*SOCKETS))["idle"]:
         raise RuntimeError("Disconnect clients and check bridge ownership.")
 
@@ -680,6 +698,8 @@ def install():
         run("systemctl", "restart", "qft8-bridge.service")
         run("systemctl", "restart", "qft8-appliance.service")
         verify()
+        verify_revision(output("git", "-c", "safe.directory=" + str(ROOT), "-C", str(ROOT),
+                               "rev-parse", "HEAD"))
     except BaseException:
         recover_pending()
         raise
@@ -704,7 +724,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--check", action="store_true", help="Check OS and board only")
-    mode.add_argument("--verify", action="store_true", help="Check running services and listener only")
+    mode.add_argument("--verify", action="store_true", help="Check services, listener and active revision")
     args = parser.parse_args()
     try:
         if args.check:
@@ -712,6 +732,7 @@ if __name__ == "__main__":
         elif args.verify:
             preflight()
             verify()
+            verify_revision()
             print("Software services and service-owned listener verified. Radio commissioning is separate.")
         else:
             install()

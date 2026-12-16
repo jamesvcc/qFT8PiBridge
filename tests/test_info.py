@@ -51,6 +51,24 @@ def fixture():
 
 
 class InfoTests(unittest.TestCase):
+    def test_lost_link_requires_positive_recovery(self):
+        doc = fixture()
+        doc["bridge"]["clients_connected"] = 0
+        doc["activity"] = {"tx_armed": None, "state": None}
+        event = dict(component="bridge", code="LINK_LOST", active=True,
+                     first_utc=123, message="private")
+        doc["faults"] = [None, event]
+        for active, health, idle in [(True, "fault", False), (True, "ok", False),
+                                     (False, "fault", False), (False, "ok", True)]:
+            event["active"] = active
+            with patch.object(info, "fetch", side_effect=[doc, {"state": health}]):
+                data = info.snapshot()
+            self.assertIs(data["maintenance_idle"], idle)
+            self.assertNotIn("private", json.dumps(data))
+            self.assertEqual(data["faults"][0]["active"], active)
+            self.assertEqual(data["maintenance_reason"] is None, idle)
+        self.assertIn("unavailable", info.maintenance_reason(None))
+
     def test_full_and_bridge_only(self):
         doc = fixture()
         with patch.object(info, "fetch", side_effect=[doc, {"state":"ok"}]):

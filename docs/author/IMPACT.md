@@ -57,3 +57,7 @@ Documented the fixed WPA2 hotspot policy, local profile migration, trial recover
 ## RC4 · 16 December 2026
 
 Updated hotspot policy, manual setup, troubleshooting, diagrams review, upgrade steps, support scope, roadmap and release history. Recaptured version and button views. The existing network and maintenance channels remain in use. No changes to RF, upstream qFT8 controls, battery estimation or panel geometry. Physical tests remain open.
+
+## RC5 · 16 December 2026
+
+Update the field, recovery, verification and release chapters, cover and offline editions. Console illustrations unchanged because the new labels appear only on exceptional link states outside existing fixtures. The physical display uses a separate transient QR surface. No credential-bearing screenshot is distributed. No wiring, navigation, radio control, power, branding or port changes.

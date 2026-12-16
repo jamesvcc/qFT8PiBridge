@@ -76,7 +76,8 @@ def console_inventory(ui, interactive, chapters, views):
     require({a['data-view'] for a in ui.select('[data-view]')}==pages.keys(),'Update navigation')
     warnings={'Pi clock out of sync':'field','Radio unavailable':'modes',
               'CAT fault':'radio','Audio fault':'radio','Client clock out of sync':'field',
-              'TX armed':'modes','Bridge fault':'faults'}
+              'TX armed':'modes','Bridge fault':'faults',
+              'Client link lost':'recovery','Previous link loss':'recovery'}
     require(set(re.findall(r"flags[.]push[(]'([^']+)'[)]",js))==warnings.keys(),
             'Map every station warning')
     instruments={'Audio in':'level_dbfs','FT8 slot':'observed_at','FT4 slot':'observed_at','Mode':'mode','Wi-Fi':'wifi_dbm',
