@@ -24,7 +24,7 @@ Use a new operator, the reference field setup in A, an empty card, home Wi-Fi an
 
 Use a Zero 2 W with QMX, then QMX+, known data cable, Waveshare C 1000 mAh, ST7789 and buttons. Repeat with no display, no UPS and with the profile disabled. Record SPI orientation, offsets, brightness and button mapping. Check one page change per press, reversed rotation, wake and restart. Compare the screen with Overview during receive and after closing the client. An absent device must leave console access intact and no stale values.
 
-With a separately verified meter compare sign under external power, idle and battery load. Follow [power qualification](../power/QUALIFICATION.md) through normal charge, discharge, a monitor restart and a missing sample. Retain timestamped voltage, current, estimate and reference readings. Stop before the equipment limit. Restore external power and use a controlled shutdown if necessary. Missing estimates must be honest. Capacity and runtime accuracy remain open until measured against agreed tolerances.
+Check that the existing UPS monitor reports power direction and handles restart and missing samples. Confirm that the display distinguishes estimates from measurements and missing data from zero. Preserve the installed sensor settings.
 
 ## B · Desktop and interface variants
 
@@ -53,4 +53,4 @@ Use [Hardware check](../manual/index.html#hardware-check) at the start of each s
 python3 src/qft8_appliance/qualification.py --case inventory --samples 31 --interval 60 --output baseline.zip
 ```
 
-Keep the report with the private run record. Compare elapsed times, USB IDs, audio nodes, CPU, memory, temperature and clock status. Check missing observations explicitly. The console provides a single sample. The recorder cannot measure RF, audio quality, battery capacity or service recovery by itself. Verify those independently. Unknown hardware can be reported without installing a driver. Review the two files and send them privately only if you choose.
+Keep the report with the private run record. Compare elapsed times, USB IDs, audio nodes, CPU, memory, temperature and clock status. Check missing observations explicitly. The console provides a single sample. The recorder cannot measure RF, audio quality or service recovery by itself. Verify those independently. Unknown hardware can be reported without installing a driver. Review the two files and send them privately only if you choose.

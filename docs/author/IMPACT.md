@@ -69,3 +69,7 @@ The physical display shows the active network even with recovery paused. Scan Jo
 Back up the card, inhibit TX and close operating clients. RC5 and earlier need one local installation to replace the old worker. The installer recognises the original RC4 bridge unit and preserves unknown edits. With RC6 installed, use Update for compatible appliance releases including managed services. Keep the network and screen private. A photograph can reveal the home Wi-Fi password.
 
 Development only. Revised panel illustrations and Update views use fixtures. Verify phone scans, button persistence, lock contention, power loss, rollback and screen reader access on hardware before qualification.
+
+## Battery scope · 16 December 2026
+
+The roadmap and field checks now exclude battery endurance trials, calibration work and runtime forecast improvements. Existing readings, settings and operator procedures remain unchanged, so the manual and its illustrations need no revision.

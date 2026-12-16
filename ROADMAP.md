@@ -2,7 +2,7 @@
 
 [RC1 release notes](https://jamesvcc.github.io/qFT8PiBridge/#release-100-rc1) · [Known issues](docs/KNOWN_ISSUES.md) · [Operator manual](https://jamesvcc.github.io/qFT8PiBridge/) · [Report a problem](https://github.com/jamesvcc/qFT8PiBridge/issues/new/choose)
 
-RC4 focuses on local discovery, portable hotspot recovery and physical controls. Prove the return home after three switches before the next portable endurance trial.
+RC4 focuses on local discovery, portable hotspot recovery and physical controls. Prove the return home after three switches.
 
 ### RC2 · Console and Terminal
 
@@ -12,7 +12,7 @@ RC4 focuses on local discovery, portable hotspot recovery and physical controls.
 ### RC3 · Upgrades, recovery and field evidence
 
 - Rehearse in-place installation, interrupted maintenance, update history and rollback. Design an encrypted backup and restore with an operator-selected password and verify credentials, network and display preferences on spare media.
-- Repeat offline hotspot, UPS endurance, recovery, client and accessibility checks. Audit diagnostic ZIP privacy, documentation and release automation before Stable.
+- Repeat offline hotspot, recovery, client and accessibility checks. Audit diagnostic ZIP privacy, documentation and release automation before Stable.
 
 - [#25](https://github.com/jamesvcc/qFT8PiBridge/issues/25) Distinguish two builds of the same version without offering a downgrade. Test a missing tag and an unavailable comparison.
 - [#26](https://github.com/jamesvcc/qFT8PiBridge/issues/26) Show intended, installed and running revisions after installation. Detect stale services and explain legitimate checkout differences after console updates.
@@ -24,13 +24,13 @@ RC4 focuses on local discovery, portable hotspot recovery and physical controls.
 | --- | --- | --- |
 | 0.9 Beta 1 | Install a station, see live radio status, manage it locally and collect diagnostics. | Reproducible software checks, offline handbook and downloadable release assets. |
 | RC1 portable checks | Arrive on site, power up, join the hotspot, operate and reconnect at home. | Clean Zero 2 W installation, offline boot, failed Wi-Fi trial and recovery, both sharing and bridge-only clients, offline ZIP and manual checks. |
-| RC1 equipment checks | Know which combinations have been tried and how long the station will run. | Published hardware matrix, measured UPS endurance, USB reconnects, outdoor screen and button checks and interrupted updates on spare media. |
+| RC1 equipment checks | Know which combinations have been tried. | Published hardware matrix, USB reconnects, outdoor screen and button checks and interrupted updates on spare media. |
 | 1.0 RC1 | Upgrade from Beta 1 without losing a working station. | Clean install and upgrade rehearsals, credential and profile retention, rollback, privacy review and handbook checks against shipped controls. |
 | 1.0 | Choose a supported configuration with a documented recovery path. | Resolve release blockers and publish tested combinations, remaining restrictions and repeatable recovery results. |
 
 ## Documentation at each milestone
 
-The [field edition](https://jamesvcc.github.io/qFT8PiBridge/) covers the first beta. Next, validate hotspot recovery and battery estimates on the portable station, check the book on Apple devices and compare the illustrated panels with field observations. Each later hardware addition needs a verified profile, connection diagram, recovery procedure and operator example. See the [acceptance record](docs/author/ACCEPTANCE.md).
+The [field edition](https://jamesvcc.github.io/qFT8PiBridge/) covers the first beta. Next, validate hotspot recovery on the portable station, check the book on Apple devices and compare the illustrated panels with field observations. Each later hardware addition needs a verified profile, connection diagram, recovery procedure and operator example. See the [acceptance record](docs/author/ACCEPTANCE.md).
 
 ## What to record in the field
 
@@ -45,7 +45,7 @@ The operating client owns contacts and transmission. The appliance provides conn
 Use [the compliance register](docs/standards/COMPLIANCE.md) for findings, evidence and closure. The priorities below define work order, not promised release dates.
 
 1. **P0 · Before qualifying a release.** Exercise RF inhibition, late connection races, private network isolation, sensitive operations and interrupted upgrades on recoverable media. Review owner and exact-revision publication guards independently. Keep unresolved mandatory checks blocking.
-2. **P1 · Before capability claims.** Benchmark Zero 2 W and Pi 5. Qualify the hotspot round trip, USB reconnection, panels and battery endurance. Review accessibility, print, Apple Books, support redaction, upstream compatibility, dependencies and licences. Decide how non-beta prerelease tags should reach operators.
+2. **P1 · Before capability claims.** Benchmark Zero 2 W and Pi 5. Qualify the hotspot round trip, USB reconnection and panels. Review accessibility, print, Apple Books, support redaction, upstream compatibility, dependencies and licences. Decide how non-beta prerelease tags should reach operators.
 3. **P2 · Ongoing.** Recheck live protections, authorship, historical downloads, credentials and equipment evidence after relevant changes. Record retests against the actual candidate.
 
 ## Field qualification from RC1 to Stable
@@ -54,7 +54,7 @@ Follow the [current findings](docs/standards/RESILIENCE.md) and [Golden Path](do
 
 ## RC4 priority order · 16 December 2026
 
-First establish offline Mac, iPhone and iPad reachability from association through address allocation to the console and bridge. Then check the replacement screen across all rotations and the embedded Terminal across keyboard and touch devices. Keep the earlier upgrade, recovery, privacy and endurance milestones open.
+First establish offline Mac, iPhone and iPad reachability from association through address allocation to the console and bridge. Then check the replacement screen across all rotations and the embedded Terminal across keyboard and touch devices. Keep the earlier upgrade, recovery and privacy milestones open.
 
 - [#25](https://github.com/jamesvcc/qFT8PiBridge/issues/25) Compare tag and running revision for equal-version Beta builds.
 - [#26](https://github.com/jamesvcc/qFT8PiBridge/issues/26) Verify the active revision independently after installation.
