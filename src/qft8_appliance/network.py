@@ -368,7 +368,8 @@ def wifi(action, name, password, reply, check_idle):
     previous = active_uuid(info["device"])
     if MARKER.exists() or TRIAL.exists():
         raise RuntimeError("Network changes paused")
-    if action == "button":
+    physical = action == "button"
+    if physical:
         if previous == info["uuid"]:
             action = "home"
         elif previous and addresses():
@@ -452,14 +453,19 @@ def wifi(action, name, password, reply, check_idle):
             if action == "hotspot" and previous:
                 write(ETC / "last-home", previous, 0o600)
             activate(info, uid)
-            if action == "home" and not any(dev == info["device"] for dev, _ in addresses()):
+            if action == "home" and not any(dev == info["device"] and ":" not in ip for dev, ip in addresses()):
                 raise RuntimeError("No home address")
             publish("hotspot" if uid == info["uuid"] else "lan", info)
+            if physical:
+                remember_selection(info, uid)
+                TRIAL.unlink(missing_ok=True)
+                return
             write(RUNTIME / "confirm", token, 0o644)
             for _ in range(120):
                 if ACCEPT.exists() and ACCEPT.read_text() == token:
                     if action == "join":
                         cmd("nmcli", "connection", "modify", "uuid", uid, "connection.autoconnect", "yes")
+                    remember_selection(info, uid)
                     TRIAL.unlink(missing_ok=True)
                     return
                 time.sleep(1)
@@ -485,6 +491,46 @@ def restore_network(info):
         publish("hotspot" if previous == info["uuid"] else "lan", info)
 
 
+def remember_selection(info, uid):
+    # A deliberate field choice survives restart. Automatic fallback never sets it.
+    choice = ETC / "field-mode"
+    if uid == info["uuid"]:
+        write(choice, "manual", 0o600)
+    else:
+        write(ETC / "last-home", uid, 0o600)
+        choice.unlink(missing_ok=True)
+
+
+def retry_home(info):
+    """Probe a saved home profile only on an unattended automatic fallback."""
+    stamp = RUNTIME / "home-retry"
+    now = time.monotonic()
+    if not stamp.exists() or not 0 <= now - float(stamp.read_text()) < 300:
+        first = not stamp.exists()
+        write(stamp, str(now), 0o600)
+        if first or hotspot_health(info) != 0:
+            return
+        try:
+            import sys
+            sys.path.insert(0, "/usr/local/lib/qft8-updates")
+            import maintenance
+            uid = home_profile(info)
+            maintenance.require_idle()
+            if hotspot_health(info) != 0 or active_uuid(info["device"]) != info["uuid"]:
+                return
+        except Exception:
+            return
+        try:
+            activate(info, uid)
+            if not any(dev == info["device"] and ":" not in ip for dev, ip in addresses()):
+                raise RuntimeError("No LAN address")
+        except (OSError, RuntimeError, subprocess.SubprocessError):
+            activate(info, info["uuid"])
+            return
+        stamp.unlink(missing_ok=True)
+        return True
+
+
 def recover():
     if not CONFIG.exists():
         return
@@ -505,7 +551,7 @@ def recover():
             observed = addresses()
             # Observe the OS for at least 60 seconds at boot. During a
             # subsequent outage require two observations 30s apart.
-            force = MARKER.exists()
+            force = MARKER.exists() or (ETC / "field-mode").exists()
             if observed:
                 stamp.unlink(missing_ok=True)
             elif not stamp.exists():
@@ -522,6 +568,10 @@ def recover():
                 else:
                     elapsed = duration >= 30
             mode = decision(info, observed, force, elapsed, active_uuid(info["device"]))
+            if mode != "hotspot":
+                (RUNTIME / "home-retry").unlink(missing_ok=True)
+            elif not force and retry_home(info):
+                mode = "lan"
             if mode != "activate":
                 publish(mode, info)
                 return

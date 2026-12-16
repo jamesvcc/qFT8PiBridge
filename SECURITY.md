@@ -29,3 +29,11 @@ With browser settings and maintenance enabled, every allowed LAN client can mana
 The owner explicitly accepts HTTP for the integrated interactive Terminal. This replaces the earlier HTTPS requirement for Terminal in sections 6 and 7. Use the same private port 8080 with no external tab, certificate, extra management account or Internet dependency. Keep the ordinary console login-free. Require an existing non-root Linux login through pinned loopback SSH, exact Host and Origin checks, resource limits and disconnection cleanup. HTTP exposes credentials, output and session integrity to network interception. Use an isolated network. Do not expose either interface publicly.
 
 The gateway processes credentials in memory. The shell retains normal permissions, sudo policy and history. It can interrupt the bridge outside the console interlocks. Disconnect clients and disable TX first. Ordinary SSH is preferable when the network cannot be isolated. Previously installed RC2 gateways are independent. Disable the old unit before migration.
+
+## RC6 · 16 December 2026
+
+The physical display shows the active network even with recovery paused. Scan Join Wi-Fi on home Wi-Fi or the hotspot and Open console on wired or wireless connections. A successful button switch keeps the new network. Web switches retain their two-minute trial. Update can wait for a busy installer and recover interrupted switches.
+
+Back up the card, inhibit TX and close operating clients. RC5 and earlier need one local installation to replace the old worker. The installer recognises the original RC4 bridge unit and preserves unknown edits. With RC6 installed, use Update for compatible appliance releases including managed services. Keep the network and screen private. A photograph can reveal the home Wi-Fi password.
+
+Owner decision superseding hotspot-only codes and runtime-only updates. Keep keys on the physical display path and out of HTTP, logs and image previews. A reviewed channel revision can supply privileged helpers and units. Protect the repository and use Development only on a spare card. Preserve exclusive installation and station safety checks.

@@ -202,9 +202,8 @@ def stage_app(sha, branch="main"):
             raise Refused("Revision changed. Check again")
         if branch != "main" and (source / "VERSION").read_text().strip() != branch[1:]:
             raise Refused("Release version mismatch")
-        # Never execute a downloaded installer, privileged helper or unit.
-        if infrastructure(source) != (host.STATE / "infrastructure.sha256").read_text():
-            raise Refused("Service changes require a local install")
+        # Stage the verified commit as data. Never invoke a downloaded installer.
+        infrastructure(source)
         return host.stage_release(source)
 
 
@@ -235,6 +234,56 @@ def restart(bridge):
         host.run("systemctl", "try-restart", "qft8-display.service")
 
 
+def recovery_module():
+    if __package__:
+        from . import recover_install
+    else:
+        import recover_install
+    return recover_install
+
+
+def service_plan(old, target):
+    """Only replace known installed files, including commissioned optional units."""
+    changes = {}
+    for path, relative in recovery_module().service_files().items():
+        if path.is_symlink() or path.resolve() != path:
+            raise Refused("Unsafe installed service path")
+        if not path.exists():
+            if relative.startswith(("systemd/qft8-power.", "systemd/qft8-display.",
+                                    "systemd/qft8-radio-audio.")):
+                continue
+            raise Refused("Missing service file: " + path.name)
+        before, after = old / relative, target / relative
+        if (before.resolve() != before or after.resolve() != after or
+                not before.is_file() or not after.is_file()):
+            raise Refused("Incomplete service bundle")
+        current = path.read_text()
+        if current == after.read_text():
+            continue
+        if current != before.read_text():
+            raise Refused("Local changes preserved: " + path.name)
+        changes[path] = (current, after.read_text(), 0o600 if path.parent.name == "qft8-updates" else 0o644)
+    digest = host.STATE / "infrastructure.sha256"
+    if digest.is_symlink():
+        raise Refused("Invalid service manifest")
+    new = infrastructure(target)
+    if new != digest.read_text():
+        changes[digest] = (digest.read_text(), new, 0o600)
+    return changes
+
+
+def apply_services(changes):
+    for path, (previous, content, mode) in changes.items():
+        if path.is_symlink() or path.read_text() != previous:
+            raise Refused("Service changed during activation")
+        host.atomic_text(path, content, mode)
+    if changes:
+        host.run("systemctl", "daemon-reload")
+        units = [str(p) for p in changes if p.suffix in (".service", ".timer", ".socket")]
+        if units:
+            host.run("systemd-analyze", "verify", *units)
+
+
 def activate(bridge, target):
     root = host.UPSTREAM if bridge else host.APP
     current = root / "current"
@@ -245,15 +294,29 @@ def activate(bridge, target):
         raise Refused("Unrecognised installation")
     pending = host.STATE / ("bridge-pending.json" if bridge else "pending.json")
     require_idle()
-    host.atomic_text(pending, json.dumps({"previous": str(old), "target": str(target)}))
+    changes = {} if bridge else service_plan(old, target)
+    record = {"previous": str(old), "target": str(target)}
+    if changes:
+        record["services"] = {str(p): values[0] for p, values in changes.items()}
+    restart_bridge = host.UNITS / "qft8-bridge.service" in changes
+    require_idle()
+    host.atomic_text(pending, json.dumps(record))
     try:
+        apply_services(changes)
         host.switch(current, target)
+        if restart_bridge:
+            host.run("systemctl", "restart", "qft8-bridge.service")
         restart(bridge)
         if not bridge:
+            host.verify_revision((target / "REVISION").read_text().strip())
             host.switch(root / "previous", old)
     except Exception:
-        host.switch(current, old)
         try:
+            if changes:
+                recovery_module().restore_services(record)
+            host.switch(current, old)
+            if restart_bridge:
+                host.run("systemctl", "restart", "qft8-bridge.service")
             restart(bridge)
         except Exception as exc:
             raise Refused("Recovery needs SSH. Check services") from exc
@@ -358,7 +421,7 @@ def set_password(request):
             with (host.STATE / "install.lock").open("a") as lock:
                 fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
                 if any((host.STATE / name).exists() for name in ("pending.json", "bridge-pending.json")):
-                    raise Refused("Finish local recovery first")
+                    raise Refused("Interrupted installation. Use Recover appliance in Update")
                 bridge_password(request["password"])
     except Refused:
         raise
@@ -445,9 +508,21 @@ def process(request, reply):
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
-            raise Refused("Maintenance already running")
+            raise Refused("Maintenance busy: " + host.busy_reason())
+        if request == {"action": "recover", "component": "appliance", "confirmed": True}:
+            if (host.STATE / "bridge-pending.json").exists() or not (host.STATE / "pending.json").exists():
+                raise Refused("No recoverable appliance update")
+            record = json.loads((host.STATE / "pending.json").read_text())
+            if not record.get("previous") or "bridge_previous" in record:
+                raise Refused("This installation needs local recovery")
+            require_idle()
+            reply({"revision": secrets.token_hex(8)})
+            host.recover_pending()
+            return
         if any((host.STATE / name).exists() for name in ("pending.json", "bridge-pending.json")):
-            raise Refused("Finish local recovery first")
+            if (host.STATE / "bridge-pending.json").exists():
+                raise Refused("Bridge recovery required before maintenance")
+            raise Refused("Interrupted installation. Use Recover appliance in Update")
         if request == {"action": "button-network"}:
             require_idle()
             hotspot_module().wifi("button", None, None, reply, require_idle)
@@ -490,13 +565,52 @@ def process(request, reply):
         publish(data)
 
 
-def display_credentials(peer):
+def active_wifi(net, device):
+    """No saved-network selector. Bind credentials to a live wireless interface."""
+    if not re.fullmatch(r"[a-zA-Z0-9_.-]{1,15}", device):
+        raise Refused("No wireless interface")
+    uid = net.active_uuid(device)
+    if not uid or not re.fullmatch("[a-fA-F0-9-]{36}", uid):
+        raise Refused("Wi-Fi disconnected")
+
+    def field(key, secret=False):
+        flags = ["--show-secrets"] if secret else []
+        raw = subprocess.check_output(["nmcli", *flags, "-e", "no", "-g", key,
+                                       "connection", "show", "uuid", uid],
+                                      text=True, timeout=2).removesuffix("\n")
+        if not raw.isprintable() and raw:
+            raise Refused("Unsupported Wi-Fi profile")
+        return raw
+
+    mode = field("802-11-wireless.mode")
+    if mode not in ("infrastructure", "ap", "", "--"):
+        raise Refused("Unsupported Wi-Fi mode")
+    ssid = field("802-11-wireless.ssid")
+    security = field("802-11-wireless-security.key-mgmt")
+    if security in ("wpa-psk", "sae"):
+        password = field("802-11-wireless-security.psk", True)
+        if not password or password == "--":
+            raise Refused("Key unavailable")
+        kind = "SAE" if security == "sae" else "WPA"
+    elif security in ("", "--"):
+        kind, password = "nopass", ""
+    else:
+        raise Refused("Use the network provider's sign-in")
+    ip = next((ip for dev, ip in net.addresses() if dev == device and ":" not in ip), None)
+    if not ssid or not ip or net.active_uuid(device) != uid:
+        raise Refused("Network changed")
+    return dict(ssid=ssid, password=password, address=ip, kind=kind)
+
+
+def display_credentials(peer, device=None):
     """Deliver only the live recovery profile to the system display process."""
     pid, _, _ = struct.unpack("3i", peer.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, 12))
     if pid <= 0 or str(pid) != command("systemctl", "show", "-p", "MainPID",
                                         "--value", "qft8-display.service").strip():
         raise Refused("Physical display required")
     net = hotspot_module()
+    if device is not None:
+        return active_wifi(net, device)
     profile = json.loads(net.CONFIG.read_text())
     if net.active_uuid(profile["device"]) != profile["uuid"]:
         raise Refused("Hotspot inactive")
@@ -519,7 +633,10 @@ def main():
             if len(packet) > 512 or not packet.endswith(b"\n"):
                 raise Refused("Invalid request")
             request = json.loads(packet)
-            if request == {"action": "display-hotspot"}:
+            if (isinstance(request, dict) and set(request) == {"action", "device"}
+                    and request["action"] == "display-wifi" and isinstance(request["device"], str)):
+                reply(display_credentials(peer, request["device"]))
+            elif request == {"action": "display-hotspot"}:
                 reply(display_credentials(peer))
             else:
                 process(request, reply)

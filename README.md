@@ -92,6 +92,12 @@ qFT8PiBridge is free software: you may redistribute it and/or modify it under th
 
 This software is provided without warranty. Upstream software remains subject to its own licence; this project is independent of the qFT8 authors.
 
+## RC6 · 16 December 2026
+
+The physical display shows the active network even with recovery paused. Scan Join Wi-Fi on home Wi-Fi or the hotspot and Open console on wired or wireless connections. A successful button switch keeps the new network. Web switches retain their two-minute trial. Update can wait for a busy installer and recover interrupted switches.
+
+Back up the card, inhibit TX and close operating clients. RC5 and earlier need one local installation to replace the old worker. The installer recognises the original RC4 bridge unit and preserves unknown edits. With RC6 installed, use Update for compatible appliance releases including managed services. Keep the network and screen private. A photograph can reveal the home Wi-Fi password.
+
 ## RC5 field candidate
 
 Join the protected hotspot with the phone camera and open the console using separate display codes. Diagnose lost client links without bypassing idle checks. Verify running revisions and compare equal-version updates safely. The bridge unit recognises intentional SIGINT exit 130. Unexpected exits retain restart handling. Keep the display private. A photograph of Join Wi-Fi contains the hotspot password. These screens require field testing.

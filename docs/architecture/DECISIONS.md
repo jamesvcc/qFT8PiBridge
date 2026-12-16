@@ -115,3 +115,11 @@ Use the existing local maintenance socket for a held display gesture, with a sep
 ## RC5 · 16 December 2026
 
 The owner requested native phone Wi-Fi joining. Only the physical display receives the active recovery profile through a local request checked against its systemd main PID. No home key, virtual image, HTTP credential route or stored code. Treat physical access as permission to join. Trust the installed display process. Keep bridge login separate. Preserve maintenance refusals and rely on upstream recovery. Exit 130 was observed after a deliberate SIGINT. Force restart on unexpected 130 under the existing rate limit.
+
+## RC6 · 16 December 2026
+
+The physical display shows the active network even with recovery paused. Scan Join Wi-Fi on home Wi-Fi or the hotspot and Open console on wired or wireless connections. A successful button switch keeps the new network. Web switches retain their two-minute trial. Update can wait for a busy installer and recover interrupted switches.
+
+Back up the card, inhibit TX and close operating clients. RC5 and earlier need one local installation to replace the old worker. The installer recognises the original RC4 bridge unit and preserves unknown edits. With RC6 installed, use Update for compatible appliance releases including managed services. Keep the network and screen private. A photograph can reveal the home Wi-Fi password.
+
+Owner decision superseding hotspot-only codes and runtime-only updates. Keep keys on the physical display path and out of HTTP, logs and image previews. A reviewed channel revision can supply privileged helpers and units. Protect the repository and use Development only on a spare card. Preserve exclusive installation and station safety checks.

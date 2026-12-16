@@ -41,6 +41,37 @@ from qft8_appliance.st7789 import profile, rgb565
 
 
 class DisplayTests(unittest.TestCase):
+    def test_display_entry_point(self):
+        import subprocess
+        result = subprocess.run([sys.executable, "-m", "qft8_appliance.display", "--help"],
+                                cwd=Path(__file__).resolve().parents[1]/"src",
+                                check=True, capture_output=True, text=True, timeout=10)
+        self.assertIn("--backend", result.stdout)
+
+    def test_live_network_without_recovery(self):
+        from qft8_appliance import display, status
+        from unittest.mock import patch
+        from types import SimpleNamespace
+        interfaces = [dict(ifname="wlan0", addr_info=[
+            dict(family="inet", scope="global", local="10.0.0.165")])]
+        with patch.object(status, "command", return_value="type managed\n ssid Field demo"):
+            link = status.connection(interfaces, None)
+        sample = dict(availability="current", connection={"value":link},
+                      bridge={"process":{"value":"active"}})
+        readings = dict(page_rows(sample, "network")[1])
+        self.assertEqual(readings["Mode"], "Wi-Fi")
+        self.assertEqual(readings["SSID"], "Field demo")
+        self.assertEqual(readings["Console"], "10.0.0.165:8080")
+        physical = SimpleNamespace(backend="st7789")
+        self.assertIn("join", display.screen_pages(sample, physical, display.PAGES))
+        self.assertEqual(display.screen_pages(sample, SimpleNamespace(backend="image"),
+                                              display.PAGES), display.PAGES)
+        link.update(mode="Ethernet")
+        self.assertNotIn("join", display.screen_pages(sample, physical, display.PAGES))
+        self.assertEqual(display.hotspot_page(sample, physical, "network", 8, 8), "Open console")
+        self.assertEqual(display.status_signal("CAT", "fault"), ("error", "×"))
+        self.assertEqual(display.status_signal("Mode", "Unknown"), ("muted", "?"))
+
     def test_private_hotspot_rotation(self):
         from qft8_appliance.display import hotspot_page
         from types import SimpleNamespace
@@ -132,10 +163,10 @@ class DisplayTests(unittest.TestCase):
                                           "address": "192.168.50.1"}}}
         title, fields, note = rows(sample)
         self.assertEqual(title, "Maintenance hotspot")
-        self.assertIn(("TCP clients", "Unavailable"), fields)
+        self.assertIn(("TCP peers", "Unknown"), fields)
         sample["bridge"]["tcp_connections"] = {"state": "known", "value": 1}
-        self.assertIn(("TCP clients", "1"), rows(sample)[1])
-        self.assertIn(("CAT", "Unavailable"), page_rows(sample, "radio")[1])
+        self.assertIn(("TCP peers", "1"), rows(sample)[1])
+        self.assertIn(("CAT", "Unknown"), page_rows(sample, "radio")[1])
         self.assertIn("Example", note)
         sample["network"]["value"].insert(0, "10.0.0.2")
         sample["recovery"]["value"]["associated"] = 2
@@ -196,7 +227,7 @@ class DisplayTests(unittest.TestCase):
     def test_unknown_metrics_are_not_fabricated(self):
         title, fields, _ = page_rows({"availability": "current"}, "system")
         self.assertEqual(title, "System health")
-        self.assertTrue(all(v == "Unavailable" for _, v in fields))
+        self.assertTrue(all(v == "Unknown" for _, v in fields))
         _, fields, _ = page_rows({"availability": "current",
                                   "system": {"memory_available_mib": {"value": 200,
                                                                      "state": "known"}}},

@@ -55,6 +55,7 @@ def snapshot(state="confirm", **fields):
 
 def check(page):
     posts = []
+    busy = []
     errors = []
     current = snapshot("charging", direction="charging", battery_current_ma=487,
                        bus_voltage_v=4.196)
@@ -69,7 +70,10 @@ def check(page):
             route.fulfill(content_type="application/zip", body=b"fixture")
         elif path == "/api/updates":
             posts.append(route.request.post_data_json)
-            route.fulfill(json={"revision":"accepted"})
+            if busy:
+                route.fulfill(status=409, json={"error":busy.pop()})
+            else:
+                route.fulfill(json={"revision":"checked"})
         elif path in ("/api/settings/power", "/api/settings/password"):
             posts.append(route.request.post_data_json)
             route.fulfill(json={"revision":"accepted"})
@@ -245,6 +249,13 @@ def check(page):
     page.once("dialog", lambda dialog: dialog.dismiss())
     apply.click()
     assert len(posts) == 2
+    busy.append("Maintenance busy: Network trial")
+    page.once("dialog", lambda dialog: dialog.accept())
+    page.locator("#force-update").click()
+    expect(page.locator("#force-update")).to_have_text("Cancel wait")
+    expect(page.locator("#force-update")).to_have_text("Force update", timeout=6500)
+    assert posts[-1] == posts[-2] == dict(action="install", component="appliance",
+                                        revision="checked", confirmed=True)
     page.once("dialog", lambda dialog: dialog.accept())
     with page.expect_request("http://localhost/api/updates") as sent:
         apply.click()

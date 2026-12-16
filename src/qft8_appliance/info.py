@@ -148,6 +148,8 @@ def maintenance_reason(data):
     if data.get("clients"):
         return "Disconnect the qFT8 client"
     if any(row["active"] for row in data.get("faults", [])):
+        if data.get("client_closed"):
+            return "Client closed the connection. Reconnect and use Disconnect"
         return "Client link lost. Reconnect, then disconnect normally"
     if data.get("health") != "ok":
         return "qFT8 health " + (data.get("health") or "unavailable")
@@ -161,7 +163,11 @@ def snapshot():
     doc = fetch("/status")
     data = select(doc)
     if data is not None:
-        health = (fetch("/health") or {}).get("state")
+        report = fetch("/health") or {}
+        health = report.get("state")
+        # Classify the exact observed upstream string without publishing free text.
+        data["client_closed"] = (health == "fault" and report.get("reason") ==
+                                 "the link to the client was lost: the client closed the connection")
         if time.monotonic() - started > 3:
             return None
         data["health"] = health if health in ("ok", "degraded", "fault") else None

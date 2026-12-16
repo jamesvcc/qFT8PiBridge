@@ -41,6 +41,22 @@ from qft8_appliance.network import decision, choose_subnet
 
 
 class NetworkTests(unittest.TestCase):
+    def test_retry_waits_and_restores_hotspot_if_home_has_no_address(self):
+        from unittest.mock import Mock, call
+        info = dict(device="wlan0", uuid="field")
+        with tempfile.TemporaryDirectory() as tmp, patch.object(network, "RUNTIME", Path(tmp)), \
+                patch.object(network.time, "monotonic", side_effect=[1, 302, 603]), \
+                patch.object(network, "hotspot_health", side_effect=[1, 0, 0]), \
+                patch.object(network, "home_profile", return_value="home"), \
+                patch.object(network, "active_uuid", return_value="field"), \
+                patch.object(network, "addresses", return_value=[]), \
+                patch.dict(sys.modules, maintenance=Mock()), patch.object(network, "activate") as switch:
+            network.retry_home(info)
+            network.retry_home(info)
+            switch.assert_not_called()
+            network.retry_home(info)
+            self.assertEqual(switch.call_args_list, [call(info,"home"),call(info,"field")])
+
     def test_lost_observations_cancel_outage_timer(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
@@ -189,7 +205,7 @@ class NetworkTests(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 network.home_profile({"uuid":"ap"})
 
-    def test_button_trials_restore_previous_profile(self):
+    def test_button_switch_commits_without_web_confirmation(self):
         for start, target in [("home","ap"), ("ap","home")]:
             with tempfile.TemporaryDirectory() as folder:
                 p = Path(folder)
@@ -203,6 +219,8 @@ class NetworkTests(unittest.TestCase):
                                     addresses=Mock(return_value=[("wlan0","192.0.2.4")])), \
                         patch.object(network.time,"sleep"):
                     network.wifi("button", None, None, Mock(), idle)
-                    self.assertEqual([c.args[1] for c in activate.call_args_list], [target, start])
+                    self.assertEqual([c.args[1] for c in activate.call_args_list], [target])
+                    self.assertEqual((p/"field-mode").exists(), target == "ap")
+                    self.assertFalse((p/"confirm").exists())
                     idle.assert_called_once()
                     self.assertFalse(network.TRIAL.exists())

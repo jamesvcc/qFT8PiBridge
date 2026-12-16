@@ -51,3 +51,11 @@ The repository owner authorises Codex to squash-merge pull requests implementing
 Before merging, verify scope against the request, review the final diff, resolve review threads and verify required checks and applicable security analysis on the exact current head. Use the protected pull request path with the expected head SHA. Recheck after changes. Verify the merged tree and report outstanding field checks.
 
 This authority excludes unrelated work, new security exceptions, protection bypasses, releases, tags and deployment to devices. A request for review only or a direction to hold takes precedence. Separate platform controls still apply.
+
+## RC6 · 16 December 2026
+
+The physical display shows the active network even with recovery paused. Scan Join Wi-Fi on home Wi-Fi or the hotspot and Open console on wired or wireless connections. A successful button switch keeps the new network. Web switches retain their two-minute trial. Update can wait for a busy installer and recover interrupted switches.
+
+Back up the card, inhibit TX and close operating clients. RC5 and earlier need one local installation to replace the old worker. The installer recognises the original RC4 bridge unit and preserves unknown edits. With RC6 installed, use Update for compatible appliance releases including managed services. Keep the network and screen private. A photograph can reveal the home Wi-Fi password.
+
+Owner decision superseding hotspot-only codes and runtime-only updates. Keep keys on the physical display path and out of HTTP, logs and image previews. A reviewed channel revision can supply privileged helpers and units. Protect the repository and use Development only on a spare card. Preserve exclusive installation and station safety checks.
