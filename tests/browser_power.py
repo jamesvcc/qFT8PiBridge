@@ -297,12 +297,15 @@ def check(page):
     with page.expect_request("http://localhost/api/control") as req:
         page.locator('#timing-save').click()
     assert req.value.post_data_json["values"] == [30,0]
+    # Finish the visible save and its status refresh before measuring hidden polls.
+    page.wait_for_function("() => !timingBusy && !busy")
+    page.evaluate("Object.defineProperty(document,'hidden',{value:true,configurable:true})")
+    page.wait_for_function("() => document.hidden && !busy")
     update({"availability":"unavailable"})
     expect(page.locator(".meter")).to_have_count(0)
     expect(page.locator("#checks .ok")).to_have_count(0)
     requests=[]
     page.on("request",lambda req:requests.append(req.url))
-    page.evaluate("Object.defineProperty(document,'hidden',{value:true,configurable:true})")
     page.evaluate("() => poll()")
     assert not requests,requests
     assert not errors, errors
