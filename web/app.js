@@ -610,7 +610,7 @@ function connectionBlock(s) {
   const info = known(s.information_server);
   if (info?.clients > 0) return 'Disconnect the qFT8 client';
   if (info?.keyed === true) return 'Stop transmitting';
-  return info?.maintenance_idle === true ? '' : 'Check qFT8 status and disable TX';
+  return info?.maintenance_idle === true ? '' : (info?.maintenance_reason || 'Check qFT8 status and disable TX');
 }
 
 function sessionLabel(info) {
@@ -1168,7 +1168,9 @@ function render(s) {
     if (data.clock_synced === false) flags.push('Client clock out of sync');
     if (data.tx_armed) flags.push('TX armed');
   }
-  if (data?.health === 'fault') flags.push('Bridge fault');
+  if (data?.faults?.some(event => event.active)) flags.push('Client link lost');
+  else if (data?.health === 'fault') flags.push('Bridge fault');
+  else if (data?.faults?.some(event => !event.active)) flags.push('Previous link loss');
   byId('faults').replaceChildren(...flags.map(f=>{
     const badge = document.createElement('span');
     badge.append(icon('missing'),f);

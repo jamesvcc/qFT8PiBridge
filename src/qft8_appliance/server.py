@@ -278,7 +278,10 @@ class Handler(BaseHTTPRequestHandler):
             self.send_data(json.dumps(current()).encode(), "application/json")
         elif self.path == "/health":
             data = current()
-            self.send_data(json.dumps({"status": data["availability"]}).encode(),
+            self.send_data(json.dumps({"status": data["availability"],
+                                       "version": data.get("appliance_version"),
+                                       "revision": (ROOT / "REVISION").read_text().strip()
+                                       if (ROOT / "REVISION").is_file() else None}).encode(),
                            "application/json",
                            200 if data["availability"] == "current" else 503)
         elif self.path in FILES:

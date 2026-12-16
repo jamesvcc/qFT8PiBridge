@@ -36,6 +36,7 @@ from pathlib import Path
 import re
 import secrets
 import socket
+import struct
 import subprocess
 import sys
 import tempfile
@@ -123,7 +124,7 @@ def appliance_candidate():
         if not choices:
             raise Refused("No releases on this channel yet")
         key, branch = max(choices)
-        if key <= version_key(installed):
+        if key < version_key(installed):
             return revision, installed, False
     ref = "refs/heads/main" if branch == "main" else "refs/tags/" + branch
     rows = command("git", "ls-remote", "--exit-code", REPO, ref, ref + "^{}").splitlines()
@@ -131,6 +132,17 @@ def appliance_candidate():
     sha = refs.get(ref + "^{}", refs.get(ref, ""))
     if not re.fullmatch("[a-f0-9]{40}", sha):
         raise Refused("Revision unavailable")
+    if branch != "main" and key == version_key(installed) and sha != revision:
+        if not re.fullmatch("[a-f0-9]{40}", revision):
+            raise Refused("Installed revision unavailable")
+        comparison = host.github_json(f"jamesvcc/qFT8PiBridge/compare/{revision}...{sha}?per_page=1")
+        relation = comparison.get("status")
+        if relation == "behind":
+            raise Refused("Installed revision is newer than the tag. Keep the local build")
+        if relation == "diverged":
+            raise Refused("Revisions diverged. Compare the local build with the tag")
+        if relation != "ahead":
+            raise Refused("Revision comparison unavailable")
     return sha, ("main · " + sha[:8] if branch == "main" else branch), sha != revision
 
 
@@ -165,8 +177,13 @@ def require_idle():
         # This copy is installed next to the worker by the local installer.
         from bridge_transport import SOCKETS, classify
         import info as api
-    if (api.snapshot() or {}).get("maintenance_idle") is not True or not host.bridge_listener(13502):
-        raise Refused("Check qFT8 status and disable TX")
+    state = api.snapshot()
+    if not state:
+        raise Refused("qFT8 status unavailable")
+    if not host.bridge_listener(13502):
+        raise Refused("qFT8 information listener unavailable")
+    if (state or {}).get("maintenance_idle") is not True:
+        raise Refused(api.maintenance_reason(state))
     if not classify(command(*SOCKETS))["idle"]:
         raise Refused("Disconnect bridge clients first")
     if not host.bridge_listener() or not host.console_ready():
@@ -473,6 +490,20 @@ def process(request, reply):
         publish(data)
 
 
+def display_credentials(peer):
+    """Deliver only the live recovery profile to the system display process."""
+    pid, _, _ = struct.unpack("3i", peer.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, 12))
+    if pid <= 0 or str(pid) != command("systemctl", "show", "-p", "MainPID",
+                                        "--value", "qft8-display.service").strip():
+        raise Refused("Physical display required")
+    net = hotspot_module()
+    profile = json.loads(net.CONFIG.read_text())
+    if net.active_uuid(profile["device"]) != profile["uuid"]:
+        raise Refused("Hotspot inactive")
+    net.verify_profile(profile)
+    return {key: profile[key] for key in ("ssid", "password", "address")}
+
+
 def main():
     with socket.socket(fileno=os.dup(0)) as peer:
         with open(os.devnull, "rb") as null:
@@ -487,7 +518,11 @@ def main():
             packet = peer.makefile("rb").readline(513)
             if len(packet) > 512 or not packet.endswith(b"\n"):
                 raise Refused("Invalid request")
-            process(json.loads(packet), reply)
+            request = json.loads(packet)
+            if request == {"action": "display-hotspot"}:
+                reply(display_credentials(peer))
+            else:
+                process(request, reply)
         except Refused as exc:
             reply({"error": str(exc)})
         except Exception:

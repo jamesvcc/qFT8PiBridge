@@ -92,7 +92,9 @@ qFT8PiBridge is free software: you may redistribute it and/or modify it under th
 
 This software is provided without warranty. Upstream software remains subject to its own licence; this project is independent of the qFT8 authors.
 
-## RC4 field candidate
+## RC5 field candidate
+
+Join the protected hotspot with the phone camera and open the console using separate display codes. Diagnose lost client links without bypassing idle checks. Verify running revisions and compare equal-version updates safely. The bridge unit recognises intentional SIGINT exit 130. Unexpected exits retain restart handling. Keep the display private. A photograph of Join Wi-Fi contains the hotspot password. These screens require field testing.
 
 Install locally in your existing checkout. Disable TX, disconnect operating clients, retain SSH by IP and back up the card first. The network helper, display inputs and maintenance worker require this local upgrade. The browser updater cannot replace them.
 

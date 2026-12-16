@@ -111,3 +111,7 @@ On RC3, a Zero 2 W on Trixie issued two leases and served the console after pass
 ## RC4 · 16 December 2026
 
 Use the existing local maintenance socket for a held display gesture, with a separate request unavailable to HTTP, installer locking, station idle checks and the same trial rollback as Station. No arbitrary profile or command comes from GPIO. Confirm reference wiring locally. On LAN return reannounce with Avahi, probe IPv4 via avahi-utils and limit repeated restarts. Never reset NetworkManager to repair discovery.
+
+## RC5 · 16 December 2026
+
+The owner requested native phone Wi-Fi joining. Only the physical display receives the active recovery profile through a local request checked against its systemd main PID. No home key, virtual image, HTTP credential route or stored code. Treat physical access as permission to join. Trust the installed display process. Keep bridge login separate. Preserve maintenance refusals and rely on upstream recovery. Exit 130 was observed after a deliberate SIGINT. Force restart on unexpected 130 under the existing rate limit.

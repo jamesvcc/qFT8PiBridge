@@ -65,3 +65,7 @@ First establish offline Mac, iPhone and iPad reachability from association throu
 
 - [#37](https://github.com/jamesvcc/qFT8PiBridge/issues/37) If the local name fails after a switch, use the displayed IP on port 8080. Verify from another device after recovery.
 - [#38](https://github.com/jamesvcc/qFT8PiBridge/issues/38) If button presses do nothing, check the input profile and Buttons ready in Settings. Use Station while physical tests remain open.
+
+## RC5 · 16 December 2026
+
+Join the protected hotspot with the phone camera and open the console using separate display codes. Diagnose lost client links without bypassing idle checks. Verify running revisions and compare equal-version updates safely. The bridge unit recognises intentional SIGINT exit 130. Unexpected exits retain restart handling. Pending field checks include camera scans, actual display clear on network change, interrupted upgrade and idle recovery on both reference boards.

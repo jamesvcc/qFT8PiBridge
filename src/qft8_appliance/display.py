@@ -546,6 +546,48 @@ class ManagedOutput:
             pass
 
 
+def hotspot_page(status, driver, selected, now, interval):
+    if (selected != "network" or status.get("availability") != "current"
+            or status.get("button_notice") or driver.backend not in ("st7789", "hdmi")
+            or value(status, "bridge", "process") != "active"
+            or (value(status, "recovery") or {}).get("mode") != "hotspot"):
+        return None
+    return (None, "Join Wi-Fi", "Open console")[int(now // max(8, interval)) % 3]
+
+
+def hotspot_image(driver, label, recovery):
+    """Render in memory only. Never send the key to an image backend or argv."""
+    from PIL import Image, ImageDraw, ImageFont
+    from .server import worker
+    from ipaddress import IPv4Address
+    address = str(IPv4Address(recovery["address"]))
+    if label == "Join Wi-Fi":
+        profile = worker({"action": "display-hotspot"}, 3)
+        if profile["ssid"] != recovery["ssid"] or profile["address"] != address:
+            raise ValueError("Hotspot changed")
+
+        def escape(field):
+            return "".join(("\\" if c in '\\;,:"' else "") + c for c in field)
+
+        payload = f'WIFI:T:WPA;S:{escape(profile["ssid"])};P:{escape(profile["password"])};;'
+    else:
+        payload = f"http://{address}:8080/"
+    png = subprocess.run(["qrencode", "-s", "1", "-m", "4", "-o", "-"],
+                         input=payload.encode(), capture_output=True, check=True, timeout=2)
+    code = Image.open(io.BytesIO(png.stdout)).convert("RGBA").convert("RGB")
+    w, h = driver.width, driver.height
+    bar = max(18, min(w, h) // 8)
+    size = min(w, h - bar) // code.width * code.width
+    if size < 2 * code.width:
+        raise ValueError("Display too small")
+    image = Image.new("RGB", (w, h), "white")
+    font = ImageFont.truetype("DejaVuSans-Bold.ttf", int(bar * .56))
+    ImageDraw.Draw(image).text((w // 2, bar // 2), label, font=font, fill="black", anchor="mm")
+    image.paste(code.resize((size, size), Image.Resampling.NEAREST),
+                ((w - size) // 2, (h + bar - size) // 2))
+    return image
+
+
 def request_network():
     from .server import worker
     try:
@@ -691,6 +733,11 @@ def run(driver, once=False, splash_only=False, page="auto", interval=8, buttons=
                 status, selected = {"availability": "unavailable"}, "overview"
                 model = (selected, page_rows(status, selected))
             grid = getattr(driver, "grid", False) and driver.backend == "st7789"
+            label = None if grid or once or not isinstance(driver, ManagedOutput) else (
+                hotspot_page(status, driver, selected, now, interval))
+            if label:
+                recovery = value(status, "recovery")
+                model = (label, recovery.get("ssid"), recovery.get("address"), driver.revision)
             if grid:
                 model = ("grid", driver.revision)
             if isinstance(driver, ManagedOutput) and driver.backend == "none":
@@ -698,6 +745,12 @@ def run(driver, once=False, splash_only=False, page="auto", interval=8, buttons=
             elif model != previous_model:
                 image = (alignment_grid(driver.width, driver.height) if grid else
                          render(status, driver.width, driver.height, selected, phase))
+                if label:
+                    try:
+                        image = hotspot_image(driver, label, recovery)
+                    except Exception:
+                        # Retain the ordinary Network page on any optional QR failure.
+                        pass
                 digest = hashlib.sha256(image.tobytes()).digest()
                 if digest != previous:
                     driver.present(image)

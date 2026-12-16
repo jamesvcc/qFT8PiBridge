@@ -42,3 +42,7 @@ At first load, Tab reaches Skip to article and Enter moves focus to the reading 
 ## RC3 development
 
 Synthetic SSH and browser tests do not qualify the Zero 2 W. Hardware checks remain open for client association, DHCP, support collection, panel alignment, sustained sessions, screen readers and recovery. Do not rely on field access until the target clients can reconnect offline.
+
+## RC5 · Field checks outstanding
+
+Verify Join Wi-Fi and Open console on iOS and Android, both physical backends, profile rotation, recovery and virtual fallback. Confirm no credential in support files. Check lost link, reconnect, clean disconnect, intentional stop and unexpected exit on spare media. Check revision mismatch rollback and resource use on both boards. No physical qualification is claimed.

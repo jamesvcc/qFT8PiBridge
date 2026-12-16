@@ -123,6 +123,39 @@ def select(doc):
     return data
 
 
+def fault_history(doc):
+    """Keep only documented link events. Exclude free text and station identifiers."""
+    rows = doc.get("faults")
+    result = []
+    for row in rows[-16:] if isinstance(rows, list) else ():
+        if (not isinstance(row, dict) or row.get("code") != "LINK_LOST"
+                or row.get("component") != "bridge" or type(row.get("active")) is not bool):
+            continue
+        event = {"code": "LINK_LOST", "active": row["active"]}
+        for key in ("first_utc", "last_utc", "recovered_utc"):
+            stamp = row.get(key)
+            if type(stamp) is int and 0 <= stamp < 10**15:
+                event[key] = stamp
+        result.append(event)
+    return result
+
+
+def maintenance_reason(data):
+    if not data:
+        return "qFT8 status unavailable"
+    if data.get("keyed") is True or data.get("tx_armed") is True:
+        return "Stop transmitting and disable TX"
+    if data.get("clients"):
+        return "Disconnect the qFT8 client"
+    if any(row["active"] for row in data.get("faults", [])):
+        return "Client link lost. Reconnect, then disconnect normally"
+    if data.get("health") != "ok":
+        return "qFT8 health " + (data.get("health") or "unavailable")
+    if data.get("listening") is not True:
+        return "Bridge listener unavailable"
+    return "Cannot confirm idle station. Check activity and TX state"
+
+
 def snapshot():
     started = time.monotonic()
     doc = fetch("/status")
@@ -132,13 +165,16 @@ def snapshot():
         if time.monotonic() - started > 3:
             return None
         data["health"] = health if health in ("ok", "degraded", "fault") else None
+        data["faults"] = fault_history(doc)
         # A disconnected bridge reports null client-only activity fields.
         activity = doc.get("activity")
         data["maintenance_idle"] = (
-            data["clients"] == 0 and data["listening"] is True
+            not any(event["active"] for event in data["faults"])
+            and data["clients"] == 0 and data["listening"] is True
             and data["keyed"] is False and data["health"] == "ok"
             and isinstance(activity, dict) and "tx_armed" in activity
             and (activity["tx_armed"] is None or activity["tx_armed"] is False)
             and "state" in activity and activity["state"] in (None, "idle")
         )
+        data["maintenance_reason"] = None if data["maintenance_idle"] else maintenance_reason(data)
     return data
