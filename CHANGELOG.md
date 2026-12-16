@@ -4,6 +4,19 @@ Record user-facing changes under Unreleased. Move them into a versioned section 
 
 ## Unreleased
 
+## 1.0.0-rc.7 · 16 December 2026 · Beta
+
+**Field test only.** Control the backlight, dim the image and set separate sleep delays for normal and battery use. Choose hotspot recovery delays. Review connection changes, recent power readings, bridge recovery guidance and update progress.
+
+Use a backed-up card on a trusted network. Inhibit TX and disconnect clients. From RC6, choose Development for the merged main build or Beta once a candidate is published. Save the channel, check for updates and verify the offered revision before installing. Reload and check the running revision. For a failed switch use Recover appliance when offered. Keep independent access and a known working card.
+
+Physical dimming of the backlight is unverified. Sleep uses the existing on/off line. No automatic shutdown or radio control is introduced. Phone scans, offline reconnects, physical wake, rollback and resource checks remain open.
+
+### Known issues
+
+- [#31](https://github.com/jamesvcc/qFT8PiBridge/issues/31) RC3 hotspot joins can time out. Both Apple clients joined with PMF off on one Zero 2 W. Recheck offline bridge access before travel.
+- [#37](https://github.com/jamesvcc/qFT8PiBridge/issues/37) If the local name fails after a switch, use the displayed IP on port 8080. Verify from another device after recovery.
+
 ## 1.0.0-rc.6 · 16 December 2026 · Beta
 
 The physical display shows the active network even with recovery paused. Scan Join Wi-Fi on home Wi-Fi or the hotspot and Open console on wired or wireless connections. A successful button switch keeps the new network. Web switches retain their two-minute trial. Update can wait for a busy installer and recover interrupted switches.

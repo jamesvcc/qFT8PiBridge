@@ -214,7 +214,9 @@ def page_rows(status, page):
             ("Mode", mode), ("Address", address or absent), ("SSID", ssid),
             ("Console", address + ":8080" if address else absent),
             ("Linked", fmt(recovery.get("associated"))) if hotspot else ("UTC sync", fmt(value(status, "clock"))),
-        ], "Keep connection?" if status.get("network_trial") else ""
+        ], ("Keep connection?" if status.get("network_trial") else
+            fmt(value(status, "wifi_dbm"), " dBm") if mode == "Wi-Fi" else
+            ("Field hotspot" if recovery.get("manual") else "Auto recovery" if recovery.get("manual") is False else "") if hotspot else "")
     if page == "power":
         power = value(status, "power") or {}
         if not power:
@@ -597,6 +599,7 @@ class ManagedOutput:
         try:
             atomic(path, json.dumps({"monotonic": time.monotonic(), "mode": self.mode,
                     "backend": self.backend, "revision": self.revision,
+                    "light": getattr(self, "light", "on") if self.can_sleep else "unsupported",
                     "state": self.state, "buttons": getattr(self, "buttons", "missing")}) + "\n", 0o644)
         except OSError:
             pass
@@ -675,6 +678,48 @@ def request_network():
     return "Check Station"
 
 
+class ScreenTimer:
+    def __init__(self, now):
+        self.active = now
+        self.started = time.time()
+        self.command = self.revision = None
+        self.warning = False
+
+    def update(self, status, nav, now, capable, pressed=False, grid=False):
+        from .hardware_settings import LIGHT
+        prefs = status.get("lighting") or LIGHT
+        request = status.get("light_request") or {}
+        power = value(status, "power") or {}
+        info = value(status, "information_server") or {}
+        warning = bool(power.get("low_voltage_warning") or info.get("health") == "fault")
+        critical = (status.get("availability") != "current" or
+                    value(status, "bridge", "process") != "active" or
+                    value(status, "network") == [] or grid or not capable)
+        if pressed or prefs.get("revision") != self.revision:
+            self.active = now
+            if self.revision != prefs.get("revision"):
+                nav.sleeping = False
+            self.revision = prefs.get("revision")
+        if (isinstance(request, dict) and request.get("id") != self.command and
+                type(request.get("at")) in (int, float) and request["at"] >= self.started and
+                0 <= time.time() - request["at"] < 15):
+            self.command = request["id"]
+            self.active = now
+            nav.sleeping = request.get("action") == "off"
+        if critical or (warning and not self.warning and prefs["wake"]):
+            self.active = now
+            nav.sleeping = False
+        self.warning = warning
+        timeout = prefs["sleep"]
+        if power.get("direction") == "discharging" and prefs["battery_sleep"] >= 0:
+            timeout = prefs["battery_sleep"]
+        if timeout and now - self.active >= timeout:
+            nav.sleeping = True
+        if nav.sleeping:
+            return "off"
+        return "dim" if prefs["dim"] and now - self.active >= prefs["dim"] else "on"
+
+
 def run(driver, once=False, splash_only=False, page="auto", interval=8, buttons=None):
     previous = None
     previous_model = None
@@ -708,6 +753,7 @@ def run(driver, once=False, splash_only=False, page="auto", interval=8, buttons=
         if buttons is not None and isinstance(driver, ManagedOutput):
             buttons.gestures.actions = driver.actions or original_actions
         notice, notice_until = "", 0
+        timer = ScreenTimer(time.monotonic())
         last_report = 0
         last_sleep = False
         can_sleep = getattr(driver, "can_sleep", False)
@@ -715,6 +761,7 @@ def run(driver, once=False, splash_only=False, page="auto", interval=8, buttons=
             if getattr(driver, "should_exit", lambda: False)():
                 return
             now = time.monotonic()
+            action = None
             if buttons is not None:
                 try:
                     action = buttons.poll(now)
@@ -784,13 +831,9 @@ def run(driver, once=False, splash_only=False, page="auto", interval=8, buttons=
                 status = dict(status, button_notice=notice)
             elif "button_notice" in status:
                 status.pop("button_notice")
-            # A fault or recovery condition overrides user-selected sleep.
-            priority = (status.get("availability") != "current" or
-                        value(status, "bridge", "process") != "active" or
-                        (value(status, "recovery") or {}).get("mode") == "hotspot" or
-                        value(status, "network") == [])
-            if priority:
-                nav.sleeping = False
+            light = timer.update(status, nav, now, can_sleep and not once, bool(action), getattr(driver, "grid", False))
+            if isinstance(driver, ManagedOutput):
+                driver.light = light
             if nav.sleeping:
                 if not last_sleep:
                     driver.set_sleep(True)
@@ -798,6 +841,7 @@ def run(driver, once=False, splash_only=False, page="auto", interval=8, buttons=
                 time.sleep(.05)
                 continue
             if last_sleep:
+                driver.set_sleep(False)
                 previous = previous_model = None
                 last_sleep = False
             qr_choice = selected
@@ -822,6 +866,8 @@ def run(driver, once=False, splash_only=False, page="auto", interval=8, buttons=
                          recovery.get("device"), int(now // 15) if nav.paused else None)
             if grid:
                 model = ("grid", driver.revision)
+            shade = status["lighting"]["shade"] if light == "dim" else 100
+            model = (model, shade)
             if isinstance(driver, ManagedOutput) and driver.backend == "none":
                 previous_model = None
             elif model != previous_model:
@@ -833,6 +879,9 @@ def run(driver, once=False, splash_only=False, page="auto", interval=8, buttons=
                     except Exception:
                         image = render(dict(status, button_notice="QR unavailable"),
                                        driver.width, driver.height, "network")
+                if shade < 100:
+                    from PIL import ImageEnhance
+                    image = ImageEnhance.Brightness(image).enhance(shade / 100)
                 digest = hashlib.sha256(image.tobytes()).digest()
                 if digest != previous:
                     driver.present(image)

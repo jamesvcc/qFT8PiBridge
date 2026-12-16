@@ -68,6 +68,10 @@ def check(page):
             route.fulfill(json=current)
         elif path == "/api/hardware-check":
             route.fulfill(content_type="application/zip", body=b"fixture")
+        elif path == "/api/settings/light":
+            route.fulfill(json=current["lighting"])
+        elif path == "/api/control":
+            route.fulfill(json={"revision":"confirmed"})
         elif path == "/api/updates":
             posts.append(route.request.post_data_json)
             if busy:
@@ -269,6 +273,30 @@ def check(page):
     expect(page.locator("#hardware-download")).to_be_visible()
     page.locator("#hardware-case").select_option("inventory")
     expect(page.locator("#hardware-download")).to_be_hidden()
+    station.update(lighting=dict(dim=0,shade=40,sleep=0,battery_sleep=-1,wake=True,revision=REVISION),
+                   hardware_settings=dict(state="known",revision=REVISION,browser_write=True,
+                     mode="configured",rotation=-1,origin=-1,width=240,height=240,grid=False,actions=None),
+                   display_output=dict(state="active",light="on",buttons="ready"),
+                   network_timing=[30,300], identity=dict(browser_write=True))
+    update(station)
+    page.locator('[data-view="settings"]').click()
+    page.locator('#lighting summary').click()
+    with page.expect_request("http://localhost/api/settings/light") as req:
+        page.locator('#light-off').click()
+    assert req.value.post_data_json["action"] == "off"
+    update(station)
+    page.locator('#sleep').select_option("300")
+    with page.expect_request("http://localhost/api/settings/light") as req:
+        page.locator('#light-save').click()
+    assert req.value.post_data_json["prefs"]["sleep"] == 300
+    station["display_output"]["light"] = "unsupported"
+    update(station)
+    expect(page.locator('#light-off')).to_be_disabled()
+    page.locator('[data-view="network"]').click()
+    page.locator('#retry-delay').select_option("0")
+    with page.expect_request("http://localhost/api/control") as req:
+        page.locator('#timing-save').click()
+    assert req.value.post_data_json["values"] == [30,0]
     update({"availability":"unavailable"})
     expect(page.locator(".meter")).to_have_count(0)
     expect(page.locator("#checks .ok")).to_have_count(0)

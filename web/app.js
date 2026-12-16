@@ -582,6 +582,10 @@ function renderRadioDiagnostics(s) {
   if (!r) return;
   const a = r.bridge_audio;
   const issues = [];
+  const status = known(s.information_server);
+  if (status?.client_closed) issues.push('Client closed. Reconnect and use Disconnect before maintenance.');
+  if (r.devices?.serial?.length === 0 || r.devices?.audio?.length === 0)
+    issues.push('Check USB power and the data cable. After reconnecting, check both devices and restart qFT8 from Station when idle.');
   for (const [key,label] of [['serial','Radio control'],['audio','USB audio']]) {
     const devices = r.devices?.[key];
     if (!devices) continue;
@@ -963,6 +967,11 @@ function renderUpdates(s) {
   const info = s.availability === 'current' && s.updates;
   const jobs = info?.jobs || {};
   if (info?.commit && !loadedRevision) loadedRevision = info.commit;
+  if (info?.commit && info.commit !== loadedRevision && !byId('update').hidden &&
+      info.jobs?.appliance?.state === 'installed' && !document.hidden) {
+    location.reload();
+    return;
+  }
   byId('refresh-console').hidden = !info?.commit || info.commit === loadedRevision;
   const active = Object.keys(software).find(key=>['checking','installing'].includes(jobs[key]?.state));
   const pending = updateBusy || Boolean(active);
@@ -974,8 +983,9 @@ function renderUpdates(s) {
       appliance:[s.appliance_version,info?.commit].filter(Boolean).join(' · ')}[key];
     view.version.textContent = info && installed ? installed : '';
     const messages = {current:key === 'bridge' ? 'Up to date' : key === 'os' ? 'No eligible upgrades' : 'Up to date',ready:job.label+' available',checking:'Checking…',
-      installing:'Installing…',installed:'Installed · '+job.label,failed:job.message,expired:'Check again'};
+      installing:job.stage || 'Installing…',installed:'Installed · '+job.label,failed:job.message,expired:'Check again'};
     let status = !info ? 'Waiting for station' : !info.enabled ? 'Updates unavailable' : messages[job.state] || '';
+    if (job.state === 'ready' && job.offered_commit) status += ' · '+job.offered_commit;
     if (key === 'os' && info?.reboot) status = [status,'Restart required'].filter(Boolean).join(' · ');
     if (job.state === 'ready' && info.enabled) {
       const reason = active ? software[active][0] + ' maintenance in progress' :
@@ -1087,6 +1097,7 @@ function renderTools(s) {
       (['hotspot','rename'].includes(action) && recovery?.mode !== 'lan') ||
       (action === 'clock' && known(s.clock) === 'yes') || !byId('working').hidden;
   }
+  byId('recover-radio').disabled = document.querySelector('[data-command="restart"]').disabled;
 }
 async function post(path,data,timeout=65000) {
   return fetch('/api/'+path,{method:'POST',headers:{'Content-Type':'application/json'},
@@ -1212,8 +1223,110 @@ byId('collect').onclick = async () => {
   finally { collecting = byId('collect').disabled = false; }
 };
 
+const lightKeys = ['dim','shade','sleep','battery_sleep','wake'];
+let lightBase, timingBase, lightBusy = false, timingBusy = false;
+function showLog(id, rows, format) {
+  const list = byId(id);
+  const lines = rows.map(format);
+  if (!lines.length) lines.push('No entries yet');
+  if (list.dataset.lines === JSON.stringify(lines)) return;
+  list.dataset.lines = JSON.stringify(lines);
+  list.replaceChildren(...lines.map(line => {
+    const li = document.createElement('li');
+    li.textContent = line;
+    return li;
+  }));
+}
+byId('recover-radio').onclick = () => document.querySelector('[data-command="restart"]').click();
+function renderField(s) {
+  const restart = document.querySelector('[data-command="restart"]');
+  byId('recover-radio').disabled = restart.disabled;
+  const info = known(s.information_server);
+  const reason = byId('station-block').textContent;
+  byId('recovery-reason').textContent = info?.client_closed ?
+    'Client closed. Reconnect, then use Disconnect in qFT8. Wait for the bridge to report idle.' :
+    reason || (restart.disabled ? 'Waiting for station controls' : 'Station idle. Disable TX before restarting.');
+
+  const live = s.availability === 'current';
+  const cfg = s.lighting;
+  const state = live && s.display_output?.light;
+  const ready = live && cfg?.revision && s.hardware_settings?.browser_write;
+  const supported = ['on','off','dim'].includes(state);
+  byId('light-state').textContent = ({on:'Backlight on',off:'Screen asleep',dim:'Image dimmed',
+    unsupported:'This output has no configured backlight'})[state] || 'Waiting for screen status';
+  for (const id of [...lightKeys,'light-save','light-on','light-off'])
+    byId(id).disabled = !ready || !supported || lightBusy;
+  if (ready && (!lightBase || (!lightBusy && lightBase.revision !== cfg.revision && !byId('light-form').matches(':focus-within')))) {
+    lightBase = cfg;
+    for (const key of lightKeys) {
+      if (key === 'wake') byId(key).checked = cfg[key];
+      else byId(key).value = cfg[key];
+    }
+  }
+  const timing = s.network_timing;
+  const canTime = live && Array.isArray(timing) && s.identity?.browser_write && s.updates?.enabled;
+  for (const id of ['fallback-delay','retry-delay','timing-save']) byId(id).disabled = !canTime || timingBusy;
+  if (canTime && !timingBase) {
+    timingBase = timing;
+    byId('fallback-delay').value = timing[0];
+    byId('retry-delay').value = timing[1];
+  }
+  const link = live && known(s.connection), recovery = live && known(s.recovery);
+  byId('link-now').textContent = link?.mode === 'Hotspot' ?
+    (recovery?.manual === true ? 'Selected hotspot' : recovery?.manual === false ? 'Automatic hotspot' : 'Hotspot') :
+    [link?.mode,link?.ssid,link?.address].filter(Boolean).join(' · ') || 'Waiting for network details';
+  const time = t => new Date(t*1000).toLocaleTimeString();
+  if (!live) {
+    for (const id of ['link-log','update-log','load-log']) {
+      byId(id).replaceChildren();
+      delete byId(id).dataset.lines;
+    }
+  } else {
+    showLog('link-log',s.recent?.links || [],v=>time(v.at)+' · '+v.mode);
+    showLog('update-log',s.updates?.history || [],v=>new Date(v.at*1000).toLocaleString()+' · '+
+      (software[v.component]?.[0] || v.component)+' · '+v.label+' · '+v.state);
+    byId('load-log').textContent = (s.recent?.load || []).map(v=>time(v.at)+' · '+v.watts+' W '+v.flow).join('  /  ') || 'Waiting for measurements';
+  }
+}
+async function setLight(action) {
+  if (!lightBase || lightBusy) return;
+  const prefs = Object.fromEntries(lightKeys.map(k=>[k,action !== 'save' ? lightBase[k] :
+    k === 'wake' ? byId(k).checked : Number(byId(k).value)]));
+  lightBusy = true;
+  renderField(lastUpdates);
+  const note = byId('light-note');
+  try {
+    const response = await post('settings/light',{action,prefs,revision:lightBase.revision},6000);
+    if (!response.ok) {
+      if (response.status === 409) lightBase = null;
+      throw Error('Check the latest screen settings and try again.');
+    }
+    lightBase = await response.json();
+    note.textContent = action === 'save' ? 'Display preferences saved' : 'Request sent. Check screen status above.';
+  } catch (e) { note.textContent = e.message; }
+  finally { lightBusy = false; poll(); }
+}
+byId('light-form').onsubmit = e => {e.preventDefault(); setLight('save');};
+byId('light-on').onclick = () => setLight('on');
+byId('light-off').onclick = () => setLight('off');
+byId('timing-form').onsubmit = async e => {
+  e.preventDefault();
+  if (!timingBase || timingBusy) return;
+  const values = ['fallback-delay','retry-delay'].map(k=>Number(byId(k).value));
+  timingBusy = true;
+  renderField(lastUpdates);
+  try {
+    const r = await post('control',{action:'control',command:'timing',confirmed:true,values,previous:timingBase});
+    if (!r.ok) throw Error((await r.json()).error || 'Check recovery settings');
+    timingBase = values;
+    byId('timing-note').textContent = 'Recovery settings saved';
+  } catch (e) { timingBase = null; byId('timing-note').textContent = e.message; }
+  finally { timingBusy = false; poll(); }
+};
+
 function render(s) {
   renderTools(s);
+  renderField(s);
   const live = s.availability === 'current', data = live && known(s.information_server);
   const flags = [];
   if (live && known(s.clock) === 'no') flags.push('Pi clock out of sync');

@@ -182,6 +182,7 @@ def updates():
     return dict(os_name=os_name, commit=revision, jobs=data,
                 channel=optional("/var/lib/qft8-update-channel", "beta"),
                 previous=optional("/opt/qft8-appliance/previous/VERSION"),
+                history=document("/var/lib/qft8-update-history", []),
                 last=document("/var/lib/qft8-last-update"),
                 enabled=Path("/run/qft8-updates.sock").is_socket(),
                 reboot=Path("/run/reboot-required").exists())
@@ -218,6 +219,23 @@ def connection(interfaces, recovery):
                 ssid=props.get("ssid") or ((recovery or {}).get("ssid") if ap else None))
 
 
+_links = []
+_loads = []
+
+
+def recent_readings(link, power, now):
+    mode = (link or {}).get("mode", "Unknown")
+    if not _links or _links[0]["mode"] != mode:
+        _links.insert(0, dict(mode=mode, at=int(time.time())))
+        del _links[8:]
+    watts = (power.get("value") or {}).get("battery_power_w_estimate")
+    if type(watts) in (float, int) and (not _loads or now - _loads[0][0] >= 60):
+        _loads.insert(0, (now, round(abs(watts), 2), int(time.time()),
+                              power["value"].get("direction", "unknown")))
+        del _loads[10:]
+    return dict(links=list(_links), load=[dict(watts=w, at=t, flow=flow) for _, w, t, flow in _loads])
+
+
 def collect():
     service = command("systemctl", "show", "qft8-bridge.service",
                       "--property=ActiveState", "--value")
@@ -240,7 +258,7 @@ def collect():
     try:
         record = json.loads(Path("/run/qft8-recovery/status.json").read_text())
         if 0 <= time.monotonic() - record["monotonic"] <= 100:
-            recovery = {k: record.get(k) for k in ("mode", "ssid", "address", "associated", "mdns")}
+            recovery = {k: record.get(k) for k in ("mode", "ssid", "address", "associated", "mdns", "manual")}
     except (OSError, ValueError, KeyError, TypeError):
         pass
     try:
@@ -254,7 +272,9 @@ def collect():
             return reading(None, "qFT8", "unsupported")
         return reading(telemetry.get(key), "qFT8 API v1")
 
+    power = power_status()
     return {
+        "recent": recent_readings(link, power, time.monotonic()),
         "schema": 1, "observed_at": time.time(),
         "appliance_version": (ROOT / "VERSION").read_text().strip(),
         "qft8_version": installed_bridge(),
@@ -278,16 +298,19 @@ def collect():
         "connection": reading(link, "Linux interface and iw"),
         "network": reading(addresses if raw else None, "Linux IP inventory"),
         "saved_networks": document("/run/qft8-recovery/networks.json", []),
+        "network_timing": document("/var/lib/qft8-network-timing", [30, 300]),
         "network_trial": optional("/run/qft8-recovery/confirm"),
         "recovery": reading(recovery, "Independent network recovery"),
         "clock": reading(command("timedatectl", "show", "-p",
                                  "NTPSynchronized", "--value"), "systemd"),
         "system": system_readings(),
-        "power": power_status(),
+        "power": power,
         "display_settings": display_settings(),
         "identity": appliance_identity(),
         "hardware": inventory(),
         "hardware_settings": hardware_settings.current(),
+        "lighting": hardware_settings.lighting(),
+        "light_request": document(str(hardware_settings.PATH.with_name("light-request.json")), {}),
         "power_settings": power_settings.current(),
         "bridge_settings": bridge_settings.current(),
         "display_output": hardware_settings.report(),

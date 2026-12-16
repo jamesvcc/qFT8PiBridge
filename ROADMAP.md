@@ -1,5 +1,11 @@
 # qFT8PiBridge roadmap
 
+## RC7 · Field development
+
+Control the backlight, dim the image and set separate sleep delays for normal and battery use. Choose hotspot recovery delays. Review connection changes, recent power readings, bridge recovery guidance and update progress.
+
+Physical dimming of the backlight is unverified. Sleep uses the existing on/off line. No automatic shutdown or radio control is introduced. Phone scans, offline reconnects, physical wake, rollback and resource checks remain open. Confirm both open network issues on the intended clients before closure.
+
 [RC1 release notes](https://jamesvcc.github.io/qFT8PiBridge/#release-100-rc1) · [Known issues](docs/KNOWN_ISSUES.md) · [Operator manual](https://jamesvcc.github.io/qFT8PiBridge/) · [Report a problem](https://github.com/jamesvcc/qFT8PiBridge/issues/new/choose)
 
 RC4 focuses on local discovery, portable hotspot recovery and physical controls. Prove the return home after three switches.

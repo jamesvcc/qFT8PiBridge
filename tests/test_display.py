@@ -41,6 +41,51 @@ from qft8_appliance.st7789 import profile, rgb565
 
 
 class DisplayTests(unittest.TestCase):
+    def test_light_commands_and_safe_revisions(self):
+        from qft8_appliance import hardware_settings as hw
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp)/"prefs"
+            payload = dict(action="save", revision=hw.lighting(path)["revision"],
+                           prefs=dict(hw.LIGHT, sleep=300, battery_sleep=60))
+            saved = hw.change_light(payload, path)
+            self.assertEqual(saved["sleep"], 300)
+            with self.assertRaises(hw.Conflict):
+                hw.change_light(payload, path)
+            payload.update(action="off", revision=saved["revision"])
+            hw.change_light(payload, path)
+            self.assertEqual(json.loads((path.parent/"light-request.json").read_text())["action"], "off")
+            self.assertNotIn("action", hw.lighting(path))
+            for invalid in (dict(dim=True), dict(shade=101), dict(wake=1), dict(sleep=3)):
+                with self.assertRaises(ValueError):
+                    hw.validate_light(dict(hw.LIGHT, **invalid))
+
+    def test_hotspot_sleep_battery_and_wake(self):
+        from qft8_appliance.display import ScreenTimer
+        from qft8_appliance.display_input import Navigation
+        from qft8_appliance.hardware_settings import LIGHT
+        import time
+        nav = Navigation(("network", "radio"), "auto", 8, 0)
+        timer = ScreenTimer(0)
+        power = dict(direction="discharging")
+        data = dict(availability="current", bridge={"process":{"value":"active"}},
+                    recovery={"value":{"mode":"hotspot"}}, power={"value":power},
+                    lighting=dict(LIGHT, revision="one", dim=30, sleep=300, battery_sleep=60))
+        self.assertEqual(timer.update(data, nav, 0, True), "on")
+        self.assertEqual(timer.update(data, nav, 30, True), "dim")
+        self.assertEqual(timer.update(data, nav, 60, True), "off")
+        nav.act("next", 61, True)
+        self.assertEqual(timer.update(data, nav, 61, True, True), "on")
+        self.assertEqual(nav.page, "network")
+        data["light_request"] = dict(id="a", at=time.time(), action="off")
+        self.assertEqual(timer.update(data, nav, 62, True), "off")
+        power["low_voltage_warning"] = True
+        self.assertEqual(timer.update(data, nav, 63, True), "on")
+        power["direction"] = "charging"
+        self.assertEqual(timer.update(data, nav, 130, True), "dim")
+        self.assertEqual(timer.update(data, nav, 400, True), "off")
+        self.assertEqual(timer.update(data, nav, 401, False), "on")
+        self.assertFalse(nav.sleeping)
+
     def test_display_entry_point(self):
         import subprocess
         result = subprocess.run([sys.executable, "-m", "qft8_appliance.display", "--help"],

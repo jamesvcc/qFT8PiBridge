@@ -325,27 +325,33 @@ def activate(bridge, target):
     host.clear(pending)
 
 
-def install(component, review):
+def install(component, review, progress=lambda stage: None):
+    progress("Checking station")
     host.preflight()
     require_idle()
     if component == "os":
         if apt_plan()[0] != review["target"]:
             raise Refused("Package list changed. Check again")
         require_idle()
+        progress("Applying packages")
         host.run(*APT, "-y", "-o", "Dpkg::Options::=--force-confold", "upgrade")
         host.verify()
         return
+    progress("Verifying offer")
     if component == "bridge":
         item = catalogue()
         if item["version"] != review["label"] or tuple(map(int, item["version"].split("."))) <= tuple(map(int, (host.UPSTREAM / "current").resolve().name.split("."))):
             raise Refused("Check the installed qFT8 version again")
         if item["sha256"] != review["target"] or item["version"] != review["label"]:
             raise Refused("Upstream release changed. Check again")
+        progress("Downloading and staging")
         target = host.stage_upstream(item["version"], item["sha256"])
     else:
         if appliance_candidate() != (review["target"], review["label"], True):
             raise Refused("Release changed. Check again")
+        progress("Downloading and staging")
         target = stage_app(review["target"], "main" if channel() == "development" else review["label"])
+    progress("Activating and checking services")
     activate(component == "bridge", target)
 
 
@@ -441,12 +447,21 @@ def hotspot_module():
 
 def control(request, reply):
     action = request.get("command")
-    fields = {"channel": {"value"}, "rename": {"name"}, "save": {"name", "password"},
+    fields = {"timing": {"values", "previous"}, "channel": {"value"}, "rename": {"name"}, "save": {"name", "password"},
               "join": {"name"}, "forget": {"name"}, "hotspot": set(), "rollback": set(),
               "restart": set(), "reboot": set(), "shutdown": set(), "clock": {"epoch"}}
     if action not in fields or set(request) != {"action","command","confirmed"} | fields[action] or request["confirmed"] is not True:
         raise Refused("Invalid station request")
-    if action == "channel":
+    if action == "timing":
+        net = hotspot_module()
+        pair = request["values"]
+        if (not isinstance(pair, list) or len(pair) != 2 or any(type(v) is not int for v in pair)
+                or pair[0] not in net.FALLBACK or pair[1] not in net.RETRY):
+            raise Refused("Invalid recovery intervals")
+        if request["previous"] != net.timing():
+            raise Refused("Recovery settings changed. Refresh first")
+        host.atomic_text(net.TIMING, json.dumps(pair), 0o644)
+    elif action == "channel":
         if request["value"] not in CHANNELS:
             raise Refused("Invalid channel")
         host.atomic_text(CHANNEL, request["value"], 0o644)
@@ -481,6 +496,16 @@ def control(request, reply):
         else:
             host.run("systemctl", "--no-block", "poweroff" if action == "shutdown" else "reboot")
     reply({"revision": secrets.token_hex(8)})
+
+
+def record_result(key, label, state):
+    path = LAST.with_name("qft8-update-history")
+    try:
+        history = json.loads(path.read_text()) if path.is_file() else []
+        entry = dict(component=key, label=label, state=state, at=int(time.time()))
+        host.atomic_text(path, json.dumps([entry, *history[:9]]), 0o644)
+    except (OSError, TypeError, ValueError):
+        print("Update history unavailable", flush=True)
 
 
 def process(request, reply):
@@ -551,7 +576,10 @@ def process(request, reply):
                 job.update(target=target, label=label, state="ready" if available else "current",
                            checked=time.monotonic())
             else:
-                install(key, review)
+                def progress(stage):
+                    job["stage"] = stage
+                    publish(data)
+                install(key, review, progress)
                 job.update(state="installed", label=review["label"])
                 host.atomic_text(LAST, json.dumps(dict(component=key, label=review["label"],
                                                        at=int(time.time()))), 0o644)
@@ -561,6 +589,12 @@ def process(request, reply):
             print("Maintenance failed", key, type(exc).__name__, flush=True)
             job.update(state="failed", message="Check network and service logs" if checking
                        else "Install failed. Check services over SSH")
+        if not checking:
+            record_result(key, review["label"], job["state"])
+        if checking and key == "appliance":
+            target = job.get("target")
+            if isinstance(target, str) and re.fullmatch("[a-f0-9]{40}", target):
+                job["offered_commit"] = target[:8]
         job.pop("pid", None)
         publish(data)
 

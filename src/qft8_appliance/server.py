@@ -183,7 +183,7 @@ def unique_fields(pairs):
 
 class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
-        if self.path not in ("/api/control", "/api/hardware-check", "/api/support", "/api/qr", "/api/settings/display", "/api/settings/identity", "/api/settings/hardware", "/api/settings/power", "/api/settings/bridge", "/api/settings/password", "/api/updates"):
+        if self.path not in ("/api/control", "/api/hardware-check", "/api/support", "/api/qr", "/api/settings/display", "/api/settings/identity", "/api/settings/light", "/api/settings/hardware", "/api/settings/power", "/api/settings/bridge", "/api/settings/password", "/api/updates"):
             self.send_error(501)
             return
         if self.path != "/api/updates" and not browser_settings.enabled():
@@ -245,6 +245,7 @@ class Handler(BaseHTTPRequestHandler):
                       "/api/settings/password": password,
                       "/api/settings/identity": identity.change,
                       "/api/settings/display": browser_settings.change,
+                      "/api/settings/light": hardware_settings.change_light,
                       "/api/settings/hardware": hardware_settings.change,
                       "/api/settings/power": power_settings.change,
                       "/api/settings/bridge": bridge_settings.change}[self.path](payload)

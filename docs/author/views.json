@@ -414,5 +414,41 @@
     "notes": {
       "#force-update": "Retry a busy installer"
     }
+  },
+  {
+    "chapter": "screens",
+    "title": "Set screen timers",
+    "file": "view-45.png",
+    "area": "#lighting",
+    "notes": {
+      "#light-on": "Wake the screen",
+      "#light-off": "Sleep immediately",
+      "#dim": "Choose the dim delay",
+      "#shade": "Set the image level",
+      "#sleep": "Choose the sleep delay",
+      "#battery_sleep": "Override on battery",
+      "#wake": "Wake on a new warning",
+      "#light-save": "Save timers"
+    }
+  },
+  {
+    "chapter": "wifi",
+    "title": "Choose recovery delays",
+    "file": "view-46.png",
+    "area": "#recovery-options",
+    "notes": {
+      "#fallback-delay": "Wait for Wi-Fi",
+      "#retry-delay": "Retry an unattended connection",
+      "#timing-save": "Save both intervals"
+    }
+  },
+  {
+    "chapter": "radio",
+    "title": "Restart an idle bridge",
+    "file": "view-47.png",
+    "area": "#radio-recovery",
+    "notes": {
+      "#recover-radio": "Confirm the restart"
+    }
   }
 ]

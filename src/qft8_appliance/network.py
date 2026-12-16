@@ -300,10 +300,27 @@ def name_status(mode):
     return result
 
 
+TIMING = Path("/var/lib/qft8-network-timing")
+FALLBACK = (30, 60, 120, 300, 600)
+RETRY = (0, 300, 600, 900, 1800)
+
+
+def timing():
+    try:
+        pair = json.loads(TIMING.read_text())
+        if (isinstance(pair, list) and len(pair) == 2 and all(type(v) is int for v in pair)
+                and pair[0] in FALLBACK and pair[1] in RETRY):
+            return pair
+    except (OSError, ValueError):
+        pass
+    return [30, 300]
+
+
 def publish(mode, info):
     RUNTIME.mkdir(mode=0o755, exist_ok=True)
     RUNTIME.chmod(0o755)
     write(RUNTIME / "status.json", json.dumps({
+        "manual": MARKER.exists() or (ETC / "field-mode").exists(),
         "mdns": name_status(mode),
         "associated": hotspot_health(info) if mode == "hotspot" else None,
         "mode": mode, "ssid": info["ssid"], "address": info["address"],
@@ -505,7 +522,10 @@ def retry_home(info):
     """Probe a saved home profile only on an unattended automatic fallback."""
     stamp = RUNTIME / "home-retry"
     now = time.monotonic()
-    if not stamp.exists() or not 0 <= now - float(stamp.read_text()) < 300:
+    delay = timing()[1]
+    if not delay:
+        return
+    if not stamp.exists() or not 0 <= now - float(stamp.read_text()) < delay:
         first = not stamp.exists()
         write(stamp, str(now), 0o600)
         if first or hotspot_health(info) != 0:
@@ -566,8 +586,14 @@ def recover():
                 if not 0 <= duration < float("inf"):
                     write(stamp, str(time.monotonic()), 0o600)
                 else:
-                    elapsed = duration >= 30
+                    elapsed = duration >= timing()[0]
             mode = decision(info, observed, force, elapsed, active_uuid(info["device"]))
+            if mode == "lan":
+                uid = active_uuid(info["device"])
+                previous = ETC / "last-home"
+                if (uid and uid != info["uuid"] and any(dev == info["device"] for dev, _ in observed)
+                        and (not previous.exists() or previous.read_text().strip() != uid)):
+                    write(previous, uid, 0o600)
             if mode != "hotspot":
                 (RUNTIME / "home-retry").unlink(missing_ok=True)
             elif not force and retry_home(info):

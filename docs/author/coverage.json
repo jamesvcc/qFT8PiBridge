@@ -18,9 +18,32 @@
       "Display pages": "display",
       "Screen and buttons": "screens",
       "Battery": "power-controls",
-      "Bridge profile": "preferences"
+      "Bridge profile": "preferences",
+      "Display & Brightness": "screens"
     },
     "settings": {
+      "fallback-delay": {
+        "chapter": "wifi",
+        "limits": {},
+        "choices": [
+          "30",
+          "60",
+          "120",
+          "300",
+          "600"
+        ]
+      },
+      "retry-delay": {
+        "chapter": "wifi",
+        "limits": {},
+        "choices": [
+          "0",
+          "300",
+          "600",
+          "900",
+          "1800"
+        ]
+      },
       "qr-key": {
         "chapter": "field",
         "limits": {
@@ -256,6 +279,63 @@
         },
         "choices": []
       },
+      "dim": {
+        "chapter": "screens",
+        "limits": {},
+        "choices": [
+          "0",
+          "30",
+          "60",
+          "120",
+          "300",
+          "600",
+          "1800"
+        ]
+      },
+      "shade": {
+        "chapter": "screens",
+        "limits": {},
+        "choices": [
+          "20",
+          "40",
+          "60",
+          "80"
+        ]
+      },
+      "sleep": {
+        "chapter": "screens",
+        "limits": {},
+        "choices": [
+          "0",
+          "30",
+          "60",
+          "120",
+          "300",
+          "600",
+          "1800"
+        ]
+      },
+      "battery_sleep": {
+        "chapter": "screens",
+        "limits": {},
+        "choices": [
+          "-1",
+          "0",
+          "30",
+          "60",
+          "120",
+          "300",
+          "600",
+          "1800"
+        ]
+      },
+      "wake": {
+        "chapter": "screens",
+        "limits": {
+          "type": "checkbox"
+        },
+        "choices": []
+      },
       "hw-a_short": {
         "chapter": "screens"
       },
@@ -318,7 +398,7 @@
       }
     }
   },
-  "version": "1.0.0-rc.6",
+  "version": "1.0.0-rc.7",
   "chapters": {
     "start": "Start here",
     "layout": "Station layout",
@@ -368,7 +448,8 @@
     "release-100-rc3": "Release notes · 1.0 RC3",
     "release-100-rc4": "Release notes · 1.0 RC4",
     "release-100-rc5": "Release notes · 1.0 RC5",
-    "release-100-rc6": "Release notes · 1.0 RC6"
+    "release-100-rc6": "Release notes · 1.0 RC6",
+    "release-100-rc7": "Release notes · 1.0 RC7"
   },
   "controls": {
     "/manual": "start",
@@ -382,7 +463,11 @@
     "#keep": "wifi",
     "#refresh-console": "overview",
     "#overview-power": "power",
+    "#recover-radio": "radio",
     "summary-0": "radio",
+    "#fallback-delay": "wifi",
+    "#retry-delay": "wifi",
+    "#timing-save": "wifi",
     "[data-command=\"hotspot\"]": "field",
     "#console-qr": "field",
     "#qr-key": "field",
@@ -451,6 +536,15 @@
     "#bridge-volume": "preferences",
     "#bridge-save": "preferences",
     "#bridge-restore": "preferences",
+    "summary-9": "screens",
+    "#light-on": "screens",
+    "#light-off": "screens",
+    "#dim": "screens",
+    "#shade": "screens",
+    "#sleep": "screens",
+    "#battery_sleep": "screens",
+    "#wake": "screens",
+    "#light-save": "screens",
     "#hw-a_short": "screens",
     "#hw-b_short": "screens",
     "#hw-a_long": "screens",
@@ -1022,6 +1116,42 @@
       "notes": {
         "#force-update": "Retry a busy installer"
       }
+    },
+    {
+      "chapter": "screens",
+      "title": "Set screen timers",
+      "file": "view-45.png",
+      "area": "#lighting",
+      "notes": {
+        "#light-on": "Wake the screen",
+        "#light-off": "Sleep immediately",
+        "#dim": "Choose the dim delay",
+        "#shade": "Set the image level",
+        "#sleep": "Choose the sleep delay",
+        "#battery_sleep": "Override on battery",
+        "#wake": "Wake on a new warning",
+        "#light-save": "Save timers"
+      }
+    },
+    {
+      "chapter": "wifi",
+      "title": "Choose recovery delays",
+      "file": "view-46.png",
+      "area": "#recovery-options",
+      "notes": {
+        "#fallback-delay": "Wait for Wi-Fi",
+        "#retry-delay": "Retry an unattended connection",
+        "#timing-save": "Save both intervals"
+      }
+    },
+    {
+      "chapter": "radio",
+      "title": "Restart an idle bridge",
+      "file": "view-47.png",
+      "area": "#radio-recovery",
+      "notes": {
+        "#recover-radio": "Confirm the restart"
+      }
     }
   ],
   "inputs": {
@@ -1031,35 +1161,35 @@
     "src/qft8_appliance/bridge_settings.py": "91bd7939c9b046f9fe8083f5d6e104c32f2edcc40e0fc808f0fc5606414f11b6",
     "src/qft8_appliance/bridge_transport.py": "a77f3f3c90ff16306fc8c261760a08faa3040c3edc769cfb41f1967b2ce2bcca",
     "src/qft8_appliance/browser_settings.py": "ba851d5f44d7747e98268ccb231214d21ac8aecbea3460c89165beee4ee8ce59",
-    "src/qft8_appliance/display.py": "dfc34bea76e111cde7dcc16dbf3dd4fdaff8f09e6673afff44c6f5bc4108d2f9",
+    "src/qft8_appliance/display.py": "d9ce45820bbc87512ff3b241fa87f33d817c34338e515caf9236fa12576bef69",
     "src/qft8_appliance/display_input.py": "b94145012a52ec6cb00e2a24044718448655dcdd51b469747948cc11973fcf55",
     "src/qft8_appliance/hardware.py": "95a5ab284a640a3e7a3ff2ebf343ad98bbf6bb8b645cadeea2d14c7c93dcfc2b",
-    "src/qft8_appliance/hardware_settings.py": "bbd25956b938bd542ac0b7820c66984d7d798c51797460fc6acccc0f4a58d934",
+    "src/qft8_appliance/hardware_settings.py": "60932ef9d3cb125a04b38e8eab37379c5f445e3bf0c0457b0dce30d31f27e2f4",
     "src/qft8_appliance/identity.py": "9e923e12cf83b9d817dc45bd36e0c4a1edea96a421422fe8989c55737b2af7fa",
     "src/qft8_appliance/info.py": "003072c4399364306c58bd2da2db77ec9cbd64f5efadf52f68bae8f2c121b9a3",
-    "src/qft8_appliance/network.py": "1e67a4d47a813a149670283bea6d9610a6d5320ca95c27376b2650d73ce459ff",
+    "src/qft8_appliance/network.py": "e518b114f71496e5a665aa9c1f04e626b30d448b5dff458f3f56c5ad4e1c02c2",
     "src/qft8_appliance/power.py": "6cb012992c1a72cd8dd1859de83fb532095461bbae748654bc3c0a66a1b75f59",
     "src/qft8_appliance/power_settings.py": "9e56b123cbc57d91f021ceff60132e04ade379f2a737afd7710c9f4fea423cd3",
     "src/qft8_appliance/qualification.py": "92208cbece62ede98addae3c8e1813b023bfb5eda9007b8629a2f82e3e4d8f5d",
     "src/qft8_appliance/radio.py": "6919be4f359f44d1bea9d8f86b90be366d08f92bfd0249489cc46e17d2cee8d8",
-    "src/qft8_appliance/server.py": "d64093826cdc1eb9cef0e7c6fe5af97527ee1995bb76a7e6b581d2a4e2f45e5b",
+    "src/qft8_appliance/server.py": "31ab0760309c3a45cb193981f173fd81dd2c362ab0aba0bebce51de10880f269",
     "src/qft8_appliance/settings.py": "1c9dfea6365de3b6edf044b148ead9b2df255cb42c00bfc9bf1b7cb98c13af2a",
     "src/qft8_appliance/st7789.py": "044de22d10ab2675ae83f02da448abf00cfd10a3772ca4c115855c61437145b4",
-    "src/qft8_appliance/status.py": "72195ee1fd4bb437ee1c3e5d3a5ea9cb65e6c07cd39d2d7bceb747eaa6d4947b",
+    "src/qft8_appliance/status.py": "a6b92e5a7fda159bd7574acea8094f38a8082309a3eaf3822f4afc86a395dfab",
     "src/qft8_appliance/terminal.py": "309f371c6938c0823f7c7f84e1d75f20f016d4091d4598e80e7ccdfa632ccb16",
     "scripts/build_manual.py": "40ee8ed6573961d15400264f56d8ae549b3e66ecc285b02bd05f300c3a054d54",
-    "scripts/capture_manual.py": "0e2d2c6d58e08e6d1b4b6994412bae3a9c3ebe431ec3ccb5943ec6c2355c9691",
+    "scripts/capture_manual.py": "f322fc94932096782c67c3ce44bb6056a2682c252420dec66315152a21b5b392",
     "scripts/configure_github.py": "642d2026d4e908eb74c282bb49571d7aacd502b8304922092ab6e04cc8e934c8",
     "scripts/diagrams.py": "cb72338cddd6acc26cd54929d661e4f5ff1b4c6a63386434eb28bf4bb51f7a16",
-    "scripts/handbook.py": "25b89b1c73f79fc13951e0ceffcd5e0dec67419ed6a08f8ce27821c5849217eb",
+    "scripts/handbook.py": "b9219374ba6ab5c804d1ab6e7437c6f3494f07a0a22aab899df1029783b5f717",
     "scripts/install.py": "e645a2dac844e65d44d9ff46debea8534bd00edf87540aad85169b4a99b36575",
-    "scripts/maintenance.py": "b5b078e02e6664ac37c1e2bd59932fb1cdf94a2d231385df65a660e699de393c",
+    "scripts/maintenance.py": "974517bc3be02d12a7b9b938c2ca9bc42595b05a9e4512480f6e52ce2217da86",
     "scripts/recover_install.py": "23be51fd1bf548f28887b8fbce77c35bc00d763aca2fcdaeef55e39937c6460f",
     "scripts/support.py": "cb05bd6d82e8037f8a87dd03dd3cb3e82ea8097eb5aff9b1a61da0f0ed8f5c58",
-    "web/app.js": "299505e3c24b72f20d212db50502f47eafefafd281bef5d654f8227b7d727c38",
-    "web/index.html": "53f4e6e22d747d35bd1a9b5220e25b46857c879a20290589c258f81e5c49ffae",
+    "web/app.js": "d1781030f6b632b85c0e0362d59a70173479157b06eb77eb1d9884af4a6a6e93",
+    "web/index.html": "ba6cb5695a64b41832882e66a11300abe047a72727613a8901ff6db3bff82dc2",
     "web/login.html": "617774cba7103ed5cf89d94f4b5341733cf6d72e66e35dbd52230d974ff30b04",
-    "web/style.css": "6a602f031c20de87f937d2352b72abd93199d900407454bcc841e1c55b6c0fd3",
+    "web/style.css": "40b53ba270f2be8dbd490adaff2ad8330fe42b07f59a8b3a902003d69ff678b5",
     "web/terminal.css": "9a39cfef70cbf73e450fe1b29364fba5d2753e8901bf3ba62a6cf523ef759713",
     "web/terminal.js": "f91ac0a1d42a8a01ba7eca8f5000693e0aea8d8ec227c4d03fa63e063be0b170",
     "systemd/qft8-appliance.service": "b6aa1bd07273efd5792632fce3a340c04f2a15a421aed2deb53971f0f5d32a12",
@@ -1077,13 +1207,13 @@
     "systemd/qft8-updates@.service": "f8eb2ee95ecb1a6cf624dc09a60afa0698dac7054f9a41dfa10714c1001725e2",
     "install.sh": "d9e8a40f56cb6458aaf7f98d46715a64456c229345715f0e5c692e49018a7113",
     "assets/brand/tokens.css": "5efb0238e80901f5a73be0505cd1a12b7cd6d71bbc87f9f36a26f5ec04ac0619",
-    "VERSION": "eb02b17e4863a705ed6ee8e24b1d62f8539b66c710ccbdddd54e859e8f6d5e35"
+    "VERSION": "8b92dbc6d78206209c0630ba31531c05619c68c8fe70b051597d97134577df57"
   },
   "illustrations": {
-    "cover.png": "4cbedfcecd95d078bbb7324379c3696bf8e61cb8f24646764d7d2fc552c3518d",
+    "cover.png": "dbfaca66a0a05225f9badba0281ace803a8915803f0edba979df634d21ecb043",
     "icons.png": "dadb569a4d3357a2add93e5d3f9139414a47340ade0c98cd674110a9b47456a9",
     "instruments.png": "1a92d235e4e471ac977d9cfceed5f7cd6f46234ce029be9b701ccae3a55ac208",
-    "panel-network.png": "690e0ede3b65cffd67d3adfac12f0ebf39fe3770d90433a36a9581abad371315",
+    "panel-network.png": "f92f899ca763d02cfa0cd20fc6eff75f32f4415bdd08dfeb8e57796266387317",
     "panel-overview.png": "95e8d9e803ae379ca247d3f67d61a6729a13800dd5f308f6fe92437fa61f7584",
     "panel-power.png": "2c3e5b91d50d62a7d7be2b900592990ddb8b50ddf2795750ee240f25f5dd8153",
     "panel-radio.png": "15dd1d98dcaad9cb59dd5f397e401983ce47e8589a759972e356b7fec620c430",
@@ -1103,16 +1233,16 @@
     "view-02.png": "33fcd534643173df2edc6835756fa2067e38d8e5076114cb1ccc925aac185520",
     "view-03.png": "8b2452145653e26576746804528dfb27c78393ae32940470901d2cc5fdac93bb",
     "view-04.png": "190772c3a139e9add89d125a0e78bcc0caf053158a56a8ddf22ca3bb4629b46b",
-    "view-05.png": "f6267c3d93726c4648820905c6efa1d66b53d866775459c6036ef401dfe468af",
-    "view-06.png": "d010334498e374d969ce4aa99f07a73445aa618bb1b7020366e8205869b2415c",
+    "view-05.png": "75c66756818254a8d08306e0d263ec620ac61cc7cdaf59ee9c0d41c2904cdeb1",
+    "view-06.png": "56f0e4109f2a02f0932a9d0c048d709416cfa7c7bab0b1f665351669362b89f1",
     "view-07.png": "2d0836fdd02a3f5e30ed39fb340c294df40f1e3954f08f3a5bcdc346f6035023",
     "view-08.png": "133bbe17b0d69dc819dce7890e5fe6325ec3dcf6ad374c50d42faefffac8b9b0",
     "view-09.png": "c5a9a9e887b8450dc8c0a56f1e557e2a6fdc8b4d18d47ec7ae8aba26132c5457",
     "view-10.png": "2ee8b099a23abd7eff1092ea23e8a99daad990f6576df791e2a42ec667469ab5",
     "view-11.png": "583b44ccabc296e597f8b48014c131818819689a1b62da32a5f33b4a978e736d",
     "view-12.png": "ea6b08781c308fffc2fe53e77e43cb3d365791c6c7c6f27d5091ebbac9054d23",
-    "view-13.png": "89b904b424c1888d226ef8541350a325b7d6e3f689ca371750213fbd4b68ed21",
-    "view-14.png": "b447d2bc6f4b66a359090c9b9b2207226d986ac6a9bad868ed71cb6cc3af3b0a",
+    "view-13.png": "a9f658bf47e35bae7cbc460e081ce603be653194a8650c4b697fd5e1ae866f91",
+    "view-14.png": "8545d506c4d2f0011a0892fa9c9eafc54fd6abed0a7a31cb82cf21d439b82a31",
     "view-15.png": "14026902aed4caf5755d6f012d8d734c85f19b5ec1f3075250da69d68f807f52",
     "view-16.png": "328d00c1c09ab724e2d2a829535f0eaf20ba67bc5dd6ac97e42c7a12189c1e86",
     "view-17.png": "cf028ac9abf8f07652d09a0fc51f925817ba93257cc1dc7c61fb219ceb5554f0",
@@ -1142,6 +1272,9 @@
     "view-41.png": "12d30a8f922af26c222d75aa9e4ebdab9b82bc33d7d7a30b80a7443f4908c7c2",
     "view-42.png": "b01584f48f96e7057bf2d7ced2718bee50189732889c121d2bb0c5277769bb1c",
     "view-43.png": "a408f5798fe3b665b6c66668c87f080f04310e574aff41ff118817bb4fdc055c",
-    "view-44.png": "ba59dedcf1cec7986295ef7ec90751a9b99fccca3b63a9f552ffbaddecc7d82d"
+    "view-44.png": "2bd408c9b7997278499aed0f15dd0058c398d1027a60db22d8882583aa245c2e",
+    "view-45.png": "218f77b844b2f9303dbaf7ecb8e721b5e6a7756014b4c20b65f1fa706b597d80",
+    "view-46.png": "069db8661a8dc17f00055361b5a3c616d638d26821d9c712b5b79c91e2fd31c8",
+    "view-47.png": "48b8b3031306389630d70af93fc49d11ea618c7c1bc836376b3c17805e815340"
   }
 }
