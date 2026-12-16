@@ -4,6 +4,24 @@ Record user-facing changes under Unreleased. Move them into a versioned section 
 
 ## Unreleased
 
+## 1.0.0-rc.6 · 16 December 2026 · Beta
+
+The physical display shows the active network even with recovery paused. Scan Join Wi-Fi on home Wi-Fi or the hotspot and Open console on wired or wireless connections. A successful button switch keeps the new network. Web switches retain their two-minute trial. Update can wait for a busy installer and recover interrupted switches.
+
+Back up the card, inhibit TX and close operating clients. RC5 and earlier need one local installation to replace the old worker. The installer recognises the original RC4 bridge unit and preserves unknown edits. With RC6 installed, use Update for compatible appliance releases including managed services. Keep the network and screen private. A photograph can reveal the home Wi-Fi password.
+
+Physical scans, upgrades, recovery and endurance remain unqualified. See the revised manual for status symbols and recovery steps.
+
+### Known issues
+
+- [#27](https://github.com/jamesvcc/qFT8PiBridge/issues/27) Older RC1 instructions created an extra folder. Keep the existing checkout.
+- [#31](https://github.com/jamesvcc/qFT8PiBridge/issues/31) RC3 hotspot joins can time out. Both Apple clients joined with PMF off on one Zero 2 W. Recheck offline bridge access before travel.
+- [#32](https://github.com/jamesvcc/qFT8PiBridge/issues/32) If the panel clips an edge, use the alignment grid and adjust the memory window. All rotations need field checks.
+- [#33](https://github.com/jamesvcc/qFT8PiBridge/issues/33) RC2 Terminal requires certificates. Install locally for the integrated Terminal or use SSH. Mobile and offline checks remain open.
+- [#37](https://github.com/jamesvcc/qFT8PiBridge/issues/37) If the local name fails after a switch, use the displayed IP on port 8080. Verify from another device after recovery.
+- [#38](https://github.com/jamesvcc/qFT8PiBridge/issues/38) If button presses do nothing, check the input profile and Buttons ready in Settings. Use Station while physical tests remain open.
+- [#40](https://github.com/jamesvcc/qFT8PiBridge/issues/40) RC4 can give a generic TX warning after a lost link. Reconnect and disconnect normally. See offline repair if the fault persists.
+
 ## 1.0.0-rc.5 · 16 December 2026 · Beta
 
 **Field test only.** Install locally in your existing checkout. Disable TX, disconnect operating clients, retain SSH by IP and back up the card first. The network helper, display inputs and maintenance worker require this local upgrade. The browser updater cannot replace them.

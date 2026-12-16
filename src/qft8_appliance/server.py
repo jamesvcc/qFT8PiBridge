@@ -141,7 +141,7 @@ def allowed_host(host, local, peer):
 def maintenance(payload):
     if not isinstance(payload, dict) or payload.get("component") not in ("os", "bridge", "appliance"):
         raise ValueError("Invalid component")
-    if payload.get("action") not in ("check", "install"):
+    if payload.get("action") not in ("check", "install", "recover"):
         raise ValueError("Invalid action")
     return worker(payload, 4)
 

@@ -55,6 +55,8 @@ def read_snapshot(path=SNAPSHOT, now=None):
         age = (time.monotonic() if now is None else now) - record["monotonic"]
         if 0 <= age <= 12 and record["status"]["schema"] == 1:
             return dict(record["status"], availability="current")
+        if age > 12:
+            return {"availability": "unavailable", "reason": "stale"}
     except (OSError, ValueError, KeyError, TypeError, RecursionError, OverflowError):
         pass
     return {"availability": "unavailable"}
@@ -63,30 +65,51 @@ def read_snapshot(path=SNAPSHOT, now=None):
 def rows(status):
     if status.get("availability") != "current":
         return "Information unavailable", [
-            ("Status", "Waiting for fresh readings"),
+            ("Status", "Stale" if status.get("reason") == "stale" else "Unavailable"),
             ("Radio", "Not verified"),
-        ], "Check the web console or SSH."
-    process = status["bridge"]["process"]["value"]
-    serial = status["radio"]["serial_candidates"]["value"]
-    cards = status["audio"]["usb_cards"]["value"]
-    address = status["network"]["value"]
-    recovery = status.get("recovery", {}).get("value") or {}
-    if recovery.get("mode") == "hotspot":
-        title = "Maintenance hotspot"
-        note = recovery["ssid"] + " / " + recovery["address"]
-    elif process == "active":
-        title = "Bridge process running"
-        note = ""
+        ], "Check console"
+    process = value(status, "bridge", "process")
+    serial = value(status, "radio", "serial_candidates")
+    cards = value(status, "audio", "usb_cards")
+    info = value(status, "information_server") or {}
+    link = live_link(status)
+    note = ""
+    if info.get("keyed") is True:
+        title, note = "Transmitting", "Leave station connected"
+    elif info.get("health") == "fault":
+        title = "Bridge fault"
+        note = "Client closed connection" if info.get("client_closed") else "Client link lost" if any(x.get("active") for x in info.get("faults", [])) else "Check bridge status"
+    elif process != "active":
+        title, note = "Check bridge", "See Station diagnostics"
+    elif link.get("mode") == "Hotspot":
+        title, note = "Maintenance hotspot", link.get("ssid") or "Unknown"
     else:
-        title = "Bridge needs attention"
-        note = "Check console diagnostics."
+        title = "Station overview"
+        note = "TX armed" if info.get("tx_armed") else ""
+    def detected(items):
+        return "Unknown" if items is None else "Detected" if items else "None detected"
+    count = info.get("clients")
     return title, [
-        ("Bridge", process or "Unknown"),
-        ("USB serial", "Detected" if serial else "None detected"),
-        ("USB audio", "Detected" if cards else "None detected"),
-        ("TCP clients", str(value(status, "bridge", "tcp_connections")) if value(status, "bridge", "tcp_connections") is not None else "Unavailable"),
-        ("Address", address[0] if address else "Not reported"),
+        ("Bridge", info.get("health") or process or "Unknown"),
+        ("USB serial", detected(serial)), ("USB audio", detected(cards)),
+        ("Clients", str(count)) if count is not None else
+        ("TCP peers", str(value(status, "bridge", "tcp_connections"))
+         if value(status, "bridge", "tcp_connections") is not None else "Unknown"),
+        ("Address", link.get("address") or ("Offline" if link.get("mode") == "Offline" else "Unknown")),
     ], note
+
+
+def live_link(status):
+    link = value(status, "connection")
+    if link is not None:
+        return link
+    recovery = value(status, "recovery") or {}
+    addresses = value(status, "network")
+    if recovery.get("mode") == "hotspot" and recovery.get("address") in (addresses or []):
+        return dict(recovery, mode="Hotspot")
+    if addresses:
+        return dict(mode="LAN", address=addresses[0])
+    return dict(mode="Offline" if addresses == [] else "Unknown")
 
 
 PAGES = ("overview", "radio", "network", "system", "power")
@@ -107,7 +130,9 @@ def page_for(status, elapsed, interval=8, requested="auto"):
     if value(status, "bridge", "process") != "active":
         return "overview"
     recovery = value(status, "recovery") or {}
-    if recovery.get("mode") == "hotspot" or value(status, "network") == []:
+    if requested in ("join", "console"):
+        return requested
+    if (value(status, "connection") is None and recovery.get("mode") == "hotspot") or value(status, "network") == []:
         return "network"
     pages = available_pages(status)
     return pages[int(max(0, elapsed) // interval) % len(pages)] if requested == "auto" else requested
@@ -142,7 +167,7 @@ def page_rows(status, page):
         return rows(status)
 
     def fmt(v, suffix=""):
-        return "Unavailable" if v is None else str(v) + suffix
+        return "Unknown" if v is None else str(v) + suffix
 
     if page == "radio":
         info = value(status, "information_server")
@@ -150,13 +175,13 @@ def page_rows(status, page):
             def stream(key):
                 return {True: "Open", False: "Closed"}.get(info.get(key), "Unknown")
 
-            if info.get("sharing"):
+            if info.get("sharing") is True:
                 hz = info.get("frequency_hz")
                 title = f"{hz/1e6:.6f}".rstrip("0").rstrip(".") + " MHz" if hz else "qFT8 radio"
-                mode = " ".join(filter(None, (info.get("band"), info.get("mode"))))
+                mode = " ".join(filter(None, (info.get("band"), info.get("mode"), info.get("radio_mode"))))
                 return title, [
-                    ("Mode", mode or "-"), ("CAT", info.get("cat") or "-"),
-                    ("Audio", fmt(info.get("level_dbfs"), " dBFS")),
+                    ("Mode", mode or "Unknown"), ("CAT", info.get("cat") or "Unknown"),
+                    ("Audio", "Clipping" if info.get("clipping") else "Closed" if info.get("input_open") is False else fmt(info.get("level_dbfs"), " dBFS")),
                     ("Last slot", fmt(info.get("slot_decodes"))),
                     ("10 min", fmt(info.get("recent_decodes"))),
                 ], "Transmitting" if info.get("keyed") else info.get("activity") or ""
@@ -165,33 +190,37 @@ def page_rows(status, page):
                 ("Playback", stream("output_open")),
                 ("Sample rate", fmt(info.get("sample_rate"), " Hz")),
                 ("Encryption", info.get("encryption") or "-"),
-            ], "Transmitting" if info.get("keyed") else "Bridge only"
+            ], "Transmitting" if info.get("keyed") else ("Bridge only" if info.get("sharing") is False else "Sharing unknown")
         serial = value(status, "radio", "serial_candidates")
         cards = value(status, "audio", "usb_cards")
         capture = None if cards is None else any(c.get("capture") for c in cards)
         playback = None if cards is None else any(c.get("playback") for c in cards)
+        missing = "No client" if info and info.get("clients") == 0 else "Unknown"
         return "Radio interfaces", [
-            ("Serial", ", ".join(serial) if serial else ("None" if serial == [] else "Unavailable")),
-            ("Capture", fmt("Detected" if capture else "None") if capture is not None else "Unavailable"),
-            ("Playback", fmt("Detected" if playback else "None") if playback is not None else "Unavailable"),
-            ("CAT", fmt(value(status, "radio", "cat"))),
-            ("Model", fmt(value(status, "radio", "model"))),
-        ], ""
+            ("Serial", ", ".join(serial) if serial else ("None" if serial == [] else "Unknown")),
+            ("Capture", "Unknown" if capture is None else "Detected" if capture else "None"),
+            ("Playback", "Unknown" if playback is None else "Detected" if playback else "None"),
+            ("CAT", value(status, "radio", "cat") or missing),
+            ("Model", value(status, "radio", "model") or missing),
+        ], "Check bridge" if info and info.get("health") == "fault" else ""
     if page == "network":
+        link = live_link(status)
         recovery = value(status, "recovery") or {}
-        addresses = value(status, "network")
-        hotspot = recovery.get("mode") == "hotspot"
-        if hotspot and recovery.get("address"):
-            addresses = [recovery["address"]]
+        mode, address = link["mode"], link.get("address")
+        hotspot = mode == "Hotspot"
+        absent = "Offline" if mode == "Offline" else "Unknown"
+        ssid = link.get("ssid") or ("N/A" if mode in ("Ethernet", "LAN", "Offline") else "Unknown")
         return status.get("button_notice") or ("Maintenance hotspot" if hotspot else "Network"), [
-            ("Mode", fmt(recovery.get("mode"))),
-            ("Address", addresses[0] if addresses else ("None" if addresses == [] else "Unavailable")),
-            ("SSID", fmt(recovery.get("ssid")) if hotspot else "Not reported"),
-            ("Console", (addresses[0] + ":8080") if addresses else "Unavailable"),
+            ("Mode", mode), ("Address", address or absent), ("SSID", ssid),
+            ("Console", address + ":8080" if address else absent),
             ("Linked", fmt(recovery.get("associated"))) if hotspot else ("UTC sync", fmt(value(status, "clock"))),
-        ], ""
+        ], "Keep connection?" if status.get("network_trial") else ""
     if page == "power":
         power = value(status, "power") or {}
+        if not power:
+            state = status.get("power", {}).get("state")
+            return "Power status", [("UPS", {"not_configured":"Not set", "unavailable":"Unavailable",
+                                             "stale":"Stale"}.get(state, "Unknown"))], "Check Power in console"
         direction = {"near_zero": "Near zero", "charging": "Charging",
                      "discharging": "Discharging"}.get(power.get("direction"), "Unavailable")
         return "Power status", [
@@ -205,7 +234,7 @@ def page_rows(status, page):
             "" if power else "Waiting for monitor.")
     system = status.get("system", {})
     def metric(key, suffix=""):
-        return fmt(value(system, key), suffix)
+        return fmt(value(system, key), suffix) if key in system else "Unknown"
     return "System health", [
         ("CPU temp", metric("temperature_c", " C")),
         ("RAM free", metric("memory_available_mib", " MiB")),
@@ -257,6 +286,21 @@ def render_splash(width, height):
     return image
 
 
+def status_signal(label, reading):
+    """Pair colour with a glyph. Neutral numbers carry no implied health."""
+    if reading in ("failed", "fault", "error", "Clipping"):
+        return "error", "×"
+    if reading in ("Unknown", "Unavailable", "Stale", "Not reported", "-"):
+        return "muted", "?"
+    if reading in ("None detected", "None", "Closed", "no", "Offline", "degraded"):
+        return "warning", "!"
+    if reading in ("active", "Detected", "yes", "Open", "ok", "Wi-Fi", "Ethernet", "Hotspot"):
+        return "success", "✓"
+    if label == "CAT" and reading != "No client":
+        return "warning", "!"
+    return "text", ""
+
+
 def render(status, width, height, page="overview", phase=0):
     from PIL import Image, ImageDraw, ImageFont
 
@@ -275,12 +319,14 @@ def render(status, width, height, page="overview", phase=0):
 
     def text_line(x, y, text, size, colour, bold=False, max_width=None):
         chosen = font(size, bold)
-        limit = max_width or width - x - pad
+        limit = max_width if max_width is not None else width - x - pad
+        while chosen.size > 8 and draw.textlength(str(text), font=chosen) > limit:
+            chosen = chosen.font_variant(size=chosen.size-1)
         text = str(text)
         if draw.textlength(text, font=chosen) > limit:
-            while text and draw.textlength(text + "...", font=chosen) > limit:
+            while text and draw.textlength(text + "…", font=chosen) > limit:
                 text = text[:-1]
-            text += "..."
+            text += "…"
         draw.text((x, y), text, font=chosen, fill=colour)
 
     title, values, note = page_rows(status, page)
@@ -289,7 +335,7 @@ def render(status, width, height, page="overview", phase=0):
     percent = power.get("battery_percent")
     charging = power.get("direction") == "charging"
     warning = power.get("low_voltage_warning")
-    hero = indicator and page == "power"
+    hero = page == "power" and power.get("bus_voltage_v") is not None
 
     def battery(cx, cy, size):
         h = max(5, round(size * scale))
@@ -337,7 +383,10 @@ def render(status, width, height, page="overview", phase=0):
         state = {"charging": "Charging", "near_zero": "Idle",
                  "discharging": "Discharging"}.get(power.get("direction"), "No reading")
         headline = "Low voltage" if warning else f"{percent}%" if percent is not None else state
-        draw.text((cx, cy+round(23*scale)), headline, anchor="mm", font=font(26, True),
+        headline_font = font(22 if len(headline) > 8 else 26, True)
+        while draw.textlength(headline, font=headline_font) > width-2*pad and headline_font.size > 8:
+            headline_font = headline_font.font_variant(size=headline_font.size-1)
+        draw.text((cx, cy+round(23*scale)), headline, anchor="mm", font=headline_font,
                   fill=palette["warning" if warning else "heading"])
         minutes = power.get("runtime_minutes")
         detail = ""
@@ -346,8 +395,13 @@ def render(status, width, height, page="overview", phase=0):
             detail = (f"{hours}h " if hours else "") + f"{mins}m left"
         elif power.get("bus_voltage_v") is not None:
             detail = f'{power["bus_voltage_v"]:.2f} V'
+        if not warning and percent is not None:
+            detail = state + (" · " + detail if detail else "")
+        detail_font = font(14)
+        while draw.textlength(detail, font=detail_font) > width-2*pad and detail_font.size > 8:
+            detail_font = detail_font.font_variant(size=detail_font.size-1)
         draw.text((cx, cy+round(62*scale)), detail, anchor="mm",
-                  font=font(17), fill=palette["text"])
+                  font=detail_font, fill=palette["text"])
         return image
     if status.get("availability") == "current":
         pages = available_pages(status)
@@ -363,7 +417,7 @@ def render(status, width, height, page="overview", phase=0):
                 level = value(status, "system", key)
                 top = y + round((19+i*42)*scale)
                 text_line(pad, top, label, 14, palette["heading"], True)
-                reading = "-" if level is None else f"{level:.0f}" + (" C" if i == 3 else "%")
+                reading = ("Unavailable" if status.get("system", {}).get(key, {}).get("state") == "unavailable" else "Unknown") if level is None else f"{level:.0f}" + (" C" if i == 3 else "%")
                 draw.text((width-pad, top), reading, font=font(14), anchor="ra", fill=palette["text"])
                 top += round(23*scale)
                 bar = max(2, round(6*scale))
@@ -374,21 +428,23 @@ def render(status, width, height, page="overview", phase=0):
                     end = pad + round((width-2*pad)*min(1,level/100))
                     draw.rounded_rectangle((pad, top, end, top+bar), bar//2, fill=palette["accent"])
             return image
-    y += round(9 * scale)
-    text_line(pad, y, title, 15, palette["heading"], True)
-    y += round(28 * scale)
+    y += round(8 * scale)
+    text_line(pad, y, title, 16, palette["error" if "fault" in title else "heading"], True)
+    y += round(29 * scale)
     for label, reading in values:
-        left = pad
-        if label in ("Bridge", "Serial", "USB serial", "USB audio", "Capture", "Playback", "UTC sync"):
-            ok = reading in ("active", "Detected", "yes", "Open") or (label == "Serial" and reading.startswith("tty"))
-            colour = "muted" if reading in ("Unavailable", "Unknown") else "success" if ok else "warning"
-            r = max(2, round(4*scale))
-            cy = y + round(7*scale)
-            draw.ellipse((pad, cy-r, pad+2*r, cy+r), fill=palette[colour])
-            left += 3*r
-        text_line(left, y, label, 11, palette["muted"], max_width=width * .46-left)
-        text_line(round(width * .48), y, reading, 11, palette["text"])
-        y += round(22 * scale)
+        colour, symbol = status_signal(label, reading)
+        if width < 170:
+            label = {"USB serial": "Serial", "USB audio": "Audio", "Last slot": "Slot",
+                     "UTC sync": "Sync", "Address": "IP", "Console": "Web"}.get(label, label)
+        r = max(4, round(7*scale))
+        cx, cy = pad+r, y+round(8*scale)
+        if symbol:
+            draw.ellipse((cx-r, cy-r, cx+r, cy+r), fill=palette[colour])
+            draw.text((cx, cy), symbol, anchor="mm", font=font(10, True), fill=palette["background"])
+        split = max(pad+2*r+4, round(width*.41))
+        text_line(pad+2*r+3, y, label, 12, palette["muted"], max_width=split-pad-2*r-6)
+        text_line(split, y, reading, 12, palette[colour], True)
+        y += round(24*scale)
     if page == "radio":
         info = value(status, "information_server") or {}
         level = info.get("level_dbfs")
@@ -546,12 +602,27 @@ class ManagedOutput:
             pass
 
 
+def screen_pages(status, driver, pages):
+    if getattr(driver, "backend", None) not in ("hdmi", "st7789"):
+        return pages
+    link = live_link(status)
+    if not link.get("address"):
+        return pages
+    extra = ("join", "console") if link["mode"] in ("Wi-Fi", "Hotspot") else ("console",)
+    return pages[:3] + extra + pages[3:]
+
+
 def hotspot_page(status, driver, selected, now, interval):
+    if selected in ("join", "console") and driver.backend in ("hdmi", "st7789"):
+        return "Join Wi-Fi" if selected == "join" else "Open console"
     if (selected != "network" or status.get("availability") != "current"
             or status.get("button_notice") or driver.backend not in ("st7789", "hdmi")
             or value(status, "bridge", "process") != "active"
-            or (value(status, "recovery") or {}).get("mode") != "hotspot"):
+            or (not live_link(status).get("address") and
+                (value(status, "recovery") or {}).get("mode") != "hotspot")):
         return None
+    if live_link(status)["mode"] not in ("Wi-Fi", "Hotspot") and live_link(status).get("address"):
+        return (None, "Open console")[int(now // max(8, interval)) % 2]
     return (None, "Join Wi-Fi", "Open console")[int(now // max(8, interval)) % 3]
 
 
@@ -562,14 +633,18 @@ def hotspot_image(driver, label, recovery):
     from ipaddress import IPv4Address
     address = str(IPv4Address(recovery["address"]))
     if label == "Join Wi-Fi":
-        profile = worker({"action": "display-hotspot"}, 3)
+        device = recovery.get("device")
+        profile = worker({"action": "display-wifi", "device": device} if device else
+                         {"action": "display-hotspot"}, 3)
         if profile["ssid"] != recovery["ssid"] or profile["address"] != address:
             raise ValueError("Hotspot changed")
 
         def escape(field):
             return "".join(("\\" if c in '\\;,:"' else "") + c for c in field)
 
-        payload = f'WIFI:T:WPA;S:{escape(profile["ssid"])};P:{escape(profile["password"])};;'
+        kind = profile.get("kind", "WPA")
+        key = "" if kind == "nopass" else f'P:{escape(profile["password"])};'
+        payload = f'WIFI:T:{kind};S:{escape(profile["ssid"])};{key};'
     else:
         payload = f"http://{address}:8080/"
     png = subprocess.run(["qrencode", "-s", "1", "-m", "4", "-o", "-"],
@@ -695,11 +770,13 @@ def run(driver, once=False, splash_only=False, page="auto", interval=8, buttons=
                 pages = available_pages(status)
                 if page == "power" and page not in pages:
                     pages = PAGES
+                pages = screen_pages(status, driver, pages)
                 if status.get("availability") == "current" and pages != nav.pages:
                     old_page = nav.page
                     nav.pages = pages
                     nav.index = pages.index(old_page) if old_page in pages else 0
                 next_read = now + 1
+            nav.interval = max(8, interval) if nav.page in ("join", "console") else interval
             nav.tick(now)
             selected = page_for(status, 0, interval, nav.page)
             if now < notice_until:
@@ -723,6 +800,9 @@ def run(driver, once=False, splash_only=False, page="auto", interval=8, buttons=
             if last_sleep:
                 previous = previous_model = None
                 last_sleep = False
+            qr_choice = selected
+            if selected in ("join", "console"):
+                selected = "network"
             try:
                 charging = (value(status, "power") or {}).get("direction") == "charging"
                 phase = int(now) % 3 if selected == "power" and charging else 0
@@ -734,10 +814,12 @@ def run(driver, once=False, splash_only=False, page="auto", interval=8, buttons=
                 model = (selected, page_rows(status, selected))
             grid = getattr(driver, "grid", False) and driver.backend == "st7789"
             label = None if grid or once or not isinstance(driver, ManagedOutput) else (
-                hotspot_page(status, driver, selected, now, interval))
+                hotspot_page(status, driver, qr_choice, now, interval)
+                if qr_choice != "network" or nav.paused or "console" not in nav.pages else None)
             if label:
-                recovery = value(status, "recovery")
-                model = (label, recovery.get("ssid"), recovery.get("address"), driver.revision)
+                recovery = live_link(status)
+                model = (label, recovery.get("ssid"), recovery.get("address"), driver.revision,
+                         recovery.get("device"), int(now // 15) if nav.paused else None)
             if grid:
                 model = ("grid", driver.revision)
             if isinstance(driver, ManagedOutput) and driver.backend == "none":
@@ -749,8 +831,8 @@ def run(driver, once=False, splash_only=False, page="auto", interval=8, buttons=
                     try:
                         image = hotspot_image(driver, label, recovery)
                     except Exception:
-                        # Retain the ordinary Network page on any optional QR failure.
-                        pass
+                        image = render(dict(status, button_notice="QR unavailable"),
+                                       driver.width, driver.height, "network")
                 digest = hashlib.sha256(image.tobytes()).digest()
                 if digest != previous:
                     driver.present(image)

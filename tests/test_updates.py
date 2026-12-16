@@ -40,6 +40,54 @@ from scripts import recover_install as recovery
 
 
 class UpdateTests(unittest.TestCase):
+    def test_service_upgrade_preserves_edits_and_restores_exact_bytes(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder).resolve()
+            old, target, unit = root/"old", root/"new", root/"test.service"
+            for directory in (old, target):
+                directory.mkdir()
+                (directory/unit.name).write_text(directory.name)
+            (root/"infrastructure.sha256").write_text("before")
+            with patch.object(updates.host, "STATE", root), patch.object(recovery, "STATE", root), \
+                    patch.object(recovery, "service_files", return_value={unit:unit.name}), \
+                    patch.object(updates.host, "run"), patch.object(recovery.subprocess, "run"):
+                unit.write_text("custom")
+                with self.assertRaises(updates.Refused):
+                    updates.service_plan(old, target)
+                unit.write_text("old")
+                changes = updates.service_plan(old, target)
+                updates.apply_services(changes)
+                self.assertEqual(unit.read_text(), "new")
+                recovery.restore_services({"services":{str(k):v[0] for k,v in changes.items()}})
+                self.assertEqual(unit.read_text(), "old")
+                self.assertEqual((root/"infrastructure.sha256").read_text(), "before")
+                with self.assertRaises(RuntimeError):
+                    recovery.restore_services({"services":{str(root/"outside"):"bad"}})
+
+    def test_interrupted_switch_offers_recovery_and_checks_idle(self):
+        with tempfile.TemporaryDirectory() as folder, patch.object(updates.host, "STATE", Path(folder)), \
+                patch.object(updates, "require_idle") as idle, patch.object(updates.host, "recover_pending") as restore:
+            (Path(folder)/"pending.json").write_text(json.dumps({"previous":"saved"}))
+            with self.assertRaisesRegex(updates.Refused, "^Interrupted installation"):
+                updates.process(dict(component="appliance", action="check"), self.fail)
+            replies = []
+            updates.process(dict(component="appliance", action="recover", confirmed=True), replies.append)
+            idle.assert_called_once()
+            restore.assert_called_once()
+            self.assertIn("revision", replies[0])
+
+    def test_active_wifi_rechecks_identity(self):
+        from unittest.mock import Mock
+        net = Mock()
+        net.active_uuid.return_value = "a"*36
+        net.addresses.return_value = [("wlan0","192.0.2.8")]
+        fields = ["infrastructure", "Field demo", "wpa-psk", "fixture-only"]
+        with patch.object(updates.subprocess, "check_output", side_effect=fields*2):
+            self.assertEqual(updates.active_wifi(net, "wlan0")["kind"], "WPA")
+            net.active_uuid.side_effect = ["a"*36, "b"*36]
+            with self.assertRaises(updates.Refused):
+                updates.active_wifi(net, "wlan0")
+
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
@@ -212,7 +260,9 @@ class UpdateTests(unittest.TestCase):
             target.mkdir()
             link = root / "current"
             link.symlink_to(previous)
-            with patch.object(updates, "require_idle"), patch.object(
+            (target / "REVISION").write_text("b"*40)
+            with patch.object(updates, "require_idle"), patch.object(updates, "service_plan", return_value={}), \
+                    patch.object(updates.host, "verify_revision"), patch.object(
                     updates, "restart", side_effect=[RuntimeError(), None, None]):
                 with self.assertRaisesRegex(updates.Refused, "restored"):
                     updates.activate(bridge, target)

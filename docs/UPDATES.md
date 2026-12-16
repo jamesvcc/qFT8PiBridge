@@ -1,6 +1,16 @@
 # Software updates
 
-## RC4 field candidate
+## RC6 · 16 December 2026
+
+The physical display shows the active network even with recovery paused. Scan Join Wi-Fi on home Wi-Fi or the hotspot and Open console on wired or wireless connections. A successful button switch keeps the new network. Web switches retain their two-minute trial. Update can wait for a busy installer and recover interrupted switches.
+
+Back up the card, inhibit TX and close operating clients. RC5 and earlier need one local installation to replace the old worker. The installer recognises the original RC4 bridge unit and preserves unknown edits. With RC6 installed, use Update for compatible appliance releases including managed services. Keep the network and screen private. A photograph can reveal the home Wi-Fi password.
+
+Choose Force check to retry a busy check or Force update to wait for the reviewed installation. Keep this tab open. It retries a busy lock every three seconds for up to three minutes. Cancel wait ends retries. An accepted job continues. A live installer keeps its lock. An expired offer needs a new check. If the client closed the connection, reconnect and disconnect normally. A fault, active client or uncertain transmit state still blocks installation.
+
+If Update reports an interrupted installation, choose Recover appliance. Wait for services to restart, reload and check the revision before trying again. Recovery uses the saved switch record. It cannot restore operating system packages. A stopped console, damaged record or locally modified service can still require local repair.
+
+## Earlier RC4 field candidate
 
 Install locally in your existing checkout. Disable TX, disconnect operating clients, retain SSH by IP and back up the card first. The network helper, display inputs and maintenance worker require this local upgrade. The browser updater cannot replace them.
 
@@ -34,7 +44,7 @@ curl -fsS http://localhost:8080/api/status | python3 -c 'import json,sys; print(
 
 Every user on the trusted LAN can request updates. There is no login. A direct HTTP client can submit the same confirmation as the browser. Keep the console off guest networks and the public Internet. Disable console updates independently of display preferences with `sudo systemctl disable --now qft8-updates.socket`. Let an active job finish first. A local installation enables the socket again.
 
-The unprivileged console validates the request origin, host and LAN peer. A root-owned, socket-activated helper accepts only a check or a revision-bound install for one of the three components. The private Unix socket grants access to the appliance group. The browser supplies no shell commands, paths, URLs, package names or service names. Checks are throttled per component. Approval expires after 15 minutes and is consumed on use. The installer and maintenance worker share a lock.
+The unprivileged console validates the request origin, host and LAN peer. A root-owned, socket-activated helper validates checks, reviewed installs, restoration and interrupted switch recovery. The private Unix socket grants access to the appliance group. The browser supplies no shell commands, paths, URLs, package names or service names. Checks are throttled per component. Approval expires after 15 minutes and is consumed on use. The installer and maintenance worker share a lock.
 
 ## When Install update is greyed out
 
@@ -44,7 +54,7 @@ To inspect a persistent connection over SSH, run `sudo ss -H -Otanep "sport = :1
 
 ## Recovery
 
-Disable TX and disconnect operating clients before confirming. The worker checks the listener and connected sockets again before activation, including a second socket observation after the service health checks. A new connection or lost listener at that observation refuses maintenance. A later connection remains possible; keep clients disconnected throughout maintenance. This cannot establish actual RF state. Keep power and SSH available. The installer refuses incompatible unit definitions. Changes to the privileged installation files require a reviewed local install. The browser cannot modify systemd units or run a downloaded installer.
+Disable TX and disconnect operating clients before confirming. The worker checks the listener and connected sockets again before activation, including a second socket observation after the service health checks. A new connection or lost listener at that observation refuses maintenance. A later connection remains possible; keep clients disconnected throughout maintenance. This cannot establish actual RF state. Keep power and SSH available. The installer refuses incompatible unit definitions. RC6 can replace recognised services and helpers from the selected repository revision. The installed worker controls destinations and backs up previous content before activation.
 
 If the console drops during activation, wait for verification and reconnect. Inspect the local worker log over SSH with `sudo journalctl -u 'qft8-updates@*.service' -b --no-pager -n 80`. Verify services with `./install.sh --verify`. Failed software activation attempts to switch back. If activation was interrupted, leave TX disabled and reboot for pending switch recovery. OS package changes have no automatic rollback. Keep a current SD card image.
 
@@ -56,7 +66,7 @@ Automated checks cover confirmation, expiry, replay, busy transport, changed pac
 
 Install this change locally with the reviewed checkout. It changes the root helper. Keep independent access, physically inhibit TX and close all clients. An offer can still be checked while connected. Installation needs fresh, healthy, idle qFT8 status and service ownership on ports 13498 and 13502. The local installer can migrate a pre-3.47 bridge using its transport checks. For failed telemetry on a newer bridge, first verify idle locally and inhibit TX. Only then stop the bridge for offline repair. See [Recover or upgrade locally](manual/index.html#recovery).
 
-A combined upgrade records both previous targets in pending.json. Missing or redirected destinations stop boot recovery. Keep the record, preserve the card and inspect the recovery unit over SSH. The helper does not restore packages, service files, secrets or hardware profiles. One successful link switch alone does not establish station health.
+A combined upgrade records both previous targets in pending.json. Missing or redirected destinations stop boot recovery. Keep the record, preserve the card and inspect the recovery unit over SSH. Package, secret and hardware profile changes remain outside switch recovery. One successful link switch alone does not establish station health.
 
 ## Beta 1 to 1.0 RC1
 

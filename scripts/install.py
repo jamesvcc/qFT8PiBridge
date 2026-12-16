@@ -57,7 +57,7 @@ STATE = Path("/var/lib/qft8-appliance")
 SERVICES = ("qft8-bridge.service", "qft8-appliance.service")
 RECOVERY_UNITS = ("qft8-network.service", "qft8-network.timer")
 BOOT_RECOVERY = "qft8-install-recovery.service"
-SOURCES = ("VERSION", "src", "web", "assets/brand", "docs/manual", "LICENSE")
+SOURCES = ("scripts", "systemd", "VERSION", "src", "web", "assets/brand", "docs/manual", "LICENSE")
 DEPS = ("qrencode", "ca-certificates", "pipewire", "pipewire-pulse", "wireplumber",
         "pulseaudio-utils", "alsa-utils", "iproute2", "avahi-daemon", "avahi-utils",
         "libasound2t64", "libx11-6", "libxext6", "libxi6", "libxrender1",
@@ -527,7 +527,11 @@ def recover_pending():
         raise RuntimeError("Invalid recovery record.")
     old = record["previous"]
     if old is not None:
-        from recover_install import validate
+        if __package__:
+            from .recover_install import validate, restore_services
+        else:
+            from recover_install import validate, restore_services
+        restore_services(record)
         previous = validate(old, APP / "releases", "REVISION")
         if "bridge_previous" in record:
             bridge = validate(record["bridge_previous"], UPSTREAM / "versions", "qFT8")
@@ -555,7 +559,7 @@ def install_maintenance():
     policy = ROOT / "src/qft8_appliance/bridge_transport.py"
     atomic_text(directory / policy.name, policy.read_text(), 0o600)
     atomic_text(directory / "hotspot.py", (ROOT / "src/qft8_appliance/network.py").read_text(), 0o600)
-    for name in ("install.py", "maintenance.py", "support.py"):
+    for name in ("install.py", "maintenance.py", "support.py", "recover_install.py"):
         atomic_text(directory / name, (ROOT / "scripts" / name).read_text(), 0o600)
     units = ("qft8-updates.socket", "qft8-updates@.service")
     for name in units:
@@ -591,6 +595,35 @@ def check_station():
         raise RuntimeError("Disconnect clients and check bridge ownership.")
 
 
+def check_unit(target, source):
+    if target.is_symlink() or target.parent.resolve() != target.parent:
+        raise RuntimeError("Unsafe service path: " + target.name)
+    if not target.exists():
+        return
+    existing = target.read_bytes()
+    if existing == source.read_bytes():
+        return
+    # RC4 used SIGINT without the Java exit status mapping. Match exact bytes.
+    if target.name == "qft8-bridge.service" and hashlib.sha256(existing).hexdigest() == (
+            "2f88479e6607c63d963e3b8c20b7d242d7aa5afbe0f44a0538cfcdaa17a49d5b"):
+        return
+    raise RuntimeError("Local changes to " + target.name + ". Original preserved.")
+
+
+def busy_reason():
+    if Path("/run/qft8-recovery/confirm").exists():
+        return "Network trial active. Choose Keep connection in Station or wait for rollback."
+    try:
+        jobs = json.loads(Path("/run/qft8-updates.json").read_text())
+        for name in ("os", "bridge", "appliance"):
+            state = jobs.get(name, {}).get("state")
+            if state in ("checking", "installing"):
+                return f"{name} update is {state}. Check Update for progress."
+    except (OSError, AttributeError, ValueError):
+        pass
+    return "Station maintenance is busy. Wait for the current task to finish and retry."
+
+
 def install():
     sys.path.insert(0, str(ROOT / "src"))
     preflight()
@@ -602,7 +635,10 @@ def install():
     ETC.chmod(0o700)
     STATE.chmod(0o700)
     lock = (STATE / "install.lock").open("w")
-    fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        raise RuntimeError(busy_reason()) from None
     print("This enables password, Wi-Fi, restart and shutdown controls on the trusted LAN.")
     print("This enables confirmed OS, qFT8 and appliance updates for anyone on the trusted LAN.")
     print("Disable TX, disconnect operating clients and retain SSH access.")
@@ -617,9 +653,7 @@ def install():
     for service in (*SERVICES, *RECOVERY_UNITS, BOOT_RECOVERY,
                     "qft8-updates.socket", "qft8-updates@.service"):
         target = UNITS / service
-        if target.exists() and target.read_bytes() != (ROOT / "systemd" / service).read_bytes():
-            raise RuntimeError("Existing service differs: " + service +
-                               ". Refusing to overwrite an unknown or older installation.")
+        check_unit(target, ROOT / "systemd" / service)
     config = ETC / "bridge.env"
     first = not config.exists()
     release = latest_bridge()

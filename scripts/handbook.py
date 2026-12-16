@@ -77,7 +77,7 @@ def console_inventory(ui, interactive, chapters, views):
     warnings={'Pi clock out of sync':'field','Radio unavailable':'modes',
               'CAT fault':'radio','Audio fault':'radio','Client clock out of sync':'field',
               'TX armed':'modes','Bridge fault':'faults',
-              'Client link lost':'recovery','Previous link loss':'recovery'}
+              'Client closed connection':'recovery','Client link lost':'recovery','Previous link loss':'recovery'}
     require(set(re.findall(r"flags[.]push[(]'([^']+)'[)]",js))==warnings.keys(),
             'Map every station warning')
     instruments={'Audio in':'level_dbfs','FT8 slot':'observed_at','FT4 slot':'observed_at','Mode':'mode','Wi-Fi':'wifi_dbm',
@@ -138,6 +138,8 @@ def compile_book():
         interactive[key]=controls[key]
     for key in ('a_short','b_short','a_long','b_long','both'):
         interactive['#hw-'+key]=controls['#hw-'+key]
+    interactive['#force-update']='offers'
+    interactive['#recover-update']='offers'
     for k in ('appliance','bridge','os'):
         for op in ('check','install'):
             interactive[f'#update-{k} {op}']='offers'

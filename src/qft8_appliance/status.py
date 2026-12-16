@@ -187,6 +187,37 @@ def updates():
                 reboot=Path("/run/reboot-required").exists())
 
 
+def connection(interfaces, recovery):
+    """Match a current address to its interface even with recovery paused."""
+    candidates = []
+    for item in interfaces:
+        dev = item.get("ifname", "")
+        if not dev or dev == "lo":
+            continue
+        for addr in item.get("addr_info", []):
+            if addr.get("family") != "inet" or addr.get("scope") != "global":
+                continue
+            ip = addr.get("local", "")
+            if not ip or ip.startswith("169.254."):
+                continue
+            wifi = dev.startswith(("wl", "wlan")) or Path("/sys/class/net", dev, "wireless").exists()
+            candidates.append((not wifi, dev, ip))
+    if not candidates:
+        return {"mode": "Offline"}
+    wired, dev, ip = min(candidates)
+    result = dict(device=dev, address=ip)
+    if wired:
+        return dict(result, mode="Ethernet" if dev.startswith(("eth", "en")) else "LAN")
+    details = command("iw", "dev", dev, "info") or ""
+    props = dict(line.strip().split(" ", 1) for line in details.splitlines()
+                 if line.lstrip().startswith(("type ", "ssid ")))
+    ap = props.get("type") == "AP" or (
+        not props.get("type") and recovery and recovery.get("mode") == "hotspot"
+        and recovery.get("address") == ip)
+    return dict(result, mode="Hotspot" if ap else "Wi-Fi",
+                ssid=props.get("ssid") or ((recovery or {}).get("ssid") if ap else None))
+
+
 def collect():
     service = command("systemctl", "show", "qft8-bridge.service",
                       "--property=ActiveState", "--value")
@@ -212,6 +243,10 @@ def collect():
             recovery = {k: record.get(k) for k in ("mode", "ssid", "address", "associated", "mdns")}
     except (OSError, ValueError, KeyError, TypeError):
         pass
+    try:
+        link = connection(json.loads(raw), recovery) if raw else None
+    except (ValueError, TypeError, AttributeError):
+        link = None
     telemetry = info.snapshot() if service == "active" else None
 
     def upstream(key):
@@ -240,6 +275,7 @@ def collect():
         "radio_diagnostics": {"devices": devices,
                               "bridge_audio": radio_diagnostics.audio_status()},
         "wifi_dbm": reading(wifi_level(), "/proc/net/wireless"),
+        "connection": reading(link, "Linux interface and iw"),
         "network": reading(addresses if raw else None, "Linux IP inventory"),
         "saved_networks": document("/run/qft8-recovery/networks.json", []),
         "network_trial": optional("/run/qft8-recovery/confirm"),

@@ -96,7 +96,7 @@ const c=document.createElement('canvas'); c.width=img.width+80;c.height=img.heig
 const g=c.getContext('2d');g.fillStyle='#e9f1f3';g.fillRect(0,0,c.width,c.height);
 g.drawImage(img,40,28);g.textAlign='center';g.textBaseline='middle';g.font='bold 16px sans-serif';
 points.forEach(([x,y,w,h],i)=>{
-const left=x< img.width*.48;
+const left=x< img.width*.48 && (x < 100 || points.length > 2);
 const adjacent=points.some(([l,t,d,r],j)=>i!==j && t<y+h && y<t+r && (left?l+d<=x && x-l-d<29:l>=x+w && l-x-w<29));
 const a=left?x+40:x+w+40,b=adjacent?y+28:y+28+Math.min(h/2,23);
 const u=adjacent?x+58:(left?a-15:a+15);
@@ -248,6 +248,13 @@ def capture(page, out):
     shot('terminal','Open the embedded login','#terminal','terminal-guide Read setup instructions')
     page.goto('http://localhost/terminal/login')
     shot('terminal','Sign in locally','#login','password Linux account password|connect Start the session')
+    data=fixture()
+    data.update(information_server=sample(dict(clients=0,maintenance_idle=True)))
+    data['bridge'].update(tcp_connections=sample(0),tcp_idle=sample(True),tcp_peers=sample([]))
+    data['updates']['jobs']['appliance'].update(state='ready',label='Next build (example)')
+    page.goto('http://localhost/')
+    view('update')
+    shot('offers','Wait for an appliance update','#update-appliance','force-update Retry a busy installer')
     return figures
 
 
@@ -255,6 +262,14 @@ if __name__=='__main__':
     import sys
     target=Path(sys.argv[1]) if len(sys.argv)>1 else OUT
     target.mkdir(exist_ok=True,parents=True)
+    sys.path.insert(0,str(ROOT/'src'))
+    from qft8_appliance import display
+    status=fixture()
+    status['connection']=sample(dict(mode='Wi-Fi',device='wlan0',ssid='Field demo',address='192.0.2.8'))
+    status['recovery']=sample(None)
+    status['power']['value']['battery_percent']=98
+    for panel in display.PAGES:
+        display.render(status,240,240,panel).save(target/('panel-'+panel+'.png'))
     with sync_playwright() as pw:
         browser=pw.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH'),args=['--no-sandbox'])
         figures=capture(browser.new_page(viewport=dict(width=760,height=1100),locale='en-GB'),target)

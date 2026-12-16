@@ -30,6 +30,8 @@
 
 import fcntl
 import json
+import subprocess
+import tempfile
 import os
 from pathlib import Path
 
@@ -70,6 +72,49 @@ def restore(link, previous):
         temporary.unlink(missing_ok=True)
 
 
+def service_files():
+    """A fixed, local map. A release and an HTTP request cannot choose paths."""
+    lib = Path("/usr/local/lib")
+    worker = lib / "qft8-updates"
+    units = Path("/etc/systemd/system")
+    files = {worker / name: "scripts/" + name for name in
+             ("install.py", "maintenance.py", "support.py", "recover_install.py")}
+    for name in ("info.py", "bridge_transport.py", "network.py"):
+        files[worker / ("hotspot.py" if name == "network.py" else name)] = "src/qft8_appliance/" + name
+    files[lib / "qft8-install-recovery.py"] = "scripts/recover_install.py"
+    files[lib / "qft8-network-recovery.py"] = "src/qft8_appliance/network.py"
+    for name in ("qft8-appliance.service", "qft8-bridge.service", "qft8-network.service",
+                 "qft8-network.timer", "qft8-install-recovery.service", "qft8-updates.socket",
+                 "qft8-updates@.service", "qft8-power.service", "qft8-radio-audio.service",
+                 "qft8-display.service", "qft8-appliance.service.d/preferences.conf",
+                 "qft8-display.service.d/management.conf", "qft8-power.service.d/management.conf"):
+        files[units / name] = "systemd/" + name
+    return files
+
+
+def restore_services(record):
+    # The journal is root-only. Reject arbitrary destinations even on recovery.
+    backup = record.get("services", {})
+    allowed = set(service_files()) | {STATE / "infrastructure.sha256"}
+    if not isinstance(backup, dict) or any(Path(k) not in allowed or not isinstance(v, str)
+                                           for k, v in backup.items()):
+        raise RuntimeError("Invalid service backup")
+    for name, content in backup.items():
+        path = Path(name)
+        if path.resolve() != path:
+            raise RuntimeError("Unsafe service destination")
+        with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as tmp:
+            os.fchmod(tmp.fileno(), 0o600 if path.parent.name == "qft8-updates" or
+                      path.parent == STATE else 0o644)
+            tmp.write(content.encode())
+            tmp.flush()
+            os.fsync(tmp.fileno())
+        os.replace(tmp.name, path)
+        sync(path.parent)
+    if backup:
+        subprocess.run(["systemctl", "daemon-reload"], check=True, timeout=30)
+
+
 def recover():
     pending = STATE / "pending.json"
     bridge = STATE / "bridge-pending.json"
@@ -78,10 +123,12 @@ def recover():
     with (STATE / "install.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         changes = []
+        appliance = {}
         if pending.exists():
             record = json.loads(pending.read_text())
             if not isinstance(record, dict) or not record.get("previous"):
                 raise RuntimeError("Installation incomplete. Rerun ./install.sh via SSH.")
+            appliance = record
             changes.append((APP / "current", validate(record["previous"], APP / "releases", "REVISION")))
             if "bridge_previous" in record:
                 if bridge.exists():
@@ -95,6 +142,7 @@ def recover():
             changes.append((UPSTREAM / "current", validate(
                 record.get("previous"), UPSTREAM / "versions", "qFT8")))
         # Validate both destinations first. A retry can safely repeat either rename.
+        restore_services(appliance)
         for link, previous in changes:
             restore(link, previous)
         for marker in (bridge, pending):

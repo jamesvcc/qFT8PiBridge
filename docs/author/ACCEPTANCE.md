@@ -46,3 +46,11 @@ Synthetic SSH and browser tests do not qualify the Zero 2 W. Hardware checks rem
 ## RC5 · Field checks outstanding
 
 Verify Join Wi-Fi and Open console on iOS and Android, both physical backends, profile rotation, recovery and virtual fallback. Confirm no credential in support files. Check lost link, reconnect, clean disconnect, intentional stop and unexpected exit on spare media. Check revision mismatch rollback and resource use on both boards. No physical qualification is claimed.
+
+## RC6 · 16 December 2026
+
+The physical display shows the active network even with recovery paused. Scan Join Wi-Fi on home Wi-Fi or the hotspot and Open console on wired or wireless connections. A successful button switch keeps the new network. Web switches retain their two-minute trial. Update can wait for a busy installer and recover interrupted switches.
+
+Back up the card, inhibit TX and close operating clients. RC5 and earlier need one local installation to replace the old worker. The installer recognises the original RC4 bridge unit and preserves unknown edits. With RC6 installed, use Update for compatible appliance releases including managed services. Keep the network and screen private. A photograph can reveal the home Wi-Fi password.
+
+Development only. Revised panel illustrations and Update views use fixtures. Verify phone scans, button persistence, lock contention, power loss, rollback and screen reader access on hardware before qualification.

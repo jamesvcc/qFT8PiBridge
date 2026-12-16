@@ -405,5 +405,14 @@
       "#password": "Linux account password",
       "#connect": "Start the session"
     }
+  },
+  {
+    "chapter": "offers",
+    "title": "Wait for an appliance update",
+    "file": "view-44.png",
+    "area": "#update-appliance",
+    "notes": {
+      "#force-update": "Retry a busy installer"
+    }
   }
 ]

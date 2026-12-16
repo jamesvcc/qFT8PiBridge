@@ -61,3 +61,11 @@ Updated hotspot policy, manual setup, troubleshooting, diagrams review, upgrade 
 ## RC5 · 16 December 2026
 
 Update the field, recovery, verification and release chapters, cover and offline editions. Console illustrations unchanged because the new labels appear only on exceptional link states outside existing fixtures. The physical display uses a separate transient QR surface. No credential-bearing screenshot is distributed. No wiring, navigation, radio control, power, branding or port changes.
+
+## RC6 · 16 December 2026
+
+The physical display shows the active network even with recovery paused. Scan Join Wi-Fi on home Wi-Fi or the hotspot and Open console on wired or wireless connections. A successful button switch keeps the new network. Web switches retain their two-minute trial. Update can wait for a busy installer and recover interrupted switches.
+
+Back up the card, inhibit TX and close operating clients. RC5 and earlier need one local installation to replace the old worker. The installer recognises the original RC4 bridge unit and preserves unknown edits. With RC6 installed, use Update for compatible appliance releases including managed services. Keep the network and screen private. A photograph can reveal the home Wi-Fi password.
+
+Development only. Revised panel illustrations and Update views use fixtures. Verify phone scans, button persistence, lock contention, power loss, rollback and screen reader access on hardware before qualification.

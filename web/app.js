@@ -165,8 +165,8 @@ function item(name, value, detail) {
   return card;
 }
 const numeric = (v, digits, unit) => typeof v === 'number' && Number.isFinite(v)
-  ? v.toFixed(digits) + unit : 'Unavailable';
-const direction = p => ({charging:'Charging', discharging:'Discharging', near_zero:'Idle'}[p?.direction] || 'Unavailable');
+  ? v.toFixed(digits) + unit : 'Unknown';
+const direction = p => ({charging:'Charging', discharging:'Discharging', near_zero:'Idle'}[p?.direction] || (p ? 'Unknown' : 'Unavailable'));
 const known = r => r?.state === 'known' ? r.value : null;
 
 function renderBattery(s, p) {
@@ -249,14 +249,15 @@ function dashboard(s) {
   const process = known(s.bridge?.process), ports = known(s.radio?.serial_candidates);
   const audio = known(s.audio?.usb_cards), ips = known(s.network);
   const recovery = known(s.recovery);
-  const hotspot = recovery?.mode === 'hotspot';
+  const connection = known(s.connection);
+  const hotspot = connection ? connection.mode === 'Hotspot' : recovery?.mode === 'hotspot';
   const clock = known(s.clock);
   const detected = list => list == null ? null : list.length ? 'Detected' : 'Missing';
   const sync = clock == null ? null : clock === 'yes' ? 'In sync' : 'Out of sync';
   const link = ips == null ? null : ips.length ? 'Connected' : 'No address';
   const info = known(s.information_server);
   byId('headline').textContent = info?.model || (process === 'active' ? 'Station overview' : 'Check bridge');
-  byId('summary').textContent = hotspot ? recovery.ssid : ips?.[0] || '';
+  byId('summary').textContent = connection?.ssid || (hotspot ? recovery?.ssid : ips?.[0]) || '';
   const open = v => v == null ? null : v ? 'Open' : 'Closed';
   if (info?.clients === 1) {
     station.append(info.cat ? indicator('link','CAT',info.cat === 'ok' ? 'Connected' : info.cat,'Connected')
@@ -289,14 +290,19 @@ function dashboard(s) {
     item('Temperature',numeric(known(s.system?.temperature_c),1,' °C')),
     item('Free space',numeric(known(s.system?.disk_available_gib),1,' GB')));
   const signal = hotspot ? null : known(s.wifi_dbm);
-  const wifi = item('Wi-Fi',hotspot ? (Number.isInteger(recovery.associated) ? 'Hotspot · '+recovery.associated+' linked' : 'Hotspot') : signal == null ? 'Unknown' : signal+' dBm');
+  const wifi = item('Wi-Fi',hotspot ? (Number.isInteger(recovery?.associated) ? 'Hotspot · '+recovery.associated+' linked' : 'Hotspot') : signal == null ? 'Unknown' : signal+' dBm');
   const bars = svgNode('svg',{class:'signal',viewBox:'0 0 50 32','aria-hidden':true});
   [-100,-80,-70,-60].forEach((threshold,i)=>bars.append(svgNode('rect',{
     x:i*13,y:24-8*i,width:9,height:8+8*i,rx:2,fill:'currentColor',
     opacity:signal != null && signal >= threshold ? 1 : .16})));
   wifi.prepend(bars);
+  if (connection?.ssid) {
+    const networkName = document.createElement('small');
+    networkName.textContent = connection.ssid;
+    wifi.append(networkName);
+  }
   interfaces.append(indicator('port','Network',link,'Connected'),wifi,
-    item('Hotspot',({lan:'Standby',waiting:'Waiting',hotspot:'Hotspot active'})[recovery?.mode] || 'Unavailable'));
+    item('Hotspot',hotspot ? 'Hotspot active' : ({lan:'Standby',waiting:'Waiting',unavailable:'Unavailable'})[recovery?.mode] || 'Unknown'));
   for (const ip of ips || []) addresses.append(item('Console','http://'+ip+':8080/'));
   byId('fallback').textContent = recovery?.ssid ?
     [recovery.ssid, recovery.address].filter(Boolean).join(' · ') : 'Hotspot details unavailable';
@@ -931,10 +937,27 @@ for (const [key,[name,symbol]] of Object.entries(software)) {
   controls.append(check, apply);
   panel.append(title,version,state,controls,feedback);
   updatePanels[key] = {panel,version,state,check,apply,feedback};
+  if (key === 'appliance') {
+    const force = document.createElement('button'), recover = document.createElement('button');
+    force.id = 'force-update';
+    force.textContent = 'Force update';
+    force.setAttribute('aria-describedby',state.id);
+    recover.id = 'recover-update';
+    recover.textContent = 'Recover appliance';
+    recover.hidden = true;
+    controls.append(force,recover);
+    Object.assign(updatePanels[key],{force,recover});
+    force.onclick = () => {
+      if (forceWaiting) { forceWaiting = false; return; }
+      requestUpdate(key,lastUpdates?.updates?.jobs?.appliance?.state === 'ready',true);
+    };
+    recover.onclick = () => requestUpdate(key,false,false,true);
+  }
   check.onclick = () => requestUpdate(key,false);
   apply.onclick = () => requestUpdate(key,true);
 }
 
+let forceWaiting = false;
 function renderUpdates(s) {
   lastUpdates = s;
   const info = s.availability === 'current' && s.updates;
@@ -963,34 +986,67 @@ function renderUpdates(s) {
     view.check.disabled = !info?.enabled || pending;
     view.apply.hidden = job.state !== 'ready';
     view.apply.disabled = view.check.disabled || Boolean(blocked);
+    if (view.force) {
+      view.force.textContent = forceWaiting ? 'Cancel wait' : job.state === 'ready' ? 'Force update' : 'Force check';
+      view.force.disabled = !forceWaiting && (!info?.enabled || updateBusy ||
+        (job.state === 'ready' && Boolean(blocked)));
+      view.recover.disabled = !info?.enabled || updateBusy || Boolean(blocked);
+    }
   }
 }
 
-async function requestUpdate(key, install) {
+async function requestUpdate(key, install, force=false, recover=false) {
   const view = updatePanels[key];
-  if (view.check.disabled || (install && (view.apply.disabled || view.apply.hidden))) return;
-  const job = lastUpdates.updates.jobs[key];
+  if (recover ? view.recover.disabled : force ? view.force.disabled : view.check.disabled || (install && (view.apply.disabled || view.apply.hidden))) return;
+  const job = lastUpdates.updates.jobs[key] || {};
   const payload = {component:key,action:install ? 'install' : 'check'};
+  if (recover) {
+    if (!confirm('Restore the previous appliance after an interrupted update? Disable TX and disconnect clients first.')) return;
+    Object.assign(payload,{action:'recover',confirmed:true});
+  }
+  if (force && !install && !confirm('Wait up to three minutes to check for updates? No update will be installed.')) return;
   if (install) {
     const [name,,question] = software[key];
-    if (!confirm(name+' · '+job.label+'\n\n'+question+
-      '\n\nConfirm the station is idle, TX is disabled, clients are disconnected and SSH is available.')) return;
+    const wait = force ? 'Wait up to three minutes for other work to finish. Keep this page open.\n\n' : '';
+    if (!confirm(wait+name+' · '+job.label+'\n\n'+question+
+      '\n\nConfirm the station is idle, TX is disabled, clients are disconnected and you have a recovery path.')) return;
     Object.assign(payload,{confirmed:true,revision:job.revision});
   }
   updateBusy = true;
   view.feedback.textContent = '';
   renderUpdates(lastUpdates);
   try {
-    const response = await fetch('/api/updates',{method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify(payload),signal:AbortSignal.timeout(6500)});
-    const result = await response.json();
-    if (!response.ok) { view.feedback.textContent = result.error || 'Check the update service'; return; }
+    const deadline = performance.now()+180000;
+    let result;
+    while (true) {
+      const response = await fetch('/api/updates',{method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify(payload),signal:AbortSignal.timeout(6500)});
+      result = await response.json();
+      if (response.ok) break;
+      if (view.recover) view.recover.hidden = !result.error?.startsWith('Interrupted installation');
+      if (!force || !result.error?.startsWith('Maintenance busy:')) {
+        view.feedback.textContent = result.error || 'Check the update service';
+        return;
+      }
+      forceWaiting = true;
+      renderUpdates(lastUpdates);
+      view.feedback.textContent = result.error + ' Waiting for access…';
+      await new Promise(resolve=>setTimeout(resolve,3000));
+      if (!forceWaiting || performance.now() >= deadline || (install && connectionBlock(lastUpdates))) {
+        view.feedback.textContent = !forceWaiting ? 'Wait cancelled' : 'Wait ended. Check station status.';
+        return;
+      }
+      forceWaiting = false;
+      renderUpdates(lastUpdates);
+    }
+    view.feedback.textContent = recover ? 'Recovery requested. Reload when available.' : '';
+    if (recover) { view.recover.hidden = true; return; }
     // The collector can still hold the previous snapshot for a few seconds.
     for (let i=0;i<12 && lastUpdates?.updates?.jobs?.[key]?.revision !== result.revision;i++) {
       await new Promise(resolve=>setTimeout(resolve,1000));
     }
   } catch { view.feedback.textContent = 'Check station status before trying again'; }
-  finally { updateBusy = false; renderUpdates(lastUpdates); }
+  finally { forceWaiting = false; updateBusy = false; renderUpdates(lastUpdates); }
 }
 
 const feedback = byId('notice');
@@ -1168,7 +1224,8 @@ function render(s) {
     if (data.clock_synced === false) flags.push('Client clock out of sync');
     if (data.tx_armed) flags.push('TX armed');
   }
-  if (data?.faults?.some(event => event.active)) flags.push('Client link lost');
+  if (data?.client_closed && data?.faults?.some(event => event.active)) flags.push('Client closed connection');
+  else if (data?.faults?.some(event => event.active)) flags.push('Client link lost');
   else if (data?.health === 'fault') flags.push('Bridge fault');
   else if (data?.faults?.some(event => !event.active)) flags.push('Previous link loss');
   byId('faults').replaceChildren(...flags.map(f=>{
