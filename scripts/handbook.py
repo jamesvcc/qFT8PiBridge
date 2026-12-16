@@ -50,10 +50,10 @@ STATES = {'modes':'Waiting for client|Bridge only|Radio unavailable|Connected|Id
           'instruments':'Armed|Disarmed|Clipping|On air|No reading|Even|Odd',
           'power-controls':'Sampling|Tracking|Charging|Checking charge|Idle|Setup|Low voltage',
           'offers':'Checking|Installing|Up to date|No eligible upgrades|Check again|Installed|Restart required|Failed'}
-EXTRA = {'#hardware-download':'hardware-check','#keep':'wifi','#refresh-console':'overview','#overview-power':'power','#hide-qr':'field',
+EXTRA = {'#guide-done':'preferences','#hardware-download':'hardware-check','#keep':'wifi','#refresh-console':'overview','#overview-power':'power','#hide-qr':'field',
          '#download':'support','/manual':'start','/licence':'support',
          'https://github.com/jamesvcc/qFT8PiBridge/releases':'offers'}
-for i,c in enumerate('radio support wifi settings settings display screens power-controls preferences'.split()):
+for i,c in enumerate('radio support wifi settings settings display screens screens power-controls preferences'.split()):
     EXTRA[f'summary-{i}']=c
 
 
@@ -89,7 +89,7 @@ def console_inventory(ui, interactive, chapters, views):
              'power':{'Reserve':'battery_percent','Time':'runtime_minutes','Voltage':'bus_voltage_v',
                       'Current':'battery_current_ma','Power':'battery_power_w_estimate'},
              'radio':{'Dial':'frequency_hz','Radio mode':'radio_mode','Key':'keyed',
-                      'Audio rate':'sample_rate','Band':'band','CAT':'cat'},
+                      'Band':'band','CAT':'cat'},
              'station':{'Temperature':'temperature_c',
                         'Disk':'disk_available_gib'}}
     for ref,fields in signals.items():
@@ -120,7 +120,6 @@ def compile_book():
     chapters={}
     figure=0
     controls=dict(EXTRA)
-    controls['summary-9']='screens'
     for shot in views:
         controls.update(dict.fromkeys(shot['notes'],shot['chapter']))
     ui=BeautifulSoup((ROOT/'web/index.html').read_text(),'html.parser')

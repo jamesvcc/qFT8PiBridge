@@ -59,6 +59,7 @@ const icons = {
   storage:'M3 13l3-9h12l3 9v6H3zM3 13h18M7 16h1m3 0h1',
   pulse:'M2 12h5l3-8 4 16 3-8h5',
   power:'M14 2 5 14h6l-1 8 9-12h-6z',
+  sun:'M7 12a5 5 0 1 0 10 0a5 5 0 1 0-10 0M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2',
   screen:'M2 4h20v13H2zM12 17v4m-5 0h10',
   link:'M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-2 2M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l2-2'
 };
@@ -162,6 +163,7 @@ function item(name, value, detail) {
     if (text == null || text === '') continue;
     const node = document.createElement(tag); node.textContent = text; card.append(node);
   }
+  if (Object.hasOwn(readingHelp,name)) card.querySelector('small').append(readingButton(name));
   return card;
 }
 const numeric = (v, digits, unit) => typeof v === 'number' && Number.isFinite(v)
@@ -205,10 +207,11 @@ const disclosures = {
   'Wi-Fi and hotspot':['network','Home and field connections'],
   'Passwords':['link','Bridge and hotspot access'],
   'Station name and callsign':['bridge','Station identity'],
+  'Display & Brightness':['sun','Wake, dim and sleep'],
   'Display pages':['overview','First page and rotation interval'],
   'Screen and buttons':['screen','Output, orientation and shortcuts'],
   'Battery':['power','Monitor and low battery alert'],
-  'Bridge profile':['settings','qFT8 connection settings']
+  'Bridge profile':['settings','Propose changes for local setup']
 };
 for (const row of document.querySelectorAll('details > summary')) {
   const title = row.textContent.trim();
@@ -269,8 +272,7 @@ function dashboard(s) {
       indicator('bridge','Bridge',process === 'active' ? 'Running' : process,'Running'),
       indicator('audio','Audio',detected(audio),'Detected'));
   }
-  cards.append(indicator('clock','Pi clock',sync,'In sync'),item('Network',hotspot ? 'Hotspot' : link),
-    item('Temperature',numeric(known(s.system?.temperature_c),0,' °C')));
+  cards.append(indicator('clock','Pi clock',sync,'In sync'),item('Network',hotspot ? 'Hotspot' : link));
   const listening = known(s.bridge?.tcp_listener);
   const tests = [
     ['bridge','Bridge',process,'active'],
@@ -295,13 +297,14 @@ function dashboard(s) {
   [-100,-80,-70,-60].forEach((threshold,i)=>bars.append(svgNode('rect',{
     x:i*13,y:24-8*i,width:9,height:8+8*i,rx:2,fill:'currentColor',
     opacity:signal != null && signal >= threshold ? 1 : .16})));
-  wifi.prepend(bars);
+  if (signal != null) wifi.prepend(bars);
   if (connection?.ssid) {
     const networkName = document.createElement('small');
     networkName.textContent = connection.ssid;
     wifi.append(networkName);
   }
-  interfaces.append(indicator('port','Network',link,'Connected'),wifi,
+  interfaces.append(indicator('port','Network',link,'Connected'),
+    ...(['Ethernet','LAN','Offline'].includes(connection?.mode) ? [] : [wifi]),
     item('Hotspot',hotspot ? 'Hotspot active' : ({lan:'Standby',waiting:'Waiting',unavailable:'Unavailable'})[recovery?.mode] || 'Unknown'));
   for (const ip of ips || []) addresses.append(item('Console','http://'+ip+':8080/'));
   byId('fallback').textContent = recovery?.ssid ?
@@ -337,7 +340,7 @@ function renderSettings(s) {
       ? 'No local display preference file configured.' : 'Current settings unavailable.';
     return;
   }
-  byId('settings-summary').textContent = 'Current: ' + cfg.page + ' · ' + cfg.interval + ' seconds'
+  byId('settings-summary').textContent = (s.display_output?.backend === 'hdmi' && cfg.page === 'auto' ? 'HDMI dashboard' : cfg.page === 'auto' ? 'Rotating every '+cfg.interval+' seconds' : 'Pinned to '+cfg.page)
     + (settingsWritable ? '' : ' · Browser changes not enabled');
   if (settingsRevision !== cfg.revision || !settingsDirty) {
     byId('display-page').value = cfg.page;
@@ -450,11 +453,12 @@ for (const [key,label] of gestures) {
   const select = document.createElement('select'); select.id = 'hw-' + key;
   for (const action of key.endsWith('_short') ? actions : [...actions, 'network']) {
     const option = document.createElement('option'); option.value = action;
-    option.textContent = action === 'network' ? 'Switch hotspot / home Wi-Fi' : action; select.append(option);
+    option.textContent = ({network:'Switch hotspot / home Wi-Fi',previous:'Previous page',next:'Next page',pause:'Pause or resume',sleep:'Sleep',overview:'Overview',none:'No action'})[action]; select.append(option);
   }
   byId('hw-actions').append(l,select);
 }
 let hwRevision = null, hwDirty = false, hwBusy = false, hwWritable = false;
+let installedScreen;
 const hwIds = ['hw-mode','hw-origin','hw-grid','hw-rotation','hw-width','hw-height','hw-custom',...gestures.map(([key])=>'hw-'+key)];
 function hwControls() {
   for (const id of hwIds) byId(id).disabled = !hwWritable || hwBusy;
@@ -462,7 +466,12 @@ function hwControls() {
   byId('hw-rotation').disabled ||= byId('hw-mode').value !== 'configured';
   for (const id of ['hw-width','hw-height']) byId(id).disabled ||= byId('hw-mode').value !== 'image';
   for (const id of ['hw-width','hw-height']) {
-    byId(id).hidden = document.querySelector('label[for="'+id+'"]').hidden = byId('hw-mode').value !== 'image';
+    byId(id).hidden = byId(id).closest('.field-row').hidden = byId('hw-mode').value !== 'image';
+  }
+  for (const id of ['hw-origin','hw-grid','hw-rotation']) {
+    const field = byId(id);
+    const hide = byId('hw-mode').value !== 'configured' || installedScreen === 'hdmi';
+    field.hidden = field.closest('.field-row').hidden = hide;
   }
   byId('hw-actions').hidden = !byId('hw-custom').checked;
   byId('hw-save').disabled = !hwWritable || hwBusy;
@@ -471,6 +480,7 @@ for (const id of hwIds) byId(id).addEventListener('input', () => {
   hwDirty = true; hwControls(); byId('hw-result').textContent = '';
 });
 function renderHardwareSettings(s) {
+  installedScreen = s.display_output?.backend;
   if (hwBusy) return;
   const cfg = s.availability === 'current' ? s.hardware_settings : null;
   const valid = cfg?.state === 'known' && /^[0-9a-f]{16}$/.test(cfg.revision);
@@ -664,7 +674,7 @@ function renderInstruments(strip,data,s) {
     (tcp > 0 ? 'TCP connected · No qFT8 status' : known(s.bridge?.tcp_listener) ? 'Listening · No qFT8 status' : 'Check bridge') :
     data.clients === 1 ? ['Client',data.client_version,sharing ? '· Live status' : '· No shared readings'].filter(Boolean).join(' ') :
     data.clients === 0 ? 'No client' : 'Client unknown';
-  client.append(icon('clients'),connection);
+  client.append(icon('clients'),connection,readingButton('Client'));
   if (data?.encryption === 'on') client.append(' · Encrypted');
   strip.append(client);
   const signal = document.createElement('div');
@@ -675,7 +685,9 @@ function renderInstruments(strip,data,s) {
     bars.append(svgNode('rect',{x:i*10,y:0,width:8,height:16,rx:2,
       fill:i<27?'currentColor':'var(--brand-copper)',opacity:i<count?1:.19}));
   }
-  signal.append('Audio in',bars,level == null ? 'No reading' : data.clipping ? 'Clipping' : numeric(level,1,' dBFS'));
+  const audioLabel = document.createElement("b");
+  audioLabel.append("Audio in",readingButton("Audio in"));
+  signal.append(audioLabel,bars,level == null ? 'No reading' : data.clipping ? 'Clipping' : numeric(level,1,' dBFS'));
   if (sharing && data.clipping) signal.classList.add('armed');
   strip.append(signal);
   const mode = live && sharing ? data.mode?.trim() : '';
@@ -686,7 +698,9 @@ function renderInstruments(strip,data,s) {
     const track = svgNode('svg',{viewBox:'0 0 300 8',preserveAspectRatio:'none','aria-hidden':true});
     const bar = svgNode('rect',{width:0,height:8,rx:4,fill:'currentColor'});
     track.append(svgNode('rect',{width:300,height:8,rx:4,fill:'currentColor',opacity:.18}),bar);
-    lane.append(mode+' slot',track,label);
+    const slotTitle = document.createElement("b");
+    slotTitle.append(mode+" slot",readingButton("Slot"));
+    lane.append(slotTitle,track,label);
     strip.append(lane);
     slotClock = {start:performance.now(),utc:(s.observed_at+(s.age_seconds||0))*1000,bar,label,period};
     tickSlot();
@@ -702,7 +716,7 @@ function renderInstruments(strip,data,s) {
   stats.className = 'operating';
   function tile(symbol,label,value) {
     const box = document.createElement('div'), title = document.createElement('small');
-    title.append(icon(symbol),label);
+    title.append(icon(symbol),label,readingButton(label));
     const reading = document.createElement('strong');
     reading.textContent = value;
     box.append(title,reading);
@@ -710,13 +724,15 @@ function renderInstruments(strip,data,s) {
     return box;
   }
   const signalDb = live && known(s.recovery)?.mode !== 'hotspot' ? known(s.wifi_dbm) : null;
+  if (!['Ethernet','LAN','Offline'].includes(known(s.connection)?.mode)) {
   const wifi = tile('network','Wi-Fi',Number.isFinite(signalDb) ? signalDb+' dBm' :
     live && known(s.recovery)?.mode === 'hotspot' ? 'Hotspot' : '—');
   const strength = svgNode('svg',{class:'strength',viewBox:'0 0 32 20','aria-hidden':true});
   [-100,-80,-70,-60].forEach((threshold,i)=>strength.append(svgNode('rect',{
     x:i*8,y:15-5*i,width:6,height:5+5*i,rx:1,fill:'currentColor',
     opacity:Number.isFinite(signalDb) && signalDb>=threshold ? 1 : .2})));
-  wifi.lastChild.prepend(strength);
+  if (Number.isFinite(signalDb)) wifi.lastChild.prepend(strength);
+  }
   const decodes = n=>Number.isFinite(n) ? n+(n===1?' decode':' decodes') : '—';
   if (sharing) {
     if (period || Number.isFinite(data.slot_decodes)) tile('audio','Last slot',decodes(data.slot_decodes));
@@ -845,13 +861,13 @@ function renderSession(s) {
   for (const [name,value] of [
     ['Client version',data.client_version],
     ['Transceiver',data.model],['CAT',data.cat],
-    ['Audio',data.sample_rate ? data.sample_rate/1000+' kHz' : null],
     ['Last slot decodes',data.slot_decodes],['Decodes · 10 min',data.recent_decodes],
     ['Clock offset',data.offset_ms == null ? null : data.offset_ms+' ms'],
     ['TX armed',data.tx_armed == null ? null : data.tx_armed ? 'Yes' : 'No']]) {
     if (value == null) continue;
     const term = document.createElement('dt'), description = document.createElement('dd');
     term.textContent = name;
+    term.append(readingButton(name));
     description.textContent = value;
     stats.append(term,description);
   }
@@ -1228,7 +1244,9 @@ let lightBase, timingBase, lightBusy = false, timingBusy = false;
 function showLog(id, rows, format) {
   const list = byId(id);
   const lines = rows.map(format);
-  if (!lines.length) lines.push('No entries yet');
+  list.hidden = !lines.length;
+  list.previousElementSibling.hidden = list.hidden;
+  if (id !== 'link-log') list.parentElement.hidden = list.hidden;
   if (list.dataset.lines === JSON.stringify(lines)) return;
   list.dataset.lines = JSON.stringify(lines);
   list.replaceChildren(...lines.map(line => {
@@ -1252,6 +1270,7 @@ function renderField(s) {
   const state = live && s.display_output?.light;
   const ready = live && cfg?.revision && s.hardware_settings?.browser_write;
   const supported = ['on','off','dim'].includes(state);
+  for (const id of ['light-on','light-off','light-form']) byId(id).hidden = state === 'unsupported';
   byId('light-state').textContent = ({on:'Backlight on',off:'Screen asleep',dim:'Image dimmed',
     unsupported:'This output has no configured backlight'})[state] || 'Waiting for screen status';
   for (const id of [...lightKeys,'light-save','light-on','light-off'])
@@ -1274,18 +1293,17 @@ function renderField(s) {
   const link = live && known(s.connection), recovery = live && known(s.recovery);
   byId('link-now').textContent = link?.mode === 'Hotspot' ?
     (recovery?.manual === true ? 'Selected hotspot' : recovery?.manual === false ? 'Automatic hotspot' : 'Hotspot') :
-    [link?.mode,link?.ssid,link?.address].filter(Boolean).join(' · ') || 'Waiting for network details';
+    '';
   const time = t => new Date(t*1000).toLocaleTimeString();
   if (!live) {
     for (const id of ['link-log','update-log','load-log']) {
-      byId(id).replaceChildren();
-      delete byId(id).dataset.lines;
+      showLog(id, [], String);
     }
   } else {
     showLog('link-log',s.recent?.links || [],v=>time(v.at)+' · '+v.mode);
     showLog('update-log',s.updates?.history || [],v=>new Date(v.at*1000).toLocaleString()+' · '+
       (software[v.component]?.[0] || v.component)+' · '+v.label+' · '+v.state);
-    byId('load-log').textContent = (s.recent?.load || []).map(v=>time(v.at)+' · '+v.watts+' W '+v.flow).join('  /  ') || 'Waiting for measurements';
+    showLog('load-log',s.recent?.load || [],v=>time(v.at)+' · '+v.watts+' W · '+v.flow);
   }
 }
 async function setLight(action) {
@@ -1325,6 +1343,10 @@ byId('timing-form').onsubmit = async e => {
 };
 
 function render(s) {
+  // Status cards are replaced on each sample. Preserve keyboard context.
+  const focused = document.activeElement.closest('.reading-help');
+  const anchor = focused?.closest('[id]');
+  const position = anchor ? [...anchor.querySelectorAll('.reading-help')].indexOf(focused) : -1;
   renderTools(s);
   renderField(s);
   const live = s.availability === 'current', data = live && known(s.information_server);
@@ -1357,6 +1379,10 @@ function render(s) {
   renderPower(s);
 
   dashboard(s);
+  if (anchor && position >= 0) {
+    const next = anchor.querySelectorAll('.reading-help')[position];
+    if (next?.ariaLabel === focused.ariaLabel) next.focus({preventScroll:true});
+  }
 }
 let busy = false;
 let expiry;
@@ -1377,4 +1403,127 @@ async function poll() {
   finally { busy = false; }
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { render({availability:'unavailable'}); poll(); } });
+// Help is local and static. Never copy a field value (especially a password) into it.
+const fieldHelp = {
+  'fallback-delay':'How long to wait for a connection before starting the recovery hotspot. Allow more time if your router starts slowly.',
+  'retry-delay':'An automatic hotspot may retry home Wi-Fi when idle with nobody joined. Never leaves that hotspot running until you switch.',
+  'qr-key':'Enter the current hotspot password to make a join code. Anyone who sees it can join. Hide the code after scanning.',
+  'hardware-case':'Choose the symptom that best describes this setup. It labels the hardware report and changes no settings.',
+  channel:'Stable follows final releases. Beta includes release candidates. Development follows changes on main. Save the channel, then check for updates.',
+  'hotspot-name':'The network name phones and laptops see when the Pi provides Wi-Fi. Reconnect using the new name after renaming.',
+  'wifi-list':'Choose a network saved in this console. Join switches to it. Forget removes its saved connection.',
+  'wifi-name':'Enter the exact Wi-Fi name, including spaces and capital letters. Saving an existing name replaces its details.',
+  'wifi-key':'Use the password for the network you want the Pi to join. Your Pi hotspot has a separate password.',
+  target:'Choose which connection to change. Reconnect affected devices with the new password.',
+  secret:'Choose 8 to 63 characters using the symbols listed below the field. Send passwords only on a trusted network.',
+  repeat:'Type the same new password again to catch typing mistakes before saving.',
+  'identity-name':'The name shown in the console. Changing this label leaves the Pi network address unchanged.',
+  'identity-call':'Optional text for the station display. Leave it empty to keep your callsign off the screen.',
+  'display-page':'Automatic rotates the small panel and keeps a dashboard on HDMI. Choose Network to show connection details and available QR codes.',
+  'display-interval':'Time on each rotating page. QR codes get at least eight seconds. The HDMI dashboard stays in place.',
+  'hw-mode':'Installed screen uses the local hardware profile. Virtual image writes a preview. Screen off stops output. Keep the console open when changing this.',
+  'hw-origin':'Choose the visible part of a 240 × 240 TFT. Use the installed profile unless the picture is shifted or cropped.',
+  'hw-grid':'Temporarily show corner marks to check alignment. Clear this option and apply again to restore status.',
+  'hw-rotation':'Turn the TFT image to suit the enclosure. Use the installed orientation if the text is already upright.',
+  'hw-width':'Width of the virtual preview in pixels. This setting leaves physical screens unchanged.',
+  'hw-height':'Height of the virtual preview in pixels. Match the target aspect ratio.',
+  'hw-custom':'Choose what each physical gesture does. Clear this option to use the installed button map.',
+  'power-mode':'Pause readings when the battery monitor is disconnected. Resume monitoring to see charge and warnings.',
+  'power-shunt':'Use the installed profile unless you know the resistor marking. An incorrect value distorts current and power readings.',
+  'power-interval':'Seconds between sensor readings. A shorter interval responds sooner to changes.',
+  'power-warning':'Show a warning below this battery voltage in millivolts. Leave blank to disable it. Shutdown remains manual.',
+  'bridge-name':'The proposed bridge label for local setup. Saving a proposal leaves the running bridge unchanged.',
+  'bridge-volume':'Proposed transmit audio level for later local review. This is a relative setting, independent of radio output watts.',
+  dim:'Time without interaction before the picture darkens. Choose a shorter delay than sleep to see the dimmed image.',
+  shade:'The percentage of image brightness retained after dimming. The backlight stays on.',
+  sleep:'Turn off a supported backlight after inactivity. A button press or Wake screen brings it back.',
+  battery_sleep:'While discharging, use a separate sleep delay. Choose Use normal delay to follow Sleep after.',
+  wake:'Wake a sleeping panel when a new low-voltage warning or bridge fault appears. An existing warning does not keep waking it.'
+};
+for (const [key,name] of gestures) {
+  fieldHelp['hw-'+key] = 'Choose the action for '+name+'. No action ignores this gesture.'+
+    (key.endsWith('_short') ? '' : ' A network switch may disconnect the console.');
+}
+const guide = byId('field-guide');
+
+guide.addEventListener('click', event => {
+  if (event.target === guide) {
+    const r = guide.getBoundingClientRect();
+    if (event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom) guide.close();
+  }
+});
+for (const field of document.querySelectorAll('section input, section select')) {
+  const label = field.labels[0], title = label.textContent.trim();
+  const row = document.createElement('div'), heading = document.createElement('div');
+  row.className = 'field-row';
+  heading.className = 'field-label';
+  label.before(row);
+  row.append(heading);
+  const help = document.createElement('button');
+  help.className = 'help-dot';
+  help.type = 'button';
+  help.textContent = '?';
+  help.setAttribute('aria-label','Help for '+title);
+  help.setAttribute('aria-haspopup','dialog');
+  help.addEventListener('click', () => {
+    byId('guide-title').textContent = title;
+    byId('guide-copy').textContent = fieldHelp[field.id];
+    guide.showModal();
+  });
+  heading.append(label,help);
+  if (!label.contains(field)) row.append(field);
+}
+const readingHelp = {
+  'Pi clock':'Sync tells you whether the Pi has a time reference. Check the client clock separately before using timed modes.',
+  Network:'A local connection lets you open the console. Internet access is separate.',
+  'Wi-Fi':'Received strength in dBm. A less negative number is stronger. In hotspot mode the count is the number of devices joined.',
+  Hotspot:'Standby means the fallback is ready. Active means the Pi is providing a network.',
+  Console:'Open this address from a device on the same network. Use port 13498 for qFT8 instead.',
+  'Radio computer':'The Raspberry Pi board running this appliance.',
+  Temperature:'Pi processor temperature. Check ventilation if you see overheating or throttling.',
+  'Free space':'Space available on the Pi for software and updates.',
+  Battery:'Voltage at the UPS sensor. The charge percentage is an estimate.',
+  Current:'Current at the battery sensor, in milliamps. Read the charge direction above.',
+  'Charging at':'Current flowing into the battery in milliamps.',
+  Power:'Estimated power at the UPS sensor in watts. This is separate from radio transmit power.',
+  Bridge:'The service connects qFT8 to the radio. Ready means a listener is present. Check CAT and audio separately.',
+  'Bridge link':'Listening means the Pi can accept a qFT8 connection.',
+  'qFT8 health':'The bridge reports its own health. Check Radio for connection faults.',
+  Radio:'A detected serial interface still needs to be opened by qFT8.',
+  'Radio control':'A detected USB serial interface is available for radio control. Check CAT for communication.',
+  'USB audio':'The Pi sees an audio interface. Check the input and output streams in Radio.',
+  Audio:'USB audio detection alone cannot confirm an open radio stream.',
+  'Audio in':'Audio from the radio. In dBFS, zero is the digital maximum. Clipping means the signal is too high.',
+  'Audio out':'Playback to the radio. An open stream alone does not mean transmission.',
+  Serial:'The serial port carries control messages between the bridge and radio.',
+  Encryption:'Applies to the qFT8 connection only. The web console uses unencrypted HTTP.',
+  Client:'A qFT8 device connected to this bridge. Disconnect in qFT8 before maintenance.',
+  Connection:'A TCP connection alone cannot confirm a live radio session.',
+  CAT:'Computer control of the radio. Check the serial connection if the dial reading stops updating.',
+  'Client version':'The version on the connected phone, tablet or computer. The bridge has its own version.',
+  Transceiver:'The radio model reported by the connected client.',
+  'Last slot':'Messages decoded during the last reported interval. Zero can be normal on a quiet band.',
+  '10 min':'Messages decoded during the previous ten minutes, not the number of contacts.',
+  'Client offset':'Clock difference reported by the client in milliseconds. Check time synchronisation if decodes stop.',
+  Slot:"The bar follows the Pi clock through a 15 second FT8 or 7.5 second FT4 interval. Even and odd identify alternating intervals.",
+  TX:'Armed means the client may transmit. On air means it reports transmission. Disable TX before maintenance.'
+};
+for (const [alias,key] of Object.entries({Input:'Audio in',Output:'Audio out',UTC:'Pi clock',
+  'Last slot decodes':'Last slot','Decodes · 10 min':'10 min','Clock offset':'Client offset','TX armed':'TX'}))
+  readingHelp[alias] = readingHelp[key];
+
+function readingButton(name) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'reading-help';
+  button.setAttribute('aria-haspopup','dialog');
+  button.setAttribute('aria-label','Help for '+name);
+  button.addEventListener('click', () => {
+    byId('guide-title').textContent = name;
+    byId('guide-copy').textContent = readingHelp[name];
+    guide.showModal();
+  });
+  return button;
+}
+
 poll(); setInterval(poll, 3000);

@@ -46,7 +46,7 @@
 <form id="login">
 <h1>Pi login</h1>
 <p id="host"></p>
-<label for="password">Linux password</label>
+<div class="login-label"><label for="password">Linux password</label><button type="button" aria-label="Help for Linux password" popovertarget="login-help">?</button></div><div popover id="login-help">Use the password for the Pi account shown here. Your Wi-Fi and bridge passwords are separate. Close this tip with Escape or tap outside.</div>
 <input type="password" autocomplete="off" required id="password" maxlength="1024">
 <button id="connect" disabled>Connect</button>
 <p>Use the Pi login chosen at installation. HTTP is unencrypted. Anyone intercepting this connection can read your password and commands.</p>

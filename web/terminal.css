@@ -43,3 +43,6 @@ button:disabled { opacity:.65; }
 #toolbar { justify-content:flex-end; }
 #clear { background:transparent; }
 #screen { height:calc(100vh - 165px); height:calc(100dvh - 216px); min-height:120px; margin:0 2vw; }
+.login-label { display:flex; align-items:center; gap:8px; }
+.login-label button { margin:0; width:44px; height:44px; border-radius:50%; color:#085ea9; background:radial-gradient(circle,transparent 9px,currentColor 10px,transparent 11px); padding:0; }
+#login-help { color:#f4f7fa; max-width:min(85vw,23rem); padding:22px; background:#142f48; border:1px solid #718393; border-radius:20px; }

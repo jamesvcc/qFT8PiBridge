@@ -41,6 +41,31 @@ from qft8_appliance.st7789 import profile, rgb565
 
 
 class DisplayTests(unittest.TestCase):
+    def test_hdmi_dashboard(self):
+        from qft8_appliance.display import hdmi_model, hdmi_image
+        info = dict(clients=1, sharing=True, activity="receiving", frequency_hz=14074000,
+                    health="ok", cat="ok", recent_decodes=0)
+        station = dict(availability="current", information_server=dict(value=info),
+                       bridge=dict(process=dict(value="active")), clock=dict(value="yes"),
+                       connection=dict(value=dict(mode="Ethernet", address="192.0.2.100")))
+        model = hdmi_model(station)
+        self.assertEqual(model[:2], ("14.074 MHz", "Receiving"))
+        self.assertIn(("Decodes · 10 min", "0", "text"), model[-1])
+        self.assertIn("192.0.2.100:8080", str(model))
+        for size in [(800,480), (1024,768), (1280,720), (1920,1080)]:
+            self.assertEqual(hdmi_image(model,*size).size, size)
+        info["recent_decodes"] = 3
+        self.assertNotEqual(model, hdmi_model(station))
+        info["keyed"] = True
+        self.assertEqual(hdmi_model(station)[1], "Transmitting")
+        info.update(keyed=False, sharing=False)
+        self.assertNotIn("MHz", str(hdmi_model(station)))
+        info.update(health="fault", sharing=True)
+        self.assertEqual(hdmi_model(station)[1], "Bridge fault")
+        self.assertNotIn("MHz", str(hdmi_model(station)))
+        station["availability"] = "unavailable"
+        self.assertEqual(hdmi_model(station)[-1], ())
+
     def test_light_commands_and_safe_revisions(self):
         from qft8_appliance import hardware_settings as hw
         with tempfile.TemporaryDirectory() as tmp:

@@ -85,7 +85,7 @@ PANELS = [
  ('settings','Change a password','target Choose the hotspot or bridge|secret Enter the new secret|repeat Type it again|password-save Check the impact before confirming'),
  ('settings','Label the station','identity-name Set the console title|identity-call Add an optional callsign|identity-save Save both labels|identity-restore Recover the last pair'),
  ('display','Select a local page','display-page Rotate or pin a page|display-interval Set seconds per page|settings-preview Review the change|settings-apply Commit the preview|settings-restore Undo the last save'),
- ('screens','Set up the screen','hw-mode Select installed, virtual or off|hw-origin Choose panel window|hw-grid Check the corners|hw-rotation Turn the image|hw-width Set pixel width|hw-height Set pixel height|hw-custom Override the button map|hw-a_short Tap A|hw-b_short Tap B|hw-a_long Hold A|hw-b_long Hold B|hw-both Hold both|hw-save Apply output and buttons|hw-restore Recover the previous setup'),
+ ('screens','Set up the screen','hw-mode Select installed, virtual or off|hw-width Set pixel width|hw-height Set pixel height|hw-custom Override the button map|hw-a_short Tap A|hw-b_short Tap B|hw-a_long Hold A|hw-b_long Hold B|hw-both Hold both|hw-save Apply output and buttons|hw-restore Recover the previous setup'),
  ('power-controls','Configure the monitor','power-mode Select monitoring mode|power-shunt Match the sensing resistor|power-interval Set seconds between readings|power-warning Set an optional warning in mV|power-save Apply monitoring changes|power-restore Recover the previous profile'),
  ('preferences','Propose bridge settings','bridge-name Name the proposed bridge|bridge-volume Set proposed TX audio level|bridge-save Save for local review|bridge-restore Return to the last proposal')
 ]
@@ -148,6 +148,8 @@ def capture(page, out):
         Image.open(io.BytesIO(base64.b64decode(raw))).convert('RGB').quantize(128).save(out/name,optimize=True)
         figures.append(dict(chapter=ch,title=title,file=name,area=area,notes=notes))
         print(name,title,int(rect['height']),flush=True)
+    data['recent'] = dict(load=[dict(at=1800000000,watts=1.46,flow='discharging')],
+                          links=[dict(at=1800000000,mode='Wi-Fi')])
     view('overview')
     shot('start','Choose a workspace','nav','|'.join(f'[data-view={v}] {d}' for v,d in zip(
         'overview bridge power network update settings terminal'.split(),['Read the station','Inspect the radio','Check reserve','Manage the Pi','Maintain software','Change preferences','Open Terminal'])))
@@ -174,7 +176,7 @@ def capture(page, out):
     shot('update','Review the three software tracks','#update','channel Choose appliance releases|@channel Store your choice|@rollback Revert appliance code|update-appliance Check the console|update-bridge Review qFT8|update-os Review system packages')
     view('settings')
     for i,(ch,title,keys) in enumerate(PANELS):
-        area=f'#settings details:nth-of-type({i+1})'
+        area=f'#settings details:nth-of-type({i+1+(i>=4)})'
         page.locator(area).evaluate('e=>e.open=true')
         shot(ch,title,area,keys)
         page.locator(area).evaluate('e=>e.open=false')
@@ -265,6 +267,15 @@ def capture(page, out):
     shot('wifi','Choose recovery delays','#recovery-options','fallback-delay Wait for Wi-Fi|retry-delay Retry an unattended connection|timing-save Save both intervals')
     view('bridge')
     shot('radio','Restart an idle bridge','#radio-recovery','recover-radio Confirm the restart')
+    view('settings')
+    page.locator('#hw-mode').evaluate('e=>e.closest("details").open=true')
+    page.locator('#hw-mode').select_option('configured')
+    shot('screens','Align an installed TFT','details:has(#hw-mode)','hw-origin Choose panel window|hw-grid Check the corners|hw-rotation Turn the image')
+    page.locator('#settings details').evaluate_all('els=>els.forEach(e=>e.open=false)')
+    shot('preferences','Find a setting','#settings')
+    page.locator('#lighting summary').click()
+    page.locator('#lighting .help-dot').first.click()
+    shot('preferences','Read a field explanation','#field-guide')
     return figures
 
 
@@ -280,6 +291,7 @@ if __name__=='__main__':
     status['power']['value']['battery_percent']=98
     for panel in display.PAGES:
         display.render(status,240,240,panel).save(target/('panel-'+panel+'.png'))
+    display.hdmi_image(display.hdmi_model(status),1280,720).save(target/'panel-hdmi.png')
     with sync_playwright() as pw:
         browser=pw.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH'),args=['--no-sandbox'])
         figures=capture(browser.new_page(viewport=dict(width=760,height=1100),locale='en-GB'),target)

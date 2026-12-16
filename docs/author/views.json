@@ -196,12 +196,9 @@
     "chapter": "screens",
     "title": "Set up the screen",
     "file": "view-19.png",
-    "area": "#settings details:nth-of-type(5)",
+    "area": "#settings details:nth-of-type(6)",
     "notes": {
       "#hw-mode": "Select installed, virtual or off",
-      "#hw-origin": "Choose panel window",
-      "#hw-grid": "Check the corners",
-      "#hw-rotation": "Turn the image",
       "#hw-width": "Set pixel width",
       "#hw-height": "Set pixel height",
       "#hw-custom": "Override the button map",
@@ -218,7 +215,7 @@
     "chapter": "power-controls",
     "title": "Configure the monitor",
     "file": "view-20.png",
-    "area": "#settings details:nth-of-type(6)",
+    "area": "#settings details:nth-of-type(7)",
     "notes": {
       "#power-mode": "Select monitoring mode",
       "#power-shunt": "Match the sensing resistor",
@@ -232,7 +229,7 @@
     "chapter": "preferences",
     "title": "Propose bridge settings",
     "file": "view-21.png",
-    "area": "#settings details:nth-of-type(7)",
+    "area": "#settings details:nth-of-type(8)",
     "notes": {
       "#bridge-name": "Name the proposed bridge",
       "#bridge-volume": "Set proposed TX audio level",
@@ -450,5 +447,30 @@
     "notes": {
       "#recover-radio": "Confirm the restart"
     }
+  },
+  {
+    "chapter": "screens",
+    "title": "Align an installed TFT",
+    "file": "view-48.png",
+    "area": "details:has(#hw-mode)",
+    "notes": {
+      "#hw-origin": "Choose panel window",
+      "#hw-grid": "Check the corners",
+      "#hw-rotation": "Turn the image"
+    }
+  },
+  {
+    "chapter": "preferences",
+    "title": "Find a setting",
+    "file": "view-49.png",
+    "area": "#settings",
+    "notes": {}
+  },
+  {
+    "chapter": "preferences",
+    "title": "Read a field explanation",
+    "file": "view-50.png",
+    "area": "#field-guide",
+    "notes": {}
   }
 ]

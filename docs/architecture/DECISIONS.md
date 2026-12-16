@@ -131,3 +131,7 @@ The owner removed battery endurance testing, battery calibration work and improv
 ## RC7 · Field development
 
 Preserve commissioned GPIO ownership. Use the existing binary line for sleep, with image dimming in the renderer only. Keep one-shot commands separate from saved preferences for RC6 rollback. Sample connection types and UPS power in bounded memory. Store ten installation outcomes without shell output. Only an explicit restart through the existing idle checks can interrupt a bridge session.
+
+## 16 December 2026 · Fixed monitor and operator focus
+
+The owner chose a fixed HDMI dashboard and removal of nonessential detail. Automatic on HDMI holds the dashboard while TFT navigation stays unchanged. Network selection, recovery, faults and stale samples take precedence. No credentials enter the dashboard or the capture fixtures. Remove redundant presentation rather than collecting extra telemetry. Local field help uses fixed text. No change to trusted LAN permissions, the update worker, terminal transport or radio control.

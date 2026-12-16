@@ -58,3 +58,7 @@ Development only. Revised panel illustrations and Update views use fixtures. Ver
 ## RC7 · Field development
 
 The owner observed a successful RC6 install on a Zero 2 W, readable pages on a 240 × 240 ST7789 and sleep by holding B. The configured backlight uses GPIO22. Treat wake, network timing, physical upgrade and rollback on RC7 as unverified. Check the installed profile on a spare card before field use.
+
+## RC8 · Field candidate
+
+See docs/RC8-CONSOLE-AUDIT.md and docs/RC8-FIELD-TESTS.md. Software checks cover browser layout and field help plus deterministic HDMI rendering at four sizes. The monitor picture is a software render. Actual HDMI startup and recovery, screen readers, real phones, USB and offline operation, updates, rollback and resource measurements are open. No physical qualification or independent sign-off is claimed.
