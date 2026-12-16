@@ -81,3 +81,7 @@ Reviewed screen timers, network intervals, update progress, USB recovery and bat
 ## RC8 · Console and HDMI
 
 Reviewed all seven workspaces and the embedded login. Rebuilt the settings, instrument, status and support illustrations from synthetic inputs. Added help, HDMI and alignment examples. Updated the field guide, console audit and printable test record. The service profile, SPI wiring, operating limits, network policy and update protocol are unchanged. The existing procedures for those areas remain applicable.
+
+## RC8 console feedback · 16 December 2026
+
+Clarify battery flow when a charger is connected, split Station into four tasks, remove duplicate console addresses, align the three software cards and open help beside each label. Rebuild the reader, print and EPUB editions with simulated examples 51 and 52 and refresh navigation, field help and update instructions.

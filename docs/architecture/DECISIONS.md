@@ -135,3 +135,7 @@ Preserve commissioned GPIO ownership. Use the existing binary line for sleep, wi
 ## 16 December 2026 · Fixed monitor and operator focus
 
 The owner chose a fixed HDMI dashboard and removal of nonessential detail. Automatic on HDMI holds the dashboard while TFT navigation stays unchanged. Network selection, recovery, faults and stale samples take precedence. No credentials enter the dashboard or the capture fixtures. Remove redundant presentation rather than collecting extra telemetry. Local field help uses fixed text. No change to trusted LAN permissions, the update worker, terminal transport or radio control.
+
+## RC8 console feedback · 16 December 2026
+
+Clarify battery flow when a charger is connected, split Station into four tasks, remove duplicate console addresses, align the three software cards and open help beside each label. Treat battery direction and charger presence independently. Keep the console QR for other devices. Preserve worker permissions, checks and confirmation steps.

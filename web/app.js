@@ -64,7 +64,7 @@ const icons = {
   link:'M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-2 2M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l2-2'
 };
 const cardIcons = {
-  Battery:'power', Current:'pulse', Power:'power', Station:'temperature', Temperature:'temperature', 'Free space':'storage', 'Radio computer':'chip',
+  Voltage:'power', 'Battery power':'power', 'Charging at':'pulse', Battery:'power', Current:'pulse', Power:'power', Station:'temperature', Temperature:'temperature', 'Free space':'storage', 'Radio computer':'chip',
   'Bridge process':'bridge', Process:'bridge', 'Radio control':'usb', 'USB audio':'audio',
   Network:'network', UTC:'clock', Software:'chip', Uptime:'clock', 'CPU temperature':'temperature',
   'Available RAM':'chip', 'Load average':'pulse', 'Available disk':'storage',
@@ -137,7 +137,7 @@ function renderGauge(s, p) {
     p?.direction === 'charging' ? 'Charging' : p?.low_voltage_warning ? 'Low voltage' :
     p ? direction(p) : 'No reading';
   byId('battery-charge').textContent = label;
-  const time = timeLeft(p?.runtime_minutes);
+  const time = p?.direction === 'discharging' ? timeLeft(p.runtime_minutes) : '';
   const timer = byId('battery-time');
   timer.replaceChildren();
   if (time) timer.append(icon('clock'), time + ' left');
@@ -168,14 +168,16 @@ function item(name, value, detail) {
 }
 const numeric = (v, digits, unit) => typeof v === 'number' && Number.isFinite(v)
   ? v.toFixed(digits) + unit : 'Unknown';
-const direction = p => ({charging:'Charging', discharging:'Discharging', near_zero:'Idle'}[p?.direction] || (p ? 'Unknown' : 'Unavailable'));
+const direction = p => ({charging:'Charging', discharging:'Discharging', near_zero:'Battery steady'}[p?.direction] || (p ? 'Unknown' : 'Unavailable'));
 const known = r => r?.state === 'known' ? r.value : null;
 
 function renderBattery(s, p) {
   renderGauge(s,p);
   const labels = {setup:'Check sensor calibration in Settings',low:'Low voltage · Shut down',
-    sampling:'Measuring…',checking_charge:'Charging',charging:'',tracking:'',idle:''};
-  byId('battery-state').textContent = p ? labels[p.estimate_state] || '' :
+    sampling:'Measuring…',checking_charge:'Checking charge',charging:'',tracking:'',idle:''};
+  byId('battery-state').textContent = p ? (p.direction === 'near_zero' && !p.low_voltage_warning && p.estimate_state !== 'setup'
+    ? 'Little or no current is flowing through the battery. The UPS cannot confirm whether a charger is connected.'
+    : labels[p.estimate_state] || '') :
     s.power?.state === 'disabled' ? 'Monitoring paused' : 'Battery monitor unavailable';
 }
 
@@ -190,9 +192,9 @@ function renderPower(s) {
   summary.classList.toggle('alert', Boolean(p?.low_voltage_warning));
   if (!p) return;
   cards.append(
-    item('Battery', numeric(p.bus_voltage_v, 2, ' V')),
+    item('Voltage', numeric(p.bus_voltage_v, 2, ' V')),
     item(p.direction === 'charging' ? 'Charging at' : 'Current', numeric(Math.abs(p.battery_current_ma ?? NaN), 0, ' mA')),
-    item('Power', numeric(Math.abs(p.battery_power_w_estimate ?? NaN), 2, ' W')));
+    item('Battery power', numeric(Math.abs(p.battery_power_w_estimate ?? NaN), 2, ' W')));
 }
 
 const navIcons = {overview:'overview',bridge:'bridge',network:'network',power:'power',
@@ -238,8 +240,8 @@ function indicator(symbol, label, actual, expected) {
 function dashboard(s) {
   const live = s.availability === 'current';
   const station = byId('station'), cards = byId('cards'), checks = byId('checks');
-  const interfaces = byId('interfaces'), addresses = byId('addresses');
-  for (const target of [station,cards,checks,interfaces,addresses]) target.replaceChildren();
+  const interfaces = byId('interfaces');
+  for (const target of [station,cards,checks,interfaces]) target.replaceChildren();
   byId('fallback').textContent = '';
   byId('system-cards').replaceChildren();
   byId('summary').textContent = '';
@@ -287,7 +289,11 @@ function dashboard(s) {
     if (info.sharing) tests.push(['link','CAT',info.cat,'ok']);
   }
   tests.sort((a,b)=>Number(a[2]===a[3])-Number(b[2]===b[3]));
-  for (const test of tests) checks.append(indicator(...test));
+  for (const test of tests) {
+    const card = indicator(...test);
+    if (test[2] === 'active' || test[2] === 'ok') card.querySelector('strong').textContent = 'Healthy';
+    checks.append(card);
+  }
   byId('system-cards').append(item('Radio computer',s.hardware?.board || 'Unknown'),
     item('Temperature',numeric(known(s.system?.temperature_c),1,' °C')),
     item('Free space',numeric(known(s.system?.disk_available_gib),1,' GB')));
@@ -306,7 +312,6 @@ function dashboard(s) {
   interfaces.append(indicator('port','Network',link,'Connected'),
     ...(['Ethernet','LAN','Offline'].includes(connection?.mode) ? [] : [wifi]),
     item('Hotspot',hotspot ? 'Hotspot active' : ({lan:'Standby',waiting:'Waiting',unavailable:'Unavailable'})[recovery?.mode] || 'Unknown'));
-  for (const ip of ips || []) addresses.append(item('Console','http://'+ip+':8080/'));
   byId('fallback').textContent = recovery?.ssid ?
     [recovery.ssid, recovery.address].filter(Boolean).join(' · ') : 'Hotspot details unavailable';
 }
@@ -942,7 +947,7 @@ const updatePanels = {};
 for (const [key,[name,symbol]] of Object.entries(software)) {
   const panel = byId('update-' + key);
   const title = document.createElement('h2');
-  title.append(icon(symbol), name);
+  title.append(icon(symbol), name, readingButton(name));
   const version = document.createElement('small');
   const state = document.createElement('strong');
   state.setAttribute('role','status');
@@ -999,7 +1004,7 @@ function renderUpdates(s) {
       appliance:[s.appliance_version,info?.commit].filter(Boolean).join(' · ')}[key];
     view.version.textContent = info && installed ? installed : '';
     const messages = {current:key === 'bridge' ? 'Up to date' : key === 'os' ? 'No eligible upgrades' : 'Up to date',ready:job.label+' available',checking:'Checking…',
-      installing:job.stage || 'Installing…',installed:'Installed · '+job.label,failed:job.message,expired:'Check again'};
+      installing:job.stage || 'Installing…',installed:key === 'appliance' && job.label?.includes(info?.commit) ? 'Installed' : 'Installed · '+job.label,failed:job.message,expired:'Check again'};
     let status = !info ? 'Waiting for station' : !info.enabled ? 'Updates unavailable' : messages[job.state] || '';
     if (job.state === 'ready' && job.offered_commit) status += ' · '+job.offered_commit;
     if (key === 'os' && info?.reboot) status = [status,'Restart required'].filter(Boolean).join(' · ');
@@ -1303,7 +1308,7 @@ function renderField(s) {
     showLog('link-log',s.recent?.links || [],v=>time(v.at)+' · '+v.mode);
     showLog('update-log',s.updates?.history || [],v=>new Date(v.at*1000).toLocaleString()+' · '+
       (software[v.component]?.[0] || v.component)+' · '+v.label+' · '+v.state);
-    showLog('load-log',s.recent?.load || [],v=>time(v.at)+' · '+v.watts+' W · '+v.flow);
+    showLog('load-log',s.recent?.load || [],v=>time(v.at)+' · '+numeric(Math.abs(v.watts ?? NaN),2,' W')+' · '+direction({direction:v.flow}));
   }
 }
 async function setLight(action) {
@@ -1344,7 +1349,7 @@ byId('timing-form').onsubmit = async e => {
 
 function render(s) {
   // Status cards are replaced on each sample. Preserve keyboard context.
-  const focused = document.activeElement.closest('.reading-help');
+  const focused = helpAnchor || document.activeElement.closest('.reading-help');
   const anchor = focused?.closest('[id]');
   const position = anchor ? [...anchor.querySelectorAll('.reading-help')].indexOf(focused) : -1;
   renderTools(s);
@@ -1381,7 +1386,11 @@ function render(s) {
   dashboard(s);
   if (anchor && position >= 0) {
     const next = anchor.querySelectorAll('.reading-help')[position];
-    if (next?.ariaLabel === focused.ariaLabel) next.focus({preventScroll:true});
+    if (next?.ariaLabel === focused.ariaLabel) {
+      if (helpAnchor) helpAnchor = next;
+      if (document.activeElement === document.body) next.focus({preventScroll:true});
+    }
+    positionHelp();
   }
 }
 let busy = false;
@@ -1444,13 +1453,44 @@ for (const [key,name] of gestures) {
   fieldHelp['hw-'+key] = 'Choose the action for '+name+'. No action ignores this gesture.'+
     (key.endsWith('_short') ? '' : ' A network switch may disconnect the console.');
 }
+for (const task of document.querySelectorAll('.station-switch button')) {
+  task.onclick = () => {
+    clearCode();
+    byId('qr-key').value = '';
+    for (const other of document.querySelectorAll('.station-switch button')) {
+      other.setAttribute('aria-pressed',String(other === task));
+      byId(other.getAttribute('aria-controls')).hidden = other !== task;
+    }
+  };
+}
 const guide = byId('field-guide');
 
-guide.addEventListener('click', event => {
-  if (event.target === guide) {
-    const r = guide.getBoundingClientRect();
-    if (event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom) guide.close();
-  }
+// Use a top-layer, light-dismiss popover so help never submits or obscures a form.
+let helpAnchor;
+function positionHelp() {
+  if (!guide.matches(':popover-open')) return;
+  if (!helpAnchor?.getClientRects().length) { guide.hidePopover(); return; }
+  const box = helpAnchor.getBoundingClientRect();
+  const w = document.documentElement.clientWidth, h = window.innerHeight;
+  const below = h - box.bottom, above = box.top;
+  guide.style.maxHeight = Math.max(80,Math.max(below,above)-22)+'px';
+  const left = box.left + (box.width-guide.offsetWidth)/2;
+  guide.style.left = Math.max(10,Math.min(left,w-guide.offsetWidth-10))+'px';
+  guide.style.top = (below >= guide.offsetHeight+20 || below >= above ?
+    box.bottom+6 : Math.max(10,box.top-guide.offsetHeight-6))+'px';
+}
+function explain(button,title,copy) {
+  if (guide.matches(':popover-open')) guide.hidePopover();
+  helpAnchor = button;
+  byId('guide-title').textContent = title;
+  byId('guide-copy').textContent = copy;
+  guide.showPopover({source:button});
+  positionHelp();
+}
+window.addEventListener('resize',positionHelp);
+window.addEventListener('scroll',positionHelp);
+guide.addEventListener('toggle', () => {
+  if (!guide.matches(':popover-open')) helpAnchor = null;
 });
 for (const field of document.querySelectorAll('section input, section select')) {
   const label = field.labels[0], title = label.textContent.trim();
@@ -1462,13 +1502,11 @@ for (const field of document.querySelectorAll('section input, section select')) 
   const help = document.createElement('button');
   help.className = 'help-dot';
   help.type = 'button';
-  help.textContent = '?';
+
   help.setAttribute('aria-label','Help for '+title);
-  help.setAttribute('aria-haspopup','dialog');
+  help.setAttribute('aria-controls','field-guide');
   help.addEventListener('click', () => {
-    byId('guide-title').textContent = title;
-    byId('guide-copy').textContent = fieldHelp[field.id];
-    guide.showModal();
+    explain(help,title,fieldHelp[field.id]);
   });
   heading.append(label,help);
   if (!label.contains(field)) row.append(field);
@@ -1478,11 +1516,26 @@ const readingHelp = {
   Network:'A local connection lets you open the console. Internet access is separate.',
   'Wi-Fi':'Received strength in dBm. A less negative number is stronger. In hotspot mode the count is the number of devices joined.',
   Hotspot:'Standby means the fallback is ready. Active means the Pi is providing a network.',
-  Console:'Open this address from a device on the same network. Use port 13498 for qFT8 instead.',
+  'Station controls':'Restart bridge affects only qFT8. Restart appliance reboots the Pi. Shut down stops the Pi. Disable TX and disconnect clients first.',
+  'Portable hotspot':'Start hotspot changes the Pi network. Console QR shares access to this console. Hotspot QR lets a phone join the hotspot. Keep the join code private.',
+  'Offline clock':'Copy time from this device only if its clock is accurate. The qFT8 client keeps a separate clock.',
+  'Network recovery':'Choose how long to wait before fallback and when to retry home Wi-Fi. Save the two delays together.',
+  'Recent connections':'Changes of connection type since the console started. Times use this browser’s local clock.',
+  'Raspberry Pi':'Check the board, temperature and free space before maintenance.',
+  'Hardware check':'Export a snapshot of the detected equipment. Review it before sharing.',
+  'Report a problem':'This bundle includes recent events. Remove sensitive information before sharing.',
+  'Bridge recovery':'Disconnect normally before restarting. A lost client link may require a reconnect first.',
+  'Recent battery flow':'Up to ten one-minute samples of power through the battery. Battery steady means little or no net flow. Charger input and total system load are not measured.',
+  'Installation history':'Recent update outcomes, newest first. Check the running revision after an installation.',
+  qFT8PiBridge:'The console and station services. A force check retries a busy installer. Force update waits for exclusive access and still checks station safety. Recover appliance restores a previous working installation when available.',
+  qFT8:'The radio bridge on this Pi. This update leaves the client on your phone or computer unchanged.',
+  'Raspberry Pi OS':'Eligible packages within the current operating system release. A restart may be required.',
   'Radio computer':'The Raspberry Pi board running this appliance.',
   Temperature:'Pi processor temperature. Check ventilation if you see overheating or throttling.',
   'Free space':'Space available on the Pi for software and updates.',
-  Battery:'Voltage at the UPS sensor. The charge percentage is an estimate.',
+  Voltage:'Voltage across the UPS battery. A high voltage alone cannot confirm a connected charger.',
+  'Battery charge':'Estimated remaining capacity. A connected charger may power the Pi while very little current flows through a nearly full battery. Time left appears during discharge.',
+  'Battery power':'Power moving into or out of the battery. A zero reading can be normal while the charger supplies the Pi. This sensor cannot measure total Pi consumption.',
   Current:'Current at the battery sensor, in milliamps. Read the charge direction above.',
   'Charging at':'Current flowing into the battery in milliamps.',
   Power:'Estimated power at the UPS sensor in watts. This is separate from radio transmit power.',
@@ -1516,14 +1569,17 @@ function readingButton(name) {
   const button = document.createElement('button');
   button.type = 'button';
   button.className = 'reading-help';
-  button.setAttribute('aria-haspopup','dialog');
+  button.setAttribute('aria-controls','field-guide');
   button.setAttribute('aria-label','Help for '+name);
   button.addEventListener('click', () => {
-    byId('guide-title').textContent = name;
-    byId('guide-copy').textContent = readingHelp[name];
-    guide.showModal();
+    explain(button,name,readingHelp[name]);
   });
   return button;
 }
 
+for (const heading of document.querySelectorAll('section h2,section h3')) {
+  const name = heading.textContent.trim();
+  if (!heading.querySelector('button') && Object.hasOwn(readingHelp,name)) heading.append(readingButton(name));
+}
+byId('battery-help').append('Battery charge',readingButton('Battery charge'));
 poll(); setInterval(poll, 3000);
