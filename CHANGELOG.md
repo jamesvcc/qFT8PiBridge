@@ -6,6 +6,8 @@ Record user-facing changes under Unreleased. Move them into a versioned section 
 
 ## 1.0.0-rc.8 · 16 December 2026 · Beta
 
+- Clarify battery flow when a charger is connected, split Station into four tasks, remove duplicate console addresses, align the three software cards and open help beside each label.
+
 **Field test only.** Settings groups network and identity, display, and power and radio. Select a question mark to explain a field before changing it. HDMI Automatic keeps the station dashboard in view. Choose Network for connection codes.
 
 Use a backup card. Inhibit TX, disconnect clients and keep independent access. On RC7 select Development only after the intended revision reaches main, or Beta after publication. Save the channel, check the revision and install. Reload and verify the running revision. Use Recover appliance if offered after interruption. Keep the original card for recovery.

@@ -104,6 +104,13 @@ def check(page):
 
     expect(page.locator("#battery-charge")).to_have_text("98%")
 
+    steady = snapshot("idle", direction="near_zero", battery_percent=98,
+                      battery_current_ma=0, battery_power_w_estimate=0, bus_voltage_v=4.11)
+    steady["recent"] = {"load":[dict(at=1800000000, watts=0, flow="near_zero")]}
+    update(steady)
+    expect(page.locator("#power-summary")).to_have_text("Battery steady")
+    expect(page.locator("#load-log")).to_contain_text("0.00 W · Battery steady")
+
     def sample(v):
         return {"state":"known","value":v}
     station = snapshot()
@@ -145,13 +152,17 @@ def check(page):
     for button in page.locator('#settings .help-dot:visible').all():
         button.click()
         expect(page.locator('#field-guide')).to_be_visible()
+        tip = page.locator("#field-guide").bounding_box()
+        anchor = button.bounding_box()
+        assert min(abs(tip["y"] - anchor["y"] - anchor["height"]),
+                   abs(anchor["y"] - tip["y"] - tip["height"])) <= 9
         assert len(page.locator('#guide-copy').inner_text()) > 25
         page.keyboard.press('Escape')
         expect(button).to_be_focused()
     page.locator('#settings details').evaluate_all('nodes=>nodes.forEach(n=>n.open=false)')
     page.locator('[data-view="overview"]').click()
     page.locator('#cards .reading-help').first.click()
-    page.locator('#guide-done').click()
+    page.locator('#overview h1').click()
     expect(page.locator('#field-guide')).to_be_hidden()
     expect(page.locator("#audio-alert")).to_contain_text("unavailable")
     expect(page.locator("#radio-cards")).not_to_contain_text("ttyACM0")
@@ -290,6 +301,11 @@ def check(page):
     assert sent.value.post_data_json == dict(action="install", component="bridge",
                                             revision="checked", confirmed=True)
     page.locator('[data-view="network"]').click()
+    expect(page.locator("#station-checks")).to_be_visible()
+    expect(page.locator("#station-links")).to_be_hidden()
+    expect(page.locator("#addresses")).to_have_count(0)
+    page.locator("#task-support").click()
+    expect(page.locator("#station-checks")).to_be_hidden()
     page.locator("#hardware-case").select_option("audio")
     with page.expect_request("http://localhost/api/hardware-check") as report:
         page.locator("#check-hardware").click()
@@ -317,6 +333,7 @@ def check(page):
     update(station)
     expect(page.locator('#light-off')).to_be_disabled()
     page.locator('[data-view="network"]').click()
+    page.locator('#task-links').click()
     page.locator('#retry-delay').select_option("0")
     with page.expect_request("http://localhost/api/control") as req:
         page.locator('#timing-save').click()

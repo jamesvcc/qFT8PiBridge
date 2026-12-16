@@ -62,3 +62,7 @@ The owner observed a successful RC6 install on a Zero 2 W, readable pages on a 2
 ## RC8 · Field candidate
 
 See docs/RC8-CONSOLE-AUDIT.md and docs/RC8-FIELD-TESTS.md. Software checks cover browser layout and field help plus deterministic HDMI rendering at four sizes. The monitor picture is a software render. Actual HDMI startup and recovery, screen readers, real phones, USB and offline operation, updates, rollback and resource measurements are open. No physical qualification or independent sign-off is claimed.
+
+## RC8 console feedback · 16 December 2026
+
+Clarify battery flow when a charger is connected, split Station into four tasks, remove duplicate console addresses, align the three software cards and open help beside each label. Chromium and WebKit exercised a steady battery, Station switching, help placement and dismissal. Real UPS and Safari checks remain on the field sheet.

@@ -472,5 +472,19 @@
     "file": "view-50.png",
     "area": "#field-guide",
     "notes": {}
+  },
+  {
+    "chapter": "power",
+    "title": "A steady battery with no measured flow",
+    "file": "view-51.png",
+    "area": "#power",
+    "notes": {}
+  },
+  {
+    "chapter": "station",
+    "title": "Choose a station task",
+    "file": "view-52.png",
+    "area": "#network",
+    "notes": {}
   }
 ]

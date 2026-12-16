@@ -45,14 +45,22 @@
     <div id="battery-graphic" aria-hidden="true"></div>
     <div class="battery-reading">
       <strong id="battery-charge"></strong>
-      <span id="battery-time"></span>
+      <span id="battery-time"></span><div id="battery-help"></div>
     </div>
   </div>
   <p id="battery-state" role="status"></p>
 </div>
-<div id="power-details"><div class="grid" id="power-cards"></div><div class="item"><h2>Recent power</h2><ol id="load-log"></ol></div></div></section>
-<section id="network" hidden><h1>Station</h1><h2>Connection</h2>
-<div class="grid path" id="interfaces"></div><div class="grid" id="addresses"></div>
+<div id="power-details"><div class="grid" id="power-cards"></div><div class="item"><h2>Recent battery flow</h2><ol id="load-log"></ol></div></div></section>
+<section id="network" hidden><h1>Station</h1><div class="station-switch" role="group" aria-label="Station tasks">
+<button id="task-checks" aria-controls="station-checks" aria-pressed="true">Checks</button>
+<button id="task-links" aria-controls="station-links" aria-pressed="false">Network</button>
+<button id="task-controls" aria-controls="station-controls" aria-pressed="false">Controls</button>
+<button id="task-support" aria-controls="station-support" aria-pressed="false">Support</button>
+</div>
+<div id="station-checks"><div class="grid" id="checks"></div>
+<h2>Raspberry Pi</h2><div class="grid" id="system-cards"></div></div>
+<div id="station-links" hidden>
+<div class="grid path" id="interfaces"></div>
 <div class="item tools"><h2>Portable hotspot</h2><p id="fallback"></p>
 <button data-command="hotspot">Start hotspot</button><button id="console-qr">Console QR</button>
 <label for="qr-key">Hotspot password for QR</label><input id="qr-key" type="password" autocomplete="off"><button id="wifi-qr">Hotspot QR</button><button id="hide-qr" hidden>Hide QR</button>
@@ -64,13 +72,14 @@
 <label for="retry-delay">Retry home Wi-Fi when unattended</label><select id="retry-delay"><option value="0">Never</option><option value="300">5 minutes</option><option value="600">10 minutes</option><option value="900">15 minutes</option><option value="1800">30 minutes</option></select>
 <button id="timing-save" disabled>Save recovery settings</button></form>
 <p id="timing-note" role="status"></p><h3>Recent connections</h3><ol id="link-log"></ol></div>
-<h2>Station checks</h2><div class="grid" id="checks"></div>
-<h2>Raspberry Pi</h2><div class="grid" id="system-cards"></div><div class="item tools"><h2>Station controls</h2>
+</div>
+<div id="station-controls" hidden><div class="item tools"><h2>Station controls</h2>
 <button data-command="restart">Restart bridge</button>
 <button data-command="reboot">Restart appliance</button>
 <button data-command="shutdown" class="danger">Shut down</button>
 <p id="station-block"></p></div>
-<h2>Support</h2><div class="item tools" id="hardware-check"><h2>Hardware check</h2>
+</div>
+<div id="station-support" hidden><div class="item tools" id="hardware-check"><h2>Hardware check</h2>
 <p>Trying a new setup? Save a snapshot of the Pi, USB devices and radio connections. No logs or passwords.</p>
 <label for="hardware-case">What did you notice?</label>
 <select id="hardware-case">
@@ -89,6 +98,7 @@
 <details class="item tools"><summary>About qFT8PiBridge</summary><p id="about"></p>
 <p>James Currie-Cathey · G5JCC · <a href="/licence">GPL-3.0-or-later</a></p>
 <p>qFT8 is supplied separately by its author under its own licence.</p><a href="/manual">Operator manual</a></details>
+</div>
 </section>
 <section id="update" hidden><h1>Update</h1><div class="item tools"><label for="channel">Appliance updates</label>
 <select id="channel"><option value="stable">Stable</option><option value="beta">Beta</option><option value="development">Development</option></select>
@@ -96,8 +106,8 @@
 <p id="last-update"></p><a href="https://github.com/jamesvcc/qFT8PiBridge/releases">Release notes</a>
 <button data-command="rollback" hidden>Restore previous appliance</button>
 <progress id="working" aria-label="Checking or installing" hidden></progress></div>
-<div id="update-appliance" class="item software" hidden></div><div id="update-bridge" class="item software" hidden></div><div id="update-os" class="item software" hidden></div>
-<div class="item"><h2>Installation history</h2><ol id="update-log"></ol></div></section>
+<div class="update-grid"><div id="update-appliance" class="item software" hidden></div><div id="update-bridge" class="item software" hidden></div><div id="update-os" class="item software" hidden></div>
+</div><div class="item"><h2>Installation history</h2><ol id="update-log"></ol></div></section>
 <section id="terminal" hidden>
 <h1>Terminal</h1>
 <iframe id="pi-shell" title="Interactive Pi login" loading="lazy"></iframe>
@@ -142,6 +152,6 @@
 <p role="status" id="light-note"></p></details>
 <details class="item hardware-config"><summary>Screen and buttons</summary><p id="hardware-config-status" role="status">Waiting for configuration.</p><form id="hardware-form"><label for="hw-mode">Output mode</label><select id="hw-mode"><option value="configured">Installed screen</option><option value="image">Virtual image</option><option value="headless">Screen off</option></select><label for="hw-origin">ST7789 window · 240 × 240</label><select id="hw-origin"><option value="-1">Installed profile</option><option value="0">Top · row 0</option><option value="80">Bottom · row 80</option></select><label><input type="checkbox" id="hw-grid"> Show alignment grid on the TFT</label><label for="hw-rotation">Screen orientation</label><select id="hw-rotation"><option value="-1">Use panel profile</option><option value="0">0°</option><option value="90">90°</option><option value="180">180°</option><option value="270">270°</option></select><label for="hw-width">Virtual width</label><input id="hw-width" type="number" min="128" max="800" required><label for="hw-height">Virtual height</label><input id="hw-height" type="number" min="128" max="800" required><label><input type="checkbox" id="hw-custom"> Override configured button actions</label><div id="hw-actions"></div><button type="submit" id="hw-save" disabled>Apply display configuration</button><button type="button" id="hw-restore" disabled>Restore previous configuration</button></form><p id="hw-result" role="status"></p></details><h2>Power and radio</h2><details class="item power-config"><summary>Battery</summary><p id="power-config-status" role="status">Waiting for configuration.</p><form id="power-form"><label for="power-mode">Monitoring mode</label><select id="power-mode"><option value="configured">Monitor battery</option><option value="disabled">Pause monitoring</option></select><label for="power-shunt">Current sensor resistance</label><select id="power-shunt"><option value="profile">Use commissioned profile</option><option value="unknown">Unknown / not calibrated</option><option value="0.01">0.01 Ω (R010)</option><option value="0.1">0.1 Ω (R100)</option></select><small>Waveshare UPS HAT (C) · 1,000 mAh</small><label for="power-interval">Measurement interval (seconds)</label><input id="power-interval" type="number" min="2" max="8" step="1" required><label for="power-warning">Low-voltage advisory (mV; optional)</label><input id="power-warning" type="number" min="3200" max="3800" step="1"><p class="note">Leave blank to disable. Shutdown is manual.</p><div class="form-actions"><button id="power-save" type="submit" disabled>Apply preferences</button><button id="power-restore" type="button" disabled>Restore previous</button></div></form><p id="power-result" role="status"></p></details><details class="item bridge-config"><summary>Bridge profile</summary><p>Save a draft for local setup. The running bridge stays unchanged.</p><form id="bridge-form"><label for="bridge-name">Bridge name</label><input id="bridge-name" maxlength="64" required disabled><label for="bridge-volume">TX audio level (1–100, not RF watts)</label><input id="bridge-volume" type="number" min="1" max="100" step="1" required disabled><div class="form-actions"><button id="bridge-save" type="submit" disabled>Save proposal</button><button id="bridge-restore" type="button" disabled>Restore previous proposal</button></div></form><p id="bridge-result" role="status"></p></details>
 
-</section><footer>qFT8PiBridge · G5JCC</footer></main><dialog id="field-guide" aria-labelledby="guide-title" aria-describedby="guide-copy">
-<h2 id="guide-title"></h2><p id="guide-copy"></p><form method="dialog"><button id="guide-done">Done</button></form>
-</dialog></body></html>
+</section><footer>qFT8PiBridge · G5JCC</footer></main><div popover id="field-guide" role="note" aria-labelledby="guide-title" aria-describedby="guide-copy">
+<h2 id="guide-title"></h2><p id="guide-copy"></p>
+</div></body></html>
