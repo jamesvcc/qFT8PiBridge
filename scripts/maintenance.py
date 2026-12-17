@@ -81,11 +81,13 @@ def catalogue():
 
 CHANNEL = Path("/var/lib/qft8-update-channel")
 LAST = Path("/var/lib/qft8-last-update")
-CHANNELS = ("stable", "beta", "development")
+CHANNELS = {"stable": ("main", "Current Release"), "beta": ("beta", "Beta Release")}
 
 
 def channel():
-    value = CHANNEL.read_text().strip() if CHANNEL.exists() else "beta"
+    value = CHANNEL.read_text().strip() if CHANNEL.exists() else "stable"
+    if value == "development":  # Legacy setting followed main.
+        return "stable"
     if value not in CHANNELS:
         raise Refused("Unknown update channel")
     return value
@@ -98,52 +100,16 @@ def version_key(version):
     return tuple(map(int, m.groups()[:3])) + ({"beta": 0, "rc": 1, None: 2}[m[4]], int(m[5] or 0))
 
 
-def appliance_candidate():
-    selected = channel()
-    installed = (host.APP / "current/VERSION").read_text().strip()
+def appliance_candidate(selected=None):
+    branch, label = CHANNELS[channel() if selected is None else selected]
     revision = (host.APP / "current/REVISION").read_text().strip()
-    branch = "main"
-    if selected != "development":
-        choices = []
-        for page in range(1, 11):
-            releases = host.github_json("jamesvcc/qFT8PiBridge/releases?per_page=100&page=" + str(page))
-            for release in releases:
-                tag = release["tag_name"]
-                if release["draft"] or not tag.startswith("v"):
-                    continue
-                try:
-                    key = version_key(tag[1:])
-                except ValueError:
-                    continue
-                is_preview = key[3] < 2
-                if release["prerelease"] is not is_preview or (selected == "stable" and is_preview):
-                    continue
-                choices.append((key, tag))
-            if len(releases) < 100:
-                break
-        if not choices:
-            raise Refused("No releases on this channel yet")
-        key, branch = max(choices)
-        if key < version_key(installed):
-            return revision, installed, False
-    ref = "refs/heads/main" if branch == "main" else "refs/tags/" + branch
-    rows = command("git", "ls-remote", "--exit-code", REPO, ref, ref + "^{}").splitlines()
-    refs = {r.split()[1]: r.split()[0] for r in rows}
-    sha = refs.get(ref + "^{}", refs.get(ref, ""))
-    if not re.fullmatch("[a-f0-9]{40}", sha):
+    ref = "refs/heads/" + branch
+    result = command("git", "ls-remote", "--exit-code", "--heads", REPO, ref)
+    match = re.fullmatch(r"([a-f0-9]{40})[ \t]+" + re.escape(ref), result)
+    if not match or not re.fullmatch("[a-f0-9]{40}", revision):
         raise Refused("Revision unavailable")
-    if branch != "main" and key == version_key(installed) and sha != revision:
-        if not re.fullmatch("[a-f0-9]{40}", revision):
-            raise Refused("Installed revision unavailable")
-        comparison = host.github_json(f"jamesvcc/qFT8PiBridge/compare/{revision}...{sha}?per_page=1")
-        relation = comparison.get("status")
-        if relation == "behind":
-            raise Refused("Installed revision is newer than the tag. Keep the local build")
-        if relation == "diverged":
-            raise Refused("Revisions diverged. Compare the local build with the tag")
-        if relation != "ahead":
-            raise Refused("Revision comparison unavailable")
-    return sha, ("main · " + sha[:8] if branch == "main" else branch), sha != revision
+    sha = match[1]
+    return sha, label + " · " + sha[:8], sha != revision
 
 
 def apt_plan():
@@ -197,13 +163,19 @@ def require_idle():
 
 
 def stage_app(sha, branch="main"):
+    if branch not in {name for name, _ in CHANNELS.values()}:
+        raise Refused("Unknown appliance branch")
     with tempfile.TemporaryDirectory(dir=host.APP) as temp:
         source = Path(temp) / "checkout"
         command("git", "clone", "--depth=1", "--branch=" + branch, "--single-branch",
                 "--no-tags", REPO, str(source))
         if command("git", "-C", str(source), "rev-parse", "HEAD") != sha:
             raise Refused("Revision changed. Check again")
-        if branch != "main" and (source / "VERSION").read_text().strip() != branch[1:]:
+        version = source / "VERSION"
+        if version.is_symlink() or not version.is_file():
+            raise Refused("Missing appliance version")
+        key = version_key(version.read_text().strip())
+        if branch == "main" and key[3] != 2:
             raise Refused("Release version mismatch")
         # Stage the verified commit as data. Never invoke a downloaded installer.
         infrastructure(source)
@@ -350,10 +322,11 @@ def install(component, review, progress=lambda stage: None):
         progress("Downloading and staging")
         target = host.stage_upstream(item["version"], item["sha256"])
     else:
-        if appliance_candidate() != (review["target"], review["label"], True):
+        selected = channel()
+        if appliance_candidate(selected) != (review["target"], review["label"], True):
             raise Refused("Release changed. Check again")
         progress("Downloading and staging")
-        target = stage_app(review["target"], "main" if channel() == "development" else review["label"])
+        target = stage_app(review["target"], CHANNELS[selected][0])
     progress("Activating and checking services")
     activate(component == "bridge", target)
 

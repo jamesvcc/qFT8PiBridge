@@ -23,3 +23,7 @@ A successful build does not authorise publication. Require the matching CI resul
 The 1.0.0 build mapped 111 controls, 52 console views and 13 path diagrams across 43 chapters. Chromium opened each chapter in both the offline reader and a local Pages staging directory at 1280 pixels in light appearance and 375 pixels in dark appearance. Search, history, skip focus, command selection without clipboard access and image loading passed. These are local tests.
 
 WeasyPrint 70.0 produced 82 A4 and 85 US Letter pages. Both PDF outlines contain 145 entries. Sampled the cover, contents, opening, installation and release pages in both formats. EPUBCheck 5.4.0 reported zero errors and warnings. The build verified cover and navigation metadata. The edition checksums cover the checked-in reader and books. Repeat all checks for the final source revision.
+
+## 1.1.0-beta.1 · 17 December 2026
+
+Review both release choices, the updated console capture and the warning about returning to an older build. Confirm the offer expires when the selected branch changes. Check the three choices after returning to 1.0.0. Physical testing remains outstanding.

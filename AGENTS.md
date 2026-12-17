@@ -54,7 +54,7 @@ The physical display shows the active network even with recovery paused. Scan Jo
 
 Back up the card, inhibit TX and close operating clients. The installer preserves unrecognised service edits. Use Update for compatible appliance releases including managed services. Keep the network and screen private. A photograph can reveal the home Wi-Fi password.
 
-Owner decision superseding hotspot-only codes and runtime-only updates. Keep keys on the physical display path and out of HTTP, logs and image previews. A reviewed channel revision can supply privileged helpers and units. Protect the repository and use Development only on a spare card. Preserve exclusive installation and station safety checks.
+Owner decision superseding hotspot-only codes and runtime-only updates. Keep keys on the physical display path and out of HTTP, logs and image previews. A reviewed channel revision can supply privileged helpers and units. Protect the repository and use Beta Release only on a spare card. Preserve exclusive installation and station safety checks.
 
 ## Installation and applied settings
 

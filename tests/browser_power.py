@@ -300,6 +300,7 @@ def check(page):
     page.locator("#target").select_option("hotspot")
     expect(page.locator("#password-save")).to_be_disabled()
     page.locator('[data-view="update"]').click()
+    expect(page.locator("#channel option")).to_have_text(["Current Release", "Beta Release"])
     station["bridge"].update(tcp_connections=sample(0),tcp_peers=sample([]))
     station["bridge"]["tcp_idle"] = sample(True)
     for reading, message in [(None, "Check qFT8 status"), (dict(clients=1), "Disconnect the qFT8 client"),

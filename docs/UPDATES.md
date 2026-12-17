@@ -1,6 +1,6 @@
 # Software updates
 
-Back up the card, keep SSH access by IP address, physically inhibit RF and disconnect all operating clients. Choose **Stable** for normal use. Save the channel, check for updates and compare the offered component, version and revision before confirming. Keep power and network connected. Reload after restart.
+Back up the card, keep SSH access by IP address, physically inhibit RF and disconnect all operating clients. Choose **Current Release** for normal use. Save the channel, check for updates and compare the offered component, version and revision before confirming. Keep power and network connected. Reload after restart.
 
 Choose Force check to retry a busy check or Force update to wait for the reviewed installation. Keep this tab open. It retries a busy lock every three seconds for up to three minutes. Cancel wait ends retries. An accepted job continues. A live installer keeps its lock. An expired offer needs a new check. If the client closed the connection, reconnect and disconnect normally. A fault, active client or uncertain transmit state still blocks installation.
 
@@ -12,10 +12,11 @@ Follow the [operator manual](manual/index.html#update). Both local installs and 
 | --- | --- | --- |
 | Raspberry Pi OS | Refresh APT and simulate the current release upgrade | Recheck the package plan, allow new dependencies, refuse removals and preserve local configuration files |
 | qFT8 | Query the [official release](https://github.com/lquesada/qFT8/releases/latest) | Fetch the matching ARM64 archive, verify SHA-256 and switch the bridge |
-| qFT8PiBridge | Compare versions on Stable and Beta, or compare the main revision on Development | Clone the fixed repository, match the reviewed commit and stage the runtime using the local installer |
+| qFT8PiBridge | Compare the active commit with the saved branch | Clone the fixed repository, match the reviewed commit and stage the runtime using the local installer |
 
-Stable follows final tags, Beta includes published beta, RC and final releases, and Development in 1.0.0 tracks `main`. Choosing it does not select the [beta branch](../CONTRIBUTING.md#make-a-change). A channel change clears the appliance offer. The local checkout remains independent.
+**Current Release** follows `main`. **Beta Release** follows `beta`. A missing preference or the old Development setting selects Current Release. A saved Beta choice follows the beta branch. Saving clears the previous offer. Check again, review the commit and confirm. This can install an older version. A changed branch head cancels the installation.
 
+Returning to 1.0.0 restores its three choices. Its Beta setting follows published tags. To enter the new beta from 1.0.0, use the [spare card instructions](manual/index.html#update). The console leaves your source checkout alone.
 
 ## Check the active revision
 

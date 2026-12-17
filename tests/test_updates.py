@@ -349,24 +349,25 @@ class UpdateTests(unittest.TestCase):
                 for name in z.namelist():
                     self.assertNotIn(private.encode(), z.read(name))
 
-    def test_same_version_ancestry(self):
+    def test_branch_offers(self):
         folder = updates.host.APP / "current"
         folder.mkdir(parents=True)
-        (folder / "VERSION").write_text("1.0.0-rc.1")
-        old, new = "0f8e9de5dcd88a12397f917aad2f8ed2379655fc", "7c3bafa8323680f121781accb00f61e6d195a891"
-        tag = "v1.0.0-rc.1"
-        rows = f"{old} refs/tags/{tag}\n{new} refs/tags/{tag}^{{}}"
-        releases = [dict(tag_name=tag, prerelease=True, draft=False)]
-        for state in ("ahead", "behind", "diverged", None, "equal"):
-            (folder / "REVISION").write_text(new if state == "equal" else old)
-            with patch.object(updates, "channel", return_value="beta"), patch.object(
-                    updates.host, "github_json", side_effect=[releases, {"status": state}]), patch.object(
-                    updates, "command", return_value=rows):
-                if state in ("ahead", "equal"):
-                    self.assertEqual(updates.appliance_candidate(), (new, tag, state == "ahead"))
-                else:
+        sha = "b" * 40
+        for choice, branch, label in (("stable", "main", "Current Release"), ("beta", "beta", "Beta Release")):
+            ref = "refs/heads/" + branch
+            row = sha + "\t" + ref
+            with patch.object(updates, "command", return_value=row) as run:
+                for installed in ("a" * 40, sha):
+                    (folder / "REVISION").write_text(installed)
+                    self.assertEqual(updates.appliance_candidate(choice),
+                                     (sha, label + " · " + sha[:8], installed != sha))
+                    run.assert_called_with("git", "ls-remote", "--exit-code", "--heads", updates.REPO, ref)
+                for bad in ("", row + "\n" + row, row.replace("heads", "tags"), row[1:]):
+                    run.return_value = bad
                     with self.assertRaises(updates.Refused):
-                        updates.appliance_candidate()
+                        updates.appliance_candidate(choice)
+        with self.assertRaises(updates.Refused):
+            updates.stage_app(sha, "other")
 
     def test_running_revision(self):
         from io import BytesIO
@@ -416,21 +417,17 @@ class UpdateTests(unittest.TestCase):
         for invalid in ("1.0.0-rc.01", "1.0-rc.1", "1.0.0-alpha.1", "1.0.0-rc", "v1.0.0"):
             with self.assertRaises(ValueError):
                 updates.version_key(invalid)
-        folder = updates.host.APP / "current"
-        folder.mkdir(parents=True)
-        (folder / "VERSION").write_text(versions[0])
-        (folder / "REVISION").write_text("a"*40)
-        releases = [dict(tag_name="v"+v, prerelease="-" in v, draft=False) for v in versions[1:-1]+["0.9.0"]]
-        releases.extend([dict(tag_name="v2.0.0-rc.1", prerelease=False, draft=False),
-                         dict(tag_name="v3.0.0", prerelease=False, draft=True)])
-        for channel, expected in (("beta", "1.0.0-rc.10"), ("stable", "0.9.0")):
-            with patch.object(updates, "channel", return_value=channel), patch.object(
-                    updates.host, "github_json", return_value=releases), patch.object(
-                    updates, "command", return_value="b"*40+" refs/tags/v"+expected):
-                self.assertEqual(updates.appliance_candidate(), ("b"*40, "v"+expected, True))
-                (folder / "VERSION").write_text("1.0.0")
-                self.assertFalse(updates.appliance_candidate()[2])
-                (folder / "VERSION").write_text(versions[0])
+
+    def test_saved_choice(self):
+        path = updates.host.APP.parent / "choice"
+        with patch.object(updates, "CHANNEL", path):
+            self.assertEqual(updates.channel(), "stable")
+            for old in ("development", "stable", "beta"):
+                path.write_text(old)
+                self.assertEqual(updates.channel(), "beta" if old == "beta" else "stable")
+            path.write_text("custom")
+            with self.assertRaises(updates.Refused):
+                updates.channel()
 
     def test_release_channels(self):
         self.assertLess(updates.version_key("0.9.0-beta.9"), updates.version_key("0.9.0-beta.10"))

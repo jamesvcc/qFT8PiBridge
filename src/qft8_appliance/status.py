@@ -180,7 +180,7 @@ def updates():
     except (OSError, ValueError, TypeError, KeyError, AttributeError):
         data = {}
     return dict(os_name=os_name, commit=revision, jobs=data,
-                channel=optional("/var/lib/qft8-update-channel", "beta"),
+                channel="beta" if optional("/var/lib/qft8-update-channel") == "beta" else "stable",
                 previous=optional("/opt/qft8-appliance/previous/VERSION"),
                 history=document("/var/lib/qft8-update-history", []),
                 last=document("/var/lib/qft8-last-update"),

@@ -74,7 +74,7 @@ def fixture():
         power=dict(revision=REV,**sample(dict(estimate_state="tracking",direction="discharging",
             battery_percent=67,runtime_minutes=100,bus_voltage_v=3.88,battery_current_ma=-402,
             battery_power_w_estimate=-1.56,capacity_mah=1000))),
-        updates=dict(enabled=True,channel='beta',previous='Development',os_name='Debian 13',
+        updates=dict(enabled=True,channel='stable',previous='1.0.0',os_name='Debian 13',
             jobs={k:dict(state='ready' if k!='appliance' else 'current',revision=REV,label=v)
                   for k,v in dict(appliance=V,bridge='3.48 (example)',os='3 packages').items()}))
 

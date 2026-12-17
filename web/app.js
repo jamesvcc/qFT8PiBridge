@@ -960,7 +960,7 @@ let loadedRevision;
 const software = {
   os: ['Raspberry Pi OS','chip','Install package updates for this OS release? Services may restart. Keep a current backup.'],
   bridge: ['qFT8','bridge','Install the latest stable ARM64 build from the qFT8 author? The bridge will restart.'],
-  appliance: ['qFT8PiBridge','overview','Install the checked appliance version? The console and active display will restart.']
+  appliance: ['qFT8PiBridge','overview','Install this revision? Switching releases can install older software. The console and active display will restart.']
 };
 let updateBusy = false;
 let lastUpdates = {};
@@ -1444,7 +1444,7 @@ const fieldHelp = {
   'retry-delay':'An automatic hotspot may retry home Wi-Fi when idle with nobody joined. Never leaves that hotspot running until you switch.',
   'qr-key':'Enter the current hotspot password to make a join code. Anyone who sees it can join. Hide the code after scanning.',
   'hardware-case':'Choose the symptom that best describes this setup. It labels the hardware report and changes no settings.',
-  channel:'Stable follows final releases. Beta includes release candidates. Development follows changes on main. Save the channel, then check for updates.',
+  channel:'Choose Current Release for everyday use or Beta Release to test changes. Save the channel, then check for updates.',
   'hotspot-name':'The network name phones and laptops see when the Pi provides Wi-Fi. Reconnect using the new name after renaming.',
   'wifi-list':'Choose a network saved in this console. Join switches to it. Forget removes its saved connection.',
   'wifi-name':'Enter the exact Wi-Fi name, including spaces and capital letters. Saving an existing name replaces its details.',
