@@ -40,7 +40,7 @@ Update IMPACT.md for code changes. The required build rejects an unrecorded chan
 
 ## Publish
 
-Push through a pull request. The required manual job builds both paper formats and EPUB from the checkout, runs EPUBCheck and prepares a source archive, offline ZIP, quality report, coverage data, revision and checksums. Main deploys the reader and downloads. Only an approved workflow dispatch on the current main revision with a matching tag publishes a release. Keep earlier releases and checksums immutable. Verify the downloaded assets against SHA256SUMS and inspect the public site before announcing it.
+Push through a pull request. The required manual job builds both paper formats and EPUB from the checkout, runs EPUBCheck and prepares a source archive, offline ZIP, quality report, coverage data, revision and checksums. Only main deploys the reader and downloads. Only an approved workflow dispatch on the current main revision with a matching tag publishes a release. Keep earlier releases and checksums immutable. Verify the downloaded assets against SHA256SUMS and inspect the public site before announcing it.
 
 ### Verify the published layout
 

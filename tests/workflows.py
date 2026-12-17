@@ -35,6 +35,8 @@ from governance import require
 workflows = Path(__file__).resolve().parents[1]/'.github/workflows'
 for path in workflows.glob('*.yml'):
     doc = yaml.load(path.read_text(), Loader=yaml.BaseLoader)
+    for event in ('push', 'pull_request'):
+        require(doc['on'][event]['branches'] == ['main', 'beta'], 'Validate both branches')
     require(doc['permissions']=={'contents':'read'},path)
     require('pull_request_target' not in doc['on'],path)
     for job,rule in doc['jobs'].items():

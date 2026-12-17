@@ -15,3 +15,7 @@ The Install and verify chapter and command reference cover ARM64 user space, hea
 ## Publication decision · 17 December 2026
 
 The owner accepted 1.0.0. The changelog date, launch evidence policy, validator and its regression tests changed. The owner accepted the launch review without separate hardware reports or reviewer names. Controls, commands, behaviour, book content and artwork remain identical to the reviewed editions. Revalidate their hashes and the source inventory on the new root.
+
+## Default checkout · 17 December 2026
+
+Aligned fresh installation, recovery and branch guidance in the README, operator chapters, contribution guide and standards. Regenerated the reader, paper editions and EPUB. The existing 1.0.0 console, screenshots, diagram paths, hardware settings and controls are unchanged. Only repository routing and publication checks change in this documentation revision. Preserve the original release downloads.

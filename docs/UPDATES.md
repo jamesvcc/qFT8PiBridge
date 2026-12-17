@@ -14,33 +14,38 @@ Follow the [operator manual](manual/index.html#update). Both local installs and 
 | qFT8 | Query the [official release](https://github.com/lquesada/qFT8/releases/latest) | Fetch the matching ARM64 archive, verify SHA-256 and switch the bridge |
 | qFT8PiBridge | Compare versions on Stable and Beta, or compare the main revision on Development | Clone the fixed repository, match the reviewed commit and stage the runtime using the local installer |
 
-Stable follows final tags, Beta includes published beta, RC and final releases, and Development tracks main. A channel change clears the appliance offer. The local checkout remains independent.
+Stable follows final tags, Beta includes published beta, RC and final releases, and Development in 1.0.0 tracks `main`. Choosing it does not select the [beta branch](../CONTRIBUTING.md#make-a-change). A channel change clears the appliance offer. The local checkout remains independent.
 
 
 ## Check the active revision
 
 Compare Station and Update with `cat /opt/qft8-appliance/current/REVISION`. Equal version numbers alone do not identify a build. A console update can leave the source checkout behind.
 
-### Local installation of a reviewed release
+### Update the stable checkout
 
-Use the original clean checkout. Set TAG to the reviewed published tag. Check the fetched commit against the release REVISION before merging. Stop on local changes, a mismatch, a failed command or unrelated histories. Never force the checkout.
-
-```sh
-cd ~/qFT8PiBridge
-git status --short
-TAG=v1.0.0
-git fetch origin tag "$TAG"
-git rev-parse "$TAG^{commit}"
-```
-
-Only after matching the revision, with RF still inhibited, run
+Back up the card, keep independent SSH access, inhibit RF and close all operating clients. Keep your original checkout.
 
 ```sh
-git merge --ff-only "$TAG" &&
-test "$(git rev-parse HEAD)" = "$(git rev-parse "$TAG^{commit}")" &&
-./install.sh && ./install.sh --verify &&
-cat /opt/qft8-appliance/current/REVISION
+cd ~/qFT8PiBridge && git status -sb && git remote get-url origin
 ```
+
+Expect a clean `main` tracking `origin/main` at the official repository. If you installed the published v1.0.0 tag and are still detached at that exact commit, use `git switch main` first. Stop on other branches, unexpected revisions or local edits. Never discard changes or merge unrelated histories.
+
+```sh
+git fetch origin main &&
+git log --oneline HEAD..origin/main
+```
+
+Inspect the changes and compare the target with GitHub. Never downgrade a newer running installation. When ready, run
+
+```sh
+git merge --ff-only origin/main &&
+test "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)" &&
+./install.sh --check && ./install.sh && ./install.sh --verify &&
+test "$(git rev-parse HEAD)" = "$(cat /opt/qft8-appliance/current/REVISION)"
+```
+
+The final comparison is silent on success. Stop if any command fails. Documentation fixes on `main` can put your installation ahead of the same version’s tag. Keep the newer checkout if Update reports that the installed revision is newer. The REVISION file attached to a release identifies the original tagged build.
 
 ## Access
 

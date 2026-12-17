@@ -161,6 +161,40 @@ def matrix():
     print('Baseline', dict(counts))
 
 
+HANDBOOK_BASE = '5a5c0a79139c655b41bbb5c45ab3b7da2e0cf436'
+
+
+def handbook_paths(names):
+    allowed = {
+        'AGENTS.md', 'CONTRIBUTING.md', 'README.md', 'docs/INSTALLATION.md',
+        'docs/UPDATES.md', 'docs/architecture/DECISIONS.md',
+        'docs/standards/COMPLIANCE.md', 'docs/standards/ENGINEERING.md',
+        'docs/standards/RELEASE.md', 'tests/test_repository.py', 'tests/workflows.py',
+        'tests/test_governance.py', 'tests/browser_manual.py', 'tests/governance.py',
+        '.github/workflows/ci.yml', '.github/workflows/manual.yml',
+    }
+    for name in names:
+        require(name in allowed or name.startswith(('docs/author/', 'docs/manual/')),
+                'Outside the 1.0.0 documentation update: ' + name)
+
+
+def handbook():
+    # Validate the actual original qualification in a clean worktree. Never grant
+    # publication authority to a descendant or change the tagged release record.
+    import tempfile
+    require(VERSION == '1.0.0', 'Only the published 1.0.0 manual can be corrected')
+    git('merge-base', '--is-ancestor', HANDBOOK_BASE, 'HEAD')
+    handbook_paths(git('diff', '--no-renames', '--name-only', '-z',
+                       HANDBOOK_BASE, 'HEAD').decode().split('\0')[:-1])
+    with tempfile.TemporaryDirectory() as temp:
+        path = Path(temp) / 'published'
+        git('worktree', 'add', '--quiet', '--detach', str(path), HANDBOOK_BASE)
+        try:
+            subprocess.run(['python3', 'tests/governance.py', '--qualify'], cwd=path, check=True)
+        finally:
+            git('worktree', 'remove', str(path))
+
+
 def repository():
     require(hashlib.sha256((ROOT/'PROJECT_STANDARD.md').read_bytes()).hexdigest() == STANDARD,
             'Standard changed. Verify owner decision and review the complete policy diff.')
@@ -240,6 +274,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--base')
     mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--handbook', action='store_true', help='Verify a 1.0.0 handbook correction')
     mode.add_argument('--qualify', action='store_true', help='Require all nine qualification gates')
     mode.add_argument('--publish-tag', help='Check channel requirements for the exact owner dispatch')
     parser.add_argument('--checks',type=Path)
@@ -249,6 +284,8 @@ def main():
         known_issues(json.loads(args.open_bugs.read_text()), (ROOT/'docs/author/chapters.html').read_text(),
                      (ROOT/'CHANGELOG.md').read_text(), VERSION)
     repository()
+    if args.handbook:
+        handbook()
     if args.base:
         impact(args.base)
     if args.checks:

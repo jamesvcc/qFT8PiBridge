@@ -81,7 +81,8 @@ with sync_playwright() as pw:
         page.locator('.copy-command:visible').first.click()
         selected = page.evaluate("getSelection().toString()")
         assert selected == page.locator('pre:visible code').first.text_content()
-        assert 'git clone --branch v1.0.0' in selected
+        assert 'git clone https://github.com/jamesvcc/qFT8PiBridge.git' in selected
+        assert '--branch' not in selected and './install.sh --verify' in selected
         if width==375:
             page.locator('#menu').click()
         page.locator('#query').fill('dummy load')

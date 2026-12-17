@@ -25,14 +25,14 @@
 
 ## Installation
 
-For a new card, first check [Releases](https://github.com/jamesvcc/qFT8PiBridge/releases) for the published version. These commands require the **v1.0.0** tag. If it is unavailable, stop. For an installed station use [Update and recovery](docs/UPDATES.md).
+For a new card, clone the repository using the commands below. Git selects `main`, the stable branch. For an installed station, follow [Update and recovery](docs/UPDATES.md).
 
 Read the [headless installation checks](docs/INSTALLATION.md). Leave the radio disconnected. Sign in to the Pi over SSH as your normal user.
 
 ```sh
-sudo apt update
-sudo apt install -y git
-git clone --branch v1.0.0 https://github.com/jamesvcc/qFT8PiBridge.git &&
+sudo apt update &&
+sudo apt install -y git &&
+git clone https://github.com/jamesvcc/qFT8PiBridge.git &&
 cd qFT8PiBridge &&
 ./install.sh &&
 ./install.sh --verify &&
