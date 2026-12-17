@@ -689,12 +689,12 @@ function renderInstruments(strip,data,s) {
   const count = level == null ? 0 : Math.round((90 + level) * 32 / 90);
   for (let i=0; i<32; i++) {
     bars.append(svgNode('rect',{x:i*10,y:0,width:8,height:16,rx:2,
-      fill:i<27?'currentColor':'var(--brand-copper)',opacity:i<count?1:.19}));
+      fill:i<27 || (level != null && data.clipping)?'currentColor':'var(--brand-copper)',opacity:i<count?1:.19}));
   }
   const audioLabel = document.createElement("b");
   audioLabel.append("Audio in",readingButton("Audio in"));
   signal.append(audioLabel,bars,level == null ? 'No reading' : data.clipping ? 'Clipping' : numeric(level,1,' dBFS'));
-  if (sharing && data.clipping) signal.classList.add('armed');
+  if (level != null && data.clipping) signal.classList.add('clipping');
   strip.append(signal);
   const mode = live && sharing ? data.mode?.trim() : '';
   const period = mode?.toUpperCase()==='FT8' ? 15000 : mode?.toUpperCase()==='FT4' ? 7500 : null;
@@ -859,7 +859,7 @@ function renderSession(s) {
     meter.value = data.level_dbfs;
     meter.setAttribute('aria-label','Receive level in dBFS');
     const lane = document.createElement('div');
-    lane.className = 'rx-level';
+    lane.className = data.clipping ? 'rx-level clipping' : 'rx-level';
     lane.append(meter, numeric(data.level_dbfs,1,' dBFS') + (data.clipping ? ' · Clipping' : ''));
     panel.append(lane);
   }

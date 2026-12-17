@@ -485,3 +485,10 @@ main button.reading-help { appearance:none; place-items:center; flex:0 0 28px;
   .station-switch button { font-size:.8rem; padding:4px 0; }
 }
 @media(max-width:360px) { .station-switch { grid-template-columns:1fr 1fr; } }
+
+#session-overview .signal-meter.clipping { color: #FFB4AB; }
+.signal-meter.clipping svg { color: inherit; }
+.rx-level.clipping { color: var(--theme-error); }
+.rx-level.clipping meter { appearance: none; background: transparent; }
+.rx-level.clipping meter::-webkit-meter-optimum-value { background: var(--theme-error); }
+.rx-level.clipping meter::-moz-meter-bar { background: var(--theme-error); }
