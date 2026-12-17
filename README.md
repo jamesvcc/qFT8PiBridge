@@ -25,7 +25,7 @@
 
 ## Installation
 
-For a new card, clone the repository using the commands below. Git selects `main`, the stable branch. For an installed station, follow [Update and recovery](docs/UPDATES.md).
+For a new card, clone the repository using the commands below. For an installed station, follow [Update and recovery](docs/UPDATES.md).
 
 Read the [headless installation checks](docs/INSTALLATION.md). Leave the radio disconnected. Sign in to the Pi over SSH as your normal user.
 

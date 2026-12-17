@@ -4,7 +4,7 @@
 
 Target Raspberry Pi OS Lite Trixie ARM64 from the 512 MB Zero 2 W upwards. Keep optional displays, power monitoring and physical controls independent of bridge operation. The upstream bridge owns radio access. Client software controls operating decisions. Use [the architecture guide](README.md) for component responsibilities.
 
-The installer checks the published digest of the selected stable upstream ARM64 build. Stable appliance updates follow final tags, Beta also accepts beta and release candidate tags, and Development tracks main. Treat cached downloads and extracted content separately. Compare a cache without a trusted fingerprint against a verified download.
+The installer checks the published digest of the selected stable upstream ARM64 build. In 1.0.0, stable appliance updates follow final tags, Beta also accepts beta and release candidate tags, and Development tracks main. Treat cached downloads and extracted content separately. Compare a cache without a trusted fingerprint against a verified download.
 
 ## Confirmed console updates
 
@@ -102,4 +102,6 @@ For the parentless 1.0.0 launch only, the product owner accepts the review in pl
 
 The owner replaces the single-branch rule in section 11. Keep main as the stable default and beta as the public integration branch. The front page explains normal installations. Contributor and testing instructions belong in the guides. Both branches are visible. Keep private material out of both.
 
-New installations follow the default branch. A release tag continues to identify an immutable build. The 1.0.0 update worker retains its original channel behaviour. The next console will offer Current Release from main and Beta Release from beta. Leave upstream software and OS package selection independent. Require a separate review before promoting beta to main.
+New installations follow the default branch. A release tag continues to identify an immutable build. The 1.0.0 update worker retains its original channel behaviour. The 1.1 beta console offers Current Release from main and Beta Release from beta. Leave upstream software and OS package selection independent. Require a separate review before promoting beta to main.
+
+The two choices resolve only the official branch heads. Keep a saved beta preference and map legacy Development to main. Review the exact revision again before staging. Explicit switching allows a return to an earlier stable version.

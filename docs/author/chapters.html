@@ -37,7 +37,7 @@
 <li><b>Portable station.</b> Practise <a href="#wifi">joining the hotspot</a> at home. Check the <a href="#field">clocks</a>, save this guide and record the hotspot address before leaving.</li></ul>
 <h3>Which version am I using?</h3>
 <p>Open Station and look for About qFT8PiBridge. The appliance version identifies the console and this manual. The qFT8 version identifies the program on the Pi. Radio shows the connected client’s version when supplied. These can differ.</p>
-<p>This manual covers <a href="#release-100">1.0.0</a>. Illustrations show the interface with simulated data. Numbers match the explanations below each image.</p>
+<p>This manual covers <a href="#release-100">1.1.0-beta.1</a>. Illustrations show the interface with simulated data. Numbers match the explanations below each image.</p>
 <p>© 2026 James Currie-Cathey (G5JCC) · GPL-3.0-or-later. This independent project uses <a href="https://github.com/lquesada/qFT8">qFT8</a> under its author’s separate terms.</p>
 <h2 id="layout">Station layout</h2>
 <img src="station-map.png" alt="The qFT8 client exchanges audio and commands with the Pi bridge, which connects to the radio over USB. Local bridge status feeds the web service, browser and optional display.">
@@ -284,9 +284,9 @@ cat /run/qft8-recovery/status.json</code></pre>
 <p>You can check for software while a client is connected. Before installation, close every client, including apps running in the background. If an address remains on screen, check that device. A closing connection can take a little longer.</p>
 <p><b>Check qFT8 status and disable TX</b> means the Pi cannot confirm an idle bridge. Look at Radio. If a transmission is in progress, wait for it to finish and disable TX in the client. Disconnect, then allow a few seconds for a fresh reading. If the message stays, save a support ZIP and check the local information service. Never restart a station to clear a warning while its state is uncertain.</p>
 <h3>Choose an appliance channel</h3>
-<p>Development and Beta builds can reach you before field testing is complete. Keep a working card for trips. Try a new build at home with transmission disabled and use the hardware check to report your results.</p>
-<ul><li><b>Stable</b> follows published final releases. Choose it for everyday use.</li><li><b>Beta</b> offers the newest eligible beta, release candidate or final release by version number.</li><li><b>Development</b> in appliance 1.0.0 follows main. Neither Development nor Beta in 1.0.0 selects the beta Git branch. Keep Stable selected for normal use. Test new features on a spare card.</li></ul>
-<p>Choose Save channel, then check again. Changing channel does not downgrade the station. For the same version, beta comes before RC, and RC before final. A locally installed development build can share a version with a later tag. Compare revisions and install the exact tag locally if needed. A channel can be empty before the first release is published.</p>
+<ul><li><b>Current Release</b> follows main. Choose it for everyday use.</li><li><b>Beta Release</b> follows beta. Try changes at home with transmission disabled and keep a working card for trips.</li></ul>
+<p>Choose Save channel, then check for updates. Saving clears the last appliance offer. Review the name and commit before confirming. Switching can install an older version. If the branch moves, check again.</p>
+<p>Returning to 1.0.0 restores its three choices. Its Beta option checks published tags. To try the beta branch again, follow the steps below.</p>
 <h3>Test a beta on a spare card</h3>
 <p>Use a separate card with the same preparation as a new installation. Keep your working card intact. After installing Git, clone the repository, then switch before installing.</p>
 <pre><code>git clone https://github.com/jamesvcc/qFT8PiBridge.git &amp;&amp;
@@ -559,7 +559,9 @@ python3 tests/browser_power.py</code></pre>
 <h2 id="roadmap">Roadmap</h2>
 <p>The appliance monitors a bridge, provides a local console and can drive optional displays. The operating client owns contacts and transmission decisions. Consult <a href="#hardware-check">Check a new radio or accessory</a> before relying on a particular combination in the field.</p>
 <p>Review current priorities in the <a href="https://github.com/jamesvcc/qFT8PiBridge/blob/main/ROADMAP.md">project roadmap</a>. Equipment under evaluation has no guaranteed delivery date.</p>
-<h2 id="release-100">Release notes · 1.0.0</h2>
+<h2 id="release-100">Release notes · 1.1.0-beta.1</h2>
+<p><b>v1.1.0-beta.1 · Field test only.</b> This working build adds Current Release and Beta Release to Update. Hardware checks, including a round trip between branches, remain outstanding.</p>
+<h3>1.0.0</h3>
 <p><b>v1.0.0 · December 2026</b></p>
 <p>Run a qFT8 bridge beside a USB radio on Raspberry Pi OS Lite, Trixie ARM64. Use qFT8 on your operating device for contacts. Check the connection, audio, timing and radio status in the browser. Add a screen, buttons or a supported power monitor as needed.</p>
 <h3>Before installing</h3>

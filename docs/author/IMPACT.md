@@ -19,3 +19,7 @@ The owner accepted 1.0.0. The changelog date, launch evidence policy, validator 
 ## Default checkout · 17 December 2026
 
 Aligned fresh installation, recovery and branch guidance in the README, operator chapters, contribution guide and standards. Regenerated the reader, paper editions and EPUB. The existing 1.0.0 console, screenshots, diagram paths, hardware settings and controls are unchanged. Only repository routing and publication checks change in this documentation revision. Preserve the original release downloads.
+
+## 1.1.0-beta.1 · 17 December 2026
+
+Review both release choices, the updated console capture and the warning about returning to an older build. Confirm the offer expires when the selected branch changes. Check the three choices after returning to 1.0.0. Physical testing remains outstanding.
