@@ -213,7 +213,7 @@ const disclosures = {
   'Display pages':['overview','First page and rotation interval'],
   'Screen and buttons':['screen','Output, orientation and shortcuts'],
   'Battery':['power','Monitor and low battery alert'],
-  'Bridge profile':['settings','Propose changes for local setup']
+  'Bridge settings':['settings','Bridge name and TX audio level']
 };
 for (const row of document.querySelectorAll('details > summary')) {
   const title = row.textContent.trim();
@@ -317,16 +317,15 @@ function dashboard(s) {
 }
 
 let settingsRevision = null, settingsDirty = false, settingsWritable = false;
-let settingsBusy = false, settingsCanRestore = false, pending = null;
+let settingsBusy = false, settingsCanRestore = false;
 const pages = ['auto','overview','radio','network','system','power'];
 function buttons() {
-  byId('settings-apply').disabled = !pending || !settingsWritable || settingsBusy;
+  byId('settings-apply').disabled = !settingsDirty || !settingsWritable || settingsBusy;
   byId('settings-restore').disabled = !settingsCanRestore || !settingsWritable || settingsBusy;
 }
 for (const id of ['display-page','display-interval'])
   byId(id).addEventListener('input', () => {
-    settingsDirty = true; pending = null; buttons();
-    byId('settings-command').textContent = '';
+    settingsDirty = true; buttons();
     byId('settings-result').textContent = '';
   });
 function renderSettings(s) {
@@ -334,12 +333,11 @@ function renderSettings(s) {
   const cfg = s.availability === 'current' ? s.display_settings : null;
   const valid = cfg?.state === 'known' && /^[0-9a-f]{16}$/.test(cfg.revision)
     && pages.includes(cfg.page) && Number.isInteger(cfg.interval) && cfg.interval >= 3 && cfg.interval <= 60;
-  for (const id of ['display-page','display-interval','settings-preview']) byId(id).disabled = !valid;
+  for (const id of ['display-page','display-interval']) byId(id).disabled = !valid;
   settingsWritable = valid && cfg.browser_write === true;
   settingsCanRestore = valid && cfg.can_restore === true;
   if (!valid) {
-    settingsRevision = null; settingsDirty = false; pending = null; buttons();
-    byId('settings-command').textContent = '';
+    settingsRevision = null; settingsDirty = false; buttons();
     byId('settings-result').textContent = '';
     byId('settings-summary').textContent = cfg?.state === 'not_configured'
       ? 'No local display preference file configured.' : 'Current settings unavailable.';
@@ -351,8 +349,7 @@ function renderSettings(s) {
     byId('display-page').value = cfg.page;
     byId('display-interval').value = cfg.interval;
     if (settingsRevision !== cfg.revision) {
-      settingsDirty = false; pending = null;
-      byId('settings-command').textContent = '';
+      settingsDirty = false;
       byId('settings-result').textContent = '';
     }
   }
@@ -363,11 +360,7 @@ byId('display-form').addEventListener('submit', event => {
   event.preventDefault();
   const page = byId('display-page').value, interval = Number(byId('display-interval').value);
   if (!settingsRevision || !pages.includes(page) || !Number.isInteger(interval) || interval < 3 || interval > 60) return;
-  pending = {action:'apply', revision:settingsRevision, page, interval};
-  byId('settings-result').textContent = 'Proposed: ' + page + ' · ' + interval + ' seconds.';
-  if (!settingsWritable)
-    byId('settings-command').textContent = 'Browser changes not enabled; see the settings guide.';
-  buttons();
+  saveSettings({action:'apply', revision:settingsRevision, page, interval});
 });
 async function saveSettings(payload) {
   if (settingsBusy || !settingsWritable || !payload) return;
@@ -380,7 +373,7 @@ async function saveSettings(payload) {
     if (!r.ok) throw Error(r.status === 409 ? 'Settings changed; refresh and try again.' : 'Could not save settings.');
     cfg = await r.json();
     message = 'Preferences saved. A running display will pick them up on its next status refresh.';
-    pending = null; settingsDirty = false;
+    settingsDirty = false;
   } catch (e) { message = e.message; }
   finally {
     settingsBusy = false;
@@ -389,7 +382,6 @@ async function saveSettings(payload) {
     byId('settings-result').textContent = message;
   }
 }
-byId('settings-apply').addEventListener('click', () => saveSettings(pending));
 byId('settings-restore').addEventListener('click', () => {
   if (settingsCanRestore && confirm('Restore the previous display preferences?'))
     saveSettings({action:'restore',revision:settingsRevision});
@@ -492,6 +484,7 @@ function renderHardwareSettings(s) {
   hwWritable = valid && cfg.browser_write === true;
   byId('hardware-config-status').textContent = !valid ? 'Screen unavailable' :
     s.display_output?.state === 'fallback' ? 'Using the backup display' :
+    s.display_output?.backend === 'hdmi' ? 'HDMI output active' :
     ({ready:'Buttons ready',missing:'Buttons need a wiring profile. Run the installer over SSH.',
       failed:'Buttons unavailable. Check the wiring profile and GPIO access.'})[s.display_output?.buttons] || '';
   if (valid && (hwRevision !== cfg.revision || !hwDirty)) {
@@ -585,10 +578,10 @@ byId('power-restore').addEventListener('click', () => {
   if (powerRevision && confirm('Restore previous UPS monitoring preferences?'))
     savePower({action:'restore',revision:powerRevision});
 });
-let bridgeRevision = null, bridgeDirty = false, bridgeBusy = false, bridgeWritable = false;
+let bridgeRevision = null, bridgeBusy = false;
 const bridgeIds = ['bridge-name','bridge-volume','bridge-save','bridge-restore'];
 for (const id of bridgeIds.slice(0,2)) byId(id).addEventListener('input', () => {
-  bridgeDirty = true; byId('bridge-result').textContent = '';
+  byId('bridge-result').textContent = '';
 });
 function renderRadioDiagnostics(s) {
   const cards = byId('radio-cards'); cards.replaceChildren();
@@ -898,43 +891,63 @@ function renderBridge(s) {
     addresses.textContent = peers;
     cards.lastElementChild.append(addresses);
   }
-  if (bridgeBusy) return;
-  const cfg = live ? s.bridge_settings : null;
-  const valid = cfg?.state === 'known' && /^[0-9a-f]{16}$/.test(cfg.revision);
-  bridgeWritable = valid && cfg.browser_write === true;
-  for (const id of bridgeIds) byId(id).disabled = !bridgeWritable;
-  byId('bridge-restore').disabled = !bridgeWritable || !cfg.can_restore;
-  if (!valid) { bridgeRevision = null; bridgeDirty = false;  return; }
-  if (bridgeRevision !== cfg.revision || !bridgeDirty) {
-    byId('bridge-name').value = cfg.name;
-    byId('bridge-volume').value = cfg.tx_volume ?? '';
-    bridgeDirty = false;
-  }
-  bridgeRevision = cfg.revision;
 }
+
+const bridgePanel = document.querySelector('.bridge-config');
 async function saveBridge(payload) {
-  if (!bridgeWritable || bridgeBusy) return;
+  if (bridgeBusy) return;
+  const reading = payload.action === 'read';
+  if (!reading) {
+    if (!bridgeRevision || !confirm((payload.action === 'restore' ? 'Restore previous settings' : 'Apply changes') +
+        ' and restart qFT8? Confirm RF is physically inhibited, TX is disabled and all clients are disconnected. Check audio drive before transmitting.')) return;
+    payload.confirmed = true;
+  }
   bridgeBusy = true;
+  const result = byId('bridge-result');
+  result.textContent = reading ? 'Reading settings…' : 'Checking the station and restarting qFT8…';
   for (const id of bridgeIds) byId(id).disabled = true;
   try {
     const r = await fetch('/api/settings/bridge',{method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify(payload),signal:AbortSignal.timeout(5000)});
-    if (!r.ok) throw Error(r.status === 409 ? 'Proposal changed; refresh.' : 'Unable to save proposal.');
-    bridgeDirty = false;
-    byId('bridge-result').textContent = 'Proposal saved only. No running settings changed. Replace CURRENT_REVISION with the revision from the show command before local application.';
-  } catch(e) { byId('bridge-result').textContent = e.message; }
-  finally { bridgeBusy = false; poll(); }
+      body:JSON.stringify(payload),signal:AbortSignal.timeout(185000)});
+    const cfg = await r.json();
+    if (!r.ok || !cfg.revision) throw Error(cfg.error || 'Reopen Bridge settings to check the installed values.');
+    bridgeRevision = cfg.revision;
+    byId('bridge-name').value = cfg.name;
+    byId('bridge-volume').value = cfg.tx_volume;
+    for (const id of bridgeIds) byId(id).disabled = false;
+    byId('bridge-restore').disabled = !cfg.can_restore;
+    result.textContent = reading ? '' : 'Settings applied. Bridge listener verified. Check audio before enabling TX.';
+  } catch(e) {
+    bridgeRevision = null;
+    result.textContent = e.message + ' Close and reopen Bridge settings to reload.';
+  } finally { bridgeBusy = false; }
 }
+bridgePanel.addEventListener('toggle', () => {
+  if (bridgePanel.open) saveBridge({action:'read'});
+});
 byId('bridge-form').addEventListener('submit', e => {
   e.preventDefault();
   const name = byId('bridge-name').value.trim(), tx_volume = Number(byId('bridge-volume').value);
-  if (!/^[A-Za-z0-9 ._-]{1,64}$/.test(name) || !Number.isInteger(tx_volume) || tx_volume < 1 || tx_volume > 100) return;
+  if (!/^[A-Za-z0-9 ._-]{1,64}$/.test(name)) {
+    byId('bridge-result').textContent = 'Use 1–64 letters, numbers, spaces, dots, underscores or hyphens.';
+    return;
+  }
   saveBridge({action:'apply',revision:bridgeRevision,name,tx_volume});
 });
-byId('bridge-restore').addEventListener('click', () => {
-  if (bridgeRevision && confirm('Restore the previous proposal only?'))
-    saveBridge({action:'restore',revision:bridgeRevision});
-});
+byId('bridge-restore').onclick = () => saveBridge({action:'restore',revision:bridgeRevision});
+byId('install-log').onclick = async () => {
+  const note = byId('log-result');
+  try {
+    const r = await post('installation-log',{download:true});
+    if (!r.ok) throw Error();
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(await r.blob());
+    link.download = 'qFT8-install.log';
+    link.click();
+    setTimeout(()=>URL.revokeObjectURL(link.href),60000);
+    note.textContent = 'Installation log downloaded. Review before sharing.';
+  } catch { note.textContent = 'No installation log available. Earlier installations may have no record.'; }
+};
 let loadedRevision;
 const software = {
   os: ['Raspberry Pi OS','chip','Install package updates for this OS release? Services may restart. Keep a current backup.'],
@@ -1441,8 +1454,8 @@ const fieldHelp = {
   'power-shunt':'Use the installed profile unless you know the resistor marking. An incorrect value distorts current and power readings.',
   'power-interval':'Seconds between sensor readings. A shorter interval responds sooner to changes.',
   'power-warning':'Show a warning below this battery voltage in millivolts. Leave blank to disable it. Shutdown remains manual.',
-  'bridge-name':'The proposed bridge label for local setup. Saving a proposal leaves the running bridge unchanged.',
-  'bridge-volume':'Proposed transmit audio level for later local review. This is a relative setting, independent of radio output watts.',
+  'bridge-name':'The name shown in qFT8 discovery after the bridge restarts. The Pi hostname stays the same.',
+  'bridge-volume':'Transmit audio drive applied when qFT8 restarts. This is a relative setting, independent of radio output watts.',
   dim:'Time without interaction before the picture darkens. Choose a shorter delay than sleep to see the dimmed image.',
   shade:'The percentage of image brightness retained after dimming. The backlight stays on.',
   sleep:'Turn off a supported backlight after inactivity. A button press or Wake screen brings it back.',

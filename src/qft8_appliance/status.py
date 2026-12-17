@@ -41,7 +41,7 @@ from .hardware import inventory
 from . import hardware_settings, power_settings
 from .bridge import observe
 from . import radio as radio_diagnostics
-from . import bridge_settings, info
+from . import info
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -312,7 +312,6 @@ def collect():
         "lighting": hardware_settings.lighting(),
         "light_request": document(str(hardware_settings.PATH.with_name("light-request.json")), {}),
         "power_settings": power_settings.current(),
-        "bridge_settings": bridge_settings.current(),
         "display_output": hardware_settings.report(),
         "information_server": reading(telemetry, "qFT8 API v1"),
     }

@@ -40,7 +40,6 @@ import platform
 import re
 import shutil
 import stat
-import sys
 import subprocess
 import tarfile
 import tempfile
@@ -64,8 +63,67 @@ DEPS = ("qrencode", "ca-certificates", "pipewire", "pipewire-pulse", "wireplumbe
         "libxtst6", "libfreetype6", "fontconfig")
 
 
+LOCAL_LIB = Path("/usr/local/lib")
+LOG = Path("/var/log/qft8-install")
+logging_enabled = False
+
+
+def log_event(message):
+    if logging_enabled:
+        with (LOG / "summary.log").open("a") as stream:
+            stream.write(time.strftime("%Y-%m-%d %H:%M:%S ") + message + "\n")
+
+
+def start_log():
+    global logging_enabled
+    LOG.mkdir(mode=0o755, exist_ok=True)
+    if LOG.resolve() != LOG or LOG.stat().st_uid != 0 or LOG.stat().st_mode & 0o022:
+        raise RuntimeError("Unsafe installation log directory.")
+    for name, mode in (("summary.log", 0o644), ("details.log", 0o600)):
+        path = LOG / name
+        if path.is_symlink():
+            raise RuntimeError("Unexpected installation log link.")
+        if path.is_file():
+            path.replace(LOG / (name + ".previous"))
+        atomic_text(path, "", mode)
+    logging_enabled = True
+    log_event("Installation started · " + (ROOT / "VERSION").read_text().strip())
+
+
+def progress(step, title):
+    log_event(title)
+    print(f"  [{'━' * (step*2)}{'·' * (20-step*2)}] {step*10:3}%  {title}", flush=True)
+
+
 def run(*args):
-    subprocess.run(args, check=True)
+    if not logging_enabled:
+        subprocess.run(args, check=True)
+        return
+    # The downloadable log contains only known command names, timings and outcomes.
+    # Never record arguments, environment, audio cookies or interactive replies.
+    tool = Path(args[0]).name
+    start = time.monotonic()
+    if tool == "systemctl" and len(args) > 1:
+        action = " ".join(x for x in args[1:] if re.fullmatch(r"[a-zA-Z0-9@._-]+", x))
+        log_event("systemctl " + action)
+    else:
+        log_event("Running " + tool)
+    with (LOG / "details.log").open("ab") as trace:
+        trace.write(("\n" + tool + "\n").encode())
+        trace.flush()
+        result = subprocess.run(args, stdin=subprocess.DEVNULL,
+                                stdout=trace if tool in ("apt-get", "systemd-analyze") else subprocess.DEVNULL,
+                                stderr=trace, env=dict(os.environ, DEBIAN_FRONTEND="noninteractive"))
+    log_event(f"{tool} · exit {result.returncode} · {time.monotonic()-start:.1f} s")
+    result.check_returncode()
+    if tool == "apt-get" and args[1] == "install":
+        packages = [item for item in args[2:] if not item.startswith("-")]
+        versions = output("dpkg-query", "-W", "-f=" + "${Package} ${Version} ${db:Status-Status}\n", *packages)
+        for line in versions.splitlines():
+            log_event(line)
+        if len(versions.splitlines()) != len(packages) or not all(
+                row.endswith(" installed") for row in versions.splitlines()):
+            raise RuntimeError("Some packages are incomplete. Check the installation log.")
 
 
 def output(*args):
@@ -242,29 +300,68 @@ def latest_bridge():
     return {"version": version, "sha256": assets[0]["digest"][7:]}
 
 
-def configure_buttons(panel):
+def configure_buttons(panel, consent=None):
     """Only enable the reference wiring on explicit local confirmation."""
     env = panel.read_text()
     if re.search(r"^\s*DISPLAY_INPUT_PROFILE\s*=", env, re.M):
         return
     buttons = panel.with_name("buttons.json")
-    if not buttons.exists():
-        if input("Two active-low buttons wired to gpiochip0 GPIO 23 and 24 [y/N]? ").strip().lower() not in ("yes", "y"):
-            return
-        atomic_text(buttons, (ROOT / "docs/display/buttons.example.json").read_text(), 0o644)
-    elif input("Enable existing buttons.json wiring [y/N]? ").strip().lower() not in ("yes", "y"):
+    if consent is None:
+        consent = ask_buttons(buttons)
+    if not consent:
         return
+    if not buttons.exists():
+        atomic_text(buttons, (ROOT / "docs/display/buttons.example.json").read_text(), 0o644)
     from qft8_appliance.display_input import input_profile
     input_profile(buttons)
     atomic_text(panel, env.rstrip() + "\nDISPLAY_INPUT_PROFILE=" + str(buttons) + "\n",
                 stat.S_IMODE(panel.stat().st_mode))
 
 
-def options(first):
+def ask_buttons(buttons):
+    question = ("Enable existing buttons.json wiring" if buttons.exists() else
+                "Two active-low buttons wired to gpiochip0 GPIO 23 and 24")
+    return input(question + " [y/N]? ").strip().lower() in ("yes", "y")
+
+
+def bridge_default(host):
+    return (host if host.lower().startswith("qft8-") or host.lower() == "qft8"
+            else "qFT8-" + host)[:64]
+
+
+def collect_options(first):
+    from qft8_appliance import network, identity
+    result = {}
+    if not (ETC / "bridge-password.env").exists():
+        result["secret"] = network.choose_password("Bridge")
+    if first and not identity.PATH.exists():
+        call = input("Station callsign (optional): ").strip().upper()
+        identity.validate(identity.default()["name"], call)
+        result["call"] = call
+    if not Path("/etc/qft8-power/profile.json").exists():
+        result["ups"] = input("Use Waveshare UPS HAT (C) with R010 shunt [y/N]? ").lower() in ("y", "yes")
+        if result["ups"] and not Path("/dev/i2c-1").exists():
+            raise RuntimeError("Enable I2C using raspi-config and rerun the installer.")
+    panel = Path("/etc/qft8-display/display.env")
+    if not panel.exists() and not (UNITS / "qft8-display.service").exists():
+        display = input("Screen [none/image/st7789/hdmi] (none): ").strip().lower() or "none"
+        if display not in ("none", "st7789", "image", "hdmi"):
+            raise ValueError("Unknown display")
+        if display == "st7789" and not panel.with_name("panel.json").exists():
+            raise RuntimeError("Install the panel wiring profile first. See the Screen chapter.")
+        result["display"] = display
+    env = panel.read_text() if panel.exists() else result.get("display", "")
+    if "st7789" in env and "DISPLAY_INPUT_PROFILE" not in env:
+        result["buttons"] = ask_buttons(panel.with_name("buttons.json"))
+    result["hotspot"] = network.prepare_hotspot(bridge_default(platform.node())[:32]) or False
+    return result
+
+
+def options(first, answers):
     sys.path.insert(0, str(ROOT / "src"))
     from qft8_appliance import network, identity
     if not (ETC / "bridge-password.env").exists():
-        secret = network.choose_password("Bridge")
+        secret = answers["secret"]
         atomic_text(ETC / "bridge-password.env", 'QFT8_BRIDGE_PASSWORD="' + secret + '"\n')
     directory = UNITS / "qft8-bridge.service.d"
     directory.mkdir(exist_ok=True)
@@ -280,7 +377,7 @@ def options(first):
         atomic_text(directory / "50-local-info.conf", "[Service]\nExecStart=\nExecStart=/opt/qft8/current/qFT8 "
                     "--bridge --name ${BRIDGE_NAME} --tx-volume ${TX_VOLUME} --info-port 13502 --info-access device\n", 0o644)
     if first and not identity.PATH.exists():
-        call = input("Station callsign (optional): ").strip().upper()
+        call = answers.get("call", "")
         values = identity.validate(identity.default()["name"], call)
         identity.PATH.parent.mkdir(mode=0o700, exist_ok=True)
         shutil.chown(identity.PATH.parent, user="qft8-appliance", group="qft8-appliance")
@@ -290,13 +387,13 @@ def options(first):
             shutil.chown(identity.PATH, user="qft8-appliance", group="qft8-appliance")
     profile = Path("/etc/qft8-power/profile.json")
     panel = Path("/etc/qft8-display/display.env")
-    if not profile.exists() and input("Use Waveshare UPS HAT (C) with R010 shunt [y/N]? ").lower() in ("y", "yes"):
+    if not profile.exists() and answers.get("ups"):
         if not Path("/dev/i2c-1").exists():
             raise RuntimeError("Enable I2C using raspi-config and rerun the installer.")
         profile.parent.mkdir(exist_ok=True)
         atomic_text(profile, json.dumps(dict(backend="waveshare-c", bus=1, address=67, shunt_ohms=.01)), 0o644)
     if not panel.exists() and not (UNITS / "qft8-display.service").exists():
-        display = input("Screen [none/image/st7789/hdmi] (none): ").lower().strip() or "none"
+        display = answers.get("display", "none")
         if display not in ("none", "st7789", "image", "hdmi"):
             raise ValueError("Unknown display")
         if display == "st7789" and not panel.with_name("panel.json").exists():
@@ -312,13 +409,24 @@ def options(first):
         run("apt-get", "install", "-y", "python3-pil", "fonts-dejavu-core", "librsvg2-bin",
             "python3-spidev", "python3-libgpiod", "python3-pygame")
         selected.append("qft8-display")
+        if panel.exists() and "DISPLAY_BACKEND=hdmi" in panel.read_text():
+            run("apt-get", "install", "--no-remove", "-y", "libsdl2-2.0-0", "libdrm2",
+                "libgbm1", "libegl1", "libegl-mesa0", "libgl1-mesa-dri")
+            run("/usr/bin/python3", "-c", "import pygame, PIL, ctypes; ctypes.CDLL('libdrm.so.2'); ctypes.CDLL('libgbm.so.1')")
+            log_event("HDMI · SDL KMSDRM selected · monitor check required")
         if panel.exists() and "st7789" in panel.read_text():
             run("usermod", "-aG", "spi,gpio", "qft8-appliance")
-            configure_buttons(panel)
+            configure_buttons(panel, answers.get("buttons", False))
     files = [name + ".service" for name in selected] + ["qft8-appliance.service.d/preferences.conf"]
     files.extend(name + ".service.d/management.conf" for name in selected if name != "qft8-radio-audio")
     for name in files:
         path = UNITS / name
+        if name == "qft8-display.service.d/management.conf" and path.exists():
+            check_unit_path = path.resolve()
+            if check_unit_path != path:
+                raise RuntimeError("Unsafe display configuration path.")
+            if hashlib.sha256(path.read_bytes()).hexdigest() == "9ce8375b398f49fb91235db06b697f1c29c286f9591f4b8fe0e7febc661cf238":
+                atomic_text(path, (ROOT / "systemd" / name).read_text(), 0o644)
         if not path.exists():
             path.parent.mkdir(exist_ok=True)
             atomic_text(path, (ROOT / "systemd" / name).read_text(), 0o644)
@@ -624,6 +732,14 @@ def busy_reason():
     return "Station maintenance is busy. Wait for the current task to finish and retry."
 
 
+def activate_links(bridge_target, target):
+    """Validate actual ExecStart paths inside the pending rollback transaction."""
+    switch(UPSTREAM / "current", bridge_target)
+    switch(APP / "current", target)
+    progress(7, "Validating installed services")
+    run("systemd-analyze", "verify", *(str(UNITS / s) for s in (*SERVICES, *RECOVERY_UNITS, BOOT_RECOVERY)))
+
+
 def install():
     sys.path.insert(0, str(ROOT / "src"))
     preflight()
@@ -634,7 +750,11 @@ def install():
         path.mkdir(parents=True, exist_ok=True)
     ETC.chmod(0o700)
     STATE.chmod(0o700)
-    lock = (STATE / "install.lock").open("w")
+    with (STATE / "install.lock").open("w") as lock:
+        install_locked(lock)
+
+
+def install_locked(lock):
     try:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except BlockingIOError:
@@ -646,6 +766,7 @@ def install():
         raise RuntimeError("No changes made to running services.")
     if (STATE / "bridge-pending.json").exists():
         raise RuntimeError("Interrupted qFT8 activation. Reboot with TX disabled to restore the prior version.")
+    start_log()
     check_station()
     recover_pending()
     current = APP / "current"
@@ -662,15 +783,22 @@ def install():
         print("Upstream qFT8 licence: https://github.com/lquesada/qFT8/blob/v" + release["version"] + "/LICENSE")
         if input("Accept upstream terms for your use (type yes): ").strip() != "yes":
             raise RuntimeError("Upstream licence not accepted.")
-        name = input("Bridge name [qFT8-" + platform.node() + "]: ").strip()
-        name = name or "qFT8-" + platform.node()
+        default = bridge_default(platform.node())
+        name = input(f"Bridge name [{default}]: ").strip() or default
         if not re.fullmatch(r"[A-Za-z0-9 ._-]{1,64}", name):
             raise RuntimeError("Bridge name must use 1–64 simple characters.")
         volume = input("qFT8 TX audio level 1–100 (check your radio manual): ").strip()
         if not volume.isdecimal() or not 1 <= int(volume) <= 100:
             raise RuntimeError("Enter an explicit TX audio level from 1 to 100.")
+    log_event("New configuration" if first else "Existing configuration")
+    log_event("Revision " + output("git", "-c", "safe.directory=" + str(ROOT), "-C", str(ROOT), "rev-parse", "HEAD"))
+    answers = collect_options(first)
+    from qft8_appliance import network
+    print("Choices recorded. Keep this session open. Progress follows installation stages.")
+    progress(1, "Preparing appliance files")
     target = stage_release()
     check_station()
+    progress(2, "Installing system packages")
     run("apt-get", "update")
     check_station()
     run("apt-get", "install", "--no-remove", "-y", *DEPS)
@@ -690,30 +818,33 @@ def install():
             atomic_text(login / "known_hosts", "127.0.0.1 " + hostkey.read_text(), 0o644)
     else:
         print("Terminal unavailable. Check SSH host key and installer account.")
+    progress(3, "Preparing audio and service accounts")
     uid = setup_audio()
     before = (UPSTREAM / "current").resolve() if (UPSTREAM / "current").is_symlink() else None
     if before:
         obtain_upstream()
     if before and tuple(map(int, before.name.split("."))) > tuple(map(int, release["version"].split("."))):
         raise RuntimeError("Installed qFT8 is newer than the latest stable release. Refusing downgrade.")
+    progress(4, "Checking qFT8 " + release["version"])
     bridge_target = stage_upstream(release["version"], release["sha256"])
-    optional = options(first)
+    progress(5, "Configuring hardware")
+    optional = options(first, answers)
     if first:
         atomic_text(config, 'BRIDGE_NAME="' + name + '"\nTX_VOLUME=' +
                     volume + "\nXDG_RUNTIME_DIR=/run/user/" + uid +
                     "\nPULSE_SERVER=unix:/run/user/" + uid + "/pulse/native\n")
     for service in (*SERVICES, *RECOVERY_UNITS, BOOT_RECOVERY):
         atomic_text(UNITS / service, (ROOT / "systemd" / service).read_text(), 0o644)
-    boot_helper = Path("/usr/local/lib/qft8-install-recovery.py")
+    boot_helper = LOCAL_LIB / "qft8-install-recovery.py"
     boot_helper.parent.mkdir(parents=True, exist_ok=True)
     atomic_text(boot_helper, (ROOT / "scripts/recover_install.py").read_text(), 0o644)
     run("systemctl", "daemon-reload")
-    run("systemd-analyze", "verify", *(str(UNITS / s) for s in (*SERVICES, *RECOVERY_UNITS, BOOT_RECOVERY)))
-    recovery = Path("/usr/local/lib/qft8-network-recovery.py")
+    progress(6, "Preparing network recovery")
+    recovery = LOCAL_LIB / "qft8-network-recovery.py"
     recovery.parent.mkdir(parents=True, exist_ok=True)
     atomic_text(recovery, (ROOT / "src/qft8_appliance/network.py").read_text(), 0o644)
     run("systemctl", "enable", "--now", "avahi-daemon.service")
-    run("/usr/bin/python3", str(recovery), "--provision")
+    network.provision(answers["hotspot"])
     if (ETC / "recovery.json").exists():
         run("systemctl", "enable", "--now", "qft8-network.timer")
         run("systemctl", "is-active", "qft8-network.timer")
@@ -725,8 +856,8 @@ def install():
         record["bridge_previous"] = str(before)
     atomic_text(pending, json.dumps(record))
     try:
-        switch(UPSTREAM / "current", bridge_target)
-        switch(current, target)
+        activate_links(bridge_target, target)
+        progress(8, "Starting the bridge and console")
         run("systemctl", "enable", *SERVICES)
         run("systemctl", "reset-failed", *SERVICES)
         run("systemctl", "restart", "qft8-bridge.service")
@@ -738,11 +869,14 @@ def install():
         recover_pending()
         raise
     clear(pending)
+    progress(9, "Enabling maintenance and optional services")
     install_maintenance()
     for service in optional:
         run("systemctl", "enable", service + ".service")
         run("systemctl", "restart", service + ".service")
+    progress(10, "Installation complete")
     print("Software services running; no reboot required.")
+    print("Installation log: Station → Support or /var/log/qft8-install/summary.log")
     print("Console: http://" + platform.node() + ".local:8080/ (or Pi IPv4 address)")
     print("A service-owned TCP listener was observed; bridge protocol, CAT and audio require commissioning.")
     print("Existing network untouched.")
@@ -771,4 +905,9 @@ if __name__ == "__main__":
         else:
             install()
     except (OSError, RuntimeError, ValueError, subprocess.SubprocessError) as exc:
-        raise SystemExit("Installation stopped: " + str(exc)) from None
+        if logging_enabled:
+            log_event("Stopped · " + type(exc).__name__)
+            print("Installation details: /var/log/qft8-install/details.log", file=sys.stderr)
+        reason = (f"{Path(exc.cmd[0]).name} failed (exit {exc.returncode})"
+                  if isinstance(exc, subprocess.CalledProcessError) else str(exc))
+        raise SystemExit("Installation stopped: " + reason) from None

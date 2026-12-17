@@ -78,3 +78,10 @@ Mark **Pass**, **Fail**, **Blocked**, **Not run** or **N/A** with a reason. For 
 | Further fixes, reviewer and decision | |
 
 Carry failures and untested combinations forward explicitly. Resolve safety, data loss and recovery failures before recommending wider testing. This worksheet informs the RC9 decision. Stable still requires the [separate nine-gate review](standards/RELEASE.md).
+
+## RC8 · Installation and applied settings
+
+- [ ] On spare Trixie Lite media, install without radio, desktop or monitor. Check the default name, upfront questions, stage indicator and console. Verify the download contains no secrets.
+- [ ] Repeat after interruption and on an upgrade with customised names. Check saved passwords, hardware and network.
+- [ ] Connect HDMI after boot, wait 30 seconds and inspect the dashboard. Record fallback and recovery.
+- [ ] Inhibit RF physically, disable TX and disconnect clients. Apply a name and audio level, search again and restore. Verify stale edits and busy changes are refused. Check drive before enabling TX.

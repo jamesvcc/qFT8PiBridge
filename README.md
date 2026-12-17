@@ -123,3 +123,7 @@ In Settings → Screen and buttons, check for Buttons ready. This means the GPIO
 After a hotspot trial the Pi asks Avahi to announce its home address again. Allow one network timer cycle, usually about 30 seconds. If the name still fails, open the displayed IP address on port 8080. From another device on the same LAN, try the Pi hostname followed by .local. The console station name and hotspot name do not set the hostname. Guest Wi-Fi and client isolation can prevent discovery.
 
 Use the existing checkout and run the installer over SSH. The network helper and terminal dependencies require local installation. Disable TX, disconnect clients and keep wired recovery available. The integrated HTTP terminal exposes your Linux login and commands to interception. Use only on an isolated network. See [security](SECURITY.md) and [field issues](docs/KNOWN_ISSUES.md).
+
+## RC8 · Installation and applied settings
+
+Choose hardware and passwords before package installation. Follow the stage indicator. Download the latest installation log from Station → Support. Settings → Bridge settings applies the name and TX audio level directly. Physically inhibit RF and disconnect all clients first. HDMI on Lite uses SDL KMSDRM and remains experimental.

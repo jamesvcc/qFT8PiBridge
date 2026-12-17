@@ -41,6 +41,17 @@ from qft8_appliance.st7789 import profile, rgb565
 
 
 class DisplayTests(unittest.TestCase):
+    def test_lite_hdmi_card_selection(self):
+        from qft8_appliance.display import connected_hdmi
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            connector = root / "card1-HDMI-A-2"
+            connector.mkdir()
+            (connector / "status").write_text("disconnected")
+            self.assertIsNone(connected_hdmi(root))
+            (connector / "status").write_text("connected\n")
+            self.assertEqual(connected_hdmi(root), "1")
+
     def test_hdmi_dashboard(self):
         from qft8_appliance.display import hdmi_model, hdmi_image
         info = dict(clients=1, sharing=True, activity="receiving", frequency_hz=14074000,

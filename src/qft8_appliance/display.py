@@ -577,14 +577,36 @@ class ImageDriver:
         pass
 
 
+def connected_hdmi(root=Path("/sys/class/drm")):
+    for path in sorted(root.glob("card*-HDMI-A-*/status")):
+        index = path.parent.name.split("-")[0][4:]
+        if index.isdecimal() and path.read_text().strip() == "connected":
+            return index
+    return None
+
+
 class HDMIDriver:
     """Native OS window. On Lite, SDL KMSDRM must be independently qualified."""
 
     def __init__(self):
+        # Lite has no window server. Select the connector's DRM card, which
+        # can differ from card0 on a Pi 5. Never count a dummy window as HDMI.
+        direct = not (os.getenv("DISPLAY") or os.getenv("WAYLAND_DISPLAY"))
+        if direct:
+            card = connected_hdmi()
+            if card is None:
+                raise RuntimeError("Waiting for an HDMI monitor")
+            os.environ.update(SDL_VIDEODRIVER="kmsdrm", SDL_KMSDRM_DEVICE_INDEX=card)
         import pygame
         self.pygame = pygame
-        pygame.display.init()
-        self.screen = pygame.display.set_mode((0, 0), pygame.FULLSCREEN)
+        try:
+            pygame.display.init()
+            if direct and pygame.display.get_driver().lower() != "kmsdrm":
+                raise RuntimeError("Direct HDMI output unavailable")
+            self.screen = pygame.display.set_mode((0, 0), pygame.FULLSCREEN)
+        except (pygame.error, RuntimeError) as exc:
+            pygame.display.quit()
+            raise RuntimeError("Cannot open HDMI display") from exc
         self.width, self.height = self.screen.get_size()
         pygame.mouse.set_visible(False)
 
@@ -672,6 +694,8 @@ class ManagedOutput:
 
     def configure(self, prefs, revision):
         self.close()
+        self.preferences = prefs
+        self.retry_at = time.monotonic() + 15
         self.grid = prefs.get("grid", False)
         self.mode = prefs["mode"]
         self.actions = prefs.get("actions")
@@ -898,6 +922,16 @@ def run(driver, once=False, splash_only=False, page="auto", interval=8, buttons=
                                 can_sleep = driver.can_sleep
                                 if buttons is not None:
                                     buttons.gestures.actions = prefs["actions"] or original_actions
+                    if (driver.local_backend == "hdmi" and driver.mode == "configured"
+                            and driver.state == "fallback" and now >= driver.retry_at):
+                        driver.retry_at = now + 15
+                        try:
+                            attached = connected_hdmi() is not None
+                        except OSError:
+                            attached = False
+                        if attached:
+                            driver.configure(driver.preferences, driver.revision)
+                            previous = previous_model = None
                     if now - last_report >= 3:
                         driver.report()
                         last_report = now

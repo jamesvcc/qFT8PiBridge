@@ -85,3 +85,7 @@ Reviewed all seven workspaces and the embedded login. Rebuilt the settings, inst
 ## RC8 console feedback · 16 December 2026
 
 Clarify battery flow when a charger is connected, split Station into four tasks, remove duplicate console addresses, align the three software cards and open help beside each label. Rebuild the reader, print and EPUB editions with simulated examples 51 and 52 and refresh navigation, field help and update instructions.
+
+## RC8 · Installation and applied settings
+
+Refresh installation, diagnostics, security, settings, HDMI, commands and recovery instructions and captures. No TFT page, radio protocol or battery calculation change. Preserve the RC8 edition until separately released.

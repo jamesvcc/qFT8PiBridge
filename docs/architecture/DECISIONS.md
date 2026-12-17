@@ -34,7 +34,7 @@ Display hardware preferences select the already commissioned output, virtual ima
 
 Power management preferences are bounded to the commissioned UPS, optional sampling pause, explicit calibration, nominal capacity, sampling interval and advisory voltage threshold. The monitor independently acknowledges configuration revisions. No physical battery control or automatic shutdown is implemented.
 
-Bridge management separates passive TCP observations from upstream session state. Browser proposals persist independently and never activate the radio. A local, explicitly idle and physically RF-inhibited maintenance command validates the bridge environment, checks revision and service-owned listener/connection evidence, retains previous settings and attempts rollback. No browser radio-control or restart action is exposed.
+Bridge management separates passive TCP observations from upstream session state. The original local activation policy was superseded on 17 December 2026. A local, explicitly idle and physically RF-inhibited maintenance command validates the bridge environment, checks revision and service-owned listener/connection evidence, retains previous settings and attempts rollback. No browser radio-control or restart action is exposed.
 
 Layered radio diagnostics associate USB serial and ALSA candidates by sysfs parent topology without opening devices. An optional audio observer uses the existing bridge account's PulseAudio-compatible server to read endpoint lists and defaults only. Snapshot expiry prevents stale evidence; null and monitor endpoints remain distinct from USB endpoints. No upstream CAT or audio selection contract is assumed.
 
@@ -42,7 +42,7 @@ The [discharge tracker](README.md#battery-estimates) adds explicit full-charge c
 
 ## Confirmed console updates
 
-On 14 December 2026 the owner selected direct confirmation from the trusted LAN console for updates to the current OS packages, qFT8 and qFT8PiBridge. This extends the earlier preference-only design. The [maintenance helper](../UPDATES.md) runs separately so a console restart cannot terminate its own update. Existing settings access and bridge proposals remain separate. No login, general shell, reboot or additional TCP port is introduced.
+On 14 December 2026 the owner selected direct confirmation from the trusted LAN console for updates to the current OS packages, qFT8 and qFT8PiBridge. This extends the earlier preference-only design. The [maintenance helper](../UPDATES.md) runs separately so a console restart cannot terminate its own update. Settings access remains separate. No login, general shell, reboot or additional TCP port is introduced.
 
 ## Read-only bridge status
 
@@ -139,3 +139,7 @@ The owner chose a fixed HDMI dashboard and removal of nonessential detail. Autom
 ## RC8 console feedback · 16 December 2026
 
 Clarify battery flow when a charger is connected, split Station into four tasks, remove duplicate console addresses, align the three software cards and open help beside each label. Treat battery direction and charger presence independently. Keep the console QR for other devices. Preserve worker permissions, checks and confirmation steps.
+
+## RC8 · Installation and applied settings
+
+On 17 December 2026 the owner authorised confirmed bridge name and TX audio changes on the trusted LAN. Apply and restore use the worker lock, revision and idle checks, restart verification and rollback. Require physical RF inhibition and disconnect all clients. Never activate earlier saved drafts. Installers collect choices first and validate both switched paths under the pending record. Keep private package details separate from the downloadable log.

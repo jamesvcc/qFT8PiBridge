@@ -4,6 +4,9 @@ Record user-facing changes under Unreleased. Move them into a versioned section 
 
 ## Unreleased
 
+- Fix fresh installation order and duplicate name prefixes ([#48](https://github.com/jamesvcc/qFT8PiBridge/issues/48)). Collect answers before package work. Show progress and downloadable diagnostics.
+- Apply bridge discovery name and TX audio level with idle checks and rollback. Apply display pages in one step. Add direct HDMI selection and retry on Lite.
+
 ## 1.0.0-rc.8 · 16 December 2026 · Beta
 
 - Clarify battery flow when a charger is connected, split Station into four tasks, remove duplicate console addresses, align the three software cards and open help beside each label.

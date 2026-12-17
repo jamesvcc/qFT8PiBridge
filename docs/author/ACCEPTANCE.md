@@ -66,3 +66,7 @@ See docs/RC8-CONSOLE-AUDIT.md and docs/RC8-FIELD-TESTS.md. Software checks cover
 ## RC8 console feedback · 16 December 2026
 
 Clarify battery flow when a charger is connected, split Station into four tasks, remove duplicate console addresses, align the three software cards and open help beside each label. Chromium and WebKit exercised a steady battery, Station switching, help placement and dismissal. Real UPS and Safari checks remain on the field sheet.
+
+## RC8 · Installation and applied settings
+
+Exercise direct changes and download in Chromium. Repeat on a clean Lite card, interrupted install and a connected HDMI monitor. Simulated tests cannot establish RF inhibition or display output.

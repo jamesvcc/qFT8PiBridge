@@ -534,6 +534,20 @@ def process(request, reply):
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
             raise Refused("Maintenance busy: " + host.busy_reason())
+        if isinstance(request, dict) and request.get("action") == "bridge-profile":
+            if set(request) != {"action", "settings"} or not isinstance(request["settings"], dict):
+                raise Refused("Invalid settings")
+            if __package__:
+                from src.qft8_appliance.bridge_settings import profile
+            else:
+                sys.path.insert(0, str(host.APP / "current" / "src"))
+                from qft8_appliance.bridge_settings import profile
+            try:
+                result = profile(request["settings"], require_idle)
+            except (ValueError, RuntimeError) as exc:
+                raise Refused(str(exc)) from None
+            reply(result)
+            return
         if request == {"action": "recover", "component": "appliance", "confirmed": True}:
             if (host.STATE / "bridge-pending.json").exists() or not (host.STATE / "pending.json").exists():
                 raise Refused("No recoverable appliance update")

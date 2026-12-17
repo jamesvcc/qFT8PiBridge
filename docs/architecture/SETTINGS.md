@@ -2,7 +2,7 @@
 
 The owner's design decision is no authentication, no login, no administrative token and one HTTP port (8080). This is a trusted private LAN appliance: anyone who can reach the console from an allowed LAN address can change the supported settings. Never forward the port, expose it to the Internet or use an untrusted shared LAN. HTTP is not encrypted. Origin and Host checks reduce cross-site browser requests and DNS rebinding; they are not authentication or a defence against another LAN user. Direct clients can supply these headers.
 
-The first browser-write operation is restricted to page selection and rotation interval (3–60 seconds). It uses a service-owned persistent JSON file, never root-owned system configuration. The unprivileged console accepts only a small validated JSON request, revision-checks concurrent edits, retains one previous version in the same atomic file and rate-limits writes. The display consumes the shared snapshot and applies changes without a service restart. Fault/recovery priorities remain effective. A saved setting is not proof of physical display output. No arbitrary command, root helper, service restart, TX action, hardware wiring or network change is exposed.
+The first browser-write operation is restricted to page selection and rotation interval (3–60 seconds). It uses a service-owned persistent JSON file, never root-owned system configuration. The unprivileged console accepts only a small validated JSON request, revision-checks concurrent edits, retains one previous version in the same atomic file and rate-limits writes. The display consumes the shared snapshot and applies changes without a service restart. Fault/recovery priorities remain effective. A saved setting is not proof of physical display output. This page preference endpoint has no privileged operations.
 
 Enable the feature once after updating the appliance:
 
@@ -23,7 +23,7 @@ Hardware output preferences select the locally commissioned backend, a software 
 
 The managed UPS monitor uses a fixed 1,000 mAh Waveshare C preset, with pause, calibration, sample interval and low-voltage advisory in Settings. The installer enables managed preferences.
 
-Settings → Bridge profile stores a proposed name and TX audio level for local activation. The local installed bridge maintenance command provides revision-checked show/apply/restore/restart, explicit physical TX inhibition and idle confirmation, checks service-owned listener and absence of active TCP connections before restarting, and attempts rollback on failed activation. See docs/architecture/BRIDGE.md. The transport check is not an RF interlock and a new client can race it.
+Settings → Bridge settings reads and applies installed name and TX audio level through the locked worker. Confirm RF inhibition and disconnect all clients before apply or restore. The local installed bridge maintenance command provides revision-checked show/apply/restore/restart, explicit physical TX inhibition and idle confirmation, checks service-owned listener and absence of active TCP connections before restarting, and attempts rollback on failed activation. See docs/architecture/BRIDGE.md. The transport check is not an RF interlock and a new client can race it.
 
 ## Software maintenance
 

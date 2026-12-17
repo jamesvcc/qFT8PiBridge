@@ -22,93 +22,45 @@
 #  Author:      James Currie-Cathey (G5JCC)
 #  Maintainer:  James Currie-Cathey (G5JCC)
 #
-#  Purpose:     Persist a proposed bridge configuration only.
+#  Purpose:     Apply and restore confirmed bridge settings.
 #
 # =============================================================================
 
-"""Stage bridge settings without starting, stopping or controlling qFT8."""
+"""Manage installed bridge settings inside the maintenance worker."""
 
-import json
-import re
-import threading
-import time
-import uuid
-from pathlib import Path
-
-from .browser_settings import enabled, Conflict, TooSoon
-from .settings import atomic, revision
-from .bridge import validate
-
-PATH = Path("/var/lib/qft8-display-preferences/bridge.json")
-LOCK = threading.Lock()
-LAST_WRITE = 0.0
+from . import bridge
 
 
-def default():
-    return {"name": "", "tx_volume": None}
-
-
-def load(path):
-    try:
-        text = path.read_text()
-    except FileNotFoundError:
-        return None
-    if len(text) > 2048:
-        raise ValueError("Bridge proposal file too large.")
-    record = json.loads(text)
-    if not isinstance(record, dict) or set(record) != {"current", "previous", "revision"}:
-        raise ValueError("Invalid bridge proposal record.")
-    for key in ("current", "previous"):
-        if not isinstance(record[key], dict) or set(record[key]) != {"name", "tx_volume"}:
-            raise ValueError("Invalid bridge proposal fields.")
-        if record[key] != default() and validate(**record[key]) != record[key]:
-            raise ValueError("Non-canonical bridge proposal.")
-    if not isinstance(record["revision"], str) or not re.fullmatch("[0-9a-f]{16}", record["revision"]):
-        raise ValueError("Invalid bridge proposal revision.")
-    return record
-
-
-def current(path=PATH, writable=None):
-    writable = enabled() if writable is None else writable
-    try:
-        record = load(path) if writable else None
-        if record is None:
-            values = default()
-            return {"state": "known", **values, "revision": revision(values),
-                    "browser_write": writable, "can_restore": False}
-        return {"state": "known", **record["current"], "revision": record["revision"],
-                "browser_write": writable, "can_restore": True}
-    except (OSError, ValueError, KeyError, TypeError):
-        return {"state": "unavailable", "browser_write": False, "can_restore": False}
-
-
-def change(payload, path=PATH, throttle=True):
-    global LAST_WRITE
-    if not isinstance(payload, dict):
-        raise ValueError("Expected JSON object.")
-    action = payload.get("action")
-    fields = {"action", "revision", "name", "tx_volume"} if action == "apply" else {"action", "revision"}
-    if action not in ("apply", "restore") or set(payload) != fields:
-        raise ValueError("Unsupported bridge proposal action.")
+def profile(request, require_idle):
+    """Called only under the privileged worker's installation lock."""
+    env = bridge.ENV
+    backup = bridge.STATE / "bridge-settings.previous"
+    bridge.secure_path(env.parent, directory=True)
+    bridge.secure_path(bridge.STATE, directory=True)
+    bridge.secure_path(env)
+    old = env.read_text()
+    values = bridge.parse_env(old)
+    rev = bridge.revision(values)
+    if request == {"action": "read"}:
+        return dict(values, revision=rev, can_restore=backup.is_file())
+    action = request.get("action")
+    keys = {"action", "revision", "confirmed"}
     if action == "apply":
-        new = validate(payload["name"], payload["tx_volume"])
-    with LOCK:
-        old = current(path, writable=True)
-        if old["state"] != "known":
-            raise ValueError("Bridge proposal unavailable.")
-        if payload["revision"] != old["revision"]:
-            raise Conflict("Bridge proposal changed; refresh and try again.")
-        if action == "restore":
-            record = load(path)
-            if record is None:
-                raise ValueError("No previous bridge proposal.")
-            new = record["previous"]
-        previous = {k: old[k] for k in ("name", "tx_volume")}
-        if new == previous:
-            return old
-        if throttle and time.monotonic() - LAST_WRITE < 1:
-            raise TooSoon("Wait one second before changing bridge proposal again.")
-        atomic(path, json.dumps({"current": new, "previous": previous,
-                                 "revision": uuid.uuid4().hex[:16]}) + "\n", 0o600)
-        LAST_WRITE = time.monotonic()
-        return current(path, writable=True)
+        keys.update(("name", "tx_volume"))
+    if action not in ("apply", "restore") or set(request) != keys or request["confirmed"] is not True:
+        raise ValueError("Confirm with RF inhibited and all clients disconnected.")
+    if request["revision"] != rev:
+        raise ValueError("Settings changed. Reopen Bridge settings.")
+    if action == "restore":
+        if not backup.is_file():
+            raise ValueError("No previous bridge settings.")
+        bridge.secure_path(backup)
+        target = bridge.parse_env(backup.read_text())
+    else:
+        target = bridge.validate(request["name"], request["tx_volume"])
+    new = bridge.proposed(old, **target)
+    if target == values:
+        raise ValueError("These settings are already installed.")
+    require_idle()
+    bridge.activate(old, new, env, backup)
+    return dict(target, revision=bridge.revision(target), can_restore=True)

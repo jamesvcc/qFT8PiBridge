@@ -49,6 +49,73 @@ spec.loader.exec_module(installer)
 
 
 class ApplianceTests(unittest.TestCase):
+    def test_install_flow_clean_failure_and_retry(self):
+        from qft8_appliance import network
+        from contextlib import ExitStack
+        with tempfile.TemporaryDirectory() as folder, ExitStack() as stack:
+            root = Path(folder)
+            paths = {key: root / key for key in ("APP", "UPSTREAM", "UNITS", "ETC", "STATE", "LOCAL_LIB")}
+            paths["UNITS"].mkdir()
+            stack.enter_context(patch.multiple(installer, **paths))
+            stack.enter_context(patch.object(installer.os, "isatty", return_value=True))
+            stack.enter_context(patch.object(installer.os, "umask"))
+            stack.enter_context(patch.dict(installer.os.environ, SUDO_USER=""))
+            stack.enter_context(patch.object(network, "provision", return_value=False))
+            stack.enter_context(patch("builtins.input", side_effect=["yes", "yes", "Fixture", "24", "yes"]))
+            target, release = root / "release", root / "3.48"
+            target.mkdir()
+            release.mkdir()
+            calls = []
+            def run(*args):
+                calls.append(args[0])
+                if args[0] == "systemd-analyze" and calls.count(args[0]) == 1:
+                    raise RuntimeError("injected failure")
+            for key, value in dict(preflight=None, check_station=None, start_log=None,
+                                   obtain_upstream=None, latest_bridge=dict(version="3.48", sha256="a"*64),
+                                   collect_options={"hotspot": False}, stage_release=target, output="abc",
+                                   setup_audio="999", stage_upstream=release, options=[], verify=None,
+                                   verify_revision=None, install_maintenance=None).items():
+                stack.enter_context(patch.object(installer, key, return_value=value))
+            stack.enter_context(patch.object(installer, "run", side_effect=run))
+            with self.assertRaisesRegex(RuntimeError, "injected failure"):
+                installer.install()
+            self.assertFalse((installer.APP / "current").is_symlink())
+            self.assertFalse((installer.STATE / "pending.json").exists())
+            installer.install()
+            self.assertEqual((installer.APP / "current").resolve(strict=True), target)
+            self.assertIn('BRIDGE_NAME="Fixture"', (installer.ETC / "bridge.env").read_text())
+            self.assertEqual(calls.count("systemd-analyze"), 2)
+
+    def test_clean_install_validates_after_both_switches(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            app, upstream = root / "app", root / "upstream"
+            target, release = app / "releases" / "new", upstream / "versions" / "3.48"
+            for path in (target, release):
+                path.mkdir(parents=True)
+            (release / "qFT8").touch(mode=0o755)
+            def verify(*args):
+                self.assertEqual(args[:2], ("systemd-analyze", "verify"))
+                self.assertEqual((app / "current").resolve(strict=True), target)
+                self.assertTrue((upstream / "current" / "qFT8").is_file())
+            with patch.multiple(installer, APP=app, UPSTREAM=upstream), patch.object(
+                    installer, "run", side_effect=verify) as check:
+                installer.activate_links(release, target)
+                installer.activate_links(release, target)
+                self.assertEqual(check.call_count, 2)
+
+    def test_setup_defaults_and_log_privacy(self):
+        for host, expected in (("Office", "qFT8-Office"), ("qFT8-Field", "qFT8-Field"),
+                               ("QFT8-office", "QFT8-office")):
+            self.assertEqual(installer.bridge_default(host), expected)
+        with tempfile.TemporaryDirectory() as folder, patch.multiple(
+                installer, LOG=Path(folder), logging_enabled=True):
+            installer.run(sys.executable, "-c", "print('private-audio-cookie')")
+            summary = (Path(folder) / "summary.log").read_text()
+            self.assertIn("exit 0", summary)
+            self.assertNotIn("private", summary)
+            self.assertNotIn("cookie", (Path(folder) / "details.log").read_text())
+
     def test_installer_only_enables_confirmed_button_wiring(self):
         with tempfile.TemporaryDirectory() as folder:
             panel = Path(folder) / "display.env"

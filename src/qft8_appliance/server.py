@@ -41,7 +41,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from .status import ROOT, collect
-from . import qualification, browser_settings, identity, hardware_settings, power_settings, bridge_settings
+from . import qualification, browser_settings, identity, hardware_settings, power_settings
 
 XTERM = Path("/usr/share/javascript/xterm")
 FILES = {
@@ -183,7 +183,7 @@ def unique_fields(pairs):
 
 class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
-        if self.path not in ("/api/control", "/api/hardware-check", "/api/support", "/api/qr", "/api/settings/display", "/api/settings/identity", "/api/settings/light", "/api/settings/hardware", "/api/settings/power", "/api/settings/bridge", "/api/settings/password", "/api/updates"):
+        if self.path not in ("/api/installation-log", "/api/control", "/api/hardware-check", "/api/support", "/api/qr", "/api/settings/display", "/api/settings/identity", "/api/settings/light", "/api/settings/hardware", "/api/settings/power", "/api/settings/bridge", "/api/settings/password", "/api/updates"):
             self.send_error(501)
             return
         if self.path != "/api/updates" and not browser_settings.enabled():
@@ -228,6 +228,14 @@ class Handler(BaseHTTPRequestHandler):
                     REPORT_LOCK.release()
                 self.send_data(blob, "application/zip")
                 return
+            if self.path == "/api/settings/bridge" and not browser_settings.enabled():
+                raise ValueError("Bridge settings unavailable")
+            if self.path == "/api/installation-log":
+                if payload != {"download": True}:
+                    raise ValueError
+                path = Path("/var/log/qft8-install/summary.log")
+                self.send_data(path.read_bytes()[:65536], "text/plain")
+                return
             if self.path == "/api/support":
                 if set(payload) != {"collect"} or payload["collect"] is not True:
                     raise ValueError
@@ -248,7 +256,8 @@ class Handler(BaseHTTPRequestHandler):
                       "/api/settings/light": hardware_settings.change_light,
                       "/api/settings/hardware": hardware_settings.change,
                       "/api/settings/power": power_settings.change,
-                      "/api/settings/bridge": bridge_settings.change}[self.path](payload)
+                      "/api/settings/bridge": lambda data: worker(
+                          {"action": "bridge-profile", "settings": data}, 180)}[self.path](payload)
         except browser_settings.Conflict as exc:
             self.send_data(json.dumps({"error": str(exc)}).encode(), "application/json", 409)
             return
@@ -309,6 +318,8 @@ class Handler(BaseHTTPRequestHandler):
     def headers_for(self, length, mime, status):
         self.send_response(status)
         self.send_header("Content-Type", mime)
+        if self.path == "/api/installation-log" and mime == "text/plain":
+            self.send_header("Content-Disposition", 'attachment; filename="qFT8-install.log"')
         if mime == "application/zip":
             name = "hardware" if self.path == "/api/hardware-check" else "support"
             self.send_header("Content-Disposition", f'attachment; filename="qFT8-{name}.zip"')

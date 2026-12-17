@@ -84,10 +84,10 @@ PANELS = [
  ('wifi','Join a network', 'hotspot-name Rename the portable network|@rename Apply its name|wifi-list Pick a console profile|@join Try it now|@forget Remove that profile|wifi-name Enter the exact network name|wifi-key Enter its password|@save Store or replace the profile'),
  ('settings','Change a password','target Choose the hotspot or bridge|secret Enter the new secret|repeat Type it again|password-save Check the impact before confirming'),
  ('settings','Label the station','identity-name Set the console title|identity-call Add an optional callsign|identity-save Save both labels|identity-restore Recover the last pair'),
- ('display','Select a local page','display-page Rotate or pin a page|display-interval Set seconds per page|settings-preview Review the change|settings-apply Commit the preview|settings-restore Undo the last save'),
+ ('display','Select a local page','display-page Rotate or pin a page|display-interval Set seconds per page|settings-apply Apply the page and interval|settings-restore Undo the last save'),
  ('screens','Set up the screen','hw-mode Select installed, virtual or off|hw-width Set pixel width|hw-height Set pixel height|hw-custom Override the button map|hw-a_short Tap A|hw-b_short Tap B|hw-a_long Hold A|hw-b_long Hold B|hw-both Hold both|hw-save Apply output and buttons|hw-restore Recover the previous setup'),
  ('power-controls','Configure the monitor','power-mode Select monitoring mode|power-shunt Match the sensing resistor|power-interval Set seconds between readings|power-warning Set an optional warning in mV|power-save Apply monitoring changes|power-restore Recover the previous profile'),
- ('preferences','Propose bridge settings','bridge-name Name the proposed bridge|bridge-volume Set proposed TX audio level|bridge-save Save for local review|bridge-restore Return to the last proposal')
+ ('preferences','Apply bridge settings','bridge-name Name the bridge|bridge-volume Set TX audio level|bridge-save Confirm and restart|bridge-restore Restore previous settings')
 ]
 
 MARK = """async ([png, points])=>{
@@ -116,6 +116,8 @@ def capture(page, out):
             r.fulfill(path=ROOT/files[path])
         elif path=='/api/hardware-check':
             r.fulfill(content_type='application/zip',body=b'fixture')
+        elif path=='/api/settings/bridge':
+            r.fulfill(json=data['bridge_settings'])
         elif path=='/api/status':
             r.fulfill(json=data)
         else:
@@ -172,7 +174,7 @@ def capture(page, out):
     page.locator('#task-controls').click()
     shot('field','Interrupting station services','#network .tools:has(#station-block)','@restart Restart qFT8|@reboot Restart the Pi|@shutdown Stop the Pi')
     page.locator('#task-support').click()
-    shot('support','Prepare a support ZIP','#network .tools:has(#collect)','collect Gather recent events')
+    shot('support','Prepare a support ZIP','#network .tools:has(#collect)','collect Gather recent events|install-log Download installation details')
     page.locator('#network details').evaluate('e=>e.open=true')
     shot('support','Find versions and licences','#network details','[href="/licence"] Read the licence|[href="/manual"] Open the offline book')
     data.update(information_server=sample(dict(clients=0,maintenance_idle=True)),clock=sample('no'))
@@ -185,6 +187,8 @@ def capture(page, out):
     for i,(ch,title,keys) in enumerate(PANELS):
         area=f'#settings details:nth-of-type({i+1+(i>=4)})'
         page.locator(area).evaluate('e=>e.open=true')
+        if "bridge-name" in keys:
+            page.wait_for_function("document.querySelector('#bridge-name').value.length > 0")
         shot(ch,title,area,keys)
         page.locator(area).evaluate('e=>e.open=false')
     page.set_viewport_size(dict(width=375,height=900))
@@ -233,8 +237,7 @@ def capture(page, out):
     view('settings')
     page.locator('#settings details:nth-of-type(4)').evaluate('e=>e.open=true')
     page.locator('#display-interval').fill('9')
-    page.locator('#settings-preview').click()
-    assert 'Proposed' in page.locator('#settings-result').inner_text()
+    assert page.locator("#settings-apply").is_enabled()
     prompts=[]
     page.on('dialog',lambda d:(prompts.append(d.message),d.dismiss()))
     page.locator('#settings-restore').click()

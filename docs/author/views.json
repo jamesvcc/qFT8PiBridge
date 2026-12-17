@@ -112,7 +112,8 @@
     "file": "view-12.png",
     "area": "#network .tools:has(#collect)",
     "notes": {
-      "#collect": "Gather recent events"
+      "#collect": "Gather recent events",
+      "#install-log": "Download installation details"
     }
   },
   {
@@ -187,8 +188,7 @@
     "notes": {
       "#display-page": "Rotate or pin a page",
       "#display-interval": "Set seconds per page",
-      "#settings-preview": "Review the change",
-      "#settings-apply": "Commit the preview",
+      "#settings-apply": "Apply the page and interval",
       "#settings-restore": "Undo the last save"
     }
   },
@@ -227,14 +227,14 @@
   },
   {
     "chapter": "preferences",
-    "title": "Propose bridge settings",
+    "title": "Apply bridge settings",
     "file": "view-21.png",
     "area": "#settings details:nth-of-type(8)",
     "notes": {
-      "#bridge-name": "Name the proposed bridge",
-      "#bridge-volume": "Set proposed TX audio level",
-      "#bridge-save": "Save for local review",
-      "#bridge-restore": "Return to the last proposal"
+      "#bridge-name": "Name the bridge",
+      "#bridge-volume": "Set TX audio level",
+      "#bridge-save": "Confirm and restart",
+      "#bridge-restore": "Restore previous settings"
     }
   },
   {

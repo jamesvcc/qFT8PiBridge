@@ -192,7 +192,7 @@ def rotate_password(password):
             raise
 
 
-def provision():
+def prepare_hotspot(default="qFT8-Station"):
     if not CONFIG.exists():
         try:
             if cmd("nmcli", "-t", "-f", "RUNNING", "general") != "running":
@@ -212,10 +212,19 @@ def provision():
         # Keep the existing NetworkManager profiles completely untouched.
         uid = str(uuid.uuid4())
         info = {"uuid": uid, "device": wifi[0],
-                "ssid": ssid_text(input("Hotspot name [qFT8-Station]: ").strip() or "qFT8-Station"),
+                "ssid": ssid_text(input(f"Hotspot name [{default}]: ").strip() or default),
                 "password": choose_password("Hotspot"),
                 "address": choose_subnet(json.loads(cmd(
                     "ip", "-j", "route", "show", "table", "all")))}
+        return info
+    return None
+
+
+def provision(prepared=None):
+    if not CONFIG.exists():
+        info = prepare_hotspot() if prepared is None else prepared
+        if not info:
+            return False
         write(CONFIG, json.dumps(info) + "\n", 0o600)
     info = json.loads(CONFIG.read_text())
     path = profile_path(info)

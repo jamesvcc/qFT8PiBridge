@@ -105,14 +105,32 @@ class BridgeTests(unittest.TestCase):
             self.assertEqual(seen, [new, ENV])
             self.assertEqual(env.read_text(), ENV)
 
-    def test_proposal_only(self):
+    def test_confirmed_profile(self):
         with tempfile.TemporaryDirectory() as tmp:
-            path = Path(tmp) / "proposal.json"
-            old = bridge_settings.current(path, True)
-            self.assertIsNone(old["tx_volume"])
-            new = bridge_settings.change({"action": "apply", "revision": old["revision"],
-                                          "name": "Office", "tx_volume": 40}, path, False)
-            self.assertEqual(new["tx_volume"], 40)
-            restored = bridge_settings.change({"action": "restore", "revision": new["revision"]},
-                                               path, False)
-            self.assertIsNone(restored["tx_volume"])
+            env = Path(tmp) / "bridge.env"
+            env.write_text(ENV)
+            original = bridge.activate
+            with patch.multiple(bridge, ENV=env, STATE=Path(tmp)), patch.object(
+                    bridge, "secure_path"), patch.object(bridge, "activate") as activate:
+                def save(old, new, path, backup):
+                    original(old, new, path, backup, lambda: None)
+                activate.side_effect = save
+                read = bridge_settings.profile({"action": "read"}, None)
+                request = dict(action="apply", revision=read["revision"], name="Office", tx_volume=40)
+                for extra in ({}, {"confirmed": 1}, {"confirmed": True, "other": 0},
+                              {"confirmed": True, "tx_volume": 101}):
+                    with self.assertRaises(ValueError):
+                        bridge_settings.profile({**request, **extra}, None)
+                request["confirmed"] = True
+                def busy():
+                    raise RuntimeError("Busy")
+                with self.assertRaises(RuntimeError):
+                    bridge_settings.profile(request, busy)
+                activate.assert_not_called()
+                result = bridge_settings.profile(request, lambda: None)
+                self.assertEqual(bridge.parse_env(env.read_text())["tx_volume"], 40)
+                with self.assertRaises(ValueError):
+                    bridge_settings.profile(request, lambda: None)
+                bridge_settings.profile(dict(action="restore", revision=result["revision"],
+                                             confirmed=True), lambda: None)
+                self.assertEqual(bridge.parse_env(env.read_text()), bridge.parse_env(ENV))

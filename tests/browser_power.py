@@ -66,6 +66,12 @@ def check(page):
             route.fulfill(path=ROOT / FILES[path])
         elif path == "/api/status":
             route.fulfill(json=current)
+        elif path == "/api/settings/bridge":
+            data = route.request.post_data_json
+            route.fulfill(json=dict(name=data.get("name", "Field"), tx_volume=35,
+                                    revision=REVISION, can_restore=True))
+        elif path == "/api/installation-log":
+            route.fulfill(content_type="text/plain", body="Installation complete")
         elif path == "/api/hardware-check":
             route.fulfill(content_type="application/zip", body=b"fixture")
         elif path == "/api/settings/light":
@@ -140,6 +146,14 @@ def check(page):
     page.locator('[data-view="settings"]').click()
     expect(page.locator('#settings summary .glyph')).to_have_count(8)
     page.locator('#settings details').evaluate_all('nodes=>nodes.forEach(n=>n.open=true)')
+    expect(page.locator("#bridge-name")).to_have_value("Field")
+    page.locator("#bridge-name").fill("Office")
+    page.once("dialog", lambda dialog: dialog.accept())
+    with page.expect_request("http://localhost/api/settings/bridge") as changed:
+        page.locator("#bridge-save").click()
+    assert changed.value.post_data_json == dict(action="apply", revision=REVISION,
+                                                name="Office", tx_volume=35, confirmed=True)
+    expect(page.locator("#bridge-result")).to_contain_text("Settings applied")
     for width, appearance in [(320,'dark'),(375,'light'),(768,'dark'),(1080,'light')]:
         page.set_viewport_size(dict(width=width,height=800))
         page.emulate_media(color_scheme=appearance)
@@ -306,6 +320,9 @@ def check(page):
     expect(page.locator("#addresses")).to_have_count(0)
     page.locator("#task-support").click()
     expect(page.locator("#station-checks")).to_be_hidden()
+    with page.expect_download() as download:
+        page.locator("#install-log").click()
+    assert download.value.suggested_filename == "qFT8-install.log"
     page.locator("#hardware-case").select_option("audio")
     with page.expect_request("http://localhost/api/hardware-check") as report:
         page.locator("#check-hardware").click()
