@@ -1,0 +1,158 @@
+<!--
+  =============================================================================
+   qFT8PiBridge
+   Raspberry Pi Appliance for qFT8 Bridge
+  =============================================================================
+
+   Copyright (C) 2026 James Currie-Cathey (G5JCC)
+
+   SPDX-License-Identifier: GPL-3.0-or-later
+
+   This program is free software: you can redistribute it and/or modify
+   it under the terms of the GNU General Public License as published by
+   the Free Software Foundation, either version 3 of the License, or
+   (at your option) any later version.
+
+   This program is distributed in the hope that it will be useful,
+   but WITHOUT ANY WARRANTY; without even the implied warranty of
+   MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+
+   See the LICENSE file for the full licence terms.
+
+   Project:     https://github.com/jamesvcc/qFT8PiBridge
+   Author:      James Currie-Cathey (G5JCC)
+   Maintainer:  James Currie-Cathey (G5JCC)
+
+   Purpose:     Editable portrait master for the operator and technical manual.
+
+  =============================================================================
+-->
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 2560" width="1600" height="2560">
+<title>qFT8PiBridge · Operator and technical manual</title>
+<rect width="1600" height="2560" fill="#0B1E34"/>
+<g font-family="DejaVu Sans" fill="#F4F6F8">
+<svg x="115" y="100" width="245" height="245" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-labelledby="title desc">
+  <title id="title">G5JCC radio icon</title>
+  <desc id="desc">White radio mast on navy with teal radio arcs, curved horizon and copper node.</desc>
+<rect width="240" height="240" rx="52" fill="#0B1E34"/>
+  <g transform="translate(13 7)"><g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <g stroke="#5DD5CB" stroke-width="7">
+      <path d="M79 57Q53 83 79 109M63 40Q19 83 63 126M46 24Q-11 83 46 142"/>
+      <path d="M137 57Q163 83 137 109M153 40Q197 83 153 126M170 24Q227 83 170 142"/>
+    </g>
+    <g stroke="#F4F6F8" stroke-width="6">
+      <path d="M108 63V93M108 90L76 175M108 90L140 175M96 120L128 148L86 149L116 117"/>
+      <path d="M83 155L133 166"/>
+    </g>
+  </g>
+    <path d="M12 204Q111 147 169 182H214" stroke="#F4F6F8" stroke-width="6" fill="none" stroke-linecap="round"/>
+    <circle cx="173" cy="182" r="9" fill="#0B1E34" stroke="#C58A44" stroke-width="5"/>
+  </g>
+</svg>
+
+<text x="1470" y="242" text-anchor="end" font-size="54" font-weight="bold" letter-spacing="12">G5JCC</text>
+<path d="M130 388H1470" stroke="#456076" stroke-width="3"/>
+<text x="117" y="658" font-size="169" font-weight="bold" letter-spacing="-8">qFT8PiBridge</text>
+<text x="130" y="795" font-size="75" fill="#66DED4">Operator and technical manual</text>
+<text x="133" y="923" font-size="44" fill="#CCD9E3">Raspberry Pi • Station setup • Portable operation</text>
+<g fill="none" stroke-linecap="round">
+<path d="M-40 1540 C 370 1430 620 2120 980 1530 S 1480 1310 1660 1390" stroke="#197675" stroke-width="3"/>
+<path d="M-40 1562 C 370 1458 620 2124 980 1549 S 1480 1332 1660 1410" stroke="#197675" stroke-width="3"/>
+<path d="M-40 1584 C 370 1486 620 2128 980 1568 S 1480 1354 1660 1430" stroke="#197675" stroke-width="3"/>
+<path d="M-40 1606 C 370 1514 620 2132 980 1587 S 1480 1376 1660 1450" stroke="#197675" stroke-width="3"/>
+<path d="M-40 1628 C 370 1542 620 2136 980 1606 S 1480 1398 1660 1470" stroke="#197675" stroke-width="3"/>
+<path d="M-40 1650 C 370 1570 620 2140 980 1625 S 1480 1420 1660 1490" stroke="#197675" stroke-width="3"/>
+<path d="M-40 1672 C 370 1598 620 2144 980 1644 S 1480 1442 1660 1510" stroke="#197675" stroke-width="3"/>
+<path d="M-40 1694 C 370 1626 620 2148 980 1663 S 1480 1464 1660 1530" stroke="#197675" stroke-width="3"/>
+<path d="M-40 1716 C 370 1654 620 2152 980 1682 S 1480 1486 1660 1550" stroke="#197675" stroke-width="3"/>
+<path d="M-40 1738 C 370 1682 620 2156 980 1701 S 1480 1508 1660 1570" stroke="#197675" stroke-width="3"/>
+<path d="M-40 1760 C 370 1710 620 2160 980 1720 S 1480 1530 1660 1590" stroke="#197675" stroke-width="3"/>
+<path d="M-40 1782 C 370 1738 620 2164 980 1739 S 1480 1552 1660 1610" stroke="#197675" stroke-width="3"/>
+<path d="M-40 1804 C 370 1766 620 2168 980 1758 S 1480 1574 1660 1630" stroke="#197675" stroke-width="3"/>
+<path d="M-40 1826 C 370 1794 620 2172 980 1777 S 1480 1596 1660 1650" stroke="#197675" stroke-width="3"/>
+<path d="M-40 1848 C 370 1822 620 2176 980 1796 S 1480 1618 1660 1670" stroke="#197675" stroke-width="3"/>
+<path d="M-40 1870 C 370 1850 620 2180 980 1815 S 1480 1640 1660 1690" stroke="#197675" stroke-width="3"/>
+<path d="M-40 1892 C 370 1878 620 2184 980 1834 S 1480 1662 1660 1710" stroke="#197675" stroke-width="3"/>
+<path d="M-40 1914 C 370 1906 620 2188 980 1853 S 1480 1684 1660 1730" stroke="#197675" stroke-width="3"/>
+<path d="M-40 1936 C 370 1934 620 2192 980 1872 S 1480 1706 1660 1750" stroke="#197675" stroke-width="3"/>
+<path d="M-40 1958 C 370 1962 620 2196 980 1891 S 1480 1728 1660 1770" stroke="#197675" stroke-width="3"/>
+<path d="M-40 1980 C 370 1990 620 2200 980 1910 S 1480 1750 1660 1790" stroke="#197675" stroke-width="3"/>
+<path d="M-40 2002 C 370 2018 620 2204 980 1929 S 1480 1772 1660 1810" stroke="#197675" stroke-width="3"/>
+<path d="M-40 2024 C 370 2046 620 2208 980 1948 S 1480 1794 1660 1830" stroke="#197675" stroke-width="3"/>
+<path d="M-40 2046 C 370 2074 620 2212 980 1967 S 1480 1816 1660 1850" stroke="#197675" stroke-width="3"/>
+<path d="M120 1383v194" stroke="#60D9CE" stroke-width="10"/>
+<path d="M140 1454v52" stroke="#60D9CE" stroke-width="10"/>
+<path d="M160 1403v154" stroke="#60D9CE" stroke-width="10"/>
+<path d="M180 1430v100" stroke="#60D9CE" stroke-width="10"/>
+<path d="M200 1439v82" stroke="#60D9CE" stroke-width="10"/>
+<path d="M220 1414v132" stroke="#60D9CE" stroke-width="10"/>
+<path d="M240 1458v44" stroke="#60D9CE" stroke-width="10"/>
+<path d="M260 1424v112" stroke="#60D9CE" stroke-width="10"/>
+<path d="M280 1455v50" stroke="#60D9CE" stroke-width="10"/>
+<path d="M300 1444v72" stroke="#60D9CE" stroke-width="10"/>
+<path d="M320 1450v60" stroke="#60D9CE" stroke-width="10"/>
+<path d="M340 1455v50" stroke="#60D9CE" stroke-width="10"/>
+<path d="M360 1445v70" stroke="#60D9CE" stroke-width="10"/>
+<path d="M380 1458v44" stroke="#60D9CE" stroke-width="10"/>
+<path d="M400 1433v94" stroke="#60D9CE" stroke-width="10"/>
+<path d="M420 1451v58" stroke="#60D9CE" stroke-width="10"/>
+<path d="M440 1425v110" stroke="#60D9CE" stroke-width="10"/>
+<path d="M460 1410v140" stroke="#60D9CE" stroke-width="10"/>
+<path d="M480 1443v74" stroke="#60D9CE" stroke-width="10"/>
+<path d="M500 1332v296" stroke="#60D9CE" stroke-width="10"/>
+<path d="M520 1458v44" stroke="#60D9CE" stroke-width="10"/>
+<path d="M540 1281v398" stroke="#60D9CE" stroke-width="10"/>
+<path d="M560 1395v170" stroke="#60D9CE" stroke-width="10"/>
+<path d="M580 1326v308" stroke="#60D9CE" stroke-width="10"/>
+<path d="M600 1238v484" stroke="#60D9CE" stroke-width="10"/>
+<path d="M620 1429v102" stroke="#60D9CE" stroke-width="10"/>
+<path d="M640 1104v752" stroke="#60D9CE" stroke-width="10"/>
+<path d="M660 1447v66" stroke="#60D9CE" stroke-width="10"/>
+<path d="M680 1133v694" stroke="#60D9CE" stroke-width="10"/>
+<path d="M700 1313v334" stroke="#60D9CE" stroke-width="10"/>
+<path d="M720 1305v350" stroke="#60D9CE" stroke-width="10"/>
+<path d="M740 1148v664" stroke="#60D9CE" stroke-width="10"/>
+<path d="M760 1444v72" stroke="#60D9CE" stroke-width="10"/>
+<path d="M780 1122v716" stroke="#60D9CE" stroke-width="10"/>
+<path d="M800 1435v90" stroke="#60D9CE" stroke-width="10"/>
+<path d="M820 1251v458" stroke="#60D9CE" stroke-width="10"/>
+<path d="M840 1345v270" stroke="#60D9CE" stroke-width="10"/>
+<path d="M860 1397v166" stroke="#60D9CE" stroke-width="10"/>
+<path d="M880 1302v356" stroke="#60D9CE" stroke-width="10"/>
+<path d="M900 1457v46" stroke="#60D9CE" stroke-width="10"/>
+<path d="M920 1339v282" stroke="#60D9CE" stroke-width="10"/>
+<path d="M940 1444v72" stroke="#60D9CE" stroke-width="10"/>
+<path d="M960 1402v156" stroke="#60D9CE" stroke-width="10"/>
+<path d="M980 1415v130" stroke="#60D9CE" stroke-width="10"/>
+<path d="M1000 1444v72" stroke="#60D9CE" stroke-width="10"/>
+<path d="M1020 1397v166" stroke="#60D9CE" stroke-width="10"/>
+<path d="M1040 1458v44" stroke="#60D9CE" stroke-width="10"/>
+<path d="M1060 1396v168" stroke="#60D9CE" stroke-width="10"/>
+<path d="M1080 1443v74" stroke="#60D9CE" stroke-width="10"/>
+<path d="M1100 1418v124" stroke="#60D9CE" stroke-width="10"/>
+<path d="M1120 1408v144" stroke="#60D9CE" stroke-width="10"/>
+<path d="M1140 1449v62" stroke="#60D9CE" stroke-width="10"/>
+<path d="M1160 1382v196" stroke="#60D9CE" stroke-width="10"/>
+<path d="M1180 1458v44" stroke="#60D9CE" stroke-width="10"/>
+<path d="M1200 1394v172" stroke="#60D9CE" stroke-width="10"/>
+<path d="M1220 1437v86" stroke="#60D9CE" stroke-width="10"/>
+<path d="M1240 1430v100" stroke="#60D9CE" stroke-width="10"/>
+<path d="M1260 1417v126" stroke="#60D9CE" stroke-width="10"/>
+<path d="M1280 1455v50" stroke="#60D9CE" stroke-width="10"/>
+<path d="M1300 1422v116" stroke="#60D9CE" stroke-width="10"/>
+<path d="M1320 1457v46" stroke="#60D9CE" stroke-width="10"/>
+<path d="M1340 1443v74" stroke="#60D9CE" stroke-width="10"/>
+<path d="M1360 1454v52" stroke="#60D9CE" stroke-width="10"/>
+<path d="M1380 1456v48" stroke="#60D9CE" stroke-width="10"/>
+<path d="M1400 1457v46" stroke="#60D9CE" stroke-width="10"/>
+<path d="M1420 1458v44" stroke="#60D9CE" stroke-width="10"/>
+<path d="M1440 1458v44" stroke="#60D9CE" stroke-width="10"/>
+<path d="M1460 1458v44" stroke="#60D9CE" stroke-width="10"/>
+<path d="M1480 1454v52" stroke="#60D9CE" stroke-width="10"/>
+<path d="M-50 2090Q520 1700 1150 1900H1650" stroke="#C58A44" stroke-width="12"/>
+<circle cx="1150" cy="1900" r="35" fill="#0B1E34" stroke="#C58A44" stroke-width="12"/>
+</g>
+<text x="130" y="2240" font-size="46" letter-spacing="5" fill="#66DED4">1.0.0   /   FIELD EDITION</text>
+<text x="125" y="2380" font-size="72" font-weight="bold">James Currie-Cathey</text>
+</g></svg>

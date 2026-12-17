@@ -1,0 +1,60 @@
+<!--
+  =============================================================================
+   qFT8PiBridge
+   Raspberry Pi Appliance for qFT8 Bridge
+  =============================================================================
+
+   Copyright (C) 2026 James Currie-Cathey (G5JCC)
+
+   SPDX-License-Identifier: GPL-3.0-or-later
+
+   This program is free software: you can redistribute it and/or modify
+   it under the terms of the GNU General Public License as published by
+   the Free Software Foundation, either version 3 of the License, or
+   (at your option) any later version.
+
+   This program is distributed in the hope that it will be useful,
+   but WITHOUT ANY WARRANTY; without even the implied warranty of
+   MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+
+   See the LICENSE file for the full licence terms.
+
+   Project:     https://github.com/jamesvcc/qFT8PiBridge
+   Author:      James Currie-Cathey (G5JCC)
+   Maintainer:  James Currie-Cathey (G5JCC)
+
+   Purpose:     Support the isolated Pi terminal.
+
+  =============================================================================
+-->
+
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pi login · qFT8PiBridge</title>
+<link rel="stylesheet" href="/xterm.css">
+<link rel="stylesheet" href="/terminal.css">
+<script defer src="/xterm.js"></script>
+<script defer src="/fit.js"></script>
+<script defer src="/terminal.js"></script>
+</head>
+<body>
+<header><strong>Pi session</strong><span role="status" id="state">Signed out</span></header>
+<main>
+<form id="login">
+<h1>Pi login</h1>
+<p id="host"></p>
+<div class="login-label"><label for="password">Linux password</label><button type="button" aria-label="Help for Linux password" popovertarget="login-help">?</button></div><div popover id="login-help">Use the password for the Pi account shown here. Your Wi-Fi and bridge passwords are separate. Close this tip with Escape or tap outside.</div>
+<input type="password" autocomplete="off" required id="password" maxlength="1024">
+<button id="connect" disabled>Connect</button>
+<p>Use the Pi login chosen at installation. HTTP is unencrypted. Anyone intercepting this connection can read your password and commands.</p>
+</form>
+<div id="session" hidden>
+<div id="toolbar"><button id="esc">Esc</button><button id="interrupt">Ctrl C</button><button id="tab-key">Tab</button><button id="clear">Clear view</button><button id="disconnect">Disconnect</button></div>
+<div id="screen" aria-label="Interactive Linux terminal"></div>
+</div>
+</main>
+</body>
+</html>

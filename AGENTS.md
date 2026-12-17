@@ -1,0 +1,69 @@
+# Instructions for development agents
+
+These repository-wide instructions apply to automated contributors as well as human maintainers. Read the relevant source and documentation before making changes.
+
+## Mandatory first step for every task
+
+Before any work, however small, read [PROJECT_STANDARD.md](PROJECT_STANDARD.md) in full, the applicable [supporting standards](docs/standards/README.md), the [decision record](docs/architecture/DECISIONS.md) and current code. The permanent standard governs humans and all AI agents. Subordinate instructions can add constraints but cannot dilute it. Record and reconcile explicit new owner decisions through review. Stop the affected action if authority or a safety prerequisite is unresolved.
+
+Apply the relevant professional disciplines in section 2. Preserve the approved architecture, G5JCC identity, access model, confidentiality, radio ownership and operational safeguards. Assess dependencies, compatibility, security, RF risk, resource cost, accessibility, recovery and documentation impact before implementation. Keep tests, screenshots, illustrations, technical references and supporting guidance in the same change.
+
+Apply the [Definition of Done](docs/standards/DEFINITION_OF_DONE.md). Run and verify applicable checks on the exact revision. Report evidence for each milestone separately, along with failures, untested areas, residual risks and decisions made without owner direction. Never fabricate results, infer hardware qualification from fixtures, or claim publication from a queued job. Never publish without explicit owner authorisation and successful mandatory gates.
+
+## Project conventions
+
+- Keep main as the only permanent branch. Use temporary review branches only when needed, and remove them after successful merge where permissions allow. Do not rewrite history or publish releases without explicit authorisation.
+- Follow [contribution guidance](CONTRIBUTING.md) and record substantial design decisions in [architecture](docs/architecture/README.md).
+- Apply the complete [source file header standard](docs/development/SOURCE_HEADERS.md) to every applicable new or modified original source file. Use the matching template; fill in the actual purpose and correct copyright year. Original project-owner work uses James Currie-Cathey (G5JCC); never assign ownership of another contributor's work or remove upstream notices.
+- GPL-3.0-or-later is mandatory for original project contributions. Check third-party licence compatibility and preserve attribution. Do not add a header to formats that cannot support comments.
+- Keep implementation simple. Avoid speculative dependencies and hardware claims. Preserve headless management access, credentials and transmit safeguards.
+- Run `python3 -m unittest discover -s tests -v` before submitting changes, and inspect the actual CI result on the proposed revision. Describe unperformed hardware or software checks honestly.
+- Write clear British English for users. Keep commands, expected results and recovery steps aligned with implementation.
+
+## Brand and interface standards
+
+Use the [G5JCC brand standard](docs/brand/README.md), [local brand assets](assets/brand/README.md) and [design tokens](assets/brand/tokens.json) in new user interfaces, documentation and release materials. Do not introduce HADARS or other unrelated branding. Preserve the exact approved palette, use semantic accessible colours, keep typography local, and use the correct light/dark SVG variant. Do not invent logos or claim upstream affiliation. Prioritise operator legibility over decorative branding. Update the brand tokens and tests together when a maintainer approves a change.
+
+## Documentation is part of the appliance
+
+No feature, interface change, configuration change, status change, behavioural change, command-line change, architectural change or release is complete until its associated documentation has been reviewed, updated, validated and successfully produced.
+
+This applies to people and development agents on every increment. Follow the [Definition of Done](docs/development/DONE.md) and [publication guide](docs/author/README.md). Record the documentation impact with the change. Review operator tasks, every console and local display, settings, statuses, symbols, instruments, API, commands, architecture, hardware support, security, safety, recovery, known limits, README, roadmap and release history. Regenerate affected examples, numbered annotations and diagrams. Inspect the offline and online reader, A4, US Letter and EPUB. A version edit or refreshed digest alone cannot document changed behaviour.
+
+Record a specific reason for any unaffected area. Never waive a failed build or invent acceptance evidence. Use synthetic captures without live transmission, private data or real credentials. Require both protected checks. Publish only an explicitly approved matching revision. Preserve prior assets.
+
+Apply the [owner amendment of 15 December 2026](docs/standards/RELEASE.md) with the permanent standard. Explicitly authorised Development and Beta prereleases, including RCs, may precede field qualification. Retain all automated checks. Require full qualification for Stable.
+
+Track confirmed public defects in [GitHub Issues](https://github.com/jamesvcc/qFT8PiBridge/issues) and follow [known issues and corrections](docs/standards/RELEASE.md#known-issues-and-corrections). Link bugs in both the changelog and the manual release chapter. Preserve private security reporting.
+
+## Integrated Terminal
+
+The owner explicitly accepts HTTP for the integrated interactive Terminal. This replaces the earlier HTTPS requirement for Terminal in sections 6 and 7. Use the same private port 8080 with no external tab, certificate, extra management account or Internet dependency. Keep the ordinary console login-free. Require an existing non-root Linux login through pinned loopback SSH, exact Host and Origin checks, resource limits and disconnection cleanup. HTTP exposes credentials, output and session integrity to network interception. Use an isolated network. Do not expose either interface publicly.
+
+## Standing merge authority · owner decision of 15 December 2026
+
+The repository owner authorises Codex to squash-merge pull requests implementing the owner's requested development work into jamesvcc/qFT8PiBridge main without asking for a separate merge confirmation. This includes maintenance of the approved HTTP Terminal within the security boundary above. This permission continues until the owner changes it.
+
+Before merging, verify scope against the request, review the final diff, resolve review threads and verify required checks and applicable security analysis on the exact current head. Use the protected pull request path with the expected head SHA. Recheck after changes. Verify the merged tree and report outstanding field checks.
+
+This authority excludes unrelated work, new security exceptions, protection bypasses, releases, tags and deployment to devices. A request for review only or a direction to hold takes precedence. Separate platform controls still apply.
+
+## Physical access and maintenance
+
+The physical display shows the active network even with recovery paused. Scan Join Wi-Fi on home Wi-Fi or the hotspot and Open console on wired or wireless connections. A successful button switch keeps the new network. Web switches retain their two-minute trial. Update can wait for a busy installer and recover interrupted switches.
+
+Back up the card, inhibit TX and close operating clients. The installer preserves unrecognised service edits. Use Update for compatible appliance releases including managed services. Keep the network and screen private. A photograph can reveal the home Wi-Fi password.
+
+Owner decision superseding hotspot-only codes and runtime-only updates. Keep keys on the physical display path and out of HTTP, logs and image previews. A reviewed channel revision can supply privileged helpers and units. Protect the repository and use Development only on a spare card. Preserve exclusive installation and station safety checks.
+
+## Installation and applied settings
+
+On 17 December 2026 the owner authorised confirmed bridge name and TX audio changes on the trusted LAN. Apply and restore use the worker lock, revision and idle checks, restart verification and rollback. Require physical RF inhibition and disconnect all clients. Never activate earlier saved drafts.
+
+## Public launch decision · 17 December 2026
+
+The owner authorised a single parentless v1.0.0 launch at the existing repository URL, subject to verified private recovery, migration, independent review and every Stable gate. This one-time exception to section 11 expires at launch. Preserve attribution, unresolved defects, project identity and protection settings. It confers no standing permission to rewrite history or replace releases. See [release controls](docs/standards/RELEASE.md).
+
+## Initial release exception · 17 December 2026
+
+For the parentless 1.0.0 launch only, the product owner accepts the review in place of separate independent sign-off and hardware reports. Record only the role, never personal reviewer details. This supersedes conflicting evidence requirements for this release alone. Retain all automated checks, actual safety controls, verified recovery and exact-revision verification. Do not infer measured hardware qualification. All later releases follow the ordinary policy.

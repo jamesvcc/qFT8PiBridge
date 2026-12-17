@@ -1,0 +1,43 @@
+<!--
+  =============================================================================
+   qFT8PiBridge
+   Raspberry Pi Appliance for qFT8 Bridge
+  =============================================================================
+
+   Copyright (C) 2026 James Currie-Cathey (G5JCC)
+
+   SPDX-License-Identifier: GPL-3.0-or-later
+
+   This program is free software: you can redistribute it and/or modify
+   it under the terms of the GNU General Public License as published by
+   the Free Software Foundation, either version 3 of the License, or
+   (at your option) any later version.
+
+   This program is distributed in the hope that it will be useful,
+   but WITHOUT ANY WARRANTY; without even the implied warranty of
+   MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+
+   See the LICENSE file for the full licence terms.
+
+   Project:     https://github.com/jamesvcc/qFT8PiBridge
+   Author:      James Currie-Cathey (G5JCC)
+   Maintainer:  James Currie-Cathey (G5JCC)
+
+   Purpose:     Display the six approved brand colours.
+
+  =============================================================================
+-->
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 172" role="img" aria-labelledby="title desc">
+  <title id="title">G5JCC brand colours</title>
+  <desc id="desc">Six approved colours with exact hexadecimal values.</desc>
+  <rect width="900" height="172" rx="12" fill="#FFFFFF"/>
+  <g font-family="Arial, Helvetica, sans-serif" fill="#0B1E34" font-size="17">
+    <rect x="12" y="12" width="136" height="94" rx="12" fill="#0B1E34" stroke="#D1D5DB"/><text x="12" y="130" font-weight="700">Deep navy</text><text x="12" y="153" font-size="15">#0B1E34</text>
+    <rect x="160" y="12" width="136" height="94" rx="12" fill="#F4F6F8" stroke="#D1D5DB"/><text x="160" y="130" font-weight="700">Surface</text><text x="160" y="153" font-size="15">#F4F6F8</text>
+    <rect x="308" y="12" width="136" height="94" rx="12" fill="#1F2A37" stroke="#D1D5DB"/><text x="308" y="130" font-weight="700">Slate</text><text x="308" y="153" font-size="15">#1F2A37</text>
+    <rect x="456" y="12" width="136" height="94" rx="12" fill="#2D7DFF" stroke="#D1D5DB"/><text x="456" y="130" font-weight="700">Signal blue</text><text x="456" y="153" font-size="15">#2D7DFF</text>
+    <rect x="604" y="12" width="136" height="94" rx="12" fill="#0F7C7B" stroke="#D1D5DB"/><text x="604" y="130" font-weight="700">Teal</text><text x="604" y="153" font-size="15">#0F7C7B</text>
+    <rect x="752" y="12" width="136" height="94" rx="12" fill="#C58A44" stroke="#D1D5DB"/><text x="752" y="130" font-weight="700">Copper</text><text x="752" y="153" font-size="15">#C58A44</text>
+  </g>
+</svg>

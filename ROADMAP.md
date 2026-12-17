@@ -1,0 +1,11 @@
+# Roadmap
+
+| Status | Scope | Evidence or next decision |
+|---|---|---|
+| Implemented | Bridge supervision, trusted-LAN console, recovery hotspot, optional displays and UPS | [Architecture](docs/architecture/README.md) |
+| Awaiting qualification | Installation, upgrade, interruption recovery and sustained operation | [Test both reference systems](docs/standards/FIELD-ACCEPTANCE.md) |
+| Experimental | Direct HDMI on Lite and board-specific accessories | Verify wake, rotation, controls, resource use and failure isolation on each combination |
+| Proposed for 1.1 | Wider radio and display coverage, stronger network diagnostics and measured battery estimates | Prioritise reproducible [field reports](SUPPORT.md) |
+| Under consideration | Additional operating roles | Requires a separate design and RF safety review |
+
+Future scope and dates depend on test results and maintainer approval.

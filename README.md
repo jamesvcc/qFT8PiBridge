@@ -1,0 +1,66 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/brand/qft8pibridge-dark.svg">
+  <img src="assets/brand/qft8pibridge-light.svg" alt="qFT8PiBridge by James Currie-Cathey (G5JCC)" width="760">
+</picture>
+
+[![Repository checks](https://github.com/jamesvcc/qFT8PiBridge/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/jamesvcc/qFT8PiBridge/actions/workflows/ci.yml)
+[![Manual and Pages](https://github.com/jamesvcc/qFT8PiBridge/actions/workflows/manual.yml/badge.svg?branch=main)](https://github.com/jamesvcc/qFT8PiBridge/actions/workflows/manual.yml)
+
+**Keep your radio beside the antenna and operate from your phone, tablet or computer.** qFT8PiBridge runs the [qFT8](https://github.com/lquesada/qFT8) bridge on a Raspberry Pi. Your qFT8 client decodes FT8 and controls transmission. A browser shows the station and lets you manage the Pi.
+
+[Read the manual](https://jamesvcc.github.io/qFT8PiBridge/) · [Releases](https://github.com/jamesvcc/qFT8PiBridge/releases) · [Known issues](docs/KNOWN_ISSUES.md) · [Get help](SUPPORT.md)
+
+![Overview with simulated receiver audio, FT8 timing, decodes and transmit state](docs/manual/view-02.png)
+
+*Example readings from the console. A client that shares only the bridge connection supplies less detail.*
+
+## What you need
+
+- A Raspberry Pi Zero 2 W or a more capable target board, Raspberry Pi OS Lite (Trixie, 64-bit), a reliable supply and a spare microSD card. See [qualification requirements](docs/standards/FIELD-ACCEPTANCE.md).
+- A private network, SSH access and Internet access for installation. A desktop, local display and UPS are optional.
+- For operation, a compatible radio, its data and audio interface and a qFT8 client. You can install with the radio unplugged.
+
+> [!WARNING]
+> Anyone who can reach the HTTP console can use enabled controls, including changing passwords and shutting down the Pi. Terminal requires a Linux login but sends it over unencrypted HTTP. Use an isolated network. Never forward the ports. [Security guidance](SECURITY.md)
+
+## Installation
+
+For a new card, first check [Releases](https://github.com/jamesvcc/qFT8PiBridge/releases) for the published version. These commands require the **v1.0.0** tag. If it is unavailable, stop. For an installed station use [Update and recovery](docs/UPDATES.md).
+
+Read the [headless installation checks](docs/INSTALLATION.md). Leave the radio disconnected. Sign in to the Pi over SSH as your normal user.
+
+```sh
+sudo apt update
+sudo apt install -y git
+git clone --branch v1.0.0 https://github.com/jamesvcc/qFT8PiBridge.git &&
+cd qFT8PiBridge &&
+./install.sh &&
+./install.sh --verify &&
+hostname -I
+```
+
+Choose different passwords for the bridge and hotspot. Wait for verification to pass. Open `http://<Pi-address>:8080` using the Pi’s LAN address. If verification fails, keep the radio disconnected and follow [recovery](docs/UPDATES.md#recovery).
+
+## First reception
+
+1. Physically inhibit transmission. Connect the radio and inspect **Radio** for USB and audio detection.
+2. Connect your qFT8 client to the Pi on port **13498**. Select the radio in the client and leave TX disabled.
+3. Compare **Overview** with the client. Check the frequency and receive audio when shared. Confirm reception in the client. USB detection alone cannot confirm reception.
+
+## In the field
+
+The Pi can fall back to its protected hotspot away from home. Save the [offline manual](https://jamesvcc.github.io/qFT8PiBridge/offline-manual.zip) before leaving. A network QR code on the optional display can reveal your Wi-Fi key. Keep the screen private.
+
+[Display setup](docs/display/SERVICE.md) · [Battery estimates](docs/power/COMMISSIONING.md) · [A4](docs/manual/qFT8PiBridge-manual-A4.pdf) · [US Letter](docs/manual/qFT8PiBridge-manual-Letter.pdf) · [EPUB](docs/manual/qFT8PiBridge-manual.epub)
+
+## Help improve the appliance
+
+Report a [hardware observation](https://github.com/jamesvcc/qFT8PiBridge/issues/new?template=hardware.yml) or [reproducible fault](SUPPORT.md). Keep support bundles private. Read the [contribution guide](CONTRIBUTING.md), [architecture](docs/architecture/README.md), [roadmap](ROADMAP.md) and [changelog](CHANGELOG.md).
+
+## Licence
+
+Copyright (C) 2026 James Currie-Cathey (G5JCC).
+
+qFT8PiBridge is free software: you may redistribute it and/or modify it under the terms of the [GNU General Public License](LICENSE) as published by the Free Software Foundation, either version 3 of the License or (at your option) any later version. SPDX identifier: `GPL-3.0-or-later`.
+
+This software is provided without warranty. Upstream software remains subject to its own licence; this project is independent of the qFT8 authors.

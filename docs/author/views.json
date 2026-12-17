@@ -1,0 +1,490 @@
+[
+  {
+    "chapter": "start",
+    "title": "Choose a workspace",
+    "file": "view-01.png",
+    "area": "nav",
+    "notes": {
+      "[data-view=overview]": "Read the station",
+      "[data-view=bridge]": "Inspect the radio",
+      "[data-view=power]": "Check reserve",
+      "[data-view=network]": "Manage the Pi",
+      "[data-view=update]": "Maintain software",
+      "[data-view=settings]": "Change preferences",
+      "[data-view=terminal]": "Open Terminal"
+    }
+  },
+  {
+    "chapter": "instruments",
+    "title": "A shared FT8 session",
+    "file": "view-02.png",
+    "area": "#session-overview",
+    "notes": {
+      ".client-line": "Check the client and encryption",
+      ".signal-meter": "Read capture level",
+      ".slot-lane": "Follow the UTC interval",
+      ".operating": "Compare reception, timing and TX"
+    }
+  },
+  {
+    "chapter": "overview",
+    "title": "Station at a glance",
+    "file": "view-03.png",
+    "area": "#station",
+    "notes": {}
+  },
+  {
+    "chapter": "overview",
+    "title": "Equipment readings",
+    "file": "view-04.png",
+    "area": "#cards",
+    "notes": {}
+  },
+  {
+    "chapter": "radio",
+    "title": "Radio with USB details expanded",
+    "file": "view-05.png",
+    "area": "#bridge",
+    "notes": {
+      "#bridge-cards": "Check the service",
+      "#session": "Read live reports",
+      "summary": "Expand the device list"
+    }
+  },
+  {
+    "chapter": "power",
+    "title": "Running on battery",
+    "file": "view-06.png",
+    "area": "#power",
+    "notes": {
+      "#battery-session": "Read remaining charge and time",
+      "#power-details": "Check the load"
+    }
+  },
+  {
+    "chapter": "station",
+    "title": "Connection path",
+    "file": "view-07.png",
+    "area": "#interfaces",
+    "notes": {}
+  },
+  {
+    "chapter": "station",
+    "title": "Readiness checks",
+    "file": "view-08.png",
+    "area": "#checks",
+    "notes": {}
+  },
+  {
+    "chapter": "station",
+    "title": "Pi resources",
+    "file": "view-09.png",
+    "area": "#system-cards",
+    "notes": {}
+  },
+  {
+    "chapter": "field",
+    "title": "Take the station portable",
+    "file": "view-10.png",
+    "area": "#network .tools:has(#console-qr)",
+    "notes": {
+      "[data-command=\"hotspot\"]": "Start a temporary switch",
+      "#console-qr": "Show the console link",
+      "#qr-key": "Enter the current hotspot secret",
+      "#wifi-qr": "Show a private join code",
+      "[data-command=\"clock\"]": "Copy this device’s time"
+    }
+  },
+  {
+    "chapter": "field",
+    "title": "Interrupting station services",
+    "file": "view-11.png",
+    "area": "#network .tools:has(#station-block)",
+    "notes": {
+      "[data-command=\"restart\"]": "Restart qFT8",
+      "[data-command=\"reboot\"]": "Restart the Pi",
+      "[data-command=\"shutdown\"]": "Stop the Pi"
+    }
+  },
+  {
+    "chapter": "support",
+    "title": "Prepare a support ZIP",
+    "file": "view-12.png",
+    "area": "#network .tools:has(#collect)",
+    "notes": {
+      "#collect": "Gather recent events",
+      "#install-log": "Download installation details"
+    }
+  },
+  {
+    "chapter": "support",
+    "title": "Find versions and licences",
+    "file": "view-13.png",
+    "area": "#network details",
+    "notes": {
+      "[href=\"/licence\"]": "Read the licence",
+      "[href=\"/manual\"]": "Open the offline book"
+    }
+  },
+  {
+    "chapter": "update",
+    "title": "Review the three software tracks",
+    "file": "view-14.png",
+    "area": "#update",
+    "notes": {
+      "#channel": "Choose appliance releases",
+      "[data-command=\"channel\"]": "Store your choice",
+      "[data-command=\"rollback\"]": "Revert appliance code",
+      "#update-appliance": "Check the console",
+      "#update-bridge": "Review qFT8",
+      "#update-os": "Review system packages"
+    }
+  },
+  {
+    "chapter": "wifi",
+    "title": "Join a network",
+    "file": "view-15.png",
+    "area": "#settings details:nth-of-type(1)",
+    "notes": {
+      "#hotspot-name": "Rename the portable network",
+      "[data-command=\"rename\"]": "Apply its name",
+      "#wifi-list": "Pick a console profile",
+      "[data-command=\"join\"]": "Try it now",
+      "[data-command=\"forget\"]": "Remove that profile",
+      "#wifi-name": "Enter the exact network name",
+      "#wifi-key": "Enter its password",
+      "[data-command=\"save\"]": "Store or replace the profile"
+    }
+  },
+  {
+    "chapter": "settings",
+    "title": "Change a password",
+    "file": "view-16.png",
+    "area": "#settings details:nth-of-type(2)",
+    "notes": {
+      "#target": "Choose the hotspot or bridge",
+      "#secret": "Enter the new secret",
+      "#repeat": "Type it again",
+      "#password-save": "Check the impact before confirming"
+    }
+  },
+  {
+    "chapter": "settings",
+    "title": "Label the station",
+    "file": "view-17.png",
+    "area": "#settings details:nth-of-type(3)",
+    "notes": {
+      "#identity-name": "Set the console title",
+      "#identity-call": "Add an optional callsign",
+      "#identity-save": "Save both labels",
+      "#identity-restore": "Recover the last pair"
+    }
+  },
+  {
+    "chapter": "display",
+    "title": "Select a local page",
+    "file": "view-18.png",
+    "area": "#settings details:nth-of-type(4)",
+    "notes": {
+      "#display-page": "Rotate or pin a page",
+      "#display-interval": "Set seconds per page",
+      "#settings-apply": "Apply the page and interval",
+      "#settings-restore": "Undo the last save"
+    }
+  },
+  {
+    "chapter": "screens",
+    "title": "Set up the screen",
+    "file": "view-19.png",
+    "area": "#settings details:nth-of-type(6)",
+    "notes": {
+      "#hw-mode": "Select installed, virtual or off",
+      "#hw-width": "Set pixel width",
+      "#hw-height": "Set pixel height",
+      "#hw-custom": "Override the button map",
+      "#hw-a_short": "Tap A",
+      "#hw-b_short": "Tap B",
+      "#hw-a_long": "Hold A",
+      "#hw-b_long": "Hold B",
+      "#hw-both": "Hold both",
+      "#hw-save": "Apply output and buttons",
+      "#hw-restore": "Recover the previous setup"
+    }
+  },
+  {
+    "chapter": "power-controls",
+    "title": "Configure the monitor",
+    "file": "view-20.png",
+    "area": "#settings details:nth-of-type(7)",
+    "notes": {
+      "#power-mode": "Select monitoring mode",
+      "#power-shunt": "Match the sensing resistor",
+      "#power-interval": "Set seconds between readings",
+      "#power-warning": "Set an optional warning in mV",
+      "#power-save": "Apply monitoring changes",
+      "#power-restore": "Recover the previous profile"
+    }
+  },
+  {
+    "chapter": "preferences",
+    "title": "Apply bridge settings",
+    "file": "view-21.png",
+    "area": "#settings details:nth-of-type(8)",
+    "notes": {
+      "#bridge-name": "Name the bridge",
+      "#bridge-volume": "Set TX audio level",
+      "#bridge-save": "Confirm and restart",
+      "#bridge-restore": "Restore previous settings"
+    }
+  },
+  {
+    "chapter": "modes",
+    "title": "Waiting for client",
+    "file": "view-22.png",
+    "area": "#session-overview",
+    "notes": {}
+  },
+  {
+    "chapter": "modes",
+    "title": "Bridge only",
+    "file": "view-23.png",
+    "area": "#session-overview",
+    "notes": {}
+  },
+  {
+    "chapter": "modes",
+    "title": "Radio unavailable",
+    "file": "view-24.png",
+    "area": "#session-overview",
+    "notes": {}
+  },
+  {
+    "chapter": "modes",
+    "title": "Decoding",
+    "file": "view-25.png",
+    "area": "#session-overview",
+    "notes": {}
+  },
+  {
+    "chapter": "modes",
+    "title": "Idle with TX armed",
+    "file": "view-26.png",
+    "area": "#session-overview",
+    "notes": {}
+  },
+  {
+    "chapter": "modes",
+    "title": "Transmitting",
+    "file": "view-27.png",
+    "area": "#session-overview",
+    "notes": {}
+  },
+  {
+    "chapter": "modes",
+    "title": "Clipping",
+    "file": "view-28.png",
+    "area": "#session-overview",
+    "notes": {}
+  },
+  {
+    "chapter": "power",
+    "title": "Charging",
+    "file": "view-29.png",
+    "area": "#battery-session",
+    "notes": {}
+  },
+  {
+    "chapter": "power",
+    "title": "Low battery",
+    "file": "view-30.png",
+    "area": "#battery-session",
+    "notes": {}
+  },
+  {
+    "chapter": "power",
+    "title": "Monitor absent",
+    "file": "view-31.png",
+    "area": "#battery-session",
+    "notes": {}
+  },
+  {
+    "chapter": "wifi",
+    "title": "Confirm a temporary switch",
+    "file": "view-32.png",
+    "area": "#keep",
+    "notes": {}
+  },
+  {
+    "chapter": "wifi",
+    "title": "Hotspot active",
+    "file": "view-33.png",
+    "area": "#interfaces",
+    "notes": {}
+  },
+  {
+    "chapter": "offers",
+    "title": "A connected peer blocks installation",
+    "file": "view-34.png",
+    "area": "#update-bridge",
+    "notes": {}
+  },
+  {
+    "chapter": "offers",
+    "title": "Checking upstream",
+    "file": "view-35.png",
+    "area": "#update-bridge",
+    "notes": {}
+  },
+  {
+    "chapter": "offers",
+    "title": "A failed check",
+    "file": "view-36.png",
+    "area": "#update-bridge",
+    "notes": {}
+  },
+  {
+    "chapter": "modes",
+    "title": "TCP without shared status",
+    "file": "view-37.png",
+    "area": "#session-overview",
+    "notes": {}
+  },
+  {
+    "chapter": "update",
+    "title": "When bridge status is missing",
+    "file": "view-38.png",
+    "area": "#update-bridge",
+    "notes": {
+      "#update-state-bridge": "Read the reason",
+      "[aria-describedby=update-state-bridge]": "Wait for fresh station readings"
+    }
+  },
+  {
+    "chapter": "hardware-check",
+    "title": "Record a new setup",
+    "file": "view-39.png",
+    "area": "#hardware-check",
+    "notes": {
+      "#hardware-case": "Choose the observation",
+      "#check-hardware": "Prepare a private report",
+      "#hardware-download": "Save the ZIP for review"
+    }
+  },
+  {
+    "chapter": "instruments",
+    "title": "SSB on a phone",
+    "file": "view-40.png",
+    "area": "#session-overview",
+    "notes": {}
+  },
+  {
+    "chapter": "instruments",
+    "title": "FT4 on a phone",
+    "file": "view-41.png",
+    "area": "#session-overview",
+    "notes": {}
+  },
+  {
+    "chapter": "terminal",
+    "title": "Open the embedded login",
+    "file": "view-42.png",
+    "area": "#terminal",
+    "notes": {
+      "#terminal-guide": "Read setup instructions"
+    }
+  },
+  {
+    "chapter": "terminal",
+    "title": "Sign in locally",
+    "file": "view-43.png",
+    "area": "#login",
+    "notes": {
+      "#password": "Linux account password",
+      "#connect": "Start the session"
+    }
+  },
+  {
+    "chapter": "offers",
+    "title": "Wait for an appliance update",
+    "file": "view-44.png",
+    "area": "#update-appliance",
+    "notes": {
+      "#force-update": "Retry a busy installer"
+    }
+  },
+  {
+    "chapter": "screens",
+    "title": "Set screen timers",
+    "file": "view-45.png",
+    "area": "#lighting",
+    "notes": {
+      "#light-on": "Wake the screen",
+      "#light-off": "Sleep immediately",
+      "#dim": "Choose the dim delay",
+      "#shade": "Set the image level",
+      "#sleep": "Choose the sleep delay",
+      "#battery_sleep": "Override on battery",
+      "#wake": "Wake on a new warning",
+      "#light-save": "Save timers"
+    }
+  },
+  {
+    "chapter": "wifi",
+    "title": "Choose recovery delays",
+    "file": "view-46.png",
+    "area": "#recovery-options",
+    "notes": {
+      "#fallback-delay": "Wait for Wi-Fi",
+      "#retry-delay": "Retry an unattended connection",
+      "#timing-save": "Save both intervals"
+    }
+  },
+  {
+    "chapter": "radio",
+    "title": "Restart an idle bridge",
+    "file": "view-47.png",
+    "area": "#radio-recovery",
+    "notes": {
+      "#recover-radio": "Confirm the restart"
+    }
+  },
+  {
+    "chapter": "screens",
+    "title": "Align an installed TFT",
+    "file": "view-48.png",
+    "area": "details:has(#hw-mode)",
+    "notes": {
+      "#hw-origin": "Choose panel window",
+      "#hw-grid": "Check the corners",
+      "#hw-rotation": "Turn the image"
+    }
+  },
+  {
+    "chapter": "preferences",
+    "title": "Find a setting",
+    "file": "view-49.png",
+    "area": "#settings",
+    "notes": {}
+  },
+  {
+    "chapter": "preferences",
+    "title": "Read a field explanation",
+    "file": "view-50.png",
+    "area": "#field-guide",
+    "notes": {}
+  },
+  {
+    "chapter": "power",
+    "title": "A steady battery with no measured flow",
+    "file": "view-51.png",
+    "area": "#power",
+    "notes": {}
+  },
+  {
+    "chapter": "station",
+    "title": "Choose a station task",
+    "file": "view-52.png",
+    "area": "#network",
+    "notes": {}
+  }
+]

@@ -1,0 +1,40 @@
+<!--
+  =============================================================================
+   qFT8PiBridge
+   Raspberry Pi Appliance for qFT8 Bridge
+  =============================================================================
+
+   Copyright (C) 2026 James Currie-Cathey (G5JCC)
+
+   SPDX-License-Identifier: GPL-3.0-or-later
+
+   This program is free software: you can redistribute it and/or modify
+   it under the terms of the GNU General Public License as published by
+   the Free Software Foundation, either version 3 of the License, or
+   (at your option) any later version.
+
+   This program is distributed in the hope that it will be useful,
+   but WITHOUT ANY WARRANTY; without even the implied warranty of
+   MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+
+   See the LICENSE file for the full licence terms.
+
+   Project:     https://github.com/jamesvcc/qFT8PiBridge
+   Author:      James Currie-Cathey (G5JCC)
+   Maintainer:  James Currie-Cathey (G5JCC)
+
+   Purpose:     Render the compact monogram in light mode.
+
+  =============================================================================
+-->
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 220" role="img" aria-labelledby="title desc">
+  <title id="title">JCC / G5JCC</title>
+  <desc id="desc">Compact personal monogram with radio arcs and copper signal node.</desc>
+  <g fill="none" stroke="#0F7C7B" stroke-width="6" stroke-linecap="round"><path d="M71 42Q17 85 71 128M85 52Q44 85 85 118M98 63Q76 85 98 107"/></g>
+  <text x="104" y="119" font-family="Arial, Helvetica, sans-serif" font-size="100" font-weight="700" fill="#0B1E34">JCC</text>
+  <path d="M21 160Q123 119 244 144H337" fill="none" stroke="#0F7C7B" stroke-width="6" stroke-linecap="round"/>
+  <circle cx="244" cy="144" r="9" fill="#F4F6F8" stroke="#C58A44" stroke-width="5"/>
+  <g fill="#0B1E34" font-family="Arial, Helvetica, sans-serif"><text x="180" y="197" font-size="30" font-weight="700" letter-spacing="6" text-anchor="middle">G5JCC</text></g>
+  <path d="M32 187H76M283 187H327" stroke="#0F7C7B" stroke-width="2.5"/>
+</svg>

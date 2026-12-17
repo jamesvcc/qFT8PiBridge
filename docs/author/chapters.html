@@ -1,0 +1,565 @@
+<!--
+  =============================================================================
+   qFT8PiBridge
+   Raspberry Pi Appliance for qFT8 Bridge
+  =============================================================================
+
+   Copyright (C) 2026 James Currie-Cathey (G5JCC)
+
+   SPDX-License-Identifier: GPL-3.0-or-later
+
+   This program is free software: you can redistribute it and/or modify
+   it under the terms of the GNU General Public License as published by
+   the Free Software Foundation, either version 3 of the License, or
+   (at your option) any later version.
+
+   This program is distributed in the hope that it will be useful,
+   but WITHOUT ANY WARRANTY; without even the implied warranty of
+   MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+
+   See the LICENSE file for the full licence terms.
+
+   Project:     https://github.com/jamesvcc/qFT8PiBridge
+   Author:      James Currie-Cathey (G5JCC)
+   Maintainer:  James Currie-Cathey (G5JCC)
+
+   Purpose:     Source chapters for the field handbook in reading order.
+
+  =============================================================================
+-->
+
+<h2 id="start">Start here</h2>
+<p>Put a Raspberry Pi beside the radio. Plug in a USB data cable and use qFT8 on your phone, tablet or computer over your own network. The Pi carries audio and radio commands. Your qFT8 app handles contacts and decides when to transmit.</p>
+<p><a href="#install"><b>Install qFT8PiBridge</b></a> · <a href="#connect">Connect at home</a> · <a href="#faults">Find a fault</a></p>
+<h3>Where to begin</h3>
+<ul><li><b>New station.</b> Check the <a href="#layout">connections</a> and work through <a href="#first-rx">First reception</a> with transmit disabled.</li>
+<li><b>Working station.</b> Open <a href="#overview">Overview</a> to check activity. You can close the browser during a contact. For maintenance, read <a href="#update">Software updates</a>.</li>
+<li><b>Portable station.</b> Practise <a href="#wifi">joining the hotspot</a> at home. Check the <a href="#field">clocks</a>, save this guide and record the hotspot address before leaving.</li></ul>
+<h3>Which version am I using?</h3>
+<p>Open Station and look for About qFT8PiBridge. The appliance version identifies the console and this manual. The qFT8 version identifies the program on the Pi. Radio shows the connected client’s version when supplied. These can differ.</p>
+<p>This manual covers <a href="#release-100">1.0.0</a>. Illustrations show the interface with simulated data. Numbers match the explanations below each image.</p>
+<p>© 2026 James Currie-Cathey (G5JCC) · GPL-3.0-or-later. This independent project uses <a href="https://github.com/lquesada/qFT8">qFT8</a> under its author’s separate terms.</p>
+<h2 id="layout">Station layout</h2>
+<img src="station-map.png" alt="The qFT8 client exchanges audio and commands with the Pi bridge, which connects to the radio over USB. Local bridge status feeds the web service, browser and optional display.">
+<p><b>Read across the top</b> to follow a contact. The client handles FT8 decoding and the operating sequence. The bridge carries radio control and audio between the network and the USB interfaces. A radio can expose both a serial port and a sound device over one cable. With an external interface, check each cable separately.</p>
+<p><b>Read down the middle</b> to follow an instrument reading. The bridge reports locally to the Pi. The browser asks the Pi for a summary. A small screen can show that same summary without a browser or Internet connection. The phone or computer can run both the browser and the client.</p>
+<h3>Other connections</h3>
+<p>Connect a supported UPS to the Pi’s power and I²C connections. A direct ST7789 uses SPI plus GPIO control lines. Optional buttons use separate GPIO inputs. HDMI uses the Pi’s display output. Check for pin conflicts and mechanical clearance before stacking boards. The UPS reading is for the Pi supply. Power the radio according to its own manual.</p>
+<h2 id="install">Install and verify</h2>
+<p>Use a spare microSD card, stable power and a private home network with Internet access. Keep a working card unchanged. If the Pi already runs qFT8PiBridge, use <a href="#recovery">Recover or upgrade locally</a>.</p>
+<h3>Choose your Pi</h3>
+<p>The smallest target is the 512 MB Zero 2 W. Use its USB data socket with a suitable adaptor and supply power separately. Other targets include Pi 3, 4 and 5, Pi 400 and 500 variants, and compatible Compute Modules with a suitable carrier. Check USB, memory, Wi-Fi and connector clearance. These are design targets. A particular combination of board, radio, display and interface needs its own <a href="#hardware-check">equipment check</a>. The original Zero, Pi 1, Pi 2 and Pico are outside scope.</p>
+<h3>Prepare the card</h3>
+<ol><li>In Raspberry Pi Imager choose your Pi and Raspberry Pi OS Lite, Trixie, 64-bit. Confirm the target card carefully. Writing it erases its contents.</li>
+<li>Choose a hostname and a personal account. Configure Wi-Fi country and your home network. Enable SSH for remote access and use your public key if available. Write and verify the card.</li>
+<li>With power disconnected, insert the card. Leave accessories and the radio disconnected for the first boot. Power up and find the Pi in your router’s device list.</li>
+<li>Open a terminal on your computer. For an account named operator and a Pi named qft8-field, use <code>ssh operator@qft8-field.local</code>. Substitute your own details. Confirm the host identity. Continue at the Pi’s shell prompt.</li></ol>
+<h3>Install the published version</h3>
+<p>Confirm that <a href="https://github.com/jamesvcc/qFT8PiBridge/releases">Releases</a> lists v1.0.0 and check the published REVISION. If absent, wait for publication. Physically inhibit transmission and close all clients before installing.</p>
+<pre><code>sudo apt update &amp;&amp; sudo apt install -y git &amp;&amp;
+git clone --branch v1.0.0 https://github.com/jamesvcc/qFT8PiBridge.git &amp;&amp;
+cd qFT8PiBridge &amp;&amp;
+git rev-parse HEAD</code></pre>
+<p>Continue only if the full revision matches the published one. Git may report a detached HEAD because you selected a tag. This is expected. If the revision differs, stop and check the source. Run the next commands from the checkout on the Pi.</p>
+<pre><code>./install.sh --check &amp;&amp; ./install.sh &amp;&amp; ./install.sh --verify</code></pre>
+<p>Disable TX and disconnect all operating clients. Confirm the station is idle. Read the upstream terms, choose a bridge name and enter the TX audio setting appropriate for your radio. This is a level from 1 to 100, independent of RF power. Choose your passwords and optionally enter your callsign.</p>
+<p>Select the UPS only for the matching R010 board. Choose <b>none</b> for a headless station. Read the screen and buttons chapters before choosing a panel. The installer discovers the latest stable qFT8 Linux ARM64 build, checks its SHA-256 and enables local status. If release information is unavailable, retry when online.</p>
+<p>The default bridge and hotspot names use the Pi hostname with a single qFT8 prefix. Review both. Existing names and passwords are preserved. If the Pi has no suitable Wi-Fi device you will skip hotspot setup. The installer collects choices before installing packages, then displays ten stages. The percentage counts stages and cannot predict time remaining. Leave the connection open while a stage runs.</p>
+<p>On Lite, the bridge uses its own D-Bus session and PipeWire audio services. No desktop login is required. Keep the radio disconnected until verification succeeds. If the .local name does not work, try the private IPv4 address printed for the network you are using. Addresses may change after reconnection.</p>
+<h3>Read an installation log</h3>
+<p>Open <b>Station → Support → Download installation log</b>. Save qFT8-install.log. Check the last stage, command names, elapsed seconds and exit codes. Zero means the command succeeded. An earlier installation may have no log. Review the file before sharing. If the console has yet to start, use SSH on the Pi.</p>
+<pre><code>sudo less /var/log/qft8-install/summary.log
+sudo less /var/log/qft8-install/details.log</code></pre>
+<p>Press q to close. If a software link is occupied by an ordinary file or directory, leave it in place and inspect the installation over SSH before retrying. The second file contains private package output, service checks and command errors. Keep it local. Each new confirmed installation keeps one older pair with .previous appended. Console software updates have their own history on Update. If installation stopped before the launcher was ready, inspect the private log, check the revision and follow <a href="#recovery">local recovery</a>. Verify before commissioning.</p>
+<p>If a package step fails, read the stage and exit code. Check Internet access and run <code>sudo dpkg --audit</code> over SSH. Resolve any incomplete installation before retrying. The installer stops if updating package lists fails or installing a dependency would remove packages. Never delete lock files to force a retry.</p>
+<p>After a failed upgrade, the installer checks the restored services, bridge listener and appliance revision before clearing its recovery record. If verification fails, keep TX inhibited, retain the card and inspect the services over SSH. This check does not restore OS packages, settings or credentials.</p>
+<p>Verification checks services and the bridge listener. Continue with Connect to check your radio. Record the console and hotspot addresses printed during installation.</p>
+<h2 id="connect">Connect at home</h2>
+<p>Use a browser on the same private network. For a Pi named qFT8-Field open <code>http://qFT8-Field.local:8080/</code>. Substitute the Pi’s IPv4 address if the name fails. Find the address in your router’s device list or run <code>hostname -I</code> on the Pi.</p>
+<h3>Three addresses to remember</h3>
+<ul><li><b>8080</b> opens the console. Bookmark it and open Station to check your connection.</li><li><b>13498</b> connects the qFT8 application to the bridge. Enter the host without the browser prefix and use the bridge password.</li><li><b>13502</b> supplies status locally on the Pi. Keep it restricted to the device. There is no need to forward any ports.</li></ul>
+<p><b>Keep access private.</b> Anyone on this LAN can use the console, including password changes, updates, shutdown and support collection. HTTP carries settings in clear text. Use a private home network or your own protected hotspot. Avoid venue Wi-Fi and public access.</p>
+<h3>First receive check</h3>
+<p>With TX disabled, connect the radio using a data cable. In your qFT8 client choose the bridge connection, select the correct radio, serial and audio devices, and connect. Check the frequency against the radio. Look for receive audio and decodes over several slots. Check the client clock before investigating poor decoding.</p>
+<p>Leave the operating controls in qFT8. The console shows what the station is doing. You can close the browser while the client remains connected.</p>
+<h2 id="first-rx">First reception</h2>
+<p>Leave transmit disabled throughout. With the radio powered and a data cable attached, open Station. Look for both serial and audio devices. A power-only lead can light the radio with neither device available.</p>
+<ol><li>In the qFT8 application select a bridge connection. Enter the Pi address, port 13498 and bridge password. Close other clients first.</li><li>Choose the transceiver and its audio devices in qFT8. Match the radio’s CAT settings. Open Radio in the browser. Look for an open serial port, audio input and output.</li><li>Compare the dial and mode with qFT8 when shared. Listen across several receive intervals with a suitable aerial. A rising ten-minute decode count confirms reception. A dummy load can give an entirely quiet test.</li><li>Disconnect in qFT8 and watch the client indication clear. If it persists, see <a href="#offers">Update offers and recovery</a> before attempting maintenance.</li></ol>
+<p>The local screen and browser observe the station. Tuning, operating decisions, logging and transmission remain with the radio and qFT8. A standalone qFT8 session using a directly attached radio bypasses this bridge. A browser showing this console has no role as a qFT8 operating client.</p>
+<h3>Before packing</h3><p>Open this book on the Pi and download a copy to the operating device. Record the hotspot name, keep credentials private and pack the USB adaptor, separate power supplies and a spare card. Away from home check both clocks before relying on slot timing.</p>
+<h2 id="status">Read the station</h2>
+<p><b>Overview</b> brings together operating state, frequency, band, radio mode, audio and activity. The words beside the coloured indicators give the state. Check the station name before interpreting a warning if you run more than one Pi.</p>
+<h3>What changes on connection</h3>
+<p><b>Listening</b> means the bridge is waiting for a client. <b>Bridge only</b> means a client has connected without sharing its full status. Serial and audio may be open even when frequency and decode counts are blank. A compatible client such as qFT8 3.47 can share more information.</p>
+<p><b>Receiving</b> shows reported receive activity. Compare recent decodes with the last slot. A quiet slot can occur between busy periods. <b>TX armed</b> means the client is prepared to transmit. <b>Transmitting</b> means the client or radio reports transmission. Use the radio and qFT8 to confirm TX has stopped before maintenance.</p>
+<h3>Trace the signal</h3>
+<p>Open <b>Radio</b> to follow the connection through the bridge, serial port, CAT and audio. A USB device can be visible before qFT8 opens it. A moving input meter shows audio reaching the client. If clipping appears, check receive level. Look at time offset and synchronisation on the operating device as well as the Pi.</p>
+<p><b>Station</b> lists current addresses, Wi-Fi, hotspot, equipment checks and system health. A missing reading means the source has supplied no usable value. If the console reports old data or loses contact, reconnect before relying on the display.</p>
+<h2 id="modes">What the bridge knows</h2>
+<h3>Why does the same radio show different readings?</h3>
+<p>The Pi runs the qFT8 bridge server. A phone or computer runs the operating client. The bridge can see its own USB ports, while the client knows what it has decoded. A reporting client sends extra readings back over the existing connection. This happens automatically. There is no “Bridge only” switch in Settings.</p>
+<p><b>Waiting for client</b> means the server reports zero clients. Connect in qFT8. <b>Client unknown</b> means the count is missing or unexpected. <b>Connected</b> means there is one client but no more specific activity to show. <b>Bridge only</b> means one client explicitly reports no status sharing. If reception is working, keep operating. A different client build can show more detail.</p>
+<p>With limited sharing, look for encryption, serial access, audio devices, open streams and the radio key indication where available. Frequency, CAT result, level, offset, mode and decodes require a sharing client. The iPhone observed during commissioning gave limited reports. The Mac running 3.47 supplied the extra fields. Check the line under the frequency each time you connect.</p>
+<h3>Read the badge first</h3>
+<p><b>Radio unavailable</b> means the serial port reports closed with a client present. Check power, USB and client selection. <b>Receiving</b> indicates receive activity. <b>Decoding</b> means the client is processing a slot. <b>Idle</b> describes client activity and can coexist with an armed transmitter. <b>Transmitting</b> overrides the other labels if the key is down or the client reports transmission. Disable TX and confirm at the rig before disconnecting anything.</p>
+<p><b>TCP connected · No qFT8 status</b> means Linux sees a connection but the local status feed is missing. <b>Listening · No qFT8 status</b> confirms a waiting socket only. Check the installed qFT8 version and local service. A browser connected to 8080 does not count as a peer on 13498.</p>
+<h2 id="instruments">Overview instruments</h2>
+<p><b>Frequency and mode.</b> The large number is the client’s reported dial frequency. The line below gives band, operating mode and radio mode. In this example FT8 is running on 15 metres with the transceiver in USB-D. The badge at the right follows activity. The client line identifies shared status and bridge encryption.</p>
+<p><b>Audio in.</b> Each fresh reading moves the segmented bar over −90 to 0 dBFS. More lit segments mean a higher digital input level. The upper segments are copper. Clipping is an explicit report from the client. No reading leaves the scale empty. The Pi samples status every few seconds, so brief peaks can pass between readings.</p>
+<p><b>FT8 slot.</b> Watch the copper bar fill over 15 seconds. Even slots start at 00 and 30 seconds, odd at 15 and 45. The display uses the synchronised Pi clock and advances between snapshots. For FT4 the same bar runs twice as fast, over 7.5 seconds. Waiting for clock means the Pi cannot supply a synchronised time. The bar shows the UTC interval. It cannot predict when a client will transmit.</p>
+<p><b>Below the bars.</b> Wi-Fi gives the Pi’s signal. Last slot and 10 min count decodes over different periods. Client offset is in milliseconds. TX shows Disarmed, Armed or On air when known. A dash means there is no current reading. Check the radio itself before maintenance.</p>
+<h3>Is −72.7 dBFS a warning?</h3>
+<p>No. dBFS compares digital audio with full scale. Zero is the ceiling and more negative numbers mean quieter input. On a dummy load −72.7 dBFS can simply be receiver noise. There is no low-level alarm at that number. On an aerial with a busy waterfall, compare the selected input with the radio before adjusting gain. If Clipping appears, reduce receive audio at its source and check again. Changing TX volume will not fix receive clipping.</p>
+<p>The bar has 32 steps. Copper marks the upper end and the word Clipping comes from qFT8. A dash or No reading means there is no sample to plot. Zero decodes is a measured count. Compare several slots before diagnosing a fault.</p>
+<p>Wi-Fi uses dBm, received power relative to one milliwatt. Bars light at −100, −80, −70 and −60 dBm. A less negative value is stronger. In hotspot mode the tile identifies the hotspot instead. The slot bar advances every 0.2 seconds and returns to Waiting after 12 seconds without a fresh timing reference. It needs shared FT8 or FT4 status and a synchronised Pi. For SSB and every other reported mode, read the mode beside the band and rig setting. Follow the activity badge, input level and TX tile. Mode unavailable means the client has supplied no operating mode. The console never guesses from the dial frequency.</p>
+<h2 id="overview">Overview cards and warnings</h2>
+<p>The top strip shows the appliance identity and the User manual link. Select a tab to change view. On a narrow phone the tabs wrap onto two rows. A Keep connection button can appear above all tabs during a network change. If a new console has been installed, select Reload before making further changes.</p>
+<h3>Follow the connection from left to right</h3>
+<p>Before a client connects, <b>Radio</b> looks for a serial interface, <b>Bridge</b> reports whether the service is running and <b>Audio</b> looks for USB sound. A tick beside Detected means Linux found the interface. The client still has to select and open it.</p>
+<p>With one client connected, the row switches to <b>CAT</b> or the serial port, <b>Audio in</b> and <b>Audio out</b>. Connected indicates a successful CAT report. Open means the corresponding stream or port is in use. Follow a warning to Radio to see which part of the connection needs attention.</p>
+<p><b>Battery strip.</b> Select it to open Power. It appears for a configured monitor, including when readings are unavailable. The final cards show Pi clock synchronisation, local network or hotspot. Find Pi temperature under Station. A network address alone says nothing about Internet access.</p>
+<h3>When the readings change</h3>
+<p>The warning strip calls out clock, serial, CAT, audio or bridge faults and TX armed. If the status service stops responding, the panel clears the last frequency and level. TCP connected means Linux still sees a socket. Without qFT8 status it cannot confirm a radio session. Open Station for the bridge checks.</p>
+<h2 id="symbols">Console symbols and prompts</h2>
+<figure><img src="icons.png" alt="Console icon key. Read across each row, beginning with the download arrow."><figcaption>Key to the 22 console symbols</figcaption></figure>
+<p>The arrow opens Update, the prompt opens Terminal, the four squares open Overview and the sliders open Settings. A tick confirms the individual check. An exclamation mark calls for attention. A question mark means the result is unknown. Read the adjacent words before taking action.</p>
+<p>The phone identifies a client on any platform. A socket, radio front panel and branching USB symbol separate the port, bridge and device. Vertical bars indicate audio. Wi-Fi arcs refer to the network and the clock to timing. The chip, thermometer and drive indicate Pi resources. A pulse shows activity, a bolt marks power, the sun denotes brightness, the monitor is a display and the chain indicates a link.</p>
+<h3>Before you confirm</h3>
+<p>A pale button is unavailable. Look for a connected peer, a pending job or missing current status. The console asks for new data every three seconds. If the connection drops, wait for fresh readings before acting. Reload after an appliance change.</p>
+<p>When the browser opens a confirmation, read the named operation and its effect. Cancel leaves the requested action unsent. For an update, confirm only after disabling TX, disconnecting clients and checking SSH. When changing Wi-Fi, reconnect and select Keep connection within two minutes. On a shared screen select Hide QR as soon as you have scanned the code.</p>
+<h2 id="radio">Radio panel by panel</h2>
+<p>Under Bridge recovery, read the reason before restarting. If the client closed unexpectedly, reconnect and choose Disconnect in qFT8. If a USB device disappears, check power and the data cable, then confirm both interfaces reappear under USB devices. Inhibit TX and close clients. Choose Restart bridge once the station reports idle. Check health before reconnecting. An active fault or uncertain transmit state can still prevent a restart.</p>
+<p>Use this tab when the operating app connects but a reading is missing. Work from the network end towards the radio.</p>
+<h3>Bridge, Encryption and Client</h3>
+<p>Ready means port 13498 is listening. Offline means the listener is absent. Encryption reports the bridge’s setting. It applies to the qFT8 connection. The management website still uses HTTP. Client uses qFT8’s own connection count. If only TCP status is available the label changes to Connection. An address under the card identifies a connected peer on the LAN.</p>
+<h3>Session and audio</h3>
+<p>The session repeats the frequency and activity and gives the state of Serial, Input and Output. Serial is the control port. Input carries received audio towards the decoder. Output carries client audio towards the radio. The level bar uses the same scale as Overview.</p>
+<p>The detail list includes the client version, transceiver, CAT, both decode counts, client clock offset and TX armed when reported. In Bridge only mode use the three open/closed indicators. A blank CAT field with an open port can simply mean that client does not share CAT results.</p>
+<h3>USB devices</h3>
+<p>Expand USB devices to compare the detected control and sound interfaces. If an input or output warning appears here, the bridge account has no usable default endpoint or has a dummy or monitor device selected. Work through Find a fault before changing levels. A suspended sound device may simply be idle.</p>
+<h2 id="power">Power and battery life</h2>
+<p>The supported preset is the Waveshare UPS HAT (C) with a 1,000 mAh cell and R010 current shunt. Check the board marking. Enable I²C in <code>sudo raspi-config</code> under Interface Options. Reboot if prompted. Select the matching UPS during installation. It uses bus 1 and address 0x43.</p>
+<h3>Reading Power</h3>
+<p>The battery gauge starts automatically. Three non-charging samples give an initial estimate from voltage and load. The monitor then counts measured discharge. After at least 30 seconds of discharge, recent average demand gives the time remaining. Heavier loads shorten the forecast. The estimate covers the Pi battery only.</p>
+<p>During charging, wait for the forecast to return on discharge. Sustained charge clears the old estimate. At near-zero current and at least 4.12 V for 90 seconds the monitor treats the battery as full. Brief monitor restarts can retain progress. After a reboot or long gap the gauge can start again from voltage. Temperature, ageing and cell condition affect accuracy.</p>
+<h3>Settings → Battery</h3>
+<p>Choose monitoring or pause, then select the installed profile or the actual shunt marking. R010 means 0.01 Ω and R100 means 0.1 Ω. Choose unknown if unsure and expect current and runtime to be unavailable. Set the reading interval and an optional low-voltage advisory in millivolts. Apply preferences or restore the previous values.</p>
+<p>The advisory warns you to arrange power or shut down. It cannot disconnect a battery or guarantee a graceful shutdown. If the gauge vanishes, check I²C and the profile before changing calibration. Use reliable external power for upgrades.</p>
+<h2 id="power-controls">Battery controls and readings</h2>
+<p>Recent power shows up to ten estimates of instantaneous UPS power in watts, sampled about once a minute while available. Read the time and direction with each entry. The console clears this history on restart. The figures describe the monitored load only.</p>
+<p><b>Monitoring mode.</b> Monitor battery uses the installed sensor profile. Pause monitoring stops reads and shows Paused. Applying a preference cannot install a missing monitor. If Power says Offline, check the service and I²C first.</p>
+<p><b>Current sensor resistance.</b> Use commissioned profile reads the installed shunt value. Unknown leaves voltage available without calculating current. Select R010 or R100 only when it matches the board. A tenfold shunt error changes estimated current and life by a factor of ten.</p>
+<p><b>Measurement interval.</b> Choose 2–8 whole seconds. The default is 3. A longer interval gives fewer samples during load changes. Low-voltage advisory accepts 3,200–3,800 mV. Clear the box to disable it. The warning requires three consecutive low discharging readings. Check the battery supplier’s guidance before choosing a value.</p>
+<p>Choose Apply preferences to save, or Restore previous to return to the earlier settings. Tracking may need fresh samples after a change. The preset capacity is fixed.</p>
+<h3>Read the cards together</h3>
+<p><b>Battery steady.</b> Very little current is entering or leaving the battery. A charger can power the Pi while the battery reads 98%, 4.11 V, 0 mA and 0.00 W. The UPS monitor measures battery flow. It cannot confirm whether a charger is connected or measure total Pi consumption. Voltage is measured in volts. Current and Battery power show the size of the flow in milliamps and watts. Charging and Discharging give its direction. Recent battery flow shows earlier samples. Low voltage takes priority.</p>
+<p>A reading of 4.0 V and 400 mA corresponds to about 1.6 W. If half of a nominal 1,000 mAh cell remains at a steady 400 mA, the forecast is roughly 75 minutes. Recheck after changing display or USB load.</p>
+<h3>How the estimate settles</h3>
+<p>On the Waveshare C the appliance assumes 1,000 mAh. Three initial voltage and load estimates supply a median starting point. At near-zero draw and at least 4.12 V for 90 seconds it can establish full charge. During discharge it integrates current over time. A steady 400 mA for half an hour uses about 200 mAh.</p>
+<p>Sampling needs 30 seconds of discharge to project time. Tracking uses up to five minutes of recent load. A restart can keep charge while rebuilding that average. Battery steady removes the time projection. Checking charge allows a short pulse. Sustained charging for 15 seconds clears the previous discharge run. Low voltage clears it immediately. Setup means the calculation lacks current or capacity. None of these states measures the capacity of an ageing cell.</p>
+<h2 id="station">Station tasks</h2>
+<p>Start with <b>Checks</b> for station health and Pi resources. Select <b>Network</b> for hotspot access, QR codes, the offline clock and recovery. Use <b>Controls</b> to restart qFT8, restart the Pi or shut it down. Open <b>Support</b> for a hardware check, a support ZIP or version information. Only the selected group appears.</p>
+<p><b>Wi-Fi.</b> More bars indicate a stronger signal. On a home network −55 dBm is stronger than −78 dBm. The four bars light at −100, −80, −70 and −60 dBm. In hotspot mode the Pi is providing the network, so check reception on the phone.</p>
+<p><b>Hotspot.</b> Standby means the home connection is available. Waiting allows the network time to connect. Hotspot active means you can join the SSID shown in Portable hotspot. Unavailable means there is no current recovery report. Note the SSID and address before travelling.</p>
+<h3>Check the first warning</h3>
+<p>Station checks puts exceptions first. Bridge and Bridge link check the running process and listener separately. Network and UTC check local addressing and Pi time. Radio control looks for USB serial. Audio in and Audio out look for physical capture and playback. qFT8 health and CAT appear when available. A question mark means the check has no answer yet.</p>
+<p>To open the console on another device, choose Network and show the console QR code. The physical display can also show the address. Switching tasks hides the code and clears the password field.</p>
+<h2 id="field">Clock and station controls</h2>
+<p>If a client connects while the Pi prepares to switch Wi-Fi, the Pi cancels the switch. Reopen the original console address and check the active network. If the new network appears, confirm it there. Keep SSH available until you have verified the connection.</p>
+<p>Before leaving home, charge your equipment, save a manual to your phone, note the hotspot address and check that the operating app has the bridge password. Bring a known good USB data cable, spare card and a reliable power source.</p>
+<h3>Time away from the Internet</h3>
+<p>FT8 uses 15-second slots. A Pi without a working real-time clock may start with an old date. Check the time on the phone or laptop against an accurate source first. If the Pi is unsynchronised, disconnect clients and choose <b>Station → Network → Set Pi clock from this device</b>. Confirm and recheck. Automatic time takes precedence when available.</p>
+<p>The operating client has its own clock. A correct Pi clock cannot fix an incorrect client clock. Check both if the radio receives signals but the decoder stays quiet.</p>
+<h3>Finish a session</h3>
+<ol><li>Disable automatic operation and TX. Confirm the radio is idle and disconnect qFT8 on every device.</li><li>Choose <b>Restart bridge</b> to reopen the bridge service, or <b>Restart appliance</b> to reboot Linux. Wait for the console before reconnecting.</li><li>At the end of the day select <b>Shut down</b>. Wait for the Pi to halt before removing power. Loss of the browser alone does not confirm shutdown.</li></ol>
+<p>If a control is disabled, look for a device still connected. A phone can keep a connection in the background. Disconnect in the app. For a lost connection see Recover.</p>
+<h2 id="terminal">Terminal · Sign in to the Pi</h2>
+<p>Use Terminal for Linux maintenance. Operate the radio in qFT8. Before working, disable TX, close clients and keep a separate SSH connection available. Shell commands can interrupt the station or change files without the console’s confirmation prompts.</p>
+<h3>Install from the existing checkout</h3>
+
+<p>The installer selects the ordinary Linux user running the installer through sudo, pins the existing SSH host key and installs local browser assets. The account must already accept SSH passwords. Key-only systems can continue using regular SSH. The Pi needs no external connection during use.</p>
+<h3>Connect</h3>
+<p><b>HTTP is unencrypted.</b> Anyone able to intercept traffic could capture the Linux password, read commands or change their effect. Use only on an isolated network. Choose Terminal, enter the Linux password and select Connect. The browser connects on port 8080. The console passes input to a single interactive SSH session on the Pi. Linux permissions and sudo rules apply.</p>
+<p>Check <code>whoami</code> and <code>pwd</code>. Esc leaves a prompt, Ctrl C interrupts the foreground program and Tab requests completion. Clear view removes scrollback. Shell history remains. Disconnect or leave the tab to end the connection. Detached jobs may continue. Sessions close after ten minutes without input or two hours overall.</p>
+<h3>If login fails</h3>
+<p>Close other sessions and wait ten seconds. Check SSH, the installer account in <code>/etc/qft8-console-login/user</code> and local xterm assets. If the host key changed, verify the Pi independently. Never send passwords or shell history in a support report.</p>
+<h2 id="settings">Identity and passwords</h2>
+<p>Open <b>Settings → Station name and callsign</b>. Enter a short appliance name and optional callsign. Save and check the heading. Restore previous identity reverses the last saved change. The network hostname and the callsign used for contacts remain separate.</p>
+<h3>Choose two different passwords</h3>
+<p>Use <b>Settings → Passwords</b>. Choose 8–63 characters using letters, digits and any of <code>. ! @ # _ + ? = -</code>. Enter the new password twice and confirm. Keep it in your password manager. Existing credentials are retained during upgrades.</p>
+<ol><li><b>Portable hotspot</b> protects the Pi’s Wi-Fi network. Make changes on your home LAN while the hotspot is inactive. Forget the old network on your phone if it keeps trying the old key.</li><li><b>qFT8 bridge</b> protects the radio connection. Disable TX and disconnect clients first. Wait for the bridge to restart. Replace the password saved in each client and reconnect.</li></ol>
+<p>These passwords are separate from the Pi login and the home router password. The console does not display saved passwords. To replace a forgotten hotspot key from the home LAN over SSH use the command below.</p>
+<pre><code>sudo python3 /usr/local/lib/qft8-network-recovery.py \
+  --rotate-password</code></pre>
+<h3>Bridge settings</h3>
+<p>Open <b>Settings → Bridge settings</b> to read the installed name and TX audio level. Any user on the trusted LAN can change both. Keep the network private. Earlier unapplied edits are ignored.</p>
+<h2 id="preferences">Settings and saved changes</h2>
+<h3>Get help without changing a setting</h3>
+<p>To bypass the navigation, press Tab when the console opens, then Enter on <b>Skip to current workspace</b>. Focus moves to the heading of the visible workspace. Press Tab again to reach its first control.</p>
+<p>To bypass the navigation, press Tab at the top of the page and choose Skip to current workspace. Choose the question mark beside a label or reading. Click or tap outside the nearby tip or press Escape to close the explanation. With a keyboard, Tab to the question mark and press Enter. Help works offline and uses no entered values.</p>
+<p>Find connections, passwords and labels in Network and identity. Use Display for pages, brightness and buttons. Power and radio contains the battery monitor and bridge settings. On a narrow screen the control sits below its label. Virtual dimensions appear only for the virtual output. A monitor without a supported backlight shows its status without sleep controls. History lists appear when samples arrive.</p>
+
+<p>Each heading opens a separate form. Save the section you are working in before changing another station from a second browser. If a revision changes during editing, reload and compare the current values before trying again. Restore recalls the previous values for that section. It does not reset the Pi.</p>
+<h3>Station name and callsign</h3>
+<p>Appliance name accepts 1–40 characters. Begin with a letter or digit. You may also use spaces, dots, underscores and hyphens. Station label accepts an optional callsign of up to 16 letters and digits, with slashes between parts. Lowercase becomes uppercase. Save identity updates the web heading. Restore previous identity undoes that change.</p>
+<h3>Bridge settings</h3>
+<p>Choose the discovery name shown in qFT8. Use 1–64 letters, digits, spaces, dots, hyphens or underscores. TX audio level sets drive from 1 to 100. It is independent of RF watts. Record your working value. Physically inhibit RF, disable TX and disconnect all clients. Select <b>Apply changes</b> and confirm. The worker checks the revision, idle state and listener, then restarts qFT8. Keep clients disconnected until verification finishes. If an installation was interrupted, complete recovery before applying or restoring bridge settings. If restart fails it tries the previous file. If verification still fails, retain SSH access and follow Bridge maintenance commands. <b>Restore previous</b> reinstates both saved values after the same checks. Reopen the group after a conflict. Search again in qFT8 after renaming. Verify audio drive before enabling TX.</p>
+<h3>Where the other settings live</h3>
+<ul><li>Wi-Fi and hotspot manages network names, saved Wi-Fi keys and connection trials. Passwords replaces the hotspot or bridge password.</li><li>Display pages chooses what appears. Screen and buttons controls where it appears and how to navigate.</li><li>Battery changes sensor preferences. Software channel selection lives under Update.</li></ul>
+<p>Disabled controls can mean a stale snapshot, an incompatible service or a missing browser preferences drop-in. After upgrading an older station use the local installation procedure once.</p>
+<h2 id="wifi">Wi-Fi and portable operation</h2>
+<h3>Choose recovery delays</h3>
+<p>In Station → Network → Network recovery, choose how long an observed outage must last before the Pi tries its hotspot. Choose 30 seconds (default), 1, 2, 5 or 10 minutes. The timer checks periodically, so allow extra time for the next check and any connection already in progress.</p>
+<p>Retry home Wi-Fi when unattended applies to automatic fallback. Choose Never or 5, 10, 15 or 30 minutes. The default is five minutes. Save recovery settings. The Pi checks for associated devices and an idle station before trying a saved home profile. A deliberately selected hotspot remains selected. A failed home attempt can briefly interrupt hotspot access.</p>
+<p>Recent connections lists up to eight changes of connection type since the console started. The current network name and address appear separately. On the physical Network screen, a Wi-Fi reading closer to zero dBm means a stronger signal.</p>
+<h3>Return to home Wi-Fi</h3>
+<p>After a hotspot trial the Pi asks Avahi to announce its home address again. Allow one network timer cycle, usually about 30 seconds. If the name still fails, open the displayed IP address on port 8080. From another device on the same LAN, try the Pi hostname followed by .local. The console station name and hotspot name do not set the hostname. Guest Wi-Fi and client isolation can prevent discovery.</p>
+<p>Over SSH by address, check the local service and the advertised address. Replace the example name on your Mac with the result of hostname followed by .local.</p>
+<pre><code>hostname
+systemctl is-active avahi-daemon
+avahi-resolve-host-name -4 "$(hostname -s).local"
+cat /run/qft8-recovery/status.json</code></pre>
+<p>The mdns field reads refreshing when a restart was requested, resolved when a local IPv4 answer matches this Pi, unresolved after a failed check and idle off the LAN. A local answer cannot prove that another device received the announcement. On the Mac run <code>dns-sd -G v4 qFT8-Field.local</code> and press Control-C to stop. If needed, collect a support ZIP before restarting Avahi. It includes filtered discovery events and the display input state.</p>
+<h3>If a Mac times out</h3>
+<p>Keep a wired path available. Check the hotspot name and join promptly during the two-minute trial. Station shows the number of linked devices when the adapter reports it. A link alone does not prove address allocation. On the Mac open Wi-Fi Details and TCP/IP. A self-assigned 169.254 address means a usable DHCP lease is missing. Renew the lease. For a saved network with old credentials, forget the network and rejoin.</p>
+<p>Open the displayed Pi address with HTTP on port 8080. Confirm the connection before the timer expires. The hotspot can work without Internet access. Check the offline manual and qFT8 connection separately. If it fails, let the previous network return. Record the time, client OS and last successful step. Collect a support ZIP on the recovered network.</p>
+<p>Open <b>Settings → Wi-Fi and hotspot</b> at home. Give the hotspot a distinctive name. Start network names with a letter or digit and use up to 32 simple characters including spaces, dots, underscores, plus and minus. The console manages only networks saved here. Existing home profiles stay under Raspberry Pi OS control.</p>
+<h3>Add a second network</h3>
+<ol><li>Enter its name and personal Wi-Fi key (8–63 printable characters). Save network. To replace the key, save the same name while disconnected from it.</li><li>Disconnect radio clients. Select the saved network and choose <b>Join network</b>. Expect the browser connection to drop.</li><li>Join that network on your phone or computer. Reopen the console and select <b>Keep connection</b> within two minutes. A confirmed Wi-Fi profile can reconnect at boot.</li></ol>
+<p>If you cannot reconnect, wait for the Pi to try the former connection. If that fails, try its hotspot. Forget network removes an inactive console profile.</p>
+<h3>At the site</h3>
+<p>Start the Pi. Allow time for saved networks to connect. Where recovery is configured, the Pi can start its hotspot if it has no usable network. You can also choose <b>Station → Network → Start hotspot</b> from home and confirm the switch as above. Join the recorded SSID, accept “no Internet”, then open the recorded hotspot address on port 8080.</p>
+<h3>Join from the appliance display</h3>
+<p><b>Keep the screen private.</b> Anyone who photographs Join Wi-Fi can use the network password, including your home password. Anyone on that LAN can reach the login-free console. HTTP is unencrypted.</p>
+<p>Select Network on HDMI. On a TFT you can also wait for automatic rotation. Scan Join Wi-Fi with an iPhone camera or Android Wi-Fi scanner. Accept the network and stay connected if the hotspot has no internet. Scan Open console to open the Pi address on port 8080. In qFT8 enter the address and port 13498 separately. Use the bridge password there.</p>
+<p>Ethernet has only Open console. An open Wi-Fi network needs no key. Enterprise sign-in, a missing key or an unsupported scanner may require joining manually. A virtual image omits credential codes. If there is no live address, check the connection first. The codes are generated locally.</p>
+<p><b>Console QR</b> opens the current URL. For <b>Hotspot QR</b> enter the actual hotspot password again. The code contains that key. Let the other device scan it privately and choose Hide QR. Codes are produced locally and expire from view after one minute.</p>
+<h2 id="display">Screen and buttons</h2>
+<p>Choose <b>none</b> to use the web console alone. <b>image</b> writes a virtual preview to <code>/run/qft8-display/status.png</code>. <b>hdmi</b> uses SDL KMSDRM on Raspberry Pi OS Lite without a desktop. The installer includes Pygame, SDL, DRM, GBM and Mesa libraries. The display service uses the video and render groups. It checks for a connected HDMI port and retries from fallback about every 15 seconds. Check Settings → Screen and buttons. If fallback persists, check the cable, monitor input and whether another application owns the display. A running service alone cannot verify the picture. HDMI and direct SPI panels are experimental. A virtual fallback lets the station keep running if the screen cannot open.</p>
+<h3>Fit an ST7789 panel</h3>
+<p>With power off, check the manufacturer’s wiring, chip select and polarity. Enable SPI in raspi-config. Copy <code>docs/display/st7789-profile.example.json</code> to a working file called <code>panel.json</code>. Fill in gpiochip, DC line, bus, CS, native width, height, RAM dimensions and x/y offsets. Use GPIO line offsets. Set reset and active-high backlight only when wired. Check rotation, inversion and BGR. Start at 4 MHz.</p>
+<pre><code>sudo install -D -m 0644 panel.json \
+  /etc/qft8-display/panel.json</code></pre>
+<p>Select <b>st7789</b> during setup. For an existing installation edit <code>/etc/qft8-display/display.env</code> and set <code>DISPLAY_BACKEND=st7789</code>. Rerun the installer for permissions and dependencies.</p>
+<p>On an ST7789 installation without a configured input profile, the installer offers the two active-low buttons on gpiochip0 lines 23 and 24. Confirm only if the wiring matches. It can enable an existing buttons.json instead. Other wiring requires a verified local profile. Existing input assignments are retained.</p>
+<p>For two buttons adapt <code>docs/display/buttons.example.json</code> and install as <code>/etc/qft8-display/buttons.json</code>. The example uses active-low lines 23 and 24 on gpiochip0. Verify these on your board. Add the following line to display.env, then restart the display.</p>
+<pre><code>DISPLAY_INPUT_PROFILE=/etc/qft8-display/buttons.json</code></pre>
+<p>In Settings choose Display pages for a fixed page or timed rotation. Preview and apply. Screen and buttons selects installed, virtual or off, orientation, image size and existing button actions. Short presses step pages. The example uses long presses for pause and sleep, both buttons for Overview. Restore previous configuration if needed.</p>
+<h2 id="screens">Display pages, screen and buttons</h2>
+<h3>Display &amp; Brightness</h3>
+<p>Open Settings → Display &amp; Brightness. The status shows the last reported backlight state. Choose Sleep now to switch off a supported backlight, including during hotspot operation. Wake screen turns it on. Allow several seconds for confirmation. An assigned button wakes a sleeping panel on the first press. Press again to perform its normal action.</p>
+<p>Dim image after reduces the displayed image to 20, 40, 60 or 80 percent of its normal pixel values. The lamp stays on. To conserve power use Sleep after. Sleep on battery replaces that delay while the UPS reports discharging. Choose Use normal delay to follow the main setting, or Never to disable that timer. Sleep takes precedence if it comes first.</p>
+<p>For each timer choose Never, 30 seconds or 1, 2, 5, 10 or 30 minutes. The default leaves the screen on. Inactivity starts at startup, an assigned button press, a new screen command or a timer change. Page rotation does not reset it. Choose Save display preferences. Timers survive a restart. Sleep now applies only to the current session.</p>
+<p>Wake on new low voltage or bridge fault is on by default. A new warning wakes the panel once. Loss of current status, a stopped bridge, no network address or an alignment grid keeps the screen awake. The controls require an installed backlight line. Virtual and unsupported outputs show why the controls are disabled. No GPIO changes are needed on a working panel.</p>
+<h3>Align a replacement TFT</h3>
+<p>While idle, choose the configured ST7789 display and enable Show alignment grid. Apply. Check the white border, four labelled corners and centre circle. If one third shows noise on a 240 × 240 panel with 320 memory rows, try Top, row 0. If still clipped, try Bottom, row 80. Apply after each change. Rotation turns the picture within that window. Installed profile restores the original mapping. Clear the grid and apply again before operating. Check every page and restart before relying on the screen.</p>
+<p><b>Display pages.</b> Choose Automatic for a fixed HDMI dashboard or rotating TFT pages. Alternatively pin Overview, Radio, Network, System or Power. Rotation interval accepts 3–60 seconds and defaults to 8. Select Apply changes to save the page and interval. Restore previous recovers the preceding page preference. Rotation changes the page on a timer. Orientation turns the image on its panel.</p>
+<p><b>Screen and buttons.</b> Installed screen uses the configured backend. Virtual image writes a PNG. Screen off suppresses physical output and leaves the console running. Use panel profile keeps its orientation. On ST7789 choose 0°, 90°, 180° or 270° to override it. For virtual output set width and height to 128–800 pixels each, with a maximum of 384,000 pixels in total. For example, 800 × 480 fits.</p>
+<p><b>Override configured button actions.</b> In Settings → Screen and buttons, check for Buttons ready. This means the GPIO reader opened. Test A and B before leaving home. Enable Override configured button actions, choose Switch hotspot / home Wi-Fi for A hold, B hold or Both held, then apply. Short presses cannot switch networks. Wake a sleeping display first and turn off the alignment grid. Hold the assigned button or pair for one second.</p>
+<p>Previous and next change page. Pause freezes or resumes rotation. Overview returns to the first page. Sleep needs a controllable backlight. None ignores the gesture. Priority network and fault screens can override navigation. Missing wiring requires local setup. If inputs are unavailable, check GPIO permissions, wiring and line conflicts.</p>
+<p>Disable TX and disconnect operating clients first. From home the shortcut starts the hotspot. From the hotspot it tries the previous Wi-Fi profile, otherwise the first suitable saved automatic profile. It does not search every saved network. A successful button switch is kept automatically. Reconnect at the displayed address. Only a browser switch needs Keep connection within two minutes. A deliberate field hotspot stays selected. Automatic fallback can retry home after five minutes by default with no associated devices and an idle bridge. If home fails, it tries the hotspot again.</p>
+<ul><li>Previous and Next move one page and wrap at the ends. Overview returns to the first page.</li><li>Pause toggles automatic movement. Sleep blanks a supported output. The next assigned press wakes it.</li><li>None ignores that gesture. Clear the override to use the input profile again.</li></ul>
+<p>Select Apply display configuration and check the reported output. If it falls back to virtual, check the wiring profile and permissions. Restore previous configuration reverses the saved selection. A physical display still needs its driver and service.</p>
+<h2 id="panels">Local screen field guide</h2>
+<h3>Read an HDMI monitor</h3>
+<p>With HDMI installed, open Settings → Display pages. Choose Automatic or Overview and select Apply changes. Read activity at the top right before the dial frequency. A shared session shows band and mode. Without sharing, check the client count and interfaces. If a reading expires, the dial clears. A bridge fault takes priority over normal activity. Transmitting remains visible if reported.</p>
+<figure><img src="panel-hdmi.png" alt="Simulated HDMI dashboard showing a receiving station on 21.074 MHz, clock and bridge status, battery, CAT, input level, recent decodes and console address"><figcaption>HDMI dashboard · Simulated input rendered at 1280 × 720. No physical monitor was used.</figcaption></figure>
+<p>Read the first row for the bridge, Pi clock and power. The next row helps check reception. Zero decodes is a reported count. Unknown means there is no reliable reading. Use the network and address at the bottom to reach the console. Choose Network to scan a code, then return to Automatic. Keep join codes away from public view. The monitor uses its own brightness controls.</p>
+<h3>Read the small panel</h3>
+<p>On the small display, dots along the bottom identify the current page. The small battery symbol shows charge, a lightning bolt for charging, a question mark for unavailable capacity or an exclamation mark for low voltage.</p>
+<div class="panels"><img src="panel-overview.png" alt="Overview showing bridge and USB status"><img src="panel-radio.png" alt="Radio showing CAT and audio"><img src="panel-network.png" alt="Network showing the console address"></div>
+<p><b>Overview</b> shows the bridge process, USB serial and audio detection, TCP connections and IP address. <b>Radio</b> starts with detected interfaces. Once connected it shows port and stream state, or dial frequency, mode, CAT, level and decodes for a sharing client. <b>Network</b> gives the address, active network name on Wi-Fi, console port and UTC sync.</p>
+<div class="panels"><img src="panel-system.png" alt="System resource bars"><img src="panel-power.png" alt="Power gauge with runtime"></div>
+<p><b>System</b> plots CPU, RAM and disk usage as percentages. Temperature uses a 0–100 °C scale. <b>Power</b> shows percentage and time left when available, otherwise direction or voltage. It joins automatic rotation when a battery monitor is reporting or unavailable.</p>
+<p>When the bridge stops or readings go stale, the screen can return to Overview. Hotspot operation or loss of a network address can bring Network to the front. These messages help you find the station without a browser.</p>
+<h3>Read the symbols</h3>
+<p>A green tick marks a positive check. An amber exclamation mark asks you to check the equipment. A red cross marks a fault. A grey question mark means the reading is uncertain. A plain number is a measurement. Zero is a real value.</p>
+<p><b>Unknown</b> means there is too little information to decide. <b>Unavailable</b> means the source could not supply a reading. <b>Stale</b> means the snapshot is over 12 seconds old. <b>Not reported</b> means a field was omitted. <b>Not set</b> means the feature has no configuration. <b>Offline</b> means there is no usable network address.</p>
+<h2 id="update">Software updates</h2>
+<p>On a wide screen, compare the appliance, qFT8 and Raspberry Pi OS side by side. On a phone, scroll to the software you want. Choose its question mark for guidance before selecting Check for updates.</p>
+<p>Use <b>Update</b> at home with stable power. Back up your card first. Choose one component, check for updates, read the offer and confirm Install update within 15 minutes. If the offer changes, check again. Disable TX and disconnect all clients before installing. Keep power connected through any browser interruption.</p>
+<h3>Why is Install update dimmed?</h3>
+<p>You can check for software while a client is connected. Before installation, close every client, including apps running in the background. If an address remains on screen, check that device. A closing connection can take a little longer.</p>
+<p><b>Check qFT8 status and disable TX</b> means the Pi cannot confirm an idle bridge. Look at Radio. If a transmission is in progress, wait for it to finish and disable TX in the client. Disconnect, then allow a few seconds for a fresh reading. If the message stays, save a support ZIP and check the local information service. Never restart a station to clear a warning while its state is uncertain.</p>
+<h3>Choose an appliance channel</h3>
+<p>Development and Beta builds can reach you before field testing is complete. Keep a working card for trips. Try a new build at home with transmission disabled and use the hardware check to report your results.</p>
+<ul><li><b>Stable</b> follows published final releases. Choose it for everyday use.</li><li><b>Beta</b> offers the newest eligible beta, release candidate or final release by version number.</li><li><b>Development</b> follows the latest commit on main. Use a spare card for this channel.</li></ul>
+<p>Choose Save channel, then check again. Changing channel does not downgrade the station. For the same version, beta comes before RC, and RC before final. A locally installed development build can share a version with a later tag. Compare revisions and install the exact tag locally if needed. A channel can be empty before the first release is published.</p>
+<h3>What each update changes</h3>
+<p><b>qFT8PiBridge</b> updates the console and runtime. Reload after reconnecting. Where available, Restore previous appliance returns to the previous runtime. Back up the card, inhibit TX and close operating clients. Use Update for compatible releases including managed services. Preserve any local changes separately. Keep the network and screen private. A photograph can reveal the home Wi-Fi password.</p>
+<p><b>qFT8</b> uses the latest stable ARM64 release from the author on every channel. The bridge restarts. Confirm the new version under Station and reconnect the client.</p>
+<p><b>Raspberry Pi OS</b> refreshes packages for the current OS release. Removals and major release changes need local maintenance. Restart the appliance if requested. Appliance rollback cannot undo OS upgrades.</p>
+<h2 id="offers">Update offers and recovery</h2>
+<p>Compare the running revision with the offered appliance revision. After confirmation the worker reports checks, staging and activation. Keep the Update tab open. The console polls for the running service and reloads after a successful change of revision while Update is visible. Installation history keeps up to ten recent install outcomes. Checks and local installations are separate.</p>
+<p>Installed records the completed operation. Restart required means the Pi still needs a reboot. Wait until the station is idle, restart from Station, then check the version again. A failed check leaves the offer unusable.</p>
+<p>The Update tab shows the installed versions of all three components. The appliance card includes the abbreviated source revision, useful when comparing two builds of the same edition. Last update records the component, offer and browser-local time of the last successful console installation. Release notes opens GitHub and needs Internet access.</p>
+<h3>Read the offer before confirming</h3>
+<p>Check for updates starts a background job. Checking and Installing show progress without estimating a finish time. On Beta, <b>Up to date</b> means no higher eligible version was found. Two builds can share that version. Compare the eight characters on the appliance card with the revision supplied with your release. No eligible upgrades means the OS plan contains no package upgrades. Available identifies the version or package count. Install update accepts the displayed offer after confirmation. Installed identifies the completed job.</p>
+<p>Only one maintenance operation runs at a time. A check expires after 15 minutes. Check again after expiry, a channel change, a changed upstream digest or a revised package plan. If a device address appears, disconnect that client. Closing sockets already released by the bridge may finish in the background. Established connections block installation.</p>
+<p>The worker checks the owners of both listening ports, qFT8 health, connected clients, keying, activity and TCP connections. An idle bridge can report empty client-only fields after disconnect. The Pi cannot prevent a client from reconnecting after the check. Keep TX physically inhibited and clients closed throughout maintenance.</p>
+<h3>Choose a way back</h3>
+<p>For an unsuccessful switch the worker tries the previous software automatically. After a successful console appliance update the Restore button names the saved version when available. Disable TX, disconnect clients, confirm, wait and reload the console. Check the version in About. This restores the previous compatible runtime and its managed services. Settings, upstream qFT8 and operating system packages have separate lifecycles.</p>
+<p>Choose Force check to retry a busy check or Force update to wait for the reviewed installation. Keep this tab open. It retries a busy lock every three seconds for up to three minutes. Cancel wait ends retries. An accepted job continues. A live installer keeps its lock. An expired offer needs a new check. If the client closed the connection, reconnect and disconnect normally. A fault, active client or uncertain transmit state still blocks installation.</p>
+<p>If Update reports an interrupted installation, choose Recover appliance. Wait for services to restart, reload and check the revision before trying again. Recovery uses the saved switch record. It cannot restore operating system packages. A stopped console, damaged record or locally modified service can still require local repair. If checking repeatedly fails, save a ZIP and include the channel, installed revision, offered version and time of the failure.</p>
+<h2 id="recovery">Recover or upgrade locally</h2>
+<h3>Upgrade an existing checkout</h3>
+<p>First make a restorable image of the powered-down card. Keep it private. It contains passwords. Start the Pi again and retain independent SSH access. Physically inhibit transmission, disable TX and disconnect all clients. Record the running revision, names, network profiles and commissioned settings.</p>
+<pre><code>cd ~/qFT8PiBridge &amp;&amp; git status -sb
+cat /opt/qft8-appliance/current/REVISION</code></pre>
+<p>Continue only in a clean checkout of the expected repository, on main or at a published tag. Check the published release and its REVISION. The following example targets v1.0.0. Never downgrade a newer installation.</p>
+<pre><code>cd ~/qFT8PiBridge &amp;&amp;
+git fetch origin main tag v1.0.0 &amp;&amp;
+git rev-parse "refs/tags/v1.0.0^{commit}"</code></pre>
+<p>Compare the result with REVISION before updating the local files. Only when they match, run the following.</p>
+<pre><code>git merge --ff-only refs/tags/v1.0.0 &amp;&amp;
+git rev-parse HEAD</code></pre>
+<p>If the histories diverge, the revision differs from the published one or any command fails, stop. Preserve the checkout and card and contact <a href="#support">support</a>. Do not force a merge. Once the revision matches, run the following in the same directory.</p>
+<pre><code>./install.sh --check &amp;&amp; ./install.sh &amp;&amp; ./install.sh --verify</code></pre>
+<p>The local installer also checks the latest eligible upstream qFT8 build. Verify both installed versions and your settings. Keep the spare card available until the station works offline.</p>
+<h3>When the installer cannot confirm idle</h3>
+<p>Inhibit RF physically, disable TX and close all operating clients. Client link lost means qFT8 reported an active LINK_LOST event. Reconnect the client safely, then disconnect normally. Previous link loss is retained history, not a current fault. The Pi checks the whole fault list before maintenance. An unreadable link state blocks changes. Inspect qFT8 health and wait for fresh data before trying again. The status feed shows up to 16 bridge link events, keeping an active loss visible even after newer events. Times for first occurrence, last occurrence and recovery use UTC milliseconds when available. Free-text messages are omitted. No automatic fault reset occurs.</p>
+<p>For an unavailable information listener or unreadable status, inspect the service over SSH. A health fault blocks maintenance even with zero clients. Only for a deliberate offline local repair, with RF inhibited and no clients, stop the bridge and verify its state.</p>
+<pre><code>sudo systemctl stop qft8-bridge.service
+systemctl show qft8-bridge.service -p ActiveState -p Result -p ExecMainStatus
+sudo ss -tan 'sport = :13498'</code></pre>
+<p>Continue with the local installer only if inactive and no socket rows remain. If failed, save the service journal and diagnose it first. For an intentional stop on an older unit with the confirmed SIGINT exit 130 alone, run <code>sudo systemctl reset-failed qft8-bridge.service</code> and repeat both checks. Do not clear unexplained failures. If abandoning repair, restore the known working service with <code>sudo systemctl start qft8-bridge.service</code> and verify before use.</p>
+<h3>Which build is running?</h3>
+<p>After a local install, check the full revisions below. The first identifies your checkout. The second identifies the active installation.</p>
+<pre><code>cd ~/qFT8PiBridge &amp;&amp; git rev-parse HEAD
+cat /opt/qft8-appliance/current/REVISION</code></pre>
+<p>For a local upgrade the two lines should match. Reload Update and compare the first eight characters of the second line with the appliance card. After a browser upgrade only the active copy changes, so the checkout may differ. If the console still disagrees with the active copy, keep TX disabled, retain SSH and save the readings for support. Do not edit REVISION or move the active link.</p>
+<p>The first installation with an older cache may download the current qFT8 package again to check the installed files. If the comparison fails, stop and keep the card. Do not delete the checksum or replace individual files. Save the message and restore the known working image if necessary. A checksum verifies matching bytes. It does not identify the publisher.</p>
+<p>After verification reload the browser, confirm the appliance version and revision on Update, check your settings and reconnect in receive mode. Reopen the offline guide. Keep the original card until the new setup works at home and without Internet access.</p>
+<p>After an interrupted local upgrade, the boot helper uses one record for the previous appliance and bridge. It checks both locations before changing either link. If recovery stops, retain the card and the record. Use SSH to inspect <code>sudo journalctl -u qft8-install-recovery.service -b</code>. A first installation has no previous pair. Rerun the installer with the station physically inhibited. Restore a known working card if the previous files are missing. System packages, credentials and service files are outside this rollback.</p>
+<p>For a running bridge from 3.47 onwards, the local installer also checks the device-only status service. Earlier versions rely on listener ownership, TCP and your physical checks. If the status service is unavailable, first establish locally that the station is idle, inhibit TX, close all clients and keep SSH open. Only then stop the bridge with <code>sudo systemctl stop qft8-bridge.service</code> for offline repair. If port 13498 is still in use, investigate before continuing.</p>
+<p>Keep existing profiles and passwords. If asked for a missing bridge password, choose one and update your clients.</p>
+<h3>If the console disappears</h3>
+<pre><code>hostname -I
+systemctl is-active qft8-appliance qft8-bridge
+curl -fsS http://localhost:8080/health
+sudo ss -H -tanp 'sport = :13498'</code></pre>
+<p>Try the current IP address. For an abandoned connection, confirm no client is operating and TX is disabled before running <code>sudo systemctl restart qft8-bridge</code>. A listening socket is expected. A closing socket without an owner can take time to disappear.</p>
+<p>Use the revision-checked procedure in Bridge maintenance commands for a new bridge name or audio level. For an interrupted installation allow boot recovery to run on a controlled reboot. If verification still fails, retain the original card and restore your backup. Never post private environment files.</p>
+<h2 id="faults">Find a fault</h2>
+<h3>I cannot find the Pi or open the console</h3>
+<p>Join the same private network. Read the IPv4 address from the local screen or router. Open that address with http and port 8080. If the address works but the name fails, check local discovery before changing profiles. For a Pi that fails to start, check the board supply and card seating with power removed. Keep the failed card and test your known working spare.</p>
+<h3>The hotspot vanishes or the Pi keeps changing networks</h3>
+<p>A web trial returns to the previous network after two minutes without confirmation. Rejoin that network, repeat the change, open the new address and choose Keep connection. Check <a href="#wifi">Wi-Fi and portable operation</a> for recovery settings. If there is no network, use <a href="#network-cli">local recovery</a>.</p>
+<h3>qFT8 cannot connect</h3>
+<p>Check bridge port 13498, the bridge password and the host address. Close competing clients. Check Radio for listener and session evidence. A working browser on 8080 only establishes that the console is reachable.</p>
+<h3>Installation stopped or an update failed</h3>
+<p>Leave the power connected. Inspect the <a href="#install">installation log</a> or <a href="#offers">update history</a>. Check available space and connectivity, then follow <a href="#recovery">local recovery</a>. Keep private logs off public issue reports.</p>
+<h3>The radio appears but audio fails</h3>
+<p>Check Radio for USB capture and playback. If both are missing, inspect radio power, data cable, adaptor and hub, then reconnect with TX disabled. A serial connection alone cannot supply audio. If USB audio exists but the bridge shows only a dummy device, reconnect the equipment and restart the bridge when idle. Check input and output selection in qFT8.</p>
+<h3>No CAT or frequency</h3>
+<p>Check the serial port, radio selection and whether another app has the port open. If serial is open and data arrives but CAT remains blank, check whether your client shares status. Try a matching client version before changing radio settings. Compare with the radio display.</p>
+<h3>Update unavailable</h3>
+<p>Check that the listener is ready. An established TCP connection can remain after the app leaves the screen. Disconnect the device listed on Update. If no release is offered, check the channel, Internet connection and clock. If Beta says Up to date, compare the revision with the intended release. Retry later if GitHub is unavailable. Use the local installer for changes to system services.</p>
+<h3>Missing screen or battery</h3>
+<p>Check the selected output, rotation and panel offsets. If the virtual image works, inspect the physical profile and SPI permissions. For missing Power readings, check I²C and the installed sensor. Restart only the affected service after changes.</p>
+<pre><code>sudo systemctl restart qft8-display
+sudo systemctl restart qft8-power</code></pre>
+<p>If a fault persists, collect a support bundle while it is visible. Include the steps you took before the fault.</p>
+<h2 id="hardware-check">Check a new radio or accessory</h2>
+<p>Use <b>Station → Support → Hardware check</b> when you try a new radio, interface, screen or battery board. The same check can show which part of a familiar setup has stopped working. It reads Linux device information and the latest station snapshot. It never keys the radio, opens a serial or audio stream, scans a bus or changes settings.</p>
+<h3>Save a private hardware report</h3>
+<ol><li>Connect the equipment as described by its manufacturer. Disable TX. Leave the station in the state you want to record. A client is optional. For more detail, connect the client in receive mode.</li>
+<li>Under <b>What did you notice?</b> choose New equipment for an inventory, Working as expected for a useful comparison, or select the symptom you saw. Device missing, Audio problem, Radio control problem, Display problem, Battery problem and Network problem label the report. The Pi collects the same observations for each choice.</li>
+<li>Choose <b>Check hardware</b>. When Ready appears, choose <b>Download hardware ZIP</b>. Save it before changing the selection or leaving the page. A new choice clears the old download. If collection fails, wait for another check to finish or use the command below.</li>
+<li>Open the ZIP and read <b>Read-me.txt</b> first. Compare the latest readings with what you saw. <b>hardware.json</b> contains the structured observations for the maintainer. Unknown means the information was unavailable. A working label records your experience. It does not grant a hardware support rating.</li></ol>
+<h3>How to read the result</h3>
+<p>Look for a USB vendor and product pair such as <code>1234:abcd</code>. The pair identifies a device type. A hub, interface and radio can each contribute an entry. A serial node means Linux found a potential control port. A USB sound card with capture and playback means Linux found audio endpoints. USB sources and sinks describe the bridge audio service. Finally, input, output and CAT show what qFT8 or its client reported. With a bridge-only client, CAT can be unknown while audio is open.</p>
+<p>For example, if Linux sees capture but the bridge has zero USB sources, look at audio routing before changing radio settings. A missing battery reading cannot identify an unknown I²C board. Record the label on the board separately. Display connector counts cannot confirm a visible picture.</p>
+<h3>What to share</h3>
+<p>Both files can include the UTC time, board family, software versions, USB product IDs, interface counts, system load, audio and serial status, network mode, clock, display and battery readings. Other attached USB devices can appear. The report omits callsigns, contacts, tuning frequency, location, station name, IP addresses, network names, passwords, USB serial numbers, raw logs and audio.</p>
+<p>Nothing is uploaded. Inspect both files before sending them privately to the maintainer. Include the exact radio or accessory model, firmware, client and version, the cable or hub, what you expected and what happened. A known working report and a failing report from the same setup are especially useful. For a public issue, start with a short description and arrange private transfer. For recent service events use <a href="#support">Report a problem</a> separately.</p>
+<h3>Without the console</h3>
+<p>From a recent checkout on the Pi run the following as your normal account. The utility uses Python 3 and the supplied source files. You can run it before installation. Without a fresh local status file it collects hardware inventory only. Run it on the Pi that has the equipment attached.</p>
+<pre><code>cd ~/qFT8PiBridge
+python3 src/qft8_appliance/qualification.py</code></pre>
+<p>From an installed appliance without a checkout, run <code>python3 /opt/qft8-appliance/current/src/qft8_appliance/qualification.py</code> in a writable directory. Use <code>--help</code> to list options.</p>
+<p>To observe a recurring audio problem for one minute while receiving, take 13 readings five seconds apart. Keep the session open until Saved appears.</p>
+<pre><code>python3 src/qft8_appliance/qualification.py \
+  --case audio --samples 13 --interval 5 \
+  --output receive.zip</code></pre>
+<ul><li><b>--case</b> labels the observation. Use <code>inventory</code> (default), <code>working</code>, <code>missing</code>, <code>audio</code>, <code>cat</code>, <code>display</code>, <code>power</code> or <code>network</code>.</li>
+<li><b>--samples</b> takes 1 to 120 readings. The default is one. Each includes an elapsed time. A repeated reading may show the same underlying station sample.</li>
+<li><b>--interval</b> waits 3 to 300 seconds between readings. The default is five. Collection time adds to the wait. For a half hour use 31 readings at 60 seconds.</li>
+<li><b>--output</b> chooses a new .zip file. The default is a timestamped file in the current directory. Use a different name if the file exists. The command creates an owner-only file on Linux. Protect any copies you make.</li></ul>
+<h2 id="support">Report a problem</h2>
+<p>Use the Pi’s IPv4 address or its own hostname on the trusted LAN. A custom DNS alias or public source address can produce a 403 response. The console has no login. Anyone with access to this network can request changes. Keep it off guest networks and the Internet.</p>
+<p>After twelve seconds without a current observation, the console drops the reading. A support ZIP records the bridge’s listening and idle indicators separately from TCP connections. Include the time you saw the warning and the action you tried. Check the archive before sharing.</p>
+<ol><li>Note the time, time zone and what you expected. If possible leave the station in the affected state. Avoid rebooting before collection.</li><li>Open <b>Station → Support → Report a problem</b>. Select <b>Collect support bundle</b> once. Keep the page open while the Pi gathers the evidence.</li><li>When ready, select <b>Download ZIP</b>. Save the timestamped file before closing the page. Review the contents and share privately with the maintainer. Nothing is sent automatically.</li></ol>
+<h3>What the ZIP contains</h3>
+<p>The manifest gives collection time, uptime and any missing sources. Station data includes software versions, radio and audio status, frequency, battery and display readings. System records cover service state, restarts, packages, memory, storage, USB, network errors, time and throttling.</p>
+<p>Journal entries retain timestamps, priorities, recognised event types, error numbers and selected source locations. Collection takes up to 300 recent entries per source and includes available previous-boot service warnings. A blank list can mean no events were retained. Raw log messages, saved credentials, callsigns, Wi-Fi names and QSO records are excluded.</p>
+<h3>If download fails</h3>
+<p>Retry after any other collection finishes. Check <code>systemctl is-active qft8-updates.socket</code> over SSH. If the console is down, report the result of the recovery checks privately. Include the client version, phone or computer model, radio, symptoms and steps to reproduce. Keep passwords and QR images out of screenshots.</p>
+<p>Project and issue tracker · <a href="https://github.com/jamesvcc/qFT8PiBridge">github.com/jamesvcc/qFT8PiBridge</a>. Do not attach private diagnostics to a public issue.</p>
+<p>© 2026 James Currie-Cathey (G5JCC). qFT8PiBridge is GPL-3.0-or-later. The separately downloaded qFT8 application has its own licence.</p>
+<h2 id="faq">Questions from the field</h2>
+<h3>Which password do I enter?</h3><p>Join Wi-Fi with the network owner’s password. Use the portable hotspot password when the Pi supplies Wi-Fi. Enter the bridge password in qFT8. The console itself has no password. A Pi login is separate. See <a href="#settings">Identity and passwords</a>.</p>
+<h3>Why is Install update grey?</h3><p>A closed phone app can leave a connection behind or reconnect. Check the peer shown on Update. Disconnect through the client and wait for a fresh check. Linux can still show released sockets winding down. The guard checks the listener and live connections. Never bypass it on the strength of a quiet waterfall.</p>
+<h3>What if the new network disappears?</h3><p>Allow two minutes for the previous connection to return. Rejoin it and locate the Pi again. If that fails use <a href="#network-cli">Network recovery</a>. Avoid rebooting in the middle of a change.</p>
+<h3>Can I close this page?</h3><p>Yes during reception. Leave a network change open until you have confirmed it. If an update interrupts the page, reconnect and check the installed version before repeating the operation.</p>
+<h3>Which information belongs in a report?</h3><p>Give the time, version, client platform, connected equipment, steps, expected result and actual display. Review the ZIP privately. Never post a password, joining QR code or unreviewed log in a public issue.</p>
+<h2 id="flow">How data moves through the Pi</h2>
+<h3>One frequency, two displays</h3>
+<p>When a sharing client reports 21,074,000 Hz, the bridge makes it available at <code>127.0.0.1:13502/status</code>. The <code>info.py</code> reader checks the application, API and bridge role, then selects recognised fields. <code>status.py</code> combines these with system, USB, audio, network and power observations. It records the source and availability of each reading.</p>
+<p><code>server.py</code> collects a snapshot, publishes it in memory and replaces <code>/run/qft8-appliance/status.json</code> atomically. It waits three seconds before the next collection. The browser polls <code>/api/status</code> every three seconds while visible. The local display reads the file. Both convert hertz to MHz. A snapshot older than 12 seconds becomes unavailable. The radio can continue working if the console stops.</p>
+<h3>Independent observers</h3>
+<p><code>radio.py</code> reads USB inventory and the bridge account’s PipeWire defaults. Its audio monitor samples every ten seconds. A record over 35 seconds old expires. <code>power.py</code> reads the INA219 and passes measurements to <code>battery.py</code>. The display never needs to open the radio or measure the battery itself.</p>
+<h3>Changes travel the other way</h3>
+<p>The browser posts a specific operation to the console. Display, identity, battery and installed bridge values are revision-checked locally. Privileged requests go through <code>/run/qft8-updates.sock</code> to a separate systemd worker. The worker checks the operation and, where required, the bridge listener and active connections. A clear TCP check cannot establish the physical state of the transmitter.</p>
+<h2 id="api">Status and trust boundaries</h2>
+<p>The information server on 127.0.0.1 port 13502 answers GET /status and /health. Each request has a 0.6 second connection timeout. The adapter expects API version 1, qFT8, a bridge server on 13498 and typed values. Health can be ok, degraded or fault. A missing response leaves gaps. It cannot establish that the radio has failed.</p>
+<pre><code>curl -fsS http://localhost:8080/health
+curl -fsS http://localhost:8080/api/status |
+  python3 -c 'import json,sys; s=json.load(sys.stdin); print(s["availability"])'</code></pre>
+<p>Run these on the Pi. The first checks the console. The second prints freshness, normally <code>current</code>. Inspect <code>information_server.value.clients</code> and <code>sharing</code> before interpreting conditional fields. Zero, false and null have distinct meanings. A missing object must be handled before reading its fields.</p>
+<h3>Console requests</h3>
+<p>The browser reads /api/status. The console uses POST /api/settings/ with display, light, hardware, identity, power, bridge or password. /api/control handles station operations, /api/updates sends maintenance requests, /api/qr prepares a code and /api/support builds a private archive. POST /api/installation-log downloads the latest installation summary. The bridge endpoint accepts read, apply and restore. Both writes require the current revision and confirmation. These are internal browser contracts. Use the forms to retain revision checks and confirmation prompts.</p>
+<p>For a conflict (409), reload and review other changes. For a denied request (403), reopen the console directly and check browser management. An oversized request (413) or an unsupported format (415) warrants a fresh browser copy. Collect support information if it recurs.</p>
+<p>Encryption on the client line applies to the bridge connection. The web interface uses plain HTTP. Keep the network private and restrict SSH access. The support bundle and QR codes stay under your control.</p>
+<h2 id="storage">Where settings and software live</h2>
+<p>Use this map when moving to another SD card or following a support request. Make an image backup before changing the installation. Keep it private because the card contains credentials.</p>
+<h3>Software</h3>
+<p><code>~/qFT8PiBridge</code> is your Git checkout. The installer stages the tracked runtime in <code>/opt/qft8-appliance/releases</code>. The link <code>/opt/qft8-appliance/current</code> selects the live copy. Its VERSION and REVISION files identify the build. The separate qFT8 installation uses <code>/opt/qft8/versions</code> and <code>/opt/qft8/current</code>. Browser updates change installed copies. They leave the checkout alone.</p>
+<h3>Persistent settings</h3>
+<p><code>/etc/qft8-appliance</code> holds bridge.env, the private bridge-password.env and recovery.json. NetworkManager keeps protected Wi-Fi profiles. The power profile is <code>/etc/qft8-power/profile.json</code>. Display configuration lives in <code>/etc/qft8-display</code> with display.env, panel.json and buttons.json as needed.</p>
+<p><code>/var/lib/qft8-display-preferences</code> holds browser preferences and previous values. The name reflects the first feature it supported. It now covers display pages, hardware, identity, battery. The maintenance worker keeps switch records in <code>/var/lib/qft8-appliance</code>. Leave them intact for boot recovery.</p>
+<h3>Transient data</h3>
+<p>Under <code>/run</code>, qft8-power, qft8-appliance, qft8-radio-audio and qft8-recovery hold current observations. qft8-display contains output state and any virtual preview. A reboot clears these files. The support ZIP is built in memory. Save it before leaving the page.</p>
+<h2 id="commands">Installer and verification commands</h2>
+<p>To identify new equipment before you install, use the standalone <a href="#hardware-check">hardware check</a>. It needs no administrator access.</p>
+<p>Run commands in an SSH terminal on the Pi. In examples, a backslash continues a command on the next line. Commands starting with sudo need administrative access. Run each example only for the task you want. The option <code>--help</code> or <code>-h</code> lists arguments for the installer and the argument-based utilities in this reference.</p>
+<pre><code>cd ~/qFT8PiBridge
+./install.sh --check
+./install.sh --verify</code></pre>
+<p><b>install.sh</b> runs scripts/install.py with the system Python interpreter and administrator privileges. With no option it starts interactive installation or an upgrade. Use a clean checkout. It asks you to confirm idle operation, discovers the newest eligible qFT8 release, stages files, sets up services and checks the switch. The first installation also asks you to accept upstream terms.</p>
+<p><b>--check</b> performs preflight only. It checks the ARM64 kernel, arm64 package architecture, Trixie, a Raspberry Pi model string and at least 1 GiB free space. The recognised family includes Zero 2 W, Pi 3–5, 400, 500 and Compute Module 3–5 variants. Recognition is a software prerequisite. Physical combinations still require commissioning.</p>
+<p><b>--verify</b> repeats preflight and checks running software and the service-owned listener. It leaves packages alone. It checks the full running revision and version against the active installation. A local installation also checks the intended checkout before committing the upgrade. A console update can legitimately leave the checkout behind. See Which build is running? in Recover or upgrade locally. You cannot combine it with --check. Successful verification is followed by a client receive check.</p>
+<h3>Inspect the current station</h3>
+<pre><code>systemctl is-active qft8-bridge qft8-appliance
+curl -fsS http://localhost:8080/health
+curl -fsS http://localhost:8080/api/status | python3 -m json.tool</code></pre>
+<p>The first endpoint reports snapshot availability. The second contains private station details. For a bug report prefer the filtered ZIP.</p>
+<h3>Read the exit status</h3>
+<p>Run <code>echo $?</code> immediately after a command in the same shell. Zero means the requested command completed. A Python argument parser normally returns 2 for an invalid option, with usage on standard error. The installer returns 1 for a handled installation failure. Treat other non-zero results as incomplete and read the message before retrying. Never paste a secret into a command line.</p>
+<h2 id="bridge-cli">Bridge maintenance commands</h2>
+<p>Use the installed bridge.py script for a controlled change to the running bridge. The console applies the same values through the maintenance worker. Always run show first and replace REVISION in one of the following examples with the revision it prints.</p>
+<pre><code>app=/opt/qft8-appliance/current/src/qft8_appliance
+sudo python3 -I "$app/bridge.py" show</code></pre>
+<p><b>show</b> reads the installed name, TX volume and revision. It omits passwords. <b>apply</b> requires both <code>--name</code> and <code>--tx-volume</code>. Use your own verified level in place of LEVEL. Quote names containing spaces.</p>
+<pre><code>sudo python3 -I "$app/bridge.py" apply \
+  --name "Field station" --tx-volume LEVEL --expect REVISION</code></pre>
+<p><b>restart</b> reopens the bridge with its existing settings. <b>restore</b> recovers the preceding saved name and volume if a backup exists. Choose one operation. Run show again before any later change.</p>
+<pre><code>sudo python3 -I "$app/bridge.py" restart --expect REVISION
+sudo python3 -I "$app/bridge.py" restore --expect REVISION</code></pre>
+<p><b>--expect</b> protects against overwriting an intervening change. If it fails, compare the new output from show with your intended values. The Python option <code>-I</code> isolates the installed script from user Python settings.</p>
+<p>For changes, inhibit RF, disable TX, disconnect clients and review the displayed values before typing yes. The tool checks ownership and connections, preserves the audio environment and verifies the restart. A busy listener, an unexpected environment file or a missing backup needs investigation before retrying.</p>
+<h2 id="display-cli">Display utility</h2>
+<p>Run <code>qft8_appliance.display</code> from the checkout to generate a single preview without altering the installed output. The image backend requires Pillow, DejaVu fonts and the SVG converter for the startup image.</p>
+<pre><code>cd ~/qFT8PiBridge
+PYTHONPATH=src python3 -m qft8_appliance.display \
+  --backend image --once --page radio \
+  --width 320 --height 240 --output /tmp/radio.png</code></pre>
+<ul><li><b>--backend</b> is required. Choose image for PNG, hdmi for the available graphics display or st7789 for a direct panel. Avoid a second process on an active hardware output.</li>
+<li><b>--output</b> defaults to /tmp/qft8-status.png. Choose a writable location. <b>--width</b> and <b>--height</b> default to 240 pixels each for an image. Use at least 128 on each axis. Physical outputs use their own geometry.</li>
+<li><b>--page</b> accepts auto, overview, radio, network, system or power. Auto is the default. <b>--interval</b> sets automatic rotation in seconds from 3 to 60, default 8.</li>
+<li><b>--once</b> draws one status frame and exits. <b>--splash</b> draws only the startup frame. Omit both to run continuously. Stop an interactive run with Ctrl+C.</li>
+<li><b>--profile</b> supplies the ST7789 panel JSON and is required for that backend. <b>--input-profile</b> supplies optional button JSON for continuous runs. It defaults to DISPLAY_INPUT_PROFILE when set. Keep button inputs separate from panel outputs.</li></ul>
+<p>A preview uses the installed station snapshot. On a separate computer expect a waiting message. Use the installed service for everyday operation.</p>
+<h2 id="settings-cli">Display preferences utility</h2>
+<p><code>settings.py</code> maintains the local page and interval in display.env. It is useful on a display commissioned before browser preferences were enabled. Once preferences.json exists, apply and restore refuse to replace the browser’s selection. Use Settings → Display pages instead.</p>
+<pre><code>app=/opt/qft8-appliance/current/src/qft8_appliance
+sudo python3 -I "$app/settings.py" show
+sudo python3 -I "$app/settings.py" preview \
+  --page auto --interval 12</code></pre>
+<p><b>show</b> prints current local preferences. <b>preview</b> compares the current values with your intended values without saving. Supply both <b>--page</b> and <b>--interval</b>. Choose auto, overview, radio, network, system or power and an integer from 3 to 60 seconds.</p>
+<p><b>apply</b> saves the pair and restarts the display. The service must be active, the local configuration must be secure and the expected revision must match. Replace REVISION with the value returned by preview.</p>
+<pre><code>sudo python3 -I "$app/settings.py" apply \
+  --page auto --interval 12 --expect REVISION</code></pre>
+<p><b>restore</b> takes the previous page and interval from the local backup while keeping other hardware settings. Obtain a fresh revision from show before restoring.</p>
+<pre><code>sudo python3 -I "$app/settings.py" restore --expect REVISION</code></pre>
+<p><b>--expect</b> is the revision of the saved local values. The value changes when the settings change. If the display fails to restart, check its service before trying again.</p>
+<h2 id="sensors">Power and audio utilities</h2>
+<h3>Read the UPS once or in a short series</h3>
+<pre><code>cd ~/qFT8PiBridge
+PYTHONPATH=src python3 -m qft8_appliance.power \
+  --backend waveshare-c --bus 1 --address 0x43 \
+  --shunt-ohms 0.01 --samples 5</code></pre>
+<p>Use the example only for the matching R010 board. The probe reads registers without setting calibration. It needs python3-smbus and permission to read the bus. Each JSON line gives bus and shunt voltage, current direction and available estimates.</p>
+<p><b>--backend</b> accepts waveshare-c. <b>--bus</b> takes 0–255. <b>--address</b> takes a 7-bit INA219 address from 0x40 to 0x4f, in decimal or hexadecimal. All three are required for a probe. <b>--shunt-ohms</b> accepts 0.01 or 0.1. Omit it to leave current and power unknown. <b>--samples</b> accepts 1–60, default 5, two seconds apart.</p>
+<p><b>--monitor</b> runs the installed profile continuously instead of using probe arguments. The qft8-power service owns this mode and writes the status and checkpoint. Avoid two monitor writers.</p>
+<h3>Inspect the audio path</h3>
+<pre><code>cd ~/qFT8PiBridge
+PYTHONPATH=src python3 -m qft8_appliance.radio
+cat /run/qft8-radio-audio/status.json | python3 -m json.tool</code></pre>
+<p>With no options the utility reports the current account’s sources, sinks and defaults. SSH may use a different audio session. The second command shows the bridge account’s observation. The radio utility’s only operating flag, <b>--monitor</b>, runs the continuous observer under qft8-radio-audio. It does not open streams or change routing.</p>
+<h2 id="network-cli">Network recovery utility</h2>
+<p>The installed copy of network.py is <code>/usr/local/lib/qft8-network-recovery.py</code>. Use a wired or known working home connection when maintaining it. Switching the Wi-Fi interface can interrupt an SSH session.</p>
+<pre><code>helper=/usr/local/lib/qft8-network-recovery.py
+systemctl status qft8-network.timer --no-pager
+sudo python3 "$helper" --help</code></pre>
+<p><b>--provision</b> is the installer operation. It looks for a NetworkManager Wi-Fi interface able to provide an access point. On first use it asks for a hotspot name and password. It picks the first free subnet from 192.168.50.0/24 through 192.168.59.0/24 and uses the .1 address. Later runs reload and verify the existing profile.</p>
+<p><b>--rotate-password</b> prompts twice for a replacement key. Use the home network with the hotspot inactive. Keep it separate from the bridge password. Choose one operation per invocation.</p>
+<pre><code>sudo python3 "$helper" --rotate-password</code></pre>
+<h3>When a hotspot join times out</h3>
+<p>The appliance hotspot uses WPA2 with AES (CCMP). Protected management frames (PMF) are disabled for client compatibility. Nearby devices could force a disconnect. Keep the password private and use SSH for sensitive work. This setting applies only to the appliance hotspot. Home Wi-Fi retains its own security settings.</p>
+<p>Install this change locally with <code>./install.sh</code> from the existing checkout while connected at home. The installer updates the hotspot profile and checks the saved password and PMF setting. There is no mode to choose. Renaming the hotspot or changing its password retains this policy.</p>
+<p>With TX disabled and clients disconnected, choose Station → Network → Start hotspot. Join the displayed network and open the displayed address on port 8080. Leave Keep connection untouched for a two-minute trial. After returning home, collect a support ZIP if joining failed. In journal/wireless.json, AP-STA-POSSIBLE-PSK-MISMATCH indicates a possible key exchange failure. Forget the network on the client and rejoin with the current password.</p>
+<p><b>No arguments</b> performs one recovery pass. Leave this to qft8-network.timer. It first runs about a minute after boot and normally repeats 30 seconds after the last pass. It allows a connection attempt to finish before starting a hotspot.</p>
+<h3>Forced recovery</h3>
+<p>If a configured Pi joins an unreachable network, shut it down safely. On the card’s boot partition create an empty file called <code>qft8-force-hotspot</code>. Boot the Pi, join the recorded hotspot and correct the connection. Remove the marker before returning to normal operation.</p>
+<pre><code>sudo rm /boot/firmware/qft8-force-hotspot
+sudo systemctl reboot</code></pre>
+<p>Use the reboot only after disconnecting all operating clients and disabling TX. A marker cannot create an unprovisioned profile.</p>
+<h2 id="workers">Console and service utilities</h2>
+<p>These programs start under systemd. They have no operator command-line switches. Inspect the service that owns the function instead of starting another copy.</p>
+<p><b>server.py</b> runs as qft8-appliance. It serves the console, manual and fixed API operations on port 8080. If the website loads but values disappear, check the health endpoint and the collector journal. A second server cannot bind the same port.</p>
+<p><b>maintenance.py</b> handles one request per qft8-updates@ instance. It expects an accepted Unix socket on standard input. It checks offers, installs selected components and handles confirmed station controls, credential changes, Wi-Fi trials and support requests. A completed instance normally exits. Check the listening socket when no job is running.</p>
+<p><b>recover_install.py</b> runs as qft8-install-recovery before startup. It checks pending switches and restores a previous installation when possible. A missing previous target needs local attention. Preserve the state directory and backup card. This program cannot reverse an OS package upgrade.</p>
+<p><b>support.py</b> is a library called by the maintenance worker. It takes no shell arguments and has no standalone entry point. Use Station → Support → Report a problem. Its lock prevents simultaneous collections. A missing source is listed in the manifest and other sources can still be collected.</p>
+<pre><code>systemctl is-active qft8-updates.socket
+sudo journalctl -b -u qft8-appliance -n 30 --no-pager
+sudo journalctl -b -u 'qft8-updates@*.service' \
+  -n 30 --no-pager</code></pre>
+<p>These are local troubleshooting views. Raw journal text can contain private information. Review it before sharing.</p>
+<h3>Network and recovery services</h3>
+<p>The qft8-network timer starts about a minute after boot and schedules the next check 30 seconds after the last run finishes. Its service can be inactive between runs. The qft8-updates socket waits for work in the same way. Inspect them with <code>systemctl list-timers qft8-network.timer</code> and <code>systemctl status qft8-updates.socket</code>.</p>
+<h2 id="maintainers">Manual and repository utilities</h2>
+<h3>Build the handbook</h3>
+<p>Run the following from a checkout on a development machine with Python 3, Pandoc, WeasyPrint, rsvg-convert, DejaVu fonts, Poppler and EPUBCheck. The appliance already includes the finished editions.</p>
+<pre><code>python3 scripts/build_manual.py dist</code></pre>
+<p>The one positional argument is the destination directory. The builder checks VERSION, uses docs/manual/index.html and local illustrations, lays out the two paper sizes, checks the chapter pages and validates EPUB 3. The manual workflow publishes successful main builds to Pages. Update the offline files in docs/manual when editing the handbook.</p>
+<h3>Repository administration</h3>
+<p><code>python3 scripts/configure_github.py</code> uses the authenticated GitHub CLI to check the public upstream repository, administrative access and main protection. Without arguments it makes no changes. The sole change flag <code>--apply</code> is for the maintainer. It checks required builds, applies branch and merge policy, metadata, Actions permissions, private vulnerability reporting, Dependabot, secret protection and CodeQL where supported. Review any reported failure individually. Earlier successful operations may already be active.</p>
+<h3>Development checks</h3>
+<pre><code>python3 -m unittest discover -s tests -v
+node --check web/app.js
+python3 tests/browser_power.py</code></pre>
+<p>The first command discovers project tests. The second checks JavaScript syntax. The last exercises the console with local fixtures using Playwright and Chromium. It takes no flags. Set CHROMIUM_PATH for a custom executable. These checks do not connect to a live radio.</p>
+<h3>Rebuild the illustrated edition</h3>
+<p>On a development workstation run <code>python3 scripts/capture_manual.py</code> with Playwright Chromium and Pillow. An optional directory argument writes comparison images elsewhere. Run <code>python3 scripts/diagrams.py</code> without arguments to rebuild the signal paths and icon key. Run <code>python3 scripts/handbook.py --write</code> after reviewing chapter mappings. Run without flags to detect drift. Then build the publications and check the acceptance report in docs/author. These commands need a writable checkout, no root access and no connection to a station. A non-zero result blocks publication.</p>
+<h2 id="terms">Glossary and further reading</h2>
+<p><b>Bridge</b> — qFT8 on the Pi providing radio access. <b>Client</b> — the operating application. <b>CAT</b> — computer control of tuning and other radio functions. <b>PTT</b> — push to talk, the keying control. <b>RX / TX</b> — receive and transmit.</p>
+<p><b>FT8</b> — digital mode with alternating 15-second intervals. <b>UTC</b> — common time reference. <b>Decode</b> — a message recovered from audio. <b>QSO</b> — a radio contact. <b>USB-D</b> — upper sideband data mode. The USB cable uses Universal Serial Bus, a different use of USB.</p>
+<p><b>LAN</b> — local network. <b>SSID</b> — Wi-Fi network name. <b>TCP</b> — the network transport connecting applications. <b>SSH</b> — secure remote shell. <b>API</b> — software interface for exchanging data. <b>GPIO</b> — programmable pins on the Pi. <b>UPS</b> — backup power supply. <b>mAh</b> — milliampere hours, a measure of charge.</p>
+<p>For operating controls consult the <a href="https://github.com/lquesada/qFT8/blob/v3.47/docs/manual/index.html">qFT8 3.47 manual source</a>. For appliance changes see the <a href="https://github.com/jamesvcc/qFT8PiBridge">project repository</a>. These external links require Internet access.</p>
+<h2 id="roadmap">Roadmap</h2>
+<p>The appliance monitors a bridge, provides a local console and can drive optional displays. The operating client owns contacts and transmission decisions. Consult <a href="#hardware-check">Check a new radio or accessory</a> before relying on a particular combination in the field.</p>
+<p>Review current priorities in the <a href="https://github.com/jamesvcc/qFT8PiBridge/blob/main/ROADMAP.md">project roadmap</a>. Equipment under evaluation has no guaranteed delivery date.</p>
+<h2 id="release-100">Release notes · 1.0.0</h2>
+<p><b>v1.0.0 · December 2026</b></p>
+<p>Run a qFT8 bridge beside a USB radio on Raspberry Pi OS Lite, Trixie ARM64. Use qFT8 on your operating device for contacts. Check the connection, audio, timing and radio status in the browser. Add a screen, buttons or a supported power monitor as needed.</p>
+<h3>Before installing</h3>
+<p>Use a private network. The HTTP console has no login and allows maintenance and password changes. Terminal requires a Linux login but HTTP exposes credentials in transit. Never forward these ports. Keep network codes and the physical screen private.</p>
+<p>Read <a href="#install">Install and verify</a> for a new card or <a href="#recovery">Recover or upgrade locally</a> for an existing station. Keep a restorable backup, inhibit transmission and disconnect clients. Check the published SHA256SUMS against downloaded assets. Verify the active revision after installation and test reception before use.</p>
+<h3>Documentation and support</h3>
+<p>Keep the offline manual, A4 or US Letter PDF or EPUB with your equipment. The <a href="#hardware-check">hardware check</a> describes what to record. Simulated illustrations cannot establish physical HDMI, radio, phone or power-loss behaviour. See <a href="#support">Report a problem</a> for help.</p>
+<h3>Known issues</h3>
+<p><a href="https://github.com/jamesvcc/qFT8PiBridge/issues/37">#37</a> If the local name fails after returning from the hotspot, open the displayed IP address on port 8080. Check from another device before travel.</p>
+<p><a href="https://github.com/jamesvcc/qFT8PiBridge/issues/48">#48</a> Installation now checks the service after selecting its launcher and avoids repeating the default name prefix. If verification stops, inspect the local log and confirm the bridge name before retrying. A clean installation on your board still needs verification.</p>
+<h3>Credits</h3>
+<p>James Currie-Cathey (G5JCC) · GPL-3.0-or-later. Thanks to the author of <a href="https://github.com/lquesada/qFT8">qFT8</a>. Obtain qFT8 separately under its own terms.</p>

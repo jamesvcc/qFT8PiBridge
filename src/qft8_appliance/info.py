@@ -1,0 +1,205 @@
+# =============================================================================
+#  qFT8PiBridge
+#  Raspberry Pi Appliance for qFT8 Bridge
+# =============================================================================
+#
+#  Copyright (C) 2026 James Currie-Cathey (G5JCC)
+#
+#  SPDX-License-Identifier: GPL-3.0-or-later
+#
+#  This program is free software: you can redistribute it and/or modify
+#  it under the terms of the GNU General Public License as published by
+#  the Free Software Foundation, either version 3 of the License, or
+#  (at your option) any later version.
+#
+#  This program is distributed in the hope that it will be useful,
+#  but WITHOUT ANY WARRANTY; without even the implied warranty of
+#  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+#
+#  See the LICENSE file for the full licence terms.
+#
+#  Project:     https://github.com/jamesvcc/qFT8PiBridge
+#  Author:      James Currie-Cathey (G5JCC)
+#  Maintainer:  James Currie-Cathey (G5JCC)
+#
+#  Purpose:     Read local qFT8 bridge telemetry without control access.
+#
+# =============================================================================
+
+"""Local qFT8 API v1. Only the selected fields can reach the LAN console."""
+
+from collections import deque
+import http.client
+import json
+import math
+import time
+
+LIMIT = 65536
+
+
+def unique_fields(pairs):
+    data = dict(pairs)
+    if len(data) != len(pairs):
+        raise ValueError("Duplicate status field")
+    return data
+
+
+def fetch(path):
+    connection = http.client.HTTPConnection("127.0.0.1", 13502, timeout=.6)
+    try:
+        connection.request("GET", path, headers={"Connection": "close"})
+        response = connection.getresponse()
+        if response.status != 200:
+            return None
+        data = response.read(LIMIT + 1)
+        if len(data) > LIMIT:
+            return None
+        document = json.loads(data, object_pairs_hook=unique_fields)
+        json.dumps(document, allow_nan=False)
+        if not isinstance(document, dict):
+            return None
+        stamp = document.get("time_utc")
+        if type(stamp) is int and abs(time.time()*1000 - stamp) <= 15000:
+            return document
+    except (OSError, http.client.HTTPException, ValueError, RecursionError, OverflowError):
+        pass
+    finally:
+        connection.close()
+    return None
+
+
+def select(doc):
+    if (not isinstance(doc, dict) or type(doc.get("api_version")) is not int
+            or doc["api_version"] != 1 or doc.get("app") != "qFT8"
+            or doc.get("served_by") != "bridge"):
+        return None
+
+    def field(path, kind=str):
+        value = doc
+        for part in path.split("."):
+            if not isinstance(value, dict):
+                return None
+            value = value.get(part)
+        if kind is float:
+            if type(value) in (int, float) and -1e15 < value < 1e15 and math.isfinite(value):
+                return value
+        elif kind is str:
+            if isinstance(value, str) and value.isprintable():
+                return value[:96]
+        elif type(value) is kind and (kind is bool or 0 <= value < 10**15):
+            return value
+        return None
+
+    if field("bridge.role") != "server" or field("bridge.port", int) != 13498:
+        return None
+    clients = field("bridge.clients_connected", int)
+    connected = clients == 1
+    sharing = field("bridge.client_pushes_status", bool) if connected else None
+    data = {
+        "version": field("app_version"), "listening": field("bridge.listening", bool),
+        "clients": clients, "encryption": field("bridge.encryption"),
+        "client_version": field("bridge.client_app_version") if connected else None,
+        "sharing": sharing, "serial_open": field("radio.port_open", bool),
+        "serial_rx": field("radio.last_serial_rx_utc", int),
+        "keyed": field("radio.keyed", bool),
+        "audio_error": bool(field("audio.input.error") or field("audio.output.error")),
+        "input_open": field("audio.input.open", bool),
+        "output_open": field("audio.output.open", bool),
+        "sample_rate": field("audio.input.sample_rate", int),
+        "input_device": field("audio.input.device"), "output_device": field("audio.output.device"),
+    }
+    if sharing:
+        for key, path, kind in (
+            ("model", "radio.model", str), ("cat", "radio.cat.state", str),
+            ("frequency_hz", "radio.frequency_hz", int), ("band", "radio.band", str),
+            ("radio_mode", "radio.radio_mode", str), ("mode", "activity.mode", str),
+            ("activity", "activity.state", str), ("tx_armed", "activity.tx_armed", bool),
+            ("level_dbfs", "audio.input.level_dbfs", float), ("silent_s", "audio.input.silent_s", float),
+            ("clock_synced", "clock.synced", bool), ("clipping", "audio.input.clipping", bool), ("offset_ms", "clock.offset_ms", float),
+            ("last_decode", "activity.last_decode_utc", int),
+            ("slot_decodes", "activity.decodes_last_slot", int),
+            ("recent_decodes", "activity.decodes_last_10min", int),
+        ):
+            data[key] = field(path, kind)
+    return data
+
+
+def fault_history(doc):
+    """Return bounded public history and whether the link evidence permits work."""
+    rows = doc.get("faults", [])
+    if not isinstance(rows, list):
+        return [], False
+    recent = deque(maxlen=16)
+    last_active = None
+    valid = True
+    # Apply the display cap only after checking the entire size-limited reply.
+    for row in rows:
+        if (not isinstance(row, dict) or type(row.get("active")) is not bool
+                or any(not isinstance(row.get(key), str) or not row[key].strip()
+                       or not row[key].isprintable() or row[key] != row[key].strip()
+                       for key in ("code", "component"))):
+            valid = False
+            continue
+        if row["code"] != "LINK_LOST":
+            continue
+        if row["component"] != "bridge":
+            valid = False
+            continue
+        event = {"code": "LINK_LOST", "active": row["active"]}
+        for key in ("first_utc", "last_utc", "recovered_utc"):
+            stamp = row.get(key)
+            if type(stamp) is int and 0 <= stamp < 10**15:
+                event[key] = stamp
+        recent.append(event)
+        if event["active"]:
+            last_active = event
+    if last_active is not None and not any(event["active"] for event in recent):
+        # Keep the reason visible even if later recovered events filled the list.
+        recent[0] = last_active
+    return list(recent), valid and last_active is None
+
+
+def maintenance_reason(data):
+    if not data:
+        return "qFT8 status unavailable"
+    if data.get("keyed") is True or data.get("tx_armed") is True:
+        return "Stop transmitting and disable TX"
+    if data.get("clients"):
+        return "Disconnect the qFT8 client"
+    if any(row["active"] for row in data.get("faults", [])):
+        if data.get("client_closed"):
+            return "Client closed the connection. Reconnect and use Disconnect"
+        return "Client link lost. Reconnect, then disconnect normally"
+    if data.get("health") != "ok":
+        return "qFT8 health " + (data.get("health") or "unavailable")
+    if data.get("listening") is not True:
+        return "Bridge listener unavailable"
+    return "Cannot confirm idle station. Check activity and TX state"
+
+
+def snapshot():
+    started = time.monotonic()
+    doc = fetch("/status")
+    data = select(doc)
+    if data is not None:
+        report = fetch("/health") or {}
+        health = report.get("state")
+        # Classify the exact observed upstream string without publishing free text.
+        data["client_closed"] = (health == "fault" and report.get("reason") ==
+                                 "the link to the client was lost: the client closed the connection")
+        if time.monotonic() - started > 3:
+            return None
+        data["health"] = health if health in ("ok", "degraded", "fault") else None
+        data["faults"], link_clear = fault_history(doc)
+        # A disconnected bridge reports null client-only activity fields.
+        activity = doc.get("activity")
+        data["maintenance_idle"] = (
+            link_clear
+            and data["clients"] == 0 and data["listening"] is True
+            and data["keyed"] is False and data["health"] == "ok"
+            and isinstance(activity, dict) and "tx_armed" in activity
+            and (activity["tx_armed"] is None or activity["tx_armed"] is False)
+            and "state" in activity and activity["state"] in (None, "idle")
+        )
+        data["maintenance_reason"] = None if data["maintenance_idle"] else maintenance_reason(data)
+    return data

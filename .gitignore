@@ -1,0 +1,40 @@
+# Python and local development
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.coverage
+coverage.xml
+htmlcov/
+build/
+dist/
+*.egg-info/
+
+# JavaScript tooling (if introduced)
+node_modules/
+
+# Editor and OS files
+.DS_Store
+.idea/
+.vscode/
+*.swp
+
+# Credentials and appliance-specific data
+.env
+.env.*
+!.env.example
+config.local.*
+config.sh
+bridge.env
+*.pem
+*.key
+secrets/
+private/
+*.log
+diagnostics/
+backups/
+*.tar.gz
+*.img
+*.img.xz

@@ -1,0 +1,53 @@
+<!--
+  =============================================================================
+   qFT8PiBridge
+   Raspberry Pi Appliance for qFT8 Bridge
+  =============================================================================
+
+   Copyright (C) 2026 James Currie-Cathey (G5JCC)
+
+   SPDX-License-Identifier: GPL-3.0-or-later
+
+   This program is free software: you can redistribute it and/or modify
+   it under the terms of the GNU General Public License as published by
+   the Free Software Foundation, either version 3 of the License, or
+   (at your option) any later version.
+
+   This program is distributed in the hope that it will be useful,
+   but WITHOUT ANY WARRANTY; without even the implied warranty of
+   MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+
+   See the LICENSE file for the full licence terms.
+
+   Project:     https://github.com/jamesvcc/qFT8PiBridge
+   Author:      James Currie-Cathey (G5JCC)
+   Maintainer:  James Currie-Cathey (G5JCC)
+
+   Purpose:     Render the branded appliance startup screen.
+
+  =============================================================================
+-->
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-labelledby="title desc">
+  <title id="title">qFT8PiBridge startup</title>
+  <desc id="desc">Branded startup screen with the original G5JCC radio mast and callsign.</desc>
+  <rect width="240" height="240" fill="#0B1E34"/>
+  <g transform="translate(56 12) scale(0.5333333333333333)">
+    <rect width="240" height="240" rx="52" fill="#0B1E34"/>
+  <g transform="translate(13 7)"><g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <g stroke="#5DD5CB" stroke-width="7">
+      <path d="M79 57Q53 83 79 109M63 40Q19 83 63 126M46 24Q-11 83 46 142"/>
+      <path d="M137 57Q163 83 137 109M153 40Q197 83 153 126M170 24Q227 83 170 142"/>
+    </g>
+    <g stroke="#F4F6F8" stroke-width="6">
+      <path d="M108 63V93M108 90L76 175M108 90L140 175M96 120L128 148L86 149L116 117"/>
+      <path d="M83 155L133 166"/>
+    </g>
+  </g>
+    <path d="M12 204Q111 147 169 182H214" stroke="#F4F6F8" stroke-width="6" fill="none" stroke-linecap="round"/>
+    <circle cx="173" cy="182" r="9" fill="#0B1E34" stroke="#C58A44" stroke-width="5"/>
+  </g>
+  </g>
+  <text x="120" y="165" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="23" font-weight="700" fill="#F4F6F8">qFT8PiBridge</text>
+  <text x="120" y="190" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="15" font-weight="700" fill="#5DD5CB">G5JCC</text>
+</svg>
