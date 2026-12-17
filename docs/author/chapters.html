@@ -55,11 +55,13 @@
 <li>With power disconnected, insert the card. Leave accessories and the radio disconnected for the first boot. Power up and find the Pi in your router’s device list.</li>
 <li>Open a terminal on your computer. For an account named operator and a Pi named qft8-field, use <code>ssh operator@qft8-field.local</code>. Substitute your own details. Confirm the host identity. Continue at the Pi’s shell prompt.</li></ol>
 <h3>Install on a new card</h3>
-<p>Leave the radio unplugged. Git selects main, the stable branch. Run these commands on the Pi as your normal user. For an existing checkout, follow <a href="#recovery">Recover or upgrade locally</a>.</p>
+<p>Leave the radio unplugged. Git starts on main. Switch to beta before installing this test build. Run these commands on the Pi as your normal user. For an existing checkout, follow <a href="#recovery">Recover or upgrade locally</a>.</p>
 <pre><code>sudo apt update &amp;&amp;
 sudo apt install -y git &amp;&amp;
 git clone https://github.com/jamesvcc/qFT8PiBridge.git &amp;&amp;
 cd qFT8PiBridge &amp;&amp;
+git switch beta &amp;&amp;
+./install.sh --check &amp;&amp;
 ./install.sh &amp;&amp;
 ./install.sh --verify &amp;&amp;
 hostname -I</code></pre>
@@ -238,11 +240,14 @@ cat /run/qft8-recovery/status.json</code></pre>
 <p><b>Console QR</b> opens the current URL. For <b>Hotspot QR</b> enter the actual hotspot password again. The code contains that key. Let the other device scan it privately and choose Hide QR. Codes are produced locally and expire from view after one minute.</p>
 <h2 id="display">Screen and buttons</h2>
 <p>Choose <b>none</b> to use the web console alone. <b>image</b> writes a virtual preview to <code>/run/qft8-display/status.png</code>. <b>hdmi</b> uses SDL KMSDRM on Raspberry Pi OS Lite without a desktop. The installer includes Pygame, SDL, DRM, GBM and Mesa libraries. The display service uses the video and render groups. It checks for a connected HDMI port and retries from fallback about every 15 seconds. Check Settings → Screen and buttons. If fallback persists, check the cable, monitor input and whether another application owns the display. A running service alone cannot verify the picture. HDMI and direct SPI panels are experimental. A virtual fallback lets the station keep running if the screen cannot open.</p>
-<h3>Fit an ST7789 panel</h3>
+<h3>Choose your display on a new card</h3>
+<p>Choose 1 for no display, 2 for a matching Mini PiTFT, 3 for HDMI, 4 for a custom ST7789 profile or 5 for a virtual image. Existing display settings are retained.</p>
+<p>On a Zero 2 W, confirm option 2 only for a 240 × 240 Mini PiTFT with SPI0 CE0, DC GPIO25, backlight GPIO22 and no GPIO reset. The installer enables SPI if necessary and sets 4 MHz, rotation 180° and row 80. If prompted to reboot, restart the Pi and rerun <code>./install.sh</code> in the checkout. Confirm buttons only for matching wiring. Check the alignment grid and both buttons before field use. An existing panel.json is preserved.</p>
+<h3>Fit a custom ST7789 panel</h3>
 <p>With power off, check the manufacturer’s wiring, chip select and polarity. Enable SPI in raspi-config. Copy <code>docs/display/st7789-profile.example.json</code> to a working file called <code>panel.json</code>. Fill in gpiochip, DC line, bus, CS, native width, height, RAM dimensions and x/y offsets. Use GPIO line offsets. Set reset and active-high backlight only when wired. Check rotation, inversion and BGR. Start at 4 MHz.</p>
 <pre><code>sudo install -D -m 0644 panel.json \
   /etc/qft8-display/panel.json</code></pre>
-<p>Select <b>st7789</b> during setup. For an existing installation edit <code>/etc/qft8-display/display.env</code> and set <code>DISPLAY_BACKEND=st7789</code>. Rerun the installer for permissions and dependencies.</p>
+<p>Select <b>4</b> during setup. For an existing installation edit <code>/etc/qft8-display/display.env</code> and set <code>DISPLAY_BACKEND=st7789</code>. Rerun the installer for permissions and dependencies.</p>
 <p>On an ST7789 installation without a configured input profile, the installer offers the two active-low buttons on gpiochip0 lines 23 and 24. Confirm only if the wiring matches. It can enable an existing buttons.json instead. Other wiring requires a verified local profile. Existing input assignments are retained.</p>
 <p>For two buttons adapt <code>docs/display/buttons.example.json</code> and install as <code>/etc/qft8-display/buttons.json</code>. The example uses active-low lines 23 and 24 on gpiochip0. Verify these on your board. Add the following line to display.env, then restart the display.</p>
 <pre><code>DISPLAY_INPUT_PROFILE=/etc/qft8-display/buttons.json</code></pre>
@@ -294,6 +299,7 @@ cd qFT8PiBridge &amp;&amp;
 git switch --track origin/beta &amp;&amp;
 git status -sb</code></pre>
 <p>Expect beta tracking origin/beta. Review the revision, disconnect the radio, then run <code>./install.sh &amp;&amp; ./install.sh --verify</code>. If the switch fails, stop. To return to your working setup, shut down safely and boot the original card.</p>
+<p>After installing beta, save Beta Release in Update to follow beta. To switch a clean local clone back, run <code>git fetch origin &amp;&amp; git switch main &amp;&amp; git merge --ff-only origin/main</code> in the checkout. Check HEAD against origin/main before reinstalling and verifying. Save Stable on 1.0.0. Keep a backup, inhibit TX and disconnect clients before either change.</p>
 <h3>What each update changes</h3>
 <p><b>qFT8PiBridge</b> updates the console and runtime. Reload after reconnecting. Where available, Restore previous appliance returns to the previous runtime. Back up the card, inhibit TX and close operating clients. Use Update for compatible releases including managed services. Preserve any local changes separately. Keep the network and screen private. A photograph can reveal the home Wi-Fi password.</p>
 <p><b>qFT8</b> uses the latest stable ARM64 release from the author on every channel. The bridge restarts. Confirm the new version under Station and reconnect the client.</p>
@@ -560,7 +566,7 @@ python3 tests/browser_power.py</code></pre>
 <p>The appliance monitors a bridge, provides a local console and can drive optional displays. The operating client owns contacts and transmission decisions. Consult <a href="#hardware-check">Check a new radio or accessory</a> before relying on a particular combination in the field.</p>
 <p>Review current priorities in the <a href="https://github.com/jamesvcc/qFT8PiBridge/blob/main/ROADMAP.md">project roadmap</a>. Equipment under evaluation has no guaranteed delivery date.</p>
 <h2 id="release-100">Release notes · 1.1.0-beta.1</h2>
-<p><b>v1.1.0-beta.1 · Field test only.</b> This working build adds Current Release and Beta Release to Update. Hardware checks, including a round trip between branches, remain outstanding.</p>
+<p><b>v1.1.0-beta.1 · Field test only.</b> This working build adds a Zero 2 W Mini PiTFT installation preset and brings Current Release and Beta Release to Update. Hardware checks, including a round trip between branches, remain outstanding.</p>
 <h3>1.0.0</h3>
 <p><b>v1.0.0 · December 2026</b></p>
 <p>Run a qFT8 bridge beside a USB radio on Raspberry Pi OS Lite, Trixie ARM64. Use qFT8 on your operating device for contacts. Check the connection, audio, timing and radio status in the browser. Add a screen, buttons or a supported power monitor as needed.</p>

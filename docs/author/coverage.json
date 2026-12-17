@@ -1232,7 +1232,7 @@
     "scripts/configure_github.py": "642d2026d4e908eb74c282bb49571d7aacd502b8304922092ab6e04cc8e934c8",
     "scripts/diagrams.py": "6bd48e1279c7ee07f25f51551884930de75137b03e5dbd0accb323d1aba927cf",
     "scripts/handbook.py": "0bd3bcd0c628510f5748d46cc006a80e887fad24f6996108e8a4984d6dd8302e",
-    "scripts/install.py": "a344ddea3433fdd6470bd0ef4b8d861cc71ef1fff3bfc449e5db6069ddaa767a",
+    "scripts/install.py": "8338f7a9918a6e12a46dbc27ab20765640e413adc9846bf55bfd63d1f19d32c4",
     "scripts/maintenance.py": "e1f975d6545138687818f3b46326c0540ac077b4cfc9ecc451426b2f80968892",
     "scripts/recover_install.py": "77490d9a12dc38e94832c9bc6e744e2003e2a3695e85126daf49f35e24822c7b",
     "scripts/support.py": "cb05bd6d82e8037f8a87dd03dd3cb3e82ea8097eb5aff9b1a61da0f0ed8f5c58",

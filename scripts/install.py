@@ -347,6 +347,61 @@ def bridge_default(host):
             else "qFT8-" + host)[:64]
 
 
+MINI_PROFILE = ROOT / "docs/display/mini-pitft-240.json"
+
+
+def choose_screen(path):
+    from qft8_appliance.st7789 import profile
+    print("Choose your display")
+    print("  1  No display")
+    print("  2  240 × 240 SPI · Mini PiTFT on Zero 2 W")
+    print("  3  HDMI")
+    print("  4  Custom ST7789 · existing panel.json")
+    print("  5  Virtual image")
+    choice = input("Screen [1]: ").strip().lower() or "1"
+    display = {"1": "none", "2": "mini", "3": "hdmi", "4": "st7789", "5": "image"}.get(choice, choice)
+    if display in ("none", "image", "hdmi"):
+        return {"display": display}
+    if display == "st7789":
+        if not path.is_file() or path.is_symlink():
+            raise RuntimeError("Install the panel wiring profile first. See the Screen chapter.")
+        profile(path)
+        return {"display": display}
+    if display != "mini":
+        raise ValueError("Unknown display")
+    if not Path("/proc/device-tree/model").read_text().startswith("Raspberry Pi Zero 2 W"):
+        raise RuntimeError("Use a custom panel profile on this board.")
+    if path.parent.is_symlink() or path.exists() or path.is_symlink():
+        raise RuntimeError("Existing panel.json preserved. Review it and choose 4 for custom wiring.")
+    profile(MINI_PROFILE)
+    print("Mini PiTFT · ST7789 · SPI0 CE0 · DC GPIO25 · backlight GPIO22 · no reset line")
+    print("4 MHz · 180 degrees · row 80. Buttons are optional.")
+    if input("Confirm this wiring and enable SPI if needed [y/N]? ").strip().lower() not in ("y", "yes"):
+        raise RuntimeError("Display setup cancelled. Check the wiring before retrying.")
+    return {"display": "st7789", "mini": True}
+
+
+def prepare_mini_spi():
+    device = Path("/dev/spidev0.0")
+    if not Path("/dev/gpiochip0").is_char_device():
+        raise RuntimeError("GPIO chip 0 unavailable. Check the board and wiring.")
+    if not device.is_char_device():
+        if not shutil.which("raspi-config"):
+            raise RuntimeError("Install raspi-config and enable SPI before retrying.")
+        run("raspi-config", "nonint", "do_spi", "0")
+        for _ in range(20):
+            if device.is_char_device():
+                return
+            time.sleep(0.1)
+        raise RuntimeError("SPI0 CE0 unavailable. Reboot and rerun ./install.sh. Check SPI if this persists.")
+
+
+def write_mini_profile(path):
+    if path.parent.is_symlink() or path.exists() or path.is_symlink():
+        raise RuntimeError("Cannot safely create panel.json. Existing files preserved.")
+    atomic_text(path, MINI_PROFILE.read_text(), 0o644)
+
+
 def collect_options(first):
     from qft8_appliance import network, identity
     result = {}
@@ -362,15 +417,16 @@ def collect_options(first):
             raise RuntimeError("Enable I2C using raspi-config and rerun the installer.")
     panel = Path("/etc/qft8-display/display.env")
     if not panel.exists() and not (UNITS / "qft8-display.service").exists():
-        display = input("Screen [none/image/st7789/hdmi] (none): ").strip().lower() or "none"
-        if display not in ("none", "st7789", "image", "hdmi"):
-            raise ValueError("Unknown display")
-        if display == "st7789" and not panel.with_name("panel.json").exists():
-            raise RuntimeError("Install the panel wiring profile first. See the Screen chapter.")
-        result["display"] = display
+        result.update(choose_screen(panel.with_name("panel.json")))
     env = panel.read_text() if panel.exists() else result.get("display", "")
     if "st7789" in env and "DISPLAY_INPUT_PROFILE" not in env:
-        result["buttons"] = ask_buttons(panel.with_name("buttons.json"))
+        buttons = panel.with_name("buttons.json")
+        result["buttons"] = ask_buttons(buttons)
+        if result.get("mini") and result["buttons"] and buttons.exists():
+            from qft8_appliance.display_input import input_profile
+            keys = input_profile(buttons)
+            if keys["gpiochip"] == "/dev/gpiochip0" and {keys["a"], keys["b"]} & {7, 8, 9, 10, 11, 22, 25}:
+                raise RuntimeError("Button wiring conflicts with the Mini PiTFT. Review buttons.json.")
     result["hotspot"] = network.prepare_hotspot(bridge_default(platform.node())[:32]) or False
     return result
 
@@ -414,6 +470,9 @@ def options(first, answers):
         display = answers.get("display", "none")
         if display not in ("none", "st7789", "image", "hdmi"):
             raise ValueError("Unknown display")
+        if answers.get("mini"):
+            panel.parent.mkdir(exist_ok=True)
+            write_mini_profile(panel.with_name("panel.json"))
         if display == "st7789" and not panel.with_name("panel.json").exists():
             raise RuntimeError("Install the panel wiring profile first. See the Screen chapter.")
         if display != "none":
@@ -825,6 +884,8 @@ def install_locked(lock):
     log_event("New configuration" if first else "Existing configuration")
     log_event("Revision " + output("git", "-c", "safe.directory=" + str(ROOT), "-C", str(ROOT), "rev-parse", "HEAD"))
     answers = collect_options(first)
+    if answers.get("mini"):
+        prepare_mini_spi()
     from qft8_appliance import network
     print("Choices recorded. Keep this session open. Progress follows installation stages.")
     progress(1, "Preparing appliance files")

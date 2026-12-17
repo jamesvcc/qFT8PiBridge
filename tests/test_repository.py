@@ -46,6 +46,19 @@ class RepositoryTests(unittest.TestCase):
             self.assertNotIn('git clone --branch', source)
         self.assertIn('beta', (ROOT / 'CONTRIBUTING.md').read_text())
 
+    def test_beta_switch_instructions_and_publication_boundary(self):
+        readme = (ROOT / "README.md").read_text()
+        for branch in ("beta", "main"):
+            block = next(code for code in readme.split("```sh")[1:] if
+                         f'echo "Verified {branch}"' in code.split("```")[0]).split("```")[0]
+            for command in ("git status --porcelain", "git fetch origin", "git switch " + branch,
+                            "git merge --ff-only origin/" + branch, "./install.sh --check",
+                            "./install.sh --verify", "/opt/qft8-appliance/current/REVISION"):
+                self.assertIn(command, block)
+            self.assertNotIn("git push", block)
+        self.assertIn("Never open a pull request against or merge to `main` until the owner",
+                      (ROOT / "AGENTS.md").read_text())
+
     def test_upgrade_keeps_the_original_checkout(self):
         source = (ROOT / "docs/author/chapters.html").read_text()
         upgrade = source.split('<h2 id="recovery">', 1)[1].split("<h2 ", 1)[0]

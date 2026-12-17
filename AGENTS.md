@@ -12,7 +12,7 @@ Apply the [Definition of Done](docs/standards/DEFINITION_OF_DONE.md). Run and ve
 
 ## Project conventions
 
-- Keep `main` stable and use `beta` for new features. This owner decision of 17 December 2026 supersedes the single-branch rule in §11. Open feature pull requests against `beta`. Target `main` for stable maintenance and approved releases. Remove only short-lived working branches after merge. Preserve both long-lived branches. Do not rewrite history or publish releases without explicit authorisation.
+- Use `beta` for all work including fixes, tests, CI and documentation. This owner decision of 17 December 2026 supersedes the single-branch rule in §11. Open feature pull requests against `beta`. Never open a pull request against or merge to `main` until the owner explicitly authorises that publication. Remove only short-lived working branches after merge. Preserve both long-lived branches. Do not rewrite history or publish releases without explicit authorisation.
 - Follow [contribution guidance](CONTRIBUTING.md) and record substantial design decisions in [architecture](docs/architecture/README.md).
 - Apply the complete [source file header standard](docs/development/SOURCE_HEADERS.md) to every applicable new or modified original source file. Use the matching template; fill in the actual purpose and correct copyright year. Original project-owner work uses James Currie-Cathey (G5JCC); never assign ownership of another contributor's work or remove upstream notices.
 - GPL-3.0-or-later is mandatory for original project contributions. Check third-party licence compatibility and preserve attribution. Do not add a header to formats that cannot support comments.
@@ -40,9 +40,9 @@ Track confirmed public defects in [GitHub Issues](https://github.com/jamesvcc/qF
 
 The owner explicitly accepts HTTP for the integrated interactive Terminal. This replaces the earlier HTTPS requirement for Terminal in sections 6 and 7. Use the same private port 8080 with no external tab, certificate, extra management account or Internet dependency. Keep the ordinary console login-free. Require an existing non-root Linux login through pinned loopback SSH, exact Host and Origin checks, resource limits and disconnection cleanup. HTTP exposes credentials, output and session integrity to network interception. Use an isolated network. Do not expose either interface publicly.
 
-## Standing merge authority · owner decision of 15 December 2026
+## Standing merge authority · owner decision of 17 December 2026
 
-The repository owner authorises Codex to squash-merge pull requests implementing the owner's requested development work into jamesvcc/qFT8PiBridge main without asking for a separate merge confirmation. This includes maintenance of the approved HTTP Terminal within the security boundary above. This permission continues until the owner changes it.
+The repository owner authorises Codex to squash-merge pull requests implementing the owner's requested development work into jamesvcc/qFT8PiBridge beta only without asking for a separate merge confirmation. This includes maintenance of the approved HTTP Terminal within the security boundary above. This permission continues until the owner changes it.
 
 Before merging, verify scope against the request, review the final diff, resolve review threads and verify required checks and applicable security analysis on the exact current head. Use the protected pull request path with the expected head SHA. Recheck after changes. Verify the merged tree and report outstanding field checks.
 

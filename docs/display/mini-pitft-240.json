@@ -1,0 +1,18 @@
+{
+  "gpiochip": "/dev/gpiochip0",
+  "dc": 25,
+  "reset": null,
+  "backlight": 22,
+  "bus": 0,
+  "cs": 0,
+  "speed_hz": 4000000,
+  "width": 240,
+  "height": 240,
+  "ram_width": 240,
+  "ram_height": 320,
+  "x_offset": 0,
+  "y_offset": 80,
+  "rotation": 180,
+  "invert": true,
+  "bgr": false
+}

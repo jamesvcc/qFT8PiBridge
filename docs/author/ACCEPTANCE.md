@@ -27,3 +27,5 @@ WeasyPrint 70.0 produced 82 A4 and 85 US Letter pages. Both PDF outlines contain
 ## 1.1.0-beta.1 · 17 December 2026
 
 Review both release choices, the updated console capture and the warning about returning to an older build. Confirm the offer expires when the selected branch changes. Check the three choices after returning to 1.0.0. Physical testing remains outstanding.
+
+Mini PiTFT field check pending. On a clean Zero 2 W test with SPI off and on, verify rotation, colours, all four corners, buttons, reboot and return to main. Preserve the working card. Confirm separate HDMI, custom and headless flows.

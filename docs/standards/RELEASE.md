@@ -50,6 +50,6 @@ For the parentless 1.0.0 launch only, the product owner accepts the review in pl
 
 ## Branches and handbook corrections
 
-The owner designates main for stable installations and beta for public feature work. Both receive repository and manual checks. Only main deploys Pages. When publishing documentation corrections to the 1.0.0 handbook, check the original qualified root and require that only the reviewed documentation, test and CI paths have changed. A correction never qualifies a new software release. Publication of a new release still requires exact-revision qualification and owner dispatch.
+The owner designates main for stable installations and beta for all changes. Obtain explicit owner authorisation before opening any pull request to main or promoting changes. Both receive repository and manual checks. Only main deploys Pages. When publishing documentation corrections to the 1.0.0 handbook, check the original qualified root and require that only the reviewed documentation, test and CI paths have changed. A correction never qualifies a new software release. Publication of a new release still requires exact-revision qualification and owner dispatch.
 
 In 1.1 the console follows main and beta directly. Both branches supply installable code. Require review and checks before merging. Keep prerelease work on beta. Updating a branch does not publish a tag.

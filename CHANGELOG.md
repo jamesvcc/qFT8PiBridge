@@ -2,7 +2,7 @@
 
 ## 1.1.0-beta.1 · Unreleased · 17 December 2026
 
-Choose Current Release or Beta Release and review the precise appliance revision before installing. Returning to 1.0.0 restores the previous console. OS and qFT8 updates are unchanged.
+Set up a matching Zero 2 W Mini PiTFT during installation. Choose Current Release or Beta Release and review the precise appliance revision before installing. Returning to 1.0.0 restores the previous console. OS and qFT8 updates are unchanged.
 
 ## 1.0.0 · First public release · 17 December 2026
 

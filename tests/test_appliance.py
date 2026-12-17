@@ -50,6 +50,62 @@ spec.loader.exec_module(installer)
 
 
 class ApplianceTests(unittest.TestCase):
+    def test_mini_screen_and_existing_profile(self):
+        from qft8_appliance.st7789 import profile
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "panel.json"
+            read = Path.read_text
+            def model(file, *args, **kwargs):
+                if str(file) == "/proc/device-tree/model":
+                    return "Raspberry Pi Zero 2 W Rev 1.0"
+                return read(file, *args, **kwargs)
+            with patch.object(Path, "read_text", model):
+                with patch("builtins.input", side_effect=["2", "n"]), self.assertRaises(RuntimeError):
+                    installer.choose_screen(path)
+                self.assertFalse(path.exists())
+                with patch("builtins.input", side_effect=["2", "yes"]):
+                    self.assertEqual(installer.choose_screen(path), {"mini": True, "display": "st7789"})
+                installer.write_mini_profile(path)
+                config = profile(path)
+                self.assertEqual([config[k] for k in ("width", "height", "dc", "backlight", "bus", "cs",
+                                                     "rotation", "y_offset", "speed_hz", "reset")],
+                                 [240, 240, 25, 22, 0, 0, 180, 80, 4000000, None])
+                with patch("builtins.input", return_value="2"), self.assertRaises(RuntimeError):
+                    installer.choose_screen(path)
+                with patch("builtins.input", return_value="4"):
+                    self.assertEqual(installer.choose_screen(path), {"display": "st7789"})
+                path.write_text("local")
+                with self.assertRaises(RuntimeError):
+                    installer.write_mini_profile(path)
+                self.assertEqual(path.read_text(), "local")
+
+    def test_screen_choices_and_wrong_board(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "panel.json"
+            for choice, name in (("", "none"), ("1", "none"), ("3", "hdmi"), ("5", "image"), ("hdmi", "hdmi")):
+                with patch("builtins.input", return_value=choice):
+                    self.assertEqual(installer.choose_screen(path), {"display": name})
+            for choice in ("2", "4", "unknown"):
+                with patch("builtins.input", return_value=choice), patch.object(
+                        Path, "read_text", return_value="Raspberry Pi 5"), self.assertRaises((RuntimeError, ValueError)):
+                    installer.choose_screen(path)
+
+    def test_spi_activation_and_reboot(self):
+        with patch.object(installer, "run") as run, patch.object(installer.shutil, "which", return_value="raspi-config"), \
+                patch.object(installer.time, "sleep"), patch.object(Path, "is_char_device") as present:
+            present.side_effect = [True, True]
+            installer.prepare_mini_spi()
+            run.assert_not_called()
+            present.side_effect = [True, False, True]
+            installer.prepare_mini_spi()
+            run.assert_called_once_with("raspi-config", "nonint", "do_spi", "0")
+            present.side_effect = [True] + [False] * 21
+            with self.assertRaisesRegex(RuntimeError, "Reboot"):
+                installer.prepare_mini_spi()
+            present.side_effect = [False]
+            with self.assertRaisesRegex(RuntimeError, "GPIO"):
+                installer.prepare_mini_spi()
+
     def test_install_flow_clean_failure_and_retry(self):
         from qft8_appliance import network
         from contextlib import ExitStack
