@@ -12,7 +12,7 @@ Apply the [Definition of Done](docs/standards/DEFINITION_OF_DONE.md). Run and ve
 
 ## Project conventions
 
-- Keep main as the only permanent branch. Use temporary review branches only when needed, and remove them after successful merge where permissions allow. Do not rewrite history or publish releases without explicit authorisation.
+- Keep `main` stable and use `beta` for new features. This owner decision of 17 December 2026 supersedes the single-branch rule in §11. Open feature pull requests against `beta`. Target `main` for stable maintenance and approved releases. Remove only short-lived working branches after merge. Preserve both long-lived branches. Do not rewrite history or publish releases without explicit authorisation.
 - Follow [contribution guidance](CONTRIBUTING.md) and record substantial design decisions in [architecture](docs/architecture/README.md).
 - Apply the complete [source file header standard](docs/development/SOURCE_HEADERS.md) to every applicable new or modified original source file. Use the matching template; fill in the actual purpose and correct copyright year. Original project-owner work uses James Currie-Cathey (G5JCC); never assign ownership of another contributor's work or remove upstream notices.
 - GPL-3.0-or-later is mandatory for original project contributions. Check third-party licence compatibility and preserve attribution. Do not add a header to formats that cannot support comments.

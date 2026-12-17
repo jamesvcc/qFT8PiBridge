@@ -97,3 +97,9 @@ The [owner acceptance record](../qualification/OWNER.md) confirms the decision t
 ## Initial release exception · 17 December 2026
 
 For the parentless 1.0.0 launch only, the product owner accepts the review in place of separate independent sign-off and hardware reports. Record only the role, never personal reviewer details. This supersedes conflicting evidence requirements for this release alone. Retain all automated checks, actual safety controls, verified recovery and exact-revision verification. Do not infer measured hardware qualification. All later releases follow the ordinary policy.
+
+## Stable installations and beta work · 17 December 2026
+
+The owner replaces the single-branch rule in section 11. Keep main as the stable default and beta as the public integration branch. The front page explains normal installations. Contributor and testing instructions belong in the guides. Both branches are visible. Keep private material out of both.
+
+New installations follow the default branch. A release tag continues to identify an immutable build. The 1.0.0 update worker retains its original channel behaviour. The next console will offer Current Release from main and Beta Release from beta. Leave upstream software and OS package selection independent. Require a separate review before promoting beta to main.

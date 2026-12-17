@@ -54,14 +54,16 @@
 <li>Choose a hostname and a personal account. Configure Wi-Fi country and your home network. Enable SSH for remote access and use your public key if available. Write and verify the card.</li>
 <li>With power disconnected, insert the card. Leave accessories and the radio disconnected for the first boot. Power up and find the Pi in your router’s device list.</li>
 <li>Open a terminal on your computer. For an account named operator and a Pi named qft8-field, use <code>ssh operator@qft8-field.local</code>. Substitute your own details. Confirm the host identity. Continue at the Pi’s shell prompt.</li></ol>
-<h3>Install the published version</h3>
-<p>Confirm that <a href="https://github.com/jamesvcc/qFT8PiBridge/releases">Releases</a> lists v1.0.0 and check the published REVISION. If absent, wait for publication. Physically inhibit transmission and close all clients before installing.</p>
-<pre><code>sudo apt update &amp;&amp; sudo apt install -y git &amp;&amp;
-git clone --branch v1.0.0 https://github.com/jamesvcc/qFT8PiBridge.git &amp;&amp;
+<h3>Install on a new card</h3>
+<p>Leave the radio unplugged. Git selects main, the stable branch. Run these commands on the Pi as your normal user. For an existing checkout, follow <a href="#recovery">Recover or upgrade locally</a>.</p>
+<pre><code>sudo apt update &amp;&amp;
+sudo apt install -y git &amp;&amp;
+git clone https://github.com/jamesvcc/qFT8PiBridge.git &amp;&amp;
 cd qFT8PiBridge &amp;&amp;
-git rev-parse HEAD</code></pre>
-<p>Continue only if the full revision matches the published one. Git may report a detached HEAD because you selected a tag. This is expected. If the revision differs, stop and check the source. Run the next commands from the checkout on the Pi.</p>
-<pre><code>./install.sh --check &amp;&amp; ./install.sh &amp;&amp; ./install.sh --verify</code></pre>
+./install.sh &amp;&amp;
+./install.sh --verify &amp;&amp;
+hostname -I</code></pre>
+<p>If a step fails, stop and read the error. After verification, open the console using the private address on your network and port 8080. The stable branch may include documentation corrections since the latest release. Compare the running revision with your checkout, not an older release file.</p>
 <p>Disable TX and disconnect all operating clients. Confirm the station is idle. Read the upstream terms, choose a bridge name and enter the TX audio setting appropriate for your radio. This is a level from 1 to 100, independent of RF power. Choose your passwords and optionally enter your callsign.</p>
 <p>Select the UPS only for the matching R010 board. Choose <b>none</b> for a headless station. Read the screen and buttons chapters before choosing a panel. The installer discovers the latest stable qFT8 Linux ARM64 build, checks its SHA-256 and enables local status. If release information is unavailable, retry when online.</p>
 <p>The default bridge and hotspot names use the Pi hostname with a single qFT8 prefix. Review both. Existing names and passwords are preserved. If the Pi has no suitable Wi-Fi device you will skip hotspot setup. The installer collects choices before installing packages, then displays ten stages. The percentage counts stages and cannot predict time remaining. Leave the connection open while a stage runs.</p>
@@ -283,8 +285,15 @@ cat /run/qft8-recovery/status.json</code></pre>
 <p><b>Check qFT8 status and disable TX</b> means the Pi cannot confirm an idle bridge. Look at Radio. If a transmission is in progress, wait for it to finish and disable TX in the client. Disconnect, then allow a few seconds for a fresh reading. If the message stays, save a support ZIP and check the local information service. Never restart a station to clear a warning while its state is uncertain.</p>
 <h3>Choose an appliance channel</h3>
 <p>Development and Beta builds can reach you before field testing is complete. Keep a working card for trips. Try a new build at home with transmission disabled and use the hardware check to report your results.</p>
-<ul><li><b>Stable</b> follows published final releases. Choose it for everyday use.</li><li><b>Beta</b> offers the newest eligible beta, release candidate or final release by version number.</li><li><b>Development</b> follows the latest commit on main. Use a spare card for this channel.</li></ul>
+<ul><li><b>Stable</b> follows published final releases. Choose it for everyday use.</li><li><b>Beta</b> offers the newest eligible beta, release candidate or final release by version number.</li><li><b>Development</b> in appliance 1.0.0 follows main. Neither Development nor Beta in 1.0.0 selects the beta Git branch. Keep Stable selected for normal use. Test new features on a spare card.</li></ul>
 <p>Choose Save channel, then check again. Changing channel does not downgrade the station. For the same version, beta comes before RC, and RC before final. A locally installed development build can share a version with a later tag. Compare revisions and install the exact tag locally if needed. A channel can be empty before the first release is published.</p>
+<h3>Test a beta on a spare card</h3>
+<p>Use a separate card with the same preparation as a new installation. Keep your working card intact. After installing Git, clone the repository, then switch before installing.</p>
+<pre><code>git clone https://github.com/jamesvcc/qFT8PiBridge.git &amp;&amp;
+cd qFT8PiBridge &amp;&amp;
+git switch --track origin/beta &amp;&amp;
+git status -sb</code></pre>
+<p>Expect beta tracking origin/beta. Review the revision, disconnect the radio, then run <code>./install.sh &amp;&amp; ./install.sh --verify</code>. If the switch fails, stop. To return to your working setup, shut down safely and boot the original card.</p>
 <h3>What each update changes</h3>
 <p><b>qFT8PiBridge</b> updates the console and runtime. Reload after reconnecting. Where available, Restore previous appliance returns to the previous runtime. Back up the card, inhibit TX and close operating clients. Use Update for compatible releases including managed services. Preserve any local changes separately. Keep the network and screen private. A photograph can reveal the home Wi-Fi password.</p>
 <p><b>qFT8</b> uses the latest stable ARM64 release from the author on every channel. The bridge restarts. Confirm the new version under Station and reconnect the client.</p>
@@ -306,15 +315,15 @@ cat /run/qft8-recovery/status.json</code></pre>
 <p>First make a restorable image of the powered-down card. Keep it private. It contains passwords. Start the Pi again and retain independent SSH access. Physically inhibit transmission, disable TX and disconnect all clients. Record the running revision, names, network profiles and commissioned settings.</p>
 <pre><code>cd ~/qFT8PiBridge &amp;&amp; git status -sb
 cat /opt/qft8-appliance/current/REVISION</code></pre>
-<p>Continue only in a clean checkout of the expected repository, on main or at a published tag. Check the published release and its REVISION. The following example targets v1.0.0. Never downgrade a newer installation.</p>
-<pre><code>cd ~/qFT8PiBridge &amp;&amp;
-git fetch origin main tag v1.0.0 &amp;&amp;
-git rev-parse "refs/tags/v1.0.0^{commit}"</code></pre>
-<p>Compare the result with REVISION before updating the local files. Only when they match, run the following.</p>
-<pre><code>git merge --ff-only refs/tags/v1.0.0 &amp;&amp;
-git rev-parse HEAD</code></pre>
-<p>If the histories diverge, the revision differs from the published one or any command fails, stop. Preserve the checkout and card and contact <a href="#support">support</a>. Do not force a merge. Once the revision matches, run the following in the same directory.</p>
-<pre><code>./install.sh --check &amp;&amp; ./install.sh &amp;&amp; ./install.sh --verify</code></pre>
+<p>Continue only if the checkout is clean and the origin is the official repository. A new installation tracks main. If an earlier installation shows HEAD detached at v1.0.0, run <code>git switch main</code> first. Stop for any other branch, detached revision or local change.</p>
+<pre><code>git fetch origin main &amp;&amp;
+git log --oneline HEAD..origin/main</code></pre>
+<p>Review the changes. Check the intended revision against the latest stable branch on GitHub. Never downgrade a newer running installation. If the histories diverge, stop and preserve the checkout. Do not force a merge.</p>
+<pre><code>git merge --ff-only origin/main &amp;&amp;
+test "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)" &amp;&amp;
+./install.sh --check &amp;&amp; ./install.sh &amp;&amp; ./install.sh --verify &amp;&amp;
+test "$(git rev-parse HEAD)" = "$(cat /opt/qft8-appliance/current/REVISION)"</code></pre>
+<p>Stop on any error. A successful final comparison is silent. For an exact historical release, compare its tag with the release REVISION separately.</p>
 <p>The local installer also checks the latest eligible upstream qFT8 build. Verify both installed versions and your settings. Keep the spare card available until the station works offline.</p>
 <h3>When the installer cannot confirm idle</h3>
 <p>Inhibit RF physically, disable TX and close all operating clients. Client link lost means qFT8 reported an active LINK_LOST event. Reconnect the client safely, then disconnect normally. Previous link loss is retained history, not a current fault. The Pi checks the whole fault list before maintenance. An unreadable link state blocks changes. Inspect qFT8 health and wait for fresh data before trying again. The status feed shows up to 16 bridge link events, keeping an active loss visible even after newer events. Times for first occurrence, last occurrence and recovery use UTC milliseconds when available. Free-text messages are omitted. No automatic fault reset occurs.</p>

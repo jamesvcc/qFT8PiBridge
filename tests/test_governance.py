@@ -33,6 +33,13 @@ import governance as policy
 
 
 class GovernanceTests(unittest.TestCase):
+    def test_handbook_preserves_software_and_evidence(self):
+        policy.handbook_paths(['README.md', 'docs/manual/index.html'])
+        for name in ('VERSION', 'docs/qualification/1.0.0.json', 'scripts/maintenance.py',
+                     'web/app.js', 'src/qft8_appliance/status.py', 'install.sh'):
+            with self.assertRaises(ValueError):
+                policy.handbook_paths([name])
+
     def test_owner_acceptance_is_bound_to_initial_root(self):
         path = 'docs/qualification/OWNER.md'
         reports = {path: 'Product owner accepted the launch evidence.'}

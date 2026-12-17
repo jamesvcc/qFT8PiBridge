@@ -4,7 +4,7 @@ Use Raspberry Pi OS Lite, Trixie 64-bit, on a spare card. Enable SSH and configu
 
 ## Check the Pi
 
-Use a clean, reviewed Git checkout on the Pi. A source ZIP lacks the Git revision required by the installer. Connect over SSH and run these commands in the checkout.
+Follow the [new-card instructions](../README.md#installation) to clone the stable default branch. For an installed appliance follow [local updates](UPDATES.md#update-the-stable-checkout). Use a clean, reviewed Git checkout on the Pi. A source ZIP lacks the Git revision required by the installer. Connect over SSH and run these commands in the checkout.
 
 ```sh
 uname -m

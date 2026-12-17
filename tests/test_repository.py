@@ -38,10 +38,18 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class RepositoryTests(unittest.TestCase):
+    def test_default_install_tracks_main(self):
+        command = 'git clone https://github.com/jamesvcc/qFT8PiBridge.git'
+        for path in ('README.md', 'docs/author/chapters.html', 'docs/manual/index.html'):
+            source = (ROOT / path).read_text()
+            self.assertIn(command, source)
+            self.assertNotIn('git clone --branch', source)
+        self.assertIn('beta', (ROOT / 'CONTRIBUTING.md').read_text())
+
     def test_upgrade_keeps_the_original_checkout(self):
         source = (ROOT / "docs/author/chapters.html").read_text()
         upgrade = source.split('<h2 id="recovery">', 1)[1].split("<h2 ", 1)[0]
-        for step in ("cd ~/qFT8PiBridge", "git fetch origin main tag v1.0.0",
+        for step in ("cd ~/qFT8PiBridge", "git fetch origin main",
                      "git merge --ff-only", "/opt/qft8-appliance/current/REVISION",
                      "histories diverge", "./install.sh --verify"):
             self.assertIn(step, upgrade)
