@@ -25,3 +25,7 @@ Aligned fresh installation, recovery and branch guidance in the README, operator
 Review both release choices, the updated console capture and the warning about returning to an older build. Confirm the offer expires when the selected branch changes. Check the three choices after returning to 1.0.0. Physical testing remains outstanding.
 
 The beta installer adds a numbered screen menu, hardware confirmation, SPI activation and reboot guidance. The beta front page covers installation and both local switching directions. The console and display renderer are unchanged, so existing captures and diagrams remain accurate. No change to upstream qFT8, network recovery or TX handling.
+
+## Beta receive clipping
+
+Both console meters use the warning colour for reported clipping. The existing receive-level advice and text labels still apply. Updated view-28 and rebuilt the print and EPUB editions. No command, wiring or installation changes.

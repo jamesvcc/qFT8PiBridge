@@ -203,6 +203,10 @@ def capture(page, out):
         else:
             data['information_server']['value'].update(kw)
         view('overview')
+        if title == 'Clipping':
+            assert page.locator('.signal-meter.clipping rect').evaluate_all(
+                "bars => bars.length === 32 && bars.every(b => getComputedStyle(b).fill === 'rgb(255, 180, 171)')")
+            assert page.locator('.rx-level.clipping meter').count() == 1
         shot('modes',title,'#session-overview')
     for title,p in [('Charging',dict(direction='charging',estimate_state='charging',bus_voltage_v=4.18)),
                     ('Low battery',dict(direction='discharging',bus_voltage_v=3.42,low_voltage_warning=True,battery_percent=9)),
