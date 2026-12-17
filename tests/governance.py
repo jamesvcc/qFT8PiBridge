@@ -38,7 +38,7 @@ from datetime import date
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-STANDARD = 'a3ed7b0122f77ff9c97e1028132e989d9e31c987e4f21829b74e22607db63367'
+STANDARD = '34ea6d3247d28880424c026c96cbb6d8f22c9dae9f15ded936f9970427728a52'
 GATES = {'rf_safety', 'security', 'dependencies', 'recovery', 'performance',
          'accessibility', 'documentation', 'hardware', 'independent_review'}
 CHECKS = {'Validate repository', 'Build PDF and EPUB', 'Analyze (python)',

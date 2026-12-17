@@ -65,3 +65,9 @@ With the HDMI backend configured, use Automatic or Overview in Display pages. Th
 ![Simulated HDMI output](../manual/panel-hdmi.png)
 
 This is the production renderer with a synthetic station at 1280 × 720. Verify the actual display using the [field sheet](../standards/FIELD-ACCEPTANCE.md).
+
+## Zero 2 W installer preset
+
+On a Zero 2 W with a matching 240 × 240 Adafruit Mini PiTFT, choose **2**. Confirm SPI0 CE0, DC GPIO25 and backlight GPIO22. The installer enables SPI if needed and sets rotation to 180° and the start row to 80. Confirm the two buttons only for active-low GPIO23 and GPIO24. If SPI needs a reboot, reboot and rerun `./install.sh` from the checkout. Other panels need their own wiring profile.
+
+The [profile](mini-pitft-240.json) uses a 4 MHz clock and no GPIO reset. Verify the [pinout](https://learn.adafruit.com/adafruit-mini-pitft-135x240-color-tft-add-on-for-raspberry-pi/pinouts) and [panel geometry](https://learn.adafruit.com/adafruit-mini-pitft-135x240-color-tft-add-on-for-raspberry-pi/python-usage) before confirming. An existing panel.json is preserved. Use option 4 after checking it. Check all four corners with the alignment grid, then test the buttons. The preset has not been physically qualified.

@@ -105,3 +105,9 @@ The owner replaces the single-branch rule in section 11. Keep main as the stable
 New installations follow the default branch. A release tag continues to identify an immutable build. The 1.0.0 update worker retains its original channel behaviour. The 1.1 beta console offers Current Release from main and Beta Release from beta. Leave upstream software and OS package selection independent. Require a separate review before promoting beta to main.
 
 The two choices resolve only the official branch heads. Keep a saved beta preference and map legacy Development to main. Review the exact revision again before staging. Explicit switching allows a return to an earlier stable version.
+
+## Beta integration and installer preset · 17 December 2026
+
+The owner supersedes prior standing authority for main. All changes including maintenance and documentation go to beta. No pull request to main, even a draft, or merge to main without explicit owner authorisation for publication. Document both local switching directions on the beta front page. Keep the stable front page unchanged.
+
+Use the documented Mini PiTFT wiring as an opt-in preset on Zero 2 W only. Dimensions cannot identify the wiring. Require confirmation before enabling SPI. Keep custom profiles and the existing display driver.

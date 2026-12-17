@@ -75,3 +75,5 @@ Automated checks cover confirmation, expiry, replay, busy transport, changed pac
 Keep independent access, physically inhibit TX and close all clients. An offer can still be checked while connected. Installation needs fresh, healthy, idle qFT8 status and service ownership on ports 13498 and 13502. The local installer can migrate a pre-3.47 bridge using its transport checks. For failed telemetry on a newer bridge, first verify idle locally and inhibit TX. Only then stop the bridge for offline repair. See [Recover or upgrade locally](manual/index.html#recovery).
 
 A combined upgrade records both previous targets in pending.json. Missing or redirected destinations stop boot recovery. Keep the record, preserve the card and inspect the recovery unit over SSH. Package, secret and hardware profile changes remain outside switch recovery. One successful link switch alone does not establish station health.
+
+For deliberate testing on a spare Pi see [both switching commands](../README.md#switch-between-main-and-beta-for-testing). A console channel change does not move the source checkout.

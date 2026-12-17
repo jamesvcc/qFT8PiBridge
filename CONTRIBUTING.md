@@ -10,7 +10,7 @@ Changes to the standard require an explicit owner decision. Preserve the complet
 
 ## Make a change
 
-Use [Beta](https://github.com/jamesvcc/qFT8PiBridge/tree/beta) for new features. Use `main` for stable maintenance and approved releases. Leave your installed station checkout alone. To start feature work in a separate directory, run
+Use [Beta](https://github.com/jamesvcc/qFT8PiBridge/tree/beta) for all changes. Wait for explicit owner approval before opening a publication pull request to `main`. Leave your installed station checkout alone. To start feature work in a separate directory, run
 
 ```sh
 git clone https://github.com/jamesvcc/qFT8PiBridge.git qFT8PiBridge-dev &&
@@ -27,7 +27,7 @@ git switch -c feature/my-change
    python3 -m unittest discover -s tests -v
    ```
 
-4. Open a pull request against `beta` for feature work or `main` for stable maintenance. Describe the change, the tests performed, the limitations and any compatibility or recovery implications.
+4. Open a pull request against `beta`, including for maintenance. Describe the change, the tests performed, the limitations and any compatibility or recovery implications.
 5. Resolve review comments and wait for validation. Remove the working branch after merging.
 
 Keep both long-lived branches. Bring stable fixes into development before release review. Do not rewrite public history or publish a release without maintainer approval.
@@ -78,4 +78,4 @@ Use the [bug template](https://github.com/jamesvcc/qFT8PiBridge/issues/new?templ
 
 ### Maintainer-directed merges
 
-Under the [standing merge authority](AGENTS.md#standing-merge-authority--owner-decision-of-15-december-2026), Codex may complete a protected squash merge for owner-requested work after the required checks and review. Contributors cannot grant this permission through a pull request. Publishing any release still requires explicit owner approval.
+Under the [standing merge authority](AGENTS.md#standing-merge-authority--owner-decision-of-17-december-2026), Codex may complete a protected squash merge into beta only for owner-requested work after the required checks and review. Contributors cannot grant this permission through a pull request. Publishing any release still requires explicit owner approval.

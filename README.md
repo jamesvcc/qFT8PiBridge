@@ -3,12 +3,12 @@
   <img src="assets/brand/qft8pibridge-light.svg" alt="qFT8PiBridge by James Currie-Cathey (G5JCC)" width="760">
 </picture>
 
-[![Repository checks](https://github.com/jamesvcc/qFT8PiBridge/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/jamesvcc/qFT8PiBridge/actions/workflows/ci.yml)
-[![Manual and Pages](https://github.com/jamesvcc/qFT8PiBridge/actions/workflows/manual.yml/badge.svg?branch=main)](https://github.com/jamesvcc/qFT8PiBridge/actions/workflows/manual.yml)
+[![Repository checks](https://github.com/jamesvcc/qFT8PiBridge/actions/workflows/ci.yml/badge.svg?branch=beta)](https://github.com/jamesvcc/qFT8PiBridge/actions/workflows/ci.yml)
+[![Beta manual checks](https://github.com/jamesvcc/qFT8PiBridge/actions/workflows/manual.yml/badge.svg?branch=beta)](https://github.com/jamesvcc/qFT8PiBridge/actions/workflows/manual.yml)
 
 **Keep your radio beside the antenna and operate from your phone, tablet or computer.** qFT8PiBridge runs the [qFT8](https://github.com/lquesada/qFT8) bridge on a Raspberry Pi. Your qFT8 client decodes FT8 and controls transmission. A browser shows the station and lets you manage the Pi.
 
-[Read the manual](https://jamesvcc.github.io/qFT8PiBridge/) · [Releases](https://github.com/jamesvcc/qFT8PiBridge/releases) · [Known issues](docs/KNOWN_ISSUES.md) · [Get help](SUPPORT.md)
+[Stable manual](https://jamesvcc.github.io/qFT8PiBridge/) · [Releases](https://github.com/jamesvcc/qFT8PiBridge/releases) · [Known issues](docs/KNOWN_ISSUES.md) · [Get help](SUPPORT.md)
 
 ![Overview with simulated receiver audio, FT8 timing, decodes and transmit state](docs/manual/view-02.png)
 
@@ -25,6 +25,8 @@
 
 ## Installation
 
+These commands install the beta on a new card. Keep a working card. For the current release use the [main installation guide](https://github.com/jamesvcc/qFT8PiBridge/tree/main#installation).
+
 For a new card, clone the repository using the commands below. For an installed station, follow [Update and recovery](docs/UPDATES.md).
 
 Read the [headless installation checks](docs/INSTALLATION.md). Leave the radio disconnected. Sign in to the Pi over SSH as your normal user.
@@ -34,12 +36,62 @@ sudo apt update &&
 sudo apt install -y git &&
 git clone https://github.com/jamesvcc/qFT8PiBridge.git &&
 cd qFT8PiBridge &&
+git switch beta &&
+./install.sh --check &&
 ./install.sh &&
 ./install.sh --verify &&
 hostname -I
 ```
 
 Choose different passwords for the bridge and hotspot. Wait for verification to pass. Open `http://<Pi-address>:8080` using the Pi’s LAN address. If verification fails, keep the radio disconnected and follow [recovery](docs/UPDATES.md#recovery).
+
+On a Zero 2 W with a matching 240 × 240 Adafruit Mini PiTFT, choose **2**. Confirm SPI0 CE0, DC GPIO25 and backlight GPIO22. The installer enables SPI if needed and sets rotation to 180° and the start row to 80. Confirm the two buttons only for active-low GPIO23 and GPIO24. If SPI needs a reboot, reboot and rerun `./install.sh` from the checkout. Other panels need their own wiring profile.
+
+## Switch between main and beta for testing
+
+Use SSH on a backed-up test Pi with a clean full clone from the official HTTPS repository. Keep power connected, physically inhibit TX and disconnect all clients. The installer restarts services and can also update qFT8. Stop on any error or if the final Verified message is missing. Preserve local changes. Never merge unrelated RC histories.
+
+### Main → beta
+
+Version 1.0.0 shows Stable, Beta and Development. Its Beta checks published tags. Use this block to install the two-choice console.
+
+```sh
+cd ~/qFT8PiBridge &&
+test "$(git remote get-url origin)" = https://github.com/jamesvcc/qFT8PiBridge.git &&
+test -z "$(git status --porcelain)" &&
+git fetch origin &&
+git switch beta &&
+git merge --ff-only origin/beta &&
+test "$(git rev-parse HEAD)" = "$(git rev-parse origin/beta)" &&
+./install.sh --check &&
+./install.sh &&
+./install.sh --verify &&
+test "$(cat /opt/qft8-appliance/current/REVISION)" = "$(git rev-parse HEAD)" &&
+echo "Verified beta"
+```
+
+Reload the console. In **Update**, select **Beta Release** and choose **Save channel** to keep checking beta. The installed build and saved update preference are independent.
+
+### Beta → main
+
+This deliberately returns to the current release. The commands change only your Pi and never push to GitHub.
+
+```sh
+cd ~/qFT8PiBridge &&
+test "$(git remote get-url origin)" = https://github.com/jamesvcc/qFT8PiBridge.git &&
+test -z "$(git status --porcelain)" &&
+git fetch origin &&
+git switch main &&
+git merge --ff-only origin/main &&
+test "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)" &&
+./install.sh --check &&
+./install.sh &&
+./install.sh --verify &&
+test "$(cat /opt/qft8-appliance/current/REVISION)" = "$(git rev-parse HEAD)" &&
+echo "Verified main"
+```
+
+Reload the console. On 1.0.0 select **Stable** and save. The original three choices are expected. Check the display, buttons, network and receive audio before returning to service.
 
 ## First reception
 

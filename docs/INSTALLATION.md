@@ -4,7 +4,7 @@ Use Raspberry Pi OS Lite, Trixie 64-bit, on a spare card. Enable SSH and configu
 
 ## Check the Pi
 
-Follow the [new-card instructions](../README.md#installation) to clone the stable default branch. For an installed appliance follow [local updates](UPDATES.md#update-the-stable-checkout). Use a clean, reviewed Git checkout on the Pi. A source ZIP lacks the Git revision required by the installer. Connect over SSH and run these commands in the checkout.
+Follow the [beta installation guide](../README.md#installation) to clone and switch to beta before installation. For an installed appliance follow [local updates](UPDATES.md#update-the-stable-checkout). Use a clean, reviewed Git checkout on the Pi. A source ZIP lacks the Git revision required by the installer. Connect over SSH and run these commands in the checkout.
 
 ```sh
 uname -m
@@ -54,3 +54,7 @@ On failed initial activation, the installer disables both core services and remo
 ## Test on spare media
 
 Repeat the checks on a Zero 2 W and Pi 5. Record the image, revision, connection type, peripherals and actual output without secrets. Repeat installation, then perform a controlled reboot with the radio disconnected. Reconnect via SSH and repeat verification. Check that settings survived, the bridge user can reach audio before any desktop login, and the console works without a monitor. Rehearse package failure and recovery on test media before relying on an upgrade in the field. These are acceptance steps, not evidence of completed hardware tests.
+
+## Optional display on a fresh card
+
+On a Zero 2 W with a matching 240 × 240 Adafruit Mini PiTFT, choose **2**. Confirm SPI0 CE0, DC GPIO25 and backlight GPIO22. The installer enables SPI if needed and sets rotation to 180° and the start row to 80. Confirm the two buttons only for active-low GPIO23 and GPIO24. If SPI needs a reboot, reboot and rerun `./install.sh` from the checkout. Other panels need their own wiring profile.
