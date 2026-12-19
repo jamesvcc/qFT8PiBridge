@@ -35,6 +35,12 @@ import math
 import time
 
 LIMIT = 65536
+THROTTLE_WAIT = 1.1
+THROTTLE_ATTEMPTS = 3
+
+
+class RateLimited(Exception):
+    """The upstream HTTP server explicitly refused a read with 429."""
 
 
 def unique_fields(pairs):
@@ -44,11 +50,13 @@ def unique_fields(pairs):
     return data
 
 
-def fetch(path):
+def fetch(path, *, report_throttle=False):
     connection = http.client.HTTPConnection("127.0.0.1", 13502, timeout=.6)
     try:
         connection.request("GET", path, headers={"Connection": "close"})
         response = connection.getresponse()
+        if response.status == 429 and report_throttle:
+            raise RateLimited()
         if response.status != 200:
             return None
         data = response.read(LIMIT + 1)
@@ -170,6 +178,8 @@ def maintenance_reason(data):
         if data.get("client_closed"):
             return "Client closed the connection. Reconnect and use Disconnect"
         return "Client link lost. Reconnect, then disconnect normally"
+    if data.get("rate_limited") is True:
+        return "qFT8 information requests throttled. Check again."
     if data.get("health") != "ok":
         return "qFT8 health " + (data.get("health") or "unavailable")
     if data.get("listening") is not True:
@@ -177,12 +187,42 @@ def maintenance_reason(data):
     return "Cannot confirm idle station. Check activity and TX state"
 
 
-def snapshot():
+def snapshot(*, maintenance=False):
+    """Ordinary telemetry stays non-retrying; maintenance retries explicit 429 only."""
+    if not maintenance:
+        return _snapshot(fetch)
+    for attempt in range(THROTTLE_ATTEMPTS):
+        try:
+            return _snapshot(lambda path: fetch(path, report_throttle=True))
+        except RateLimited:
+            if attempt + 1 < THROTTLE_ATTEMPTS:
+                time.sleep(THROTTLE_WAIT)
+    return {"maintenance_idle": False, "health": None, "rate_limited": True,
+            "maintenance_reason": "qFT8 information requests throttled. Check again."}
+
+
+def _snapshot(read):
     started = time.monotonic()
-    doc = fetch("/status")
+    doc = read("/status")
     data = select(doc)
     if data is not None:
-        report = fetch("/health") or {}
+        data["faults"], link_clear = fault_history(doc)
+        activity = doc.get("activity")
+        # Do not retry past a status observation that is unsafe or incomplete.
+        status_idle = (
+            link_clear
+            and data["clients"] == 0 and data["listening"] is True
+            and data["keyed"] is False
+            and isinstance(activity, dict) and "tx_armed" in activity
+            and (activity["tx_armed"] is None or activity["tx_armed"] is False)
+            and "state" in activity and activity["state"] in (None, "idle")
+        )
+        try:
+            report = read("/health") or {}
+        except RateLimited:
+            if status_idle:
+                raise
+            report = {}
         health = report.get("state")
         # Classify the exact observed upstream string without publishing free text.
         data["client_closed"] = (health == "fault" and report.get("reason") ==
@@ -190,16 +230,6 @@ def snapshot():
         if time.monotonic() - started > 3:
             return None
         data["health"] = health if health in ("ok", "degraded", "fault") else None
-        data["faults"], link_clear = fault_history(doc)
-        # A disconnected bridge reports null client-only activity fields.
-        activity = doc.get("activity")
-        data["maintenance_idle"] = (
-            link_clear
-            and data["clients"] == 0 and data["listening"] is True
-            and data["keyed"] is False and data["health"] == "ok"
-            and isinstance(activity, dict) and "tx_armed" in activity
-            and (activity["tx_armed"] is None or activity["tx_armed"] is False)
-            and "state" in activity and activity["state"] in (None, "idle")
-        )
+        data["maintenance_idle"] = status_idle and data["health"] == "ok"
         data["maintenance_reason"] = None if data["maintenance_idle"] else maintenance_reason(data)
     return data

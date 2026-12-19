@@ -125,3 +125,7 @@ The owner approves protected prerelease publication from Beta with the same exac
 ## 19 December 2026 · Beta branch security coverage
 
 The owner separately authorises and GitHub confirms an additional classic protection rule matching exactly `beta`, to investigate the absence of CodeQL on recent Beta revisions. Require a pull request, resolved conversations, linear history and enforcement for administrators; forbid forced pushes and deletion. Keep the existing active Beta ruleset with required repository/manual checks, strict up-to-date status and squash-only merging, without bypass actors. No additional reviewer count is imposed by the classic rule. The Main ruleset, branch and publication policy are unchanged. A saved rule is not evidence that CodeQL ran: verify all three analysis jobs against the exact PR head and subsequently the merged Beta head before dispatch; stop if absent or unsuccessful.
+
+## Maintenance information API throttling · 19 December 2026
+
+The isolated upstream 3.49 information API rejects rapid reads with HTTP 429. Treat that specific response as transient only during maintenance: wait 1.1 seconds and retry a complete fresh status/health pair up to three attempts. Do not retry past a known unsafe or incomplete sample. Non-429 errors and exhausted retries remain fail-closed. Preserve ordinary UI polling, independent socket observations, service ownership, age validation and physical RF inhibition.

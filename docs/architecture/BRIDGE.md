@@ -68,3 +68,5 @@ sudo systemctl restart qft8-bridge.service
 ## Dedicated bridge packaging
 
 Beta 1.1.0-beta.2 obtains the upstream dedicated bridge from a stable versioned release. A root-owned compatibility launcher retains the existing service command and strips only its leading legacy `--bridge` switch. The system OpenJDK 21 Headless runtime runs the verified JAR as the existing bridge account. The same API v1, credentials, encrypted transport and radio/device ownership apply. The installer validates the service-owned information listener and actual API version after switching. The API and client remain independent of the Java distribution; physical CAT/audio and client interoperability require separate qualification.
+
+Maintenance in beta.3 and later handles explicit HTTP 429 from the loopback information API by discarding the incomplete sample and waiting 1.1 seconds before a fresh status/health pair, within a three-attempt bound. Ordinary telemetry remains non-retrying. A known unsafe or incomplete status, other HTTP failures, invalid data, link faults, and persistent throttling never establish idle. Existing listener ownership and socket rechecks remain mandatory.

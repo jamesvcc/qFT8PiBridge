@@ -917,7 +917,7 @@ def check_station():
     if bridge_version_key(version) >= (3, 47):
         if not bridge_listener(13502):
             raise RuntimeError("qFT8 information listener unavailable. Check the bridge service.")
-        reading = info.snapshot()
+        reading = info.snapshot(maintenance=True)
         if (reading or {}).get("maintenance_idle") is not True:
             raise RuntimeError(info.maintenance_reason(reading))
     if not bridge_listener() or not classify(output(*SOCKETS))["idle"]:

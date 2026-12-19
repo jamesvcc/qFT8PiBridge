@@ -39,3 +39,7 @@ Document the dedicated JAR, installed distribution label and same-version migrat
 The owner separately approved owner-only Beta prerelease dispatch. Update the release controls and author guide; no changes to the user-facing console, radio or diagrams follow from publication governance. Main still deploys Pages and requires the original Stable release checks.
 
 A separate owner-approved Beta-only classic GitHub protection rule supplements the existing ruleset. The policy and architecture decision record identify the new boundary and retain the exact-head CodeQL gate; no changes to appliance behaviour, screenshots, handbook content or public Stable Pages are needed for this administrative change.
+
+## 1.1.0-beta.3 · 19 December 2026
+
+Document bounded HTTP 429 maintenance retry and fail-closed behaviour; upgrade the appliance before migrating the bridge and use the local installer if beta.2 refuses the update. No new controls, settings, radio/audio signal paths, hardware, ports or network diagrams. Refresh version-dependent illustrations, cover, edition inventory and all publication formats.

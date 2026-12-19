@@ -144,7 +144,7 @@ def require_idle():
         # This copy is installed next to the worker by the local installer.
         from bridge_transport import SOCKETS, classify
         import info as api
-    state = api.snapshot()
+    state = api.snapshot(maintenance=True)
     if not state:
         raise Refused("qFT8 status unavailable")
     if not host.bridge_listener(13502):
@@ -156,7 +156,7 @@ def require_idle():
     if not host.bridge_listener() or not host.console_ready():
         raise Refused("Check bridge and console health first")
     # Health probes can take time. Recheck both upstream and transport evidence.
-    state = api.snapshot()
+    state = api.snapshot(maintenance=True)
     if (state or {}).get("maintenance_idle") is not True:
         raise Refused(api.maintenance_reason(state))
     if not classify(command(*SOCKETS))["idle"]:
