@@ -121,3 +121,7 @@ The default upstream component is the stable dedicated qFT8 JAR from 3.49 onward
 ## 19 December 2026 · Owner-approved Beta release workflow
 
 The owner approves protected prerelease publication from Beta with the same exact-revision, software, analysis, documentation, known-issue, unique-tag and owner-only checks. Pages deployment is skipped only on Beta. Beta must use a beta/RC prerelease tag and must not become Latest. Main and its release requirements are unchanged.
+
+## 19 December 2026 · Beta branch security coverage
+
+The owner separately authorises and GitHub confirms an additional classic protection rule matching exactly `beta`, to investigate the absence of CodeQL on recent Beta revisions. Require a pull request, resolved conversations, linear history and enforcement for administrators; forbid forced pushes and deletion. Keep the existing active Beta ruleset with required repository/manual checks, strict up-to-date status and squash-only merging, without bypass actors. No additional reviewer count is imposed by the classic rule. The Main ruleset, branch and publication policy are unchanged. A saved rule is not evidence that CodeQL ran: verify all three analysis jobs against the exact PR head and subsequently the merged Beta head before dispatch; stop if absent or unsuccessful.
