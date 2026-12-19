@@ -6,12 +6,12 @@ Choose Force check to retry a busy check or Force update to wait for the reviewe
 
 If Update reports an interrupted installation, choose Recover appliance. Wait for services to restart, reload and check the revision before trying again. Recovery uses the saved switch record. It cannot restore operating system packages. A stopped console, damaged record or locally modified service can still require local repair.
 
-Follow the [operator manual](manual/index.html#update). Both local installs and qFT8 checks look up the latest stable ARM64 build from lquesada/qFT8. Missing asset digests stop installation.
+Follow the [operator manual](manual/index.html#update). Both local installs and qFT8 checks look up the latest stable dedicated bridge JAR (3.49 or newer) from lquesada/qFT8. Missing or ambiguous assets or digests stop installation; there is no silent full-package fallback.
 
 | Update tab | Check | Apply |
 | --- | --- | --- |
 | Raspberry Pi OS | Refresh APT and simulate the current release upgrade | Recheck the package plan, allow new dependencies, refuse removals and preserve local configuration files |
-| qFT8 | Query the [official release](https://github.com/lquesada/qFT8/releases/latest) | Fetch the matching ARM64 archive, verify SHA-256 and switch the bridge |
+| qFT8 | Query the [official release](https://github.com/lquesada/qFT8/releases/latest) | Fetch the matching bridge JAR, verify SHA-256 and its version, install OpenJDK 21 Headless if required and switch the bridge |
 | qFT8PiBridge | Compare the active commit with the saved branch | Clone the fixed repository, match the reviewed commit and stage the runtime using the local installer |
 
 **Current Release** follows `main`. **Beta Release** follows `beta`. A missing preference or the old Development setting selects Current Release. A saved Beta choice follows the beta branch. Saving clears the previous offer. Check again, review the commit and confirm. This can install an older version. A changed branch head cancels the installation.
@@ -53,6 +53,12 @@ The final comparison is silent on success. Stop if any command fails. Documentat
 Every user on the trusted LAN can request updates. There is no login. A direct HTTP client can submit the same confirmation as the browser. Keep the console off guest networks and the public Internet. Disable console updates independently of display preferences with `sudo systemctl disable --now qft8-updates.socket`. Let an active job finish first. A local installation enables the socket again.
 
 The unprivileged console validates the request origin, host and LAN peer. A root-owned, socket-activated helper validates checks, reviewed installs, restoration and interrupted switch recovery. The private Unix socket grants access to the appliance group. The browser supplies no shell commands, paths, URLs, package names or service names. Checks are throttled per component. Approval expires after 15 minutes and is consumed on use. The installer and maintenance worker share a lock.
+
+## Migrate to the dedicated bridge and return to Main
+
+On an existing **Beta** appliance, first update qFT8PiBridge, reload the console and check qFT8. A Dedicated bridge offer can have the same version as the full distribution. Confirm only after physically inhibiting RF and closing all clients. First migration may add the headless Java package through APT without removing OS packages. Keep the working card, SSH access, power and Internet connected. The old runtime remains available for activation recovery. Update shows the selected distribution. Confirm qFT8 health and the exact version, then check reception with TX inhibited.
+
+Main 1.0.0 and earlier appliance revisions do not understand the dedicated package. The console refuses activation of such revisions while the dedicated bridge is installed, including rollback. To return, use a clean checkout of this Beta, physically inhibit RF, disconnect all clients, run `./install.sh --full-bridge` and `./install.sh --verify`. This explicitly selects the latest eligible full ARM64 package and preserves station configuration. Open Update and confirm Full distribution; do not check/install qFT8 again until after switching branches. Then follow the [Beta to Main instructions](../README.md#beta--main). Java remains installed for recovery; OS packages are not rolled back.
 
 ## When Install update is greyed out
 

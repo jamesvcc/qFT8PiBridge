@@ -301,6 +301,13 @@ def check(page):
     expect(page.locator("#password-save")).to_be_disabled()
     page.locator('[data-view="update"]').click()
     expect(page.locator("#channel option")).to_have_text(["Current Release", "Beta Release"])
+    station["qft8_version"] = "3.49"
+    station["qft8_distribution"] = "Full distribution"
+    station["updates"]["jobs"]["bridge"]["label"] = "3.49 · Dedicated bridge"
+    update(station)
+    expect(page.locator("#update-bridge")).to_contain_text("3.49 · Full distribution")
+    expect(page.locator("#update-bridge")).to_contain_text("3.49 · Dedicated bridge available")
+
     station["bridge"].update(tcp_connections=sample(0),tcp_peers=sample([]))
     station["bridge"]["tcp_idle"] = sample(True)
     for reading, message in [(None, "Check qFT8 status"), (dict(clients=1), "Disconnect the qFT8 client"),

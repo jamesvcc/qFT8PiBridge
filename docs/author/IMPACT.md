@@ -29,3 +29,11 @@ The beta installer adds a numbered screen menu, hardware confirmation, SPI activ
 ## Beta receive clipping
 
 Both console meters use the warning colour for reported clipping. The existing receive-level advice and text labels still apply. Updated view-28 and rebuilt the print and EPUB editions. No command, wiring or installation changes.
+
+
+## 1.1.0-beta.2 · 19 December 2026
+
+Document the dedicated JAR, installed distribution label and same-version migration; explicit restoration of the full package before switching to Main; root-owned compatibility launcher; APT Java dependency and verification; constraints, known issues and field qualification. Refresh Update and edition captures, coverage inventory and all manual formats. Existing CAT/audio, telemetry, network topology, safety settings and ports are unchanged; the signal-path diagrams remain accurate. No measurements of Pi memory, CPU or battery life are claimed.
+
+
+The owner separately approved owner-only Beta prerelease dispatch. Update the release controls and author guide; no changes to the user-facing console, radio or diagrams follow from publication governance. Main still deploys Pages and requires the original Stable release checks.

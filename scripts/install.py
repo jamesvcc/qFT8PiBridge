@@ -60,8 +60,10 @@ BOOT_RECOVERY = "qft8-install-recovery.service"
 SOURCES = ("scripts", "systemd", "VERSION", "src", "web", "assets/brand", "docs/manual", "LICENSE")
 DEPS = ("dbus-user-session", "qrencode", "ca-certificates", "pipewire", "pipewire-pulse", "wireplumber",
         "pulseaudio-utils", "alsa-utils", "iproute2", "avahi-daemon", "avahi-utils",
-        "libasound2t64", "libx11-6", "libxext6", "libxi6", "libxrender1",
-        "libxtst6", "libfreetype6", "fontconfig")
+        "libasound2t64")
+# Full legacy distribution only; the headless JRE supplies its own dependencies.
+FULL_DEPS = ("libx11-6", "libxext6", "libxi6", "libxrender1",
+             "libxtst6", "libfreetype6", "fontconfig")
 
 
 LOCAL_LIB = Path("/usr/local/lib")
@@ -303,19 +305,59 @@ def github_json(path):
         return json.loads(response.read(4 * 1024 * 1024))
 
 
-def latest_bridge():
+BRIDGE_JAVA = Path("/usr/lib/jvm/java-21-openjdk-arm64/bin/java")
+BRIDGE_PACKAGE = "openjdk-21-jre-headless"
+BRIDGE_LAUNCHER = """#!/bin/sh
+# qFT8PiBridge compatibility launcher for the verified bridge-only JAR.
+# Existing service drop-ins pass --bridge; the dedicated JAR rejects it.
+if [ "${1:-}" = "--bridge" ]; then shift; fi
+exec /usr/lib/jvm/java-21-openjdk-arm64/bin/java -jar "$(dirname -- "$0")/bridge.jar" "$@"
+"""
+
+
+def bridge_identity(name):
+    """Keep legacy directories numeric and separate same-version bridge-only installations."""
+    match = re.fullmatch(r"(\d+\.\d+(?:\.\d+)?)(-bridge)?", name)
+    if not match:
+        raise RuntimeError("Unknown qFT8 installation.")
+    return match[1], "bridge" if match[2] else "full"
+
+
+def bridge_version_key(version):
+    return tuple(map(int, version.split(".")))
+
+
+def active_bridge():
+    current = UPSTREAM / "current"
+    dest = current.resolve(strict=True)
+    if not current.is_symlink() or dest.parent != UPSTREAM / "versions":
+        raise RuntimeError("Unknown qFT8 installation.")
+    return bridge_identity(dest.name)
+
+
+def bridge_upgrade(release, installed):
+    version, variant = installed
+    candidate = bridge_version_key(release["version"])
+    previous = bridge_version_key(version)
+    return candidate > previous or (candidate == previous and variant == "full"
+                                    and release["variant"] == "bridge")
+
+
+def latest_bridge(full=False):
     release = github_json("lquesada/qFT8/releases/latest")
     match = re.fullmatch(r"v(\d+\.\d+(?:\.\d+)?)", release.get("tag_name", ""))
     if not match or release.get("draft") or release.get("prerelease"):
         raise RuntimeError("No stable qFT8 release was found.")
     version = match[1]
-    if tuple(map(int, version.split("."))) < (3, 47):
-        raise RuntimeError("qFT8 3.47 or later is required.")
-    package = f"qFT8-v{version}-linux-arm64.tar.gz"
+    minimum = (3, 47) if full else (3, 49)
+    if bridge_version_key(version) < minimum:
+        raise RuntimeError("No eligible qFT8 release was found.")
+    variant = "full" if full else "bridge"
+    package = f"qFT8-v{version}-" + ("linux-arm64.tar.gz" if full else "bridge.jar")
     assets = [a for a in release["assets"] if a["name"] == package and a["state"] == "uploaded"]
     if len(assets) != 1 or not re.fullmatch("sha256:[a-f0-9]{64}", assets[0].get("digest") or ""):
-        raise RuntimeError("Latest official ARM64 archive or SHA-256 unavailable. Try again later.")
-    return {"version": version, "sha256": assets[0]["digest"][7:]}
+        raise RuntimeError("Official qFT8 package or SHA-256 unavailable. Try again later.")
+    return {"version": version, "sha256": assets[0]["digest"][7:], "variant": variant}
 
 
 def configure_buttons(panel, consent=None):
@@ -514,14 +556,15 @@ def obtain_upstream():
     current = UPSTREAM / "current"
     if current.is_symlink():
         dest = current.resolve()
-        if dest.parent != UPSTREAM / "versions" or not re.fullmatch(r"\d+\.\d+(?:\.\d+)?", dest.name):
+        if dest.parent != UPSTREAM / "versions":
             raise RuntimeError("Unknown upstream installation.")
+        bridge_identity(dest.name)
         if not (dest / "qFT8").is_file():
             raise RuntimeError("Existing upstream launcher is missing.")
         prepare_upstream_permissions(dest)
         return
     release = latest_bridge()
-    switch(current, stage_upstream(release["version"], release["sha256"]))
+    switch(current, stage_upstream(release["version"], release["sha256"], release["variant"]))
 
 
 def upstream_digest(root):
@@ -544,7 +587,76 @@ def upstream_digest(root):
     return digest.hexdigest()
 
 
-def stage_upstream(version, checksum):
+def ensure_bridge_runtime():
+    """Install only the reviewed headless runtime, before touching running links."""
+    if not BRIDGE_JAVA.is_file():
+        run("apt-get", "update", "--error-on=any")
+        run("apt-get", "install", "--no-remove", "-y", BRIDGE_PACKAGE)
+    if not BRIDGE_JAVA.is_file():
+        raise RuntimeError("OpenJDK 21 headless runtime unavailable.")
+
+
+def stage_upstream(version, checksum, variant="bridge"):
+    if not re.fullmatch(r"\d+\.\d+(?:\.\d+)?", version) or not re.fullmatch(r"[a-f0-9]{64}", checksum):
+        raise ValueError("Invalid upstream release.")
+    if variant == "full":
+        return stage_full_upstream(version, checksum)
+    if variant != "bridge":
+        raise ValueError("Unknown upstream distribution.")
+    package = f"qFT8-v{version}-bridge.jar"
+    url = f"https://github.com/lquesada/qFT8/releases/download/v{version}/{package}"
+    versions = UPSTREAM / "versions"
+    versions.mkdir(parents=True, exist_ok=True)
+    dest = versions / (version + "-bridge")
+    receipt = versions / ("." + dest.name + "-" + checksum + ".tree")
+    if versions.resolve() != versions or dest.is_symlink() or receipt.is_symlink():
+        raise RuntimeError("Unexpected upstream link.")
+    if not dest.exists() or not receipt.is_file():
+        with tempfile.TemporaryDirectory(dir=versions) as folder:
+            root = Path(folder) / "package"
+            root.mkdir()
+            jar = root / "bridge.jar"
+            print(f"Downloading official qFT8 {version} dedicated bridge.", flush=True)
+            with urllib.request.urlopen(url, timeout=60) as response, jar.open("xb") as stream:
+                total = 0
+                while chunk := response.read(65536):
+                    total += len(chunk)
+                    if total > 32 * 1024**2:
+                        raise RuntimeError("Upstream JAR exceeds staging limit.")
+                    stream.write(chunk)
+            with jar.open("rb") as stream:
+                if hashlib.file_digest(stream, "sha256").hexdigest() != checksum:
+                    raise RuntimeError("Upstream JAR SHA-256 does not match.")
+            launcher = root / "qFT8"
+            launcher.write_text(BRIDGE_LAUNCHER)
+            launcher.chmod(0o750)
+            expected = upstream_digest(root)
+            if not dest.exists():
+                os.rename(root, dest)
+                sync_dir(versions)
+            # Establish receipts from verified bytes, not from an existing cache.
+            atomic_text(receipt, expected)
+    if upstream_digest(dest) != receipt.read_text():
+        raise RuntimeError("Installed dedicated bridge differs from verified package.")
+    if (dest / "bridge.jar").is_symlink() or (dest / "qFT8").is_symlink():
+        raise RuntimeError("Unexpected dedicated bridge link.")
+    with (dest / "bridge.jar").open("rb") as stream:
+        if hashlib.file_digest(stream, "sha256").hexdigest() != checksum:
+            raise RuntimeError("Cached bridge JAR SHA-256 does not match.")
+    if (dest / "qFT8").read_text() != BRIDGE_LAUNCHER:
+        raise RuntimeError("Dedicated bridge launcher differs from expected launcher.")
+    ensure_bridge_runtime()
+    prepare_upstream_permissions(dest)
+    # This option exits without starting a server or touching the radio.
+    reported = subprocess.check_output(["runuser", "-u", "qft8-bridge", "--",
+                                        str(dest / "qFT8"), "--version"],
+                                       text=True, timeout=20).strip()
+    if reported != "qFT8 bridge " + version:
+        raise RuntimeError("Dedicated bridge reports an unexpected version.")
+    return dest
+
+
+def stage_full_upstream(version, checksum):
     if not re.fullmatch(r"\d+\.\d+(?:\.\d+)?", version) or not re.fullmatch(r"[a-f0-9]{64}", checksum):
         raise ValueError("Invalid upstream release.")
     package = f"qFT8-v{version}-linux-arm64.tar.gz"
@@ -669,16 +781,38 @@ def verify_revision(expected=None):
     print("Verified appliance", version, revision)
 
 
+def verify_bridge_runtime():
+    """Confirm the dedicated process actually serves the expected API and version."""
+    version, variant = active_bridge()
+    if variant != "bridge":
+        return True
+    if not bridge_listener(13502):
+        return False
+    with urllib.request.urlopen("http://127.0.0.1:13502/status", timeout=2) as response:
+        payload = response.read(65537)
+    if len(payload) > 65536:
+        return False
+    doc = json.loads(payload)
+    if not isinstance(doc, dict) or not isinstance(doc.get("bridge"), dict):
+        return False
+    return (type(doc.get("api_version")) is int and doc["api_version"] == 1
+            and doc.get("app") == "qFT8" and doc.get("served_by") == "bridge"
+            and doc.get("app_version") == version and doc["bridge"].get("role") == "server"
+            and doc["bridge"].get("port") == 13498 and doc["bridge"].get("listening") is True
+            and type(doc.get("time_utc")) is int
+            and abs(time.time()*1000-doc["time_utc"]) <= 15000)
+
+
 def verify():
     for _ in range(30):
         try:
-            if console_ready() and bridge_listener() and all(output("systemctl", "is-active", s) == "active"
+            if console_ready() and bridge_listener() and verify_bridge_runtime() and all(output("systemctl", "is-active", s) == "active"
                                for s in SERVICES):
                 time.sleep(3)
-                if console_ready() and bridge_listener() and all(output("systemctl", "is-active", s) == "active"
+                if console_ready() and bridge_listener() and verify_bridge_runtime() and all(output("systemctl", "is-active", s) == "active"
                        for s in SERVICES):
                     return
-        except (OSError, ValueError, subprocess.SubprocessError):
+        except (OSError, ValueError, RuntimeError, subprocess.SubprocessError):
             pass
         time.sleep(2)
     details = []
@@ -779,10 +913,8 @@ def check_station():
     from qft8_appliance.bridge_transport import SOCKETS, classify
     if state.returncode == 3 and state.stdout.strip() == "inactive" and not output(*SOCKETS):
         return
-    version = (UPSTREAM / "current").resolve(strict=True).name
-    if not re.fullmatch(r"\d+\.\d+(?:\.\d+)?", version):
-        raise RuntimeError("Unknown qFT8 installation.")
-    if tuple(map(int, version.split("."))) >= (3, 47):
+    version, _ = active_bridge()
+    if bridge_version_key(version) >= (3, 47):
         if not bridge_listener(13502):
             raise RuntimeError("qFT8 information listener unavailable. Check the bridge service.")
         reading = info.snapshot()
@@ -830,7 +962,7 @@ def activate_links(bridge_target, target):
     run("systemd-analyze", "verify", *(str(UNITS / s) for s in (*SERVICES, *RECOVERY_UNITS, BOOT_RECOVERY)))
 
 
-def install():
+def install(full_bridge=False):
     sys.path.insert(0, str(ROOT / "src"))
     preflight()
     os.umask(0o022)
@@ -841,17 +973,17 @@ def install():
     ETC.chmod(0o700)
     STATE.chmod(0o700)
     with (STATE / "install.lock").open("w") as lock:
-        install_locked(lock)
+        install_locked(lock, full_bridge)
 
 
-def install_locked(lock):
+def install_locked(lock, full_bridge=False):
     try:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except BlockingIOError:
         raise RuntimeError(busy_reason()) from None
     print("This enables password, Wi-Fi, restart and shutdown controls on the trusted LAN.")
     print("This enables confirmed OS, qFT8 and appliance updates for anyone on the trusted LAN.")
-    print("Disable TX, disconnect operating clients and retain SSH access.")
+    print("Physically inhibit RF, disable TX, disconnect operating clients and retain SSH access.")
     if input("Confirm station is idle (type yes): ").strip() != "yes":
         raise RuntimeError("No changes made to running services.")
     if (STATE / "bridge-pending.json").exists():
@@ -868,8 +1000,8 @@ def install_locked(lock):
         check_unit(target, ROOT / "systemd" / service)
     config = ETC / "bridge.env"
     first = not config.exists()
-    release = latest_bridge()
-    print("Latest stable qFT8:", release["version"])
+    release = latest_bridge(full=full_bridge)
+    print("Latest stable qFT8:", release["version"], release["variant"])
     if first:
         print("Upstream qFT8 licence: https://github.com/lquesada/qFT8/blob/v" + release["version"] + "/LICENSE")
         if input("Accept upstream terms for your use (type yes): ").strip() != "yes":
@@ -894,7 +1026,8 @@ def install_locked(lock):
     progress(2, "Installing system packages")
     run("apt-get", "update", "--error-on=any")
     check_station()
-    run("apt-get", "install", "--no-remove", "-y", *DEPS)
+    run("apt-get", "install", "--no-remove", "-y", *DEPS,
+        *(FULL_DEPS if full_bridge else ()))
     if shutil.which("nmcli"):
         run("apt-get", "install", "--no-remove", "-y", "dnsmasq-base", "iw")
     check_station()
@@ -916,10 +1049,10 @@ def install_locked(lock):
     before = (UPSTREAM / "current").resolve() if (UPSTREAM / "current").is_symlink() else None
     if before:
         obtain_upstream()
-    if before and tuple(map(int, before.name.split("."))) > tuple(map(int, release["version"].split("."))):
+    if before and bridge_version_key(bridge_identity(before.name)[0]) > bridge_version_key(release["version"]):
         raise RuntimeError("Installed qFT8 is newer than the latest stable release. Refusing downgrade.")
     progress(4, "Checking qFT8 " + release["version"])
-    bridge_target = stage_upstream(release["version"], release["sha256"])
+    bridge_target = stage_upstream(release["version"], release["sha256"], release["variant"])
     progress(5, "Configuring hardware")
     optional = options(first, answers)
     if first:
@@ -1023,6 +1156,7 @@ if __name__ == "__main__":
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--check", action="store_true", help="Check OS and board only")
     mode.add_argument("--verify", action="store_true", help="Check services, listener and active revision")
+    mode.add_argument("--full-bridge", action="store_true", help="Restore the full qFT8 distribution before returning to Main")
     args = parser.parse_args()
     try:
         if args.check:
@@ -1033,7 +1167,7 @@ if __name__ == "__main__":
             verify_revision()
             print("Software services and service-owned listener verified. Radio commissioning is separate.")
         else:
-            install()
+            install(full_bridge=args.full_bridge)
     except (OSError, RuntimeError, ValueError, subprocess.SubprocessError,
             EOFError, KeyboardInterrupt, tarfile.TarError) as exc:
         if logging_enabled:

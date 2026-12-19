@@ -4,6 +4,8 @@ Use Raspberry Pi OS Lite, Trixie 64-bit, on a spare card. Enable SSH and configu
 
 ## Check the Pi
 
+Beta downloads the verified upstream dedicated bridge JAR (qFT8 3.49 or newer) and installs OpenJDK 21 Headless from the configured OS repositories when required. No desktop is needed. A new dedicated install does not explicitly request the legacy graphical libraries; APT resolves the headless runtime dependencies. Existing OS packages are not removed. The full distribution is retained only when explicitly restoring compatibility with Main.
+
 Follow the [beta installation guide](../README.md#installation) to clone and switch to beta before installation. For an installed appliance follow [local updates](UPDATES.md#update-the-stable-checkout). Use a clean, reviewed Git checkout on the Pi. A source ZIP lacks the Git revision required by the installer. Connect over SSH and run these commands in the checkout.
 
 ```sh

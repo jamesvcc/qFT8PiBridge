@@ -96,8 +96,8 @@ jobs:
           cd dist
           sha256sum qFT8PiBridge-manual-*.pdf qFT8PiBridge-manual.epub qft8pibridge-source.tar.gz RELEASE.md REVISION VERSION QUALITY.md coverage.json source.spdx.json offline-manual.zip > SHA256SUMS
           sha256sum -c SHA256SUMS
-      - name: Retain validated main builds
-        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+      - name: Retain validated channel builds
+        if: (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/beta') && github.event_name != 'pull_request'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: manual-and-source
@@ -139,7 +139,7 @@ jobs:
   qualification:
     name: Verify owner and release evidence
     needs: [manual, deploy]
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.publish_tag != ''
+    if: always() && !cancelled() && github.actor == 'jamesvcc' && github.triggering_actor == 'jamesvcc' && github.event_name == 'workflow_dispatch' && inputs.publish_tag != '' && needs.manual.result == 'success' && ((github.ref == 'refs/heads/main' && needs.deploy.result == 'success') || (github.ref == 'refs/heads/beta' && needs.deploy.result == 'skipped'))
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -164,13 +164,18 @@ jobs:
         run: |
           set -euo pipefail
           [[ "$TAG" == "v$(cat VERSION)" ]]
+          [[ "$GITHUB_REF_NAME" == main || "$GITHUB_REF_NAME" == beta ]]
+          if [[ "$GITHUB_REF_NAME" == beta ]]; then
+            [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+-(beta|rc)\.[0-9]+$ ]]
+          fi
           [[ "$(git rev-parse HEAD)" == "$GITHUB_SHA" ]]
+          [[ "$GITHUB_SHA" == "$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_REF_NAME" --jq .sha)" ]]
           gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/check-runs?filter=latest&per_page=100" > "$RUNNER_TEMP/checks.json"
           gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/issues?state=open&labels=bug&per_page=100" > "$RUNNER_TEMP/bugs.json"
           python3 tests/governance.py --open-bugs "$RUNNER_TEMP/bugs.json" --checks "$RUNNER_TEMP/checks.json" --publish-tag "$TAG"
   prerelease:
     name: Publish approved release
-    if: github.actor == 'jamesvcc' && github.triggering_actor == 'jamesvcc' && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.publish_tag != ''
+    if: always() && !cancelled() && github.actor == 'jamesvcc' && github.triggering_actor == 'jamesvcc' && github.event_name == 'workflow_dispatch' && inputs.publish_tag != '' && needs.manual.result == 'success' && ((github.ref == 'refs/heads/main' && needs.deploy.result == 'success') || (github.ref == 'refs/heads/beta' && needs.deploy.result == 'skipped')) && needs.qualification.result == 'success'
     needs: [manual, deploy, qualification]
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -190,7 +195,11 @@ jobs:
           set -euo pipefail
           [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-(alpha|beta|rc|dev)\.[0-9]+)?$ ]]
           [[ "$TAG" == "v$(cat VERSION)" ]]
-          [[ "$GITHUB_SHA" == "$(gh api "repos/$GH_REPO/commits/main" --jq .sha)" ]]
+          [[ "$GITHUB_REF_NAME" == main || "$GITHUB_REF_NAME" == beta ]]
+          if [[ "$GITHUB_REF_NAME" == beta ]]; then
+            [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+-(beta|rc)\.[0-9]+$ ]]
+          fi
+          [[ "$GITHUB_SHA" == "$(gh api "repos/$GH_REPO/commits/$GITHUB_REF_NAME" --jq .sha)" ]]
           sha256sum -c SHA256SUMS
           [[ "$GITHUB_SHA" == "$(cat REVISION)" ]]
           git check-ref-format "refs/tags/$TAG"

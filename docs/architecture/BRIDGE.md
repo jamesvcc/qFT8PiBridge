@@ -63,3 +63,8 @@ sudo rm /etc/systemd/system/qft8-bridge.service.d/info-local.conf
 sudo systemctl daemon-reload
 sudo systemctl restart qft8-bridge.service
 ```
+
+
+## Dedicated bridge packaging
+
+Beta 1.1.0-beta.2 obtains the upstream dedicated bridge from a stable versioned release. A root-owned compatibility launcher retains the existing service command and strips only its leading legacy `--bridge` switch. The system OpenJDK 21 Headless runtime runs the verified JAR as the existing bridge account. The same API v1, credentials, encrypted transport and radio/device ownership apply. The installer validates the service-owned information listener and actual API version after switching. The API and client remain independent of the Java distribution; physical CAT/audio and client interoperability require separate qualification.

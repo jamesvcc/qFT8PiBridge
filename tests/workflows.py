@@ -60,14 +60,24 @@ guard = jobs['qualification']
 require(set(release['needs'])=={'manual','deploy','qualification'},'Release dependencies')
 require(set(guard['needs'])=={'manual','deploy'} and 'write' not in guard['permissions'].values(),
         'Qualification must precede write access')
-for job in (release,guard):
-    condition = job['if']
-    require('||' not in condition and 'always(' not in condition and
-            "github.event_name == 'workflow_dispatch'" in condition and
-            "github.ref == 'refs/heads/main'" in condition and "inputs.publish_tag != ''" in condition,
-            'Owner dispatch on main only')
-require("github.triggering_actor == 'jamesvcc'" in release['if'] and
-        "github.actor == 'jamesvcc'" in release['if'],'Owner retries only')
+# Exact grouping matters: the skipped deployment exception is confined to
+# Beta; successful Main deployment and successful manual/qualification remain mandatory.
+channel_gate = ("always() && !cancelled() && github.actor == 'jamesvcc' && "
+                "github.triggering_actor == 'jamesvcc' && github.event_name == 'workflow_dispatch' && "
+                "inputs.publish_tag != '' && needs.manual.result == 'success' && "
+                "((github.ref == 'refs/heads/main' && needs.deploy.result == 'success') || "
+                "(github.ref == 'refs/heads/beta' && needs.deploy.result == 'skipped'))")
+require(guard['if'] == channel_gate, 'Owner-only channel qualification and deployment boundary')
+require(release['if'] == channel_gate + " && needs.qualification.result == 'success'",
+        'Publication requires exact successful qualification')
+require(jobs['deploy']['if'] == "github.ref == 'refs/heads/main' && github.event_name != 'pull_request'",
+        'Pages must remain Main only')
+for job in (release, guard):
+    script = '\n'.join(step.get('run', '') for step in job['steps'])
+    require('if [[ "$GITHUB_REF_NAME" == beta ]]; then' in script and
+            '[[ "$TAG" =~ ^v[0-9]+\\.[0-9]+\\.[0-9]+-(beta|rc)\\.[0-9]+$ ]]' in script and
+            '/commits/$GITHUB_REF_NAME' in script,
+            'Beta requires an exact prerelease tag and current branch head')
 require(release['permissions']=={'actions':'read','contents':'write'},'Minimise release authority')
 commands = '\n'.join(step.get('run','') for step in release['steps'])
 require(commands.index('sha256sum -c') < commands.index('gh release create') and

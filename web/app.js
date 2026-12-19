@@ -1021,7 +1021,7 @@ function renderUpdates(s) {
   for (const [key,view] of Object.entries(updatePanels)) {
     const job = jobs[key] || {};
     view.panel.hidden = false;
-    const installed = {os:info?.os_name,bridge:s.qft8_version,
+    const installed = {os:info?.os_name,bridge:[s.qft8_version,s.qft8_distribution].filter(Boolean).join(' · '),
       appliance:[s.appliance_version,info?.commit].filter(Boolean).join(' · ')}[key];
     view.version.textContent = info && installed ? installed : '';
     const messages = {current:key === 'bridge' ? 'Up to date' : key === 'os' ? 'No eligible upgrades' : 'Up to date',ready:job.label+' available',checking:'Checking…',
@@ -1060,8 +1060,9 @@ async function requestUpdate(key, install, force=false, recover=false) {
   if (install) {
     const [name,,question] = software[key];
     const wait = force ? 'Wait up to three minutes for other work to finish. Keep this page open.\n\n' : '';
-    if (!confirm(wait+name+' · '+job.label+'\n\n'+question+
-      '\n\nConfirm the station is idle, TX is disabled, clients are disconnected and you have a recovery path.')) return;
+    const runtime = key === 'bridge' ? '\nThe dedicated bridge may install OpenJDK 21 Headless via APT. OS packages are not rolled back.' : '';
+    if (!confirm(wait+name+' · '+job.label+'\n\n'+question+runtime+
+      '\n\nConfirm the station is idle, RF is physically inhibited, TX is disabled, clients are disconnected and you have a recovery path.')) return;
     Object.assign(payload,{confirmed:true,revision:job.revision});
   }
   updateBusy = true;
