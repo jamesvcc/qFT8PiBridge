@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.0-beta.3 · Unreleased · 19 December 2026 · Field test only
+
+- [#57](https://github.com/jamesvcc/qFT8PiBridge/issues/57) Handle HTTP 429 from the local qFT8 information API during maintenance. Wait briefly and re-read the complete status and health pair, up to three attempts; persistent throttling refuses maintenance. Never accept cached, missing or unsafe evidence.
+- Upgrade the appliance before migrating qFT8. If the earlier Beta refuses the appliance update, follow the local installer instructions with RF inhibited and all clients disconnected. Keep the working bridge, card backup and SSH access.
+- Isolated upstream 3.49 API and regression tests passed; physical migration and recovery qualification remain outstanding. Existing known issues [#37](https://github.com/jamesvcc/qFT8PiBridge/issues/37) and [#48](https://github.com/jamesvcc/qFT8PiBridge/issues/48) remain open.
+
 ## 1.1.0-beta.2 · 19 December 2026 · Field test only
 
 - Use the upstream dedicated bridge JAR (qFT8 3.49 or later), downloaded from a stable versioned release and checked against its published SHA-256. Install Debian OpenJDK 21 Headless when required.

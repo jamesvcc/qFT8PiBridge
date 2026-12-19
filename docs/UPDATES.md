@@ -56,7 +56,7 @@ The unprivileged console validates the request origin, host and LAN peer. A root
 
 ## Migrate to the dedicated bridge and return to Main
 
-On an existing **Beta** appliance, first update qFT8PiBridge, reload the console and check qFT8. A Dedicated bridge offer can have the same version as the full distribution. Confirm only after physically inhibiting RF and closing all clients. First migration may add the headless Java package through APT without removing OS packages. Keep the working card, SSH access, power and Internet connected. The old runtime remains available for activation recovery. Update shows the selected distribution. Confirm qFT8 health and the exact version, then check reception with TX inhibited.
+On an existing **Beta** appliance, first update qFT8PiBridge to beta.3 or later, reload the console and check qFT8. A Dedicated bridge offer can have the same version as the full distribution. Confirm only after physically inhibiting RF and closing all clients. First migration may add the headless Java package through APT without removing OS packages. Keep the working card, SSH access, power and Internet connected. The old runtime remains available for activation recovery. Update shows the selected distribution. Confirm qFT8 health and the exact version, then check reception with TX inhibited.
 
 Main 1.0.0 and earlier appliance revisions do not understand the dedicated package. The console refuses activation of such revisions while the dedicated bridge is installed, including rollback. To return, use a clean checkout of this Beta, physically inhibit RF, disconnect all clients, run `./install.sh --full-bridge` and `./install.sh --verify`. This explicitly selects the latest eligible full ARM64 package and preserves station configuration. Open Update and confirm Full distribution; do not check/install qFT8 again until after switching branches. Then follow the [Beta to Main instructions](../README.md#beta--main). Java remains installed for recovery; OS packages are not rolled back.
 
@@ -77,6 +77,8 @@ If the console drops during activation, wait for verification and reconnect. Ins
 Automated checks cover confirmation, expiry, replay, busy transport, changed package plans, digest mismatch, activation and rollback. A real Pi upgrade, power interruption during a switch, OS package installation and radio commissioning remain hardware checks.
 
 ## Station checks
+
+If beta.2 reports qFT8 health unavailable during a migration but the old bridge remains healthy, retain that version and upgrade the appliance before retrying. Beta.3 handles explicit HTTP 429 by waiting 1.1 seconds and fetching the complete status/health pair again, at most three attempts. Sustained throttling or non-429 failures refuse maintenance. An observed unsafe or incomplete status cannot be retried into a pass. If an appliance update is refused, use the local Beta installer with all safety prerequisites and verify the result.
 
 Keep independent access, physically inhibit TX and close all clients. An offer can still be checked while connected. Installation needs fresh, healthy, idle qFT8 status and service ownership on ports 13498 and 13502. The local installer can migrate a pre-3.47 bridge using its transport checks. For failed telemetry on a newer bridge, first verify idle locally and inhibit TX. Only then stop the bridge for offline repair. See [Recover or upgrade locally](manual/index.html#recovery).
 
