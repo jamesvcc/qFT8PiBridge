@@ -115,3 +115,6 @@ For substantial work give a concise completion report: version/commit and affect
 When any required criterion is not met, state that plainly and do not mark the affected work complete. The owner can approve an explicitly documented scope or policy change, not a fabricated pass. Embed these requirements in project governance and enforce them throughout the lifecycle.
 
 **Permanent principle: Build and document qFT8PiBridge to the standard of a premium commercial technology product, while preserving the simplicity, reliability, safety, resource efficiency and openness expected of an excellent amateur radio appliance. The software, user experience, documentation, tests and release artifacts are one product. Treat them accordingly.**
+
+
+**Owner amendment, 19 December 2026 · Beta prerelease publication.** Allow owner-only workflow dispatch from the exact current beta revision for matching beta/RC prerelease tags, after all applicable automated/security/documentation gates pass. Beta does not deploy Pages or become Latest. Main remains unchanged and retains all Stable gates, including successful Pages deployment; no authority to promote to Main or waive field-test disclosure is granted.

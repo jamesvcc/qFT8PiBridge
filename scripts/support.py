@@ -114,7 +114,7 @@ def snapshot(data):
     audio = radio.get("bridge_audio") or {}
     hw = data.get("hardware") or {}
     updates = data.get("updates") or {}
-    return dict(version=select(data, "appliance_version qft8_version observed_at"),
+    return dict(version=select(data, "appliance_version qft8_version qft8_distribution observed_at"),
                 system={k: v.get("value") for k,v in data.get("system", {}).items()
                         if isinstance(v,dict) and type(v.get("value")) in (int,float)},
                 board=select(hw, "board kernel architecture"), usb=usb, session=info,

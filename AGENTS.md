@@ -67,3 +67,8 @@ The owner authorised a single parentless v1.0.0 launch at the existing repositor
 ## Initial release exception · 17 December 2026
 
 For the parentless 1.0.0 launch only, the product owner accepts the review in place of separate independent sign-off and hardware reports. Record only the role, never personal reviewer details. This supersedes conflicting evidence requirements for this release alone. Retain all automated checks, actual safety controls, verified recovery and exact-revision verification. Do not infer measured hardware qualification. All later releases follow the ordinary policy.
+
+
+## Beta publication · owner decision of 19 December 2026
+
+The owner explicitly authorises a protected, owner-dispatched GitHub prerelease from Beta. Only beta/RC tags matching VERSION and the exact tested current beta revision may be published from that branch. Require successful manual and software checks, all required CodeQL jobs, read-only qualification, issue inventory and unique tag; retain the verified source and publications. The skipped Pages job is allowed only for Beta; Main publication still requires successful deployment and all existing stable gates. The owner alone dispatches and retries publication. Never publish Beta as Latest, deploy Beta to Pages, open a publication PR to Main or advance Main without separate authorisation.

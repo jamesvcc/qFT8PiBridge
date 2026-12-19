@@ -128,7 +128,7 @@ class ApplianceTests(unittest.TestCase):
                 if args[0] == "systemd-analyze" and calls.count(args[0]) == 1:
                     raise RuntimeError("injected failure")
             for key, value in dict(preflight=None, check_station=None, start_log=None,
-                                   obtain_upstream=None, latest_bridge=dict(version="3.48", sha256="a"*64),
+                                   obtain_upstream=None, latest_bridge=dict(version="3.49", sha256="a"*64, variant="bridge"),
                                    collect_options={"hotspot": False}, stage_release=target, output="abc",
                                    setup_audio="999", stage_upstream=release, options=[], verify=None,
                                    verify_revision=None, install_maintenance=None).items():
@@ -297,7 +297,7 @@ class ApplianceTests(unittest.TestCase):
             with patch.object(installer.urllib.request, "urlopen", side_effect=AssertionError("Unexpected network access")), patch.object(installer, "UPSTREAM", upstream), patch.object(
                 installer.shutil, "chown"
             ) as chown, patch.object(installer, "run") as run, patch.object(
-                installer, "latest_bridge", return_value=dict(version="3.47", sha256="a"*64)):
+                installer, "latest_bridge", return_value=dict(version="3.47", sha256="a"*64, variant="full")):
                 installer.obtain_upstream()
                 installer.obtain_upstream()
                 self.assertEqual(launcher.stat().st_mode & 0o777, 0o750)

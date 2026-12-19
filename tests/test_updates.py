@@ -27,6 +27,7 @@
 # =============================================================================
 
 import json
+import io
 from pathlib import Path
 import sys
 import tempfile
@@ -295,8 +296,8 @@ class UpdateTests(unittest.TestCase):
     def test_rollback_and_commit(self):
         for bridge in (True, False):
             root = updates.host.UPSTREAM if bridge else updates.host.APP
-            previous = root / ("versions" if bridge else "releases") / "old"
-            target = previous.with_name("new")
+            previous = root / ("versions" if bridge else "releases") / ("3.48" if bridge else "old")
+            target = previous.with_name("3.49" if bridge else "new")
             previous.mkdir(parents=True)
             target.mkdir()
             link = root / "current"
@@ -433,14 +434,14 @@ class UpdateTests(unittest.TestCase):
         self.assertLess(updates.version_key("0.9.0-beta.9"), updates.version_key("0.9.0-beta.10"))
         self.assertLess(updates.version_key("0.9.0-beta.10"), updates.version_key("0.9.0"))
         release = dict(tag_name="v4.01", draft=False, prerelease=False, assets=[
-            dict(name="qFT8-v4.01-linux-arm64.tar.gz",state="uploaded",digest="sha256:"+"a"*64)])
+            dict(name="qFT8-v4.01-bridge.jar",state="uploaded",digest="sha256:"+"a"*64)])
         with patch.object(updates.host, "github_json", return_value=release):
             self.assertEqual(updates.host.latest_bridge()["version"], "4.01")
             release["assets"][0]["digest"] = None
             with self.assertRaises(RuntimeError):
                 updates.host.latest_bridge()
 
-    @patch.object(updates.host, "latest_bridge", return_value=dict(version="3.47", sha256="a"*64))
+    @patch.object(updates.host, "latest_bridge", return_value=dict(version="3.49", sha256="a"*64, variant="bridge"))
     def test_qft8_digest_and_version(self, latest):
         with patch.object(updates.host, "APP", self.root):
             (self.root / "current").symlink_to(ROOT)
@@ -456,6 +457,64 @@ class UpdateTests(unittest.TestCase):
                 with self.assertRaisesRegex(RuntimeError, "SHA-256"):
                     updates.host.stage_upstream(item["version"], item["sha256"])
             self.assertEqual((upstream / "current").resolve(), old)
+
+    def test_bridge_only_same_version_and_bad_catalogue(self):
+        h = updates.host
+        item = dict(version="3.49", sha256="a"*64, variant="bridge")
+        self.assertTrue(h.bridge_upgrade(item, ("3.49", "full")))
+        self.assertFalse(h.bridge_upgrade(item, ("3.49", "bridge")))
+        self.assertFalse(h.bridge_upgrade(item, ("3.50", "full")))
+        self.assertEqual(h.bridge_identity("3.49-bridge"), ("3.49", "bridge"))
+        with self.assertRaises(RuntimeError):
+            h.bridge_identity("3.49-other")
+        release = dict(tag_name="v3.49", draft=False, prerelease=False, assets=[
+            dict(name="qFT8-v3.49-linux-arm64.tar.gz", state="uploaded", digest="sha256:"+"a"*64)])
+        with patch.object(h, "github_json", return_value=release):
+            with self.assertRaises(RuntimeError):
+                h.latest_bridge()
+            self.assertEqual(h.latest_bridge(full=True)["variant"], "full")
+
+    def test_dedicated_verified_cache_and_tamper(self):
+        import hashlib
+        h = updates.host
+        payload = b"test bridge JAR fixture"
+        checksum = hashlib.sha256(payload).hexdigest()
+        with patch.object(h.urllib.request, "urlopen", side_effect=lambda *a, **kw: io.BytesIO(payload)) as get, \
+                patch.object(h, "ensure_bridge_runtime"), patch.object(h, "prepare_upstream_permissions"), \
+                patch.object(h.subprocess, "check_output", return_value="qFT8 bridge 3.49\n"):
+            dest = h.stage_upstream("3.49", checksum)
+            self.assertEqual(dest.name, "3.49-bridge")
+            self.assertEqual((dest / "bridge.jar").read_bytes(), payload)
+            self.assertIn('shift;', (dest / "qFT8").read_text())
+            self.assertEqual(h.stage_upstream("3.49", checksum), dest)
+            self.assertEqual(get.call_count, 1)
+            (dest / "qFT8").write_text("tampered")
+            with self.assertRaisesRegex(RuntimeError, "verified package"):
+                h.stage_upstream("3.49", checksum)
+
+    def test_dedicated_preflight_fails_before_switch(self):
+        import hashlib
+        h = updates.host
+        payload = b"test bridge"
+        with patch.object(h.urllib.request, "urlopen", side_effect=lambda *a, **kw: io.BytesIO(payload)), \
+                patch.object(h, "prepare_upstream_permissions"), patch.object(h, "ensure_bridge_runtime", side_effect=RuntimeError("Java unavailable")):
+            with self.assertRaisesRegex(RuntimeError, "Java unavailable"):
+                h.stage_upstream("3.49", hashlib.sha256(payload).hexdigest())
+            self.assertFalse((h.UPSTREAM / "current").exists())
+
+    def test_dedicated_blocks_legacy_appliance_rollback(self):
+        h = updates.host
+        dest = h.UPSTREAM / "versions/3.49-bridge"
+        dest.mkdir(parents=True)
+        (h.UPSTREAM / "current").symlink_to(dest)
+        previous, target = h.APP / "releases/new", h.APP / "releases/old"
+        for folder in (previous, target):
+            (folder / "scripts").mkdir(parents=True)
+        (target / "scripts/install.py").write_text("# legacy")
+        (h.APP / "current").symlink_to(previous)
+        with patch.object(updates, "require_idle"), self.assertRaisesRegex(updates.Refused, "Restore the full bridge"):
+            updates.activate(False, target)
+        self.assertEqual((h.APP / "current").resolve(), previous)
 
     def test_boot_recovery_rejects_invalid_location(self):
         with patch.object(recovery, "STATE", self.root):

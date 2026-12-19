@@ -29,3 +29,10 @@ WeasyPrint 70.0 produced 82 A4 and 85 US Letter pages. Both PDF outlines contain
 Review both release choices, the updated console capture and the warning about returning to an older build. Confirm the offer expires when the selected branch changes. Check the three choices after returning to 1.0.0. Physical testing remains outstanding.
 
 Mini PiTFT field check pending. On a clean Zero 2 W test with SPI off and on, verify rotation, colours, all four corners, buttons, reboot and return to main. Preserve the working card. Confirm separate HDMI, custom and headless flows.
+
+
+## 1.1.0-beta.2 · 19 December 2026
+
+The upstream 3.49 bridge JAR was downloaded from the stable release and matched the published SHA-256 (36e29d4067846a238ccca21dcad593fed9b1cffe980b91f0b2d73afe40235884). Java 21 reported the expected bridge version; help confirms that the dedicated distribution rejects the legacy --bridge flag. Isolated loopback smoke test with no connected radio or client reported API v1, listening, healthy, encrypted, zero clients, and maintenance idle through the appliance parser. Physical Pi, CAT/audio, connected client, clean install, migration and rollback, Apple Books and print checks remain outstanding. This is field-test evidence only; do not infer physical qualification.
+
+Local evidence for this edition: 183 unit tests passed without skips; the workflow, repository governance, source syntax and handbook mappings passed. Chromium exercised all 44 chapters at 1280px light and 375px dark; the console browser checks passed with the same-version distribution migration fixture. The regenerated editions have 84 A4 pages and 86 US Letter pages; EPUBCheck 5.4.0 reported zero errors, warnings or notices. Edition checksums passed. GitHub exact-revision checks and independent review remain separate release gates; these local checks do not replace them.

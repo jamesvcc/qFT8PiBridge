@@ -121,6 +121,10 @@ def apt_plan():
     return hashlib.sha256("\n".join(lines).encode()).hexdigest(), count
 
 
+def bridge_label(item):
+    return item["version"] + " · Dedicated bridge"
+
+
 def candidate(component):
     if component == "os":
         host.run("apt-get", "--error-on=any", "update")
@@ -128,10 +132,7 @@ def candidate(component):
         return digest, f"{count} package" + ("" if count == 1 else "s"), bool(count)
     if component == "bridge":
         item = catalogue()
-        version = item["version"]
-        current = (host.UPSTREAM / "current").resolve(strict=True).name
-        newer = tuple(map(int, version.split("."))) > tuple(map(int, current.split(".")))
-        return item["sha256"], version, newer
+        return item["sha256"], bridge_label(item), host.bridge_upgrade(item, host.active_bridge())
     return appliance_candidate()
 
 
@@ -269,6 +270,12 @@ def activate(bridge, target):
         raise Refused("Unrecognised installation")
     pending = host.STATE / ("bridge-pending.json" if bridge else "pending.json")
     require_idle()
+    # Earlier appliance revisions assume numeric/full-package directories. Do
+    # not silently install one over a dedicated bridge, including Rollback.
+    if not bridge and (host.UPSTREAM / "current").is_symlink():
+        if host.active_bridge()[1] == "bridge" and "BRIDGE_LAUNCHER" not in (
+                target / "scripts/install.py").read_text():
+            raise Refused("Restore the full bridge over SSH before returning to an older appliance. See Update and recovery.")
     changes = {} if bridge else service_plan(old, target)
     record = {"previous": str(old), "target": str(target)}
     if changes:
@@ -315,12 +322,12 @@ def install(component, review, progress=lambda stage: None):
     progress("Verifying offer")
     if component == "bridge":
         item = catalogue()
-        if item["version"] != review["label"] or tuple(map(int, item["version"].split("."))) <= tuple(map(int, (host.UPSTREAM / "current").resolve().name.split("."))):
+        if not host.bridge_upgrade(item, host.active_bridge()):
             raise Refused("Check the installed qFT8 version again")
-        if item["sha256"] != review["target"] or item["version"] != review["label"]:
+        if item["sha256"] != review["target"] or bridge_label(item) != review["label"]:
             raise Refused("Upstream release changed. Check again")
         progress("Downloading and staging")
-        target = host.stage_upstream(item["version"], item["sha256"])
+        target = host.stage_upstream(item["version"], item["sha256"], item["variant"])
     else:
         selected = channel()
         if appliance_candidate(selected) != (review["target"], review["label"], True):
@@ -348,7 +355,7 @@ def validate(request, data, now):
 
 def bridge_password(secret):
     current = (host.UPSTREAM / "current").resolve()
-    if current.parent != host.UPSTREAM / "versions" or tuple(map(int, current.name.split("."))) < (3, 47):
+    if current.parent != host.UPSTREAM / "versions" or host.bridge_version_key(host.bridge_identity(current.name)[0]) < (3, 47):
         raise Refused("Install qFT8 3.47 first")
     require_idle()
     folder = host.UNITS / "qft8-bridge.service.d"

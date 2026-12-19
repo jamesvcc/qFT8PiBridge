@@ -28,6 +28,7 @@
 
 import json
 import os
+import re
 import platform
 import shutil
 import subprocess
@@ -140,7 +141,18 @@ def system_readings():
 
 def installed_bridge():
     try:
-        return Path(os.readlink("/opt/qft8/current")).name
+        name = Path(os.readlink("/opt/qft8/current")).name
+        match = re.fullmatch(r"(\d+\.\d+(?:\.\d+)?)(-bridge)?", name)
+        return match[1] if match else None
+    except OSError:
+        return None
+
+
+def bridge_distribution():
+    try:
+        name = Path(os.readlink("/opt/qft8/current")).name
+        match = re.fullmatch(r"\d+\.\d+(?:\.\d+)?(-bridge)?", name)
+        return ("Dedicated bridge" if match[1] else "Full distribution") if match else None
     except OSError:
         return None
 
@@ -278,6 +290,7 @@ def collect():
         "schema": 1, "observed_at": time.time(),
         "appliance_version": (ROOT / "VERSION").read_text().strip(),
         "qft8_version": installed_bridge(),
+        "qft8_distribution": bridge_distribution(),
         "updates": updates(),
         "bridge": {"process": reading(service, "systemd"),
                    "listener": upstream("listening"), "client": upstream("clients"),

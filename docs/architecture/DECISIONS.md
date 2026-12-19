@@ -111,3 +111,17 @@ The two choices resolve only the official branch heads. Keep a saved beta prefer
 The owner supersedes prior standing authority for main. All changes including maintenance and documentation go to beta. No pull request to main, even a draft, or merge to main without explicit owner authorisation for publication. Document both local switching directions on the beta front page. Keep the stable front page unchanged.
 
 Use the documented Mini PiTFT wiring as an opt-in preset on Zero 2 W only. Dimensions cannot identify the wiring. Require confirmation before enabling SPI. Keep custom profiles and the existing display driver.
+
+
+## 19 December 2026 · Dedicated upstream bridge
+
+The default upstream component is the stable dedicated qFT8 JAR from 3.49 onwards. Keep the independent system-managed OpenJDK 21 Headless runtime. No upstream binary is redistributed. Verify the release digest, the staged tree and reported command-line version; check device-only API v1 identity and service ownership after activation. The generated compatibility launcher removes only the initial legacy --bridge flag and forwards all other arguments to the JAR. Keep root ownership, bridge-user permissions and current symlink; use separate version-bridge directories so a same-version full package remains available for rollback. Preserve bridge credentials, USB/audio ownership, information port and settings. No automatic migration to an older version or silent fallback. Java installation through APT may persist if activation fails; no package removals. Return to a legacy appliance requires an explicit local full-package restoration. Field qualification remains outstanding.
+
+
+## 19 December 2026 · Owner-approved Beta release workflow
+
+The owner approves protected prerelease publication from Beta with the same exact-revision, software, analysis, documentation, known-issue, unique-tag and owner-only checks. Pages deployment is skipped only on Beta. Beta must use a beta/RC prerelease tag and must not become Latest. Main and its release requirements are unchanged.
+
+## 19 December 2026 · Beta branch security coverage
+
+The owner separately authorises and GitHub confirms an additional classic protection rule matching exactly `beta`, to investigate the absence of CodeQL on recent Beta revisions. Require a pull request, resolved conversations, linear history and enforcement for administrators; forbid forced pushes and deletion. Keep the existing active Beta ruleset with required repository/manual checks, strict up-to-date status and squash-only merging, without bypass actors. No additional reviewer count is imposed by the classic rule. The Main ruleset, branch and publication policy are unchanged. A saved rule is not evidence that CodeQL ran: verify all three analysis jobs against the exact PR head and subsequently the merged Beta head before dispatch; stop if absent or unsuccessful.

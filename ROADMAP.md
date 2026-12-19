@@ -9,3 +9,5 @@
 | Under consideration | Additional operating roles | Requires a separate design and RF safety review |
 
 Future scope and dates depend on test results and maintainer approval.
+
+- Dedicated qFT8 bridge: Beta field testing of clean install, migration and rollback, connected client telemetry and receive-only CAT/audio on Zero 2 W and Pi 5. Compare runtime memory and CPU before drawing conclusions.

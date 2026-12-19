@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.1.0-beta.2 · 19 December 2026 · Field test only
+
+- Use the upstream dedicated bridge JAR (qFT8 3.49 or later), downloaded from a stable versioned release and checked against its published SHA-256. Install Debian OpenJDK 21 Headless when required.
+- Distinguish packages with the same version; verify bridge API identity after activation and preserve the older full package for recovery. Update shows the installed distribution.
+- Restore the full package locally before returning to Main 1.0.0. Incompatible appliance rollback is refused while the dedicated bridge is active.
+- RF-inhibited physical checks on Pi 5 and Zero 2 W, including USB CAT, audio, connected-client telemetry, upgrade and return to Main, remain outstanding. Use a spare card.
+- Known issues remain: [#37](https://github.com/jamesvcc/qFT8PiBridge/issues/37) local name resolution after hotspot transition; [#48](https://github.com/jamesvcc/qFT8PiBridge/issues/48) clean Pi 5 installation retest. See [known issues](docs/KNOWN_ISSUES.md).
+
 ## 1.1.0-beta.1 · Unreleased · 17 December 2026
 
 Show both receive meters in red when qFT8 reports clipping. The text warning remains visible.

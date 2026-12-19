@@ -55,7 +55,7 @@ def fixture():
                 level_dbfs=-42.5, encryption="on", serial_open=True, slot_decodes=14,
                 recent_decodes=196, sample_rate=48000, offset_ms=2, tx_armed=False)
     return dict(availability="current", observed_at=1800000006, age_seconds=0,
-        appliance_version=V, qft8_version="3.47", information_server=sample(live),
+        appliance_version=V, qft8_version="3.49", qft8_distribution="Dedicated bridge", information_server=sample(live),
         bridge=dict(process=sample("active"),tcp_listener=sample(True),tcp_connections=sample(1),
                     tcp_idle=sample(False),tcp_peers=sample(["192.0.2.2"])),
         network=sample(["192.0.2.8"]),wifi_dbm=sample(-66),clock=sample("yes"),
@@ -76,7 +76,7 @@ def fixture():
             battery_power_w_estimate=-1.56,capacity_mah=1000))),
         updates=dict(enabled=True,channel='stable',previous='1.0.0',os_name='Debian 13',
             jobs={k:dict(state='ready' if k!='appliance' else 'current',revision=REV,label=v)
-                  for k,v in dict(appliance=V,bridge='3.48 (example)',os='3 packages').items()}))
+                  for k,v in dict(appliance=V,bridge='3.49 · Dedicated bridge',os='3 packages').items()}))
 
 
 # Each entry binds the caption to the exact component used for its marker.
@@ -177,11 +177,13 @@ def capture(page, out):
     shot('support','Prepare a support ZIP','#network .tools:has(#collect)','collect Gather recent events|install-log Download installation details')
     page.locator('#network details').evaluate('e=>e.open=true')
     shot('support','Find versions and licences','#network details','[href="/licence"] Read the licence|[href="/manual"] Open the offline book')
-    data.update(information_server=sample(dict(clients=0,maintenance_idle=True)),clock=sample('no'))
+    data.update(information_server=sample(dict(clients=0,maintenance_idle=True)),clock=sample('no'),
+                qft8_distribution='Full distribution')
     data['bridge'].update(tcp_connections=sample(0),tcp_idle=sample(True),tcp_peers=sample([]))
     view('update')
     page.set_viewport_size(dict(width=1100,height=950))
     shot('update','Review the three software tracks','#update','channel Choose appliance releases|@channel Store your choice|@rollback Revert appliance code|update-appliance Check the console|update-bridge Review qFT8|update-os Review system packages')
+    data['qft8_distribution']='Dedicated bridge'
     page.set_viewport_size(dict(width=760,height=1100))
     view('settings')
     for i,(ch,title,keys) in enumerate(PANELS):

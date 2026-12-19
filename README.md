@@ -14,6 +14,12 @@
 
 *Example readings from the console. A client that shares only the bridge connection supplies less detail.*
 
+## Beta field test · 1.1.0-beta.2
+
+**Field test only.** This Beta uses upstream qFT8 3.49 or later's dedicated bridge JAR and Debian OpenJDK 21 Headless. The management console and client workflow are unchanged. Use a spare card or a restorable image; physical Pi, radio, audio and migration checks remain outstanding. Main remains the Current Release.
+
+Existing Beta installations: update the appliance first, reload Update, then check qFT8 and confirm the Dedicated bridge offer. This can migrate a full installation at the same version number. A local Beta install migrates directly. The first migration may install the Java system package; keep power and Internet connected.
+
 ## What you need
 
 - A Raspberry Pi Zero 2 W or a more capable target board, Raspberry Pi OS Lite (Trixie, 64-bit), a reliable supply and a spare microSD card. See [qualification requirements](docs/standards/FIELD-ACCEPTANCE.md).
@@ -74,7 +80,16 @@ Reload the console. In **Update**, select **Beta Release** and choose **Save cha
 
 ### Beta → main
 
-This deliberately returns to the current release. The commands change only your Pi and never push to GitHub.
+This deliberately returns to the current release. The commands change only your Pi and never push to GitHub. Main 1.0.0 cannot manage the dedicated package. **While still on Beta, restore the full qFT8 distribution first** with the following command, then verify. The installer preserves commissioned settings and does not remove Java. Do not use the qFT8 update button again before switching to Main.
+
+```sh
+cd ~/qFT8PiBridge &&
+git status -sb &&
+./install.sh --full-bridge &&
+./install.sh --verify
+```
+
+Confirm that Update lists **Full distribution**. Stop on any failure. Then:
 
 ```sh
 cd ~/qFT8PiBridge &&
