@@ -104,17 +104,6 @@ class UpdateTests(unittest.TestCase):
             restore.assert_called_once()
             self.assertIn("revision", replies[0])
 
-    def test_active_wifi_rechecks_identity(self):
-        from unittest.mock import Mock
-        net = Mock()
-        net.active_uuid.return_value = "a"*36
-        net.addresses.return_value = [("wlan0","192.0.2.8")]
-        fields = ["infrastructure", "Field demo", "wpa-psk", "fixture-only"]
-        with patch.object(updates.subprocess, "check_output", side_effect=fields*2):
-            self.assertEqual(updates.active_wifi(net, "wlan0")["kind"], "WPA")
-            net.active_uuid.side_effect = ["a"*36, "b"*36]
-            with self.assertRaises(updates.Refused):
-                updates.active_wifi(net, "wlan0")
 
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
@@ -524,29 +513,6 @@ class UpdateTests(unittest.TestCase):
                         updates.host.verify_revision()
         with self.assertRaises(RuntimeError):
             updates.host.verify_revision("b"*40)
-
-    def test_hotspot_credentials_are_display_only(self):
-        from unittest.mock import Mock
-        from src.qft8_appliance import server
-        import struct
-        peer = Mock()
-        peer.getsockopt.return_value = struct.pack("3i", 19, 0, 0)
-        net = Mock()
-        net.CONFIG.read_text.return_value = json.dumps(dict(device="wifi", uuid="ap",
-            address="192.168.4.1", ssid="example", password="fixture-only"))
-        with patch.object(updates, "command", return_value="20") as pid, patch.object(
-                updates, "hotspot_module", return_value=net):
-            with self.assertRaises(updates.Refused):
-                updates.display_credentials(peer)
-            pid.return_value = "19"
-            net.active_uuid.return_value = "home"
-            with self.assertRaises(updates.Refused):
-                updates.display_credentials(peer)
-            net.active_uuid.return_value = "ap"
-            self.assertEqual(set(updates.display_credentials(peer)), {"address", "ssid", "password"})
-            net.verify_profile.assert_called_once()
-        with self.assertRaises(ValueError):
-            server.station_control({"action": "display-hotspot"})
 
     def test_rc_channel_selection(self):
         versions = ["0.9.0-beta.1", "1.0.0-beta.9", "1.0.0-rc.1", "1.0.0-rc.10", "1.0.0"]

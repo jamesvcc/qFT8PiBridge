@@ -96,7 +96,7 @@ const c=document.createElement('canvas'); c.width=img.width+80;c.height=img.heig
 const g=c.getContext('2d');g.fillStyle='#e9f1f3';g.fillRect(0,0,c.width,c.height);
 g.drawImage(img,40,28);g.textAlign='center';g.textBaseline='middle';g.font='bold 16px sans-serif';
 points.forEach(([x,y,w,h],i)=>{
-const left=x< img.width*.48 && (x < 100 || points.length > 2);
+const left=img.height>600 && points.length===5 ? true : x< img.width*.48 && (x < 100 || points.length > 2);
 const adjacent=points.some(([l,t,d,r],j)=>i!==j && t<y+h && y<t+r && (left?l+d<=x && x-l-d<29:l>=x+w && l-x-w<29));
 const a=left?x+40:x+w+40,b=adjacent?y+28:y+28+Math.min(h/2,23);
 const u=adjacent?x+58:(left?a-15:a+15);
@@ -112,6 +112,9 @@ def capture(page, out):
            '/tokens.css':'assets/brand/tokens.css','/icon.svg':'assets/brand/icon.svg'}
     def route(r):
         path=r.request.url.removeprefix('http://localhost')
+        if path.startswith("/paper-") and path.endswith(".png"):
+            r.fulfill(path=out/path[1:])
+            return
         if path in files:
             r.fulfill(path=ROOT/files[path])
         elif path=='/api/hardware-check':
@@ -170,7 +173,7 @@ def capture(page, out):
     shot('station','Readiness checks','#checks')
     shot('station','Pi resources','#system-cards')
     page.locator('#task-links').click()
-    shot('field','Take the station portable','#network .tools:has(#console-qr)','@hotspot Start a temporary switch|console-qr Show the console link|qr-key Enter the current hotspot secret|wifi-qr Show a private join code|@clock Copy this device’s time')
+    shot('field','Take the station portable','#network .tools:has(#network-block)','@hotspot Start a temporary switch|@clock Copy this device’s time')
     page.locator('#task-controls').click()
     shot('field','Interrupting station services','#network .tools:has(#station-block)','@restart Restart qFT8|@reboot Restart the Pi|@shutdown Stop the Pi')
     page.locator('#task-support').click()
@@ -305,6 +308,13 @@ def capture(page, out):
     view('network')
     page.locator('#task-checks').click()
     shot('station','Choose a station task','#network')
+    data["paper"]=dict(paper.DEFAULT,revision="initial")
+    data["display_output"]=dict(backend="epd-v4",state="active",revision="initial")
+    view("settings")
+    page.locator("#paper summary").click()
+    shot("screens","Choose a dashboard","#paper-gallery","dash0 Field overview|dash1 Network details|dash2 Radio snapshot|dash3 Pi power|dash4 Expedition label")
+    shot("screens","Order the rotation","#paper-rotation","ep-rotate Start or pause|seq0 Field position|seq1 Connection position|seq2 Radio position|seq3 Power position|seq4 Expedition position|ep-minutes Minimum dwell time")
+    shot("screens","Control retained information","#paper-options","ep-profile Choose refresh policy|ep-name Include name|ep-callsign Include callsign|ep-network Reveal network|ep-battery Show reserve|ep-frequency Include dial|ep-flip Invert orientation|ep-save Save choices|ep-refresh Request saved snapshot|ep-test Check orientation and edges")
     return figures
 
 
@@ -313,11 +323,14 @@ if __name__=='__main__':
     target=Path(sys.argv[1]) if len(sys.argv)>1 else OUT
     target.mkdir(exist_ok=True,parents=True)
     sys.path.insert(0,str(ROOT/'src'))
-    from qft8_appliance import display
+    from qft8_appliance import display, paper
     status=fixture()
     status['connection']=sample(dict(mode='Wi-Fi',device='wlan0',ssid='Field demo',address='192.0.2.8'))
     status['recovery']=sample(None)
     status['power']['value']['battery_percent']=98
+    cfg=dict(paper.DEFAULT,network=True,name=True)
+    for i,name in enumerate(paper.PAGES):
+        paper.render(name,paper.lines(status,cfg,name),"2026-12-20 12:00Z").save(target/f"paper-{i}.png")
     for panel in display.PAGES:
         display.render(status,240,240,panel).save(target/('panel-'+panel+'.png'))
     display.hdmi_image(display.hdmi_model(status),1280,720).save(target/'panel-hdmi.png')

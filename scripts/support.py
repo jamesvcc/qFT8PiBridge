@@ -166,7 +166,7 @@ def bundle():
             add("clock",lambda: run("timedatectl","show","-p","NTPSynchronized,NTP,CanNTP").splitlines())
             add("throttling",lambda: run("vcgencmd","get_throttled"))
             packages = {"pipewire","pipewire-pulse","wireplumber","network-manager","python3","python3-pil",
-                        "python3-smbus","python3-spidev","qrencode","python3-libgpiod","python3-pygame","dnsmasq-base"}
+                        "python3-smbus","python3-spidev","python3-libgpiod","python3-pygame","dnsmasq-base"}
             add("packages",lambda: [row for row in run("dpkg-query","-W").splitlines()
                                     if row.split()[0].split(":")[0] in packages])
             add("storage",lambda: dict(free_bytes=shutil.disk_usage("/").free,

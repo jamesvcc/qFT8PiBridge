@@ -17,3 +17,7 @@ Future scope and dates depend on test results and maintainer approval.
 ## In development · December 2026
 
 Qualify confirmed maintenance interruptions, the revised Overview and bridge settings on the Zero 2 W and Pi 5. Verify dedicated 3.50 help against the exact distribution and retest iPhone and Mac connections after upstream investigation.
+
+### Beta development · 20 December 2026
+
+Join Wi-Fi manually using saved credentials. The experimental [V4 display guide](docs/manual/index.html#screens) covers five selectable dashboards and retained information. Test only on spare media. Physical qualification, outdoor legibility and measured battery savings remain outstanding.

@@ -37,12 +37,11 @@ for (const button of document.querySelectorAll('[data-view]')) {
   button.addEventListener('click', () => {
     for (const b of document.querySelectorAll('[data-view]')) b.removeAttribute('aria-current');
     button.setAttribute('aria-current', 'page');
-    clearCode();
     const shell = byId('pi-shell');
     if (button.dataset.view === 'terminal') {
       if (!shell.hasAttribute('src')) shell.src = '/terminal/login';
     } else shell.removeAttribute('src');
-    byId('wifi-key').value = byId('qr-key').value = '';
+    byId('wifi-key').value = '';
     if (button.dataset.view !== 'settings') byId('secret').value = byId('repeat').value = '';
     for (const name of ['overview','bridge','power','network','update','settings','terminal']) byId(name).hidden = name !== button.dataset.view;
   });
@@ -344,6 +343,57 @@ function dashboard(s) {
 
 let settingsRevision = null, settingsDirty = false, settingsWritable = false;
 let settingsBusy = false, settingsCanRestore = false;
+let paperRevision, paperDirty = false;
+const dashboardNames = Array.from(document.querySelectorAll('[name=dashboard]'), el=>el.value);
+const paperFlags = ['rotate','name','callsign','network','battery','frequency','flip'];
+function renderPaper(s) {
+  const cfg = s.availability === 'current' && s.paper;
+  const output = s.display_output;
+  const active = output?.backend === 'epd-v4';
+  byId('paper-state').textContent = !cfg ? 'Settings unavailable' :
+    (active ? 'V4 · '+output.state+(output.revision === cfg.revision ? ' · applied' : ' · pending') :
+    'Preview only · no V4 report')+' · Saved '+cfg.page+' · '+cfg.profile;
+  byId('ep-save').disabled = !cfg || !s.display_settings?.browser_write;
+  byId('ep-refresh').disabled = byId('ep-save').disabled || !active || output.state==='paused';
+  byId('ep-test').disabled=byId('ep-refresh').disabled || output?.state!=='active';
+  if (!cfg || paperDirty || cfg.revision === paperRevision) return;
+  paperRevision = cfg.revision;
+  dashboardNames.forEach((name,i)=>{
+    byId('dash'+i).checked = name === cfg.page;
+    byId('seq'+i).value = cfg.order.indexOf(name)+1;
+  });
+  for (const k of paperFlags) byId('ep-'+k).checked=cfg[k];
+  for (const k of ['minutes','profile']) byId('ep-'+k).value=cfg[k];
+}
+byId('paper-form').oninput=()=>{paperDirty=true;};
+async function savePaper(refresh) {
+  const note=byId('ep-note'), payload={revision:paperRevision};
+  if (refresh) payload[refresh]=true;
+  else {
+    const slots=dashboardNames.map((name,i)=>[Number(byId('seq'+i).value),name])
+      .filter(([n])=>n).sort((a,b)=>a[0]-b[0]);
+    const values={page:byId('paper-form').elements.dashboard.value,order:slots.map(x=>x[1]),
+      minutes:Number(byId('ep-minutes').value),profile:byId('ep-profile').value};
+    for (const k of paperFlags) values[k]=byId('ep-'+k).checked;
+    const min={Balanced:10,Expedition:30,Responsive:5}[values.profile];
+    if (!slots.length || new Set(slots.map(x=>x[0])).size!==slots.length ||
+        (values.rotate && (!min || values.minutes<min || slots.length<2 || !values.order.includes(values.page)))) {
+      note.textContent='Choose unique positions. Rotation needs two or more pages including the default and a compatible interval.';
+      return;
+    }
+    payload.values=values;
+  }
+  if (!confirm('Request a retained snapshot? Visible information can remain after shutdown.')) return;
+  try {
+    const response=await post('settings/paper',payload);
+    if (!response.ok) throw Error();
+    if (!refresh) paperDirty=false;
+    note.textContent='Request saved. Allow at least three minutes between panel updates.';
+  } catch { note.textContent='Could not save. Reload to check for changes and try again.'; }
+}
+byId('paper-form').onsubmit=e=>{e.preventDefault();savePaper(false);};
+byId('ep-refresh').onclick=()=>savePaper('refresh');
+byId('ep-test').onclick=()=>savePaper('test');
 const pages = ['auto','overview','radio','network','system','power'];
 function buttons() {
   byId('settings-apply').disabled = !settingsDirty || !settingsWritable || settingsBusy;
@@ -355,6 +405,7 @@ for (const id of ['display-page','display-interval'])
     byId('settings-result').textContent = '';
   });
 function renderSettings(s) {
+  renderPaper(s);
   if (settingsBusy) return;
   const cfg = s.availability === 'current' ? s.display_settings : null;
   const valid = cfg?.state === 'known' && /^[0-9a-f]{16}$/.test(cfg.revision)
@@ -493,7 +544,7 @@ function hwControls() {
   }
   for (const id of ['hw-origin','hw-grid','hw-rotation']) {
     const field = byId(id);
-    const hide = byId('hw-mode').value !== 'configured' || installedScreen === 'hdmi';
+    const hide = byId('hw-mode').value !== 'configured' || ['hdmi','epd-v4'].includes(installedScreen);
     field.hidden = field.closest('.field-row').hidden = hide;
   }
   byId('hw-actions').hidden = !byId('hw-custom').checked;
@@ -511,6 +562,7 @@ function renderHardwareSettings(s) {
   byId('hardware-config-status').textContent = !valid ? 'Screen unavailable' :
     s.display_output?.state === 'fallback' ? 'Using the backup display' :
     s.display_output?.backend === 'hdmi' ? 'HDMI output active' :
+    installedScreen === 'epd-v4' ? 'V4 · see Display · e-Paper for settings and diagnostics.' :
     ({ready:'Buttons ready',missing:'Buttons need a wiring profile. Run the installer over SSH.',
       failed:'Buttons unavailable. Check the wiring profile and GPIO access.'})[s.display_output?.buttons] || '';
   if (valid && (hwRevision !== cfg.revision || !hwDirty)) {
@@ -1281,46 +1333,7 @@ for (const button of document.querySelectorAll('[data-command]')) button.onclick
   byId('wifi-key').value = '';
   operate(payload);
 };
-let qrTimer, qrGeneration=0, collecting=false;
-function clearCode() {
-  qrGeneration++;
-  clearTimeout(qrTimer);
-  const image = byId('join-code');
-  if (image.src) URL.revokeObjectURL(image.src);
-  image.removeAttribute('src');
-  image.hidden = byId('hide-qr').hidden = true;
-  byId('qr-note').textContent = '';
-}
-async function code(wifi) {
-  clearCode();
-  const generation = qrGeneration;
-  const recovery = known(lastUpdates.recovery);
-  const note = byId('qr-note');
-  let text = location.origin+'/';
-  if (wifi) {
-    if (!recovery?.ssid) { note.textContent='Hotspot unavailable'; return; }
-    const key = byId('qr-key').value;
-    if (!key) { byId('qr-key').focus(); note.textContent='Enter the current hotspot password.'; return; }
-    byId('qr-key').value = '';
-    const escape = s=>s.replace(/[\\;,:"]/g,'\\$&');
-    text = 'WIFI:T:WPA;S:'+escape(recovery.ssid)+';P:'+escape(key)+';;';
-  }
-  try {
-    const r = await post('qr',{text});
-    if (!r.ok) throw new Error();
-    const blob = await r.blob();
-    if (generation !== qrGeneration) return;
-    const image = byId('join-code');
-    image.src = URL.createObjectURL(blob);
-    image.hidden = byId('hide-qr').hidden = false;
-    note.textContent = wifi ? 'Uses the password you entered. Hide after scanning.' : text;
-    qrTimer = setTimeout(clearCode,60000);
-  } catch { note.textContent = 'QR unavailable'; }
-}
-byId('wifi-qr').onclick = () => code(true);
-byId('console-qr').onclick = () => code(false);
-byId('hide-qr').onclick = clearCode;
-document.addEventListener('visibilitychange',()=>{ if (document.hidden) clearCode(); });
+let collecting=false;
 const hardwareCase = byId('hardware-case');
 const hardwareDownload = byId('hardware-download');
 function clearHardwareReport() {
@@ -1542,7 +1555,6 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) { re
 const fieldHelp = {
   'fallback-delay':'How long to wait for a connection before starting the recovery hotspot. Allow more time if your router starts slowly.',
   'retry-delay':'An automatic hotspot may retry home Wi-Fi when idle with nobody joined. Never leaves that hotspot running until you switch.',
-  'qr-key':'Enter the current hotspot password to make a join code. Anyone who sees it can join. Hide the code after scanning.',
   'hardware-case':'Choose the symptom that best describes this setup. It labels the hardware report and changes no settings.',
   channel:'Choose Current Release for everyday use or Beta Release to test changes. Save the channel, then check for updates.',
   'hotspot-name':'The network name phones and laptops see when the Pi provides Wi-Fi. Reconnect using the new name after renaming.',
@@ -1554,8 +1566,8 @@ const fieldHelp = {
   repeat:'Type the same new password again to catch typing mistakes before saving.',
   'identity-name':'The name shown in the console. Changing this label leaves the Pi network address unchanged.',
   'identity-call':'Optional text for the station display. Leave it empty to keep your callsign off the screen.',
-  'display-page':'Automatic rotates the small panel and keeps a dashboard on HDMI. Choose Network to show connection details and available QR codes.',
-  'display-interval':'Time on each rotating page. QR codes get at least eight seconds. The HDMI dashboard stays in place.',
+  'display-page':'Automatic rotates the small panel and keeps a dashboard on HDMI. Choose Network to show connection details.',
+  'display-interval':'Time on each rotating page. The HDMI dashboard stays in place.',
   'hw-mode':'Installed screen uses the local hardware profile. Virtual image writes a preview. Screen off stops output. Keep the console open when changing this.',
   'hw-origin':'Choose the visible part of a 240 × 240 TFT. Use the installed profile unless the picture is shifted or cropped.',
   'hw-grid':'Temporarily show corner marks to check alignment. Clear this option and apply again to restore status.',
@@ -1581,8 +1593,6 @@ for (const [key,name] of gestures) {
 }
 for (const task of document.querySelectorAll('.station-switch button')) {
   task.onclick = () => {
-    clearCode();
-    byId('qr-key').value = '';
     for (const other of document.querySelectorAll('.station-switch button')) {
       other.setAttribute('aria-pressed',String(other === task));
       byId(other.getAttribute('aria-controls')).hidden = other !== task;
@@ -1627,6 +1637,14 @@ guide.addEventListener('toggle', () => {
   if (!guide.matches(':popover-open')) setHelpAnchor(null);
 });
 for (const field of document.querySelectorAll('section input, section select')) {
+  if (field.closest("#paper")) {
+    fieldHelp[field.id] = field.id.startsWith('seq') ? 'Choose a unique position or Skip. Rotation starts with the default.' :
+      field.name==='dashboard' ? 'Select this dashboard as the default. Apply to save. Preview uses example data.' :
+      field.id==='ep-profile' ? 'Balanced checks after ten minutes. Responsive allows three. Expedition waits thirty. On demand and Static identity refresh daily.' :
+      field.id==='ep-flip' ? 'Rotate the physical image by half a turn for an inverted enclosure.' :
+      ['ep-rotate','ep-minutes'].includes(field.id) ? 'Rotation uses more energy. Choose a dwell time compatible with the refresh profile.' :
+      'Include this reading on relevant dashboards. It can remain visible after power loss.';
+  }
   const label = field.labels[0], title = label.textContent.trim();
   const row = document.createElement('div'), heading = document.createElement('div');
   row.className = 'field-row';
@@ -1652,7 +1670,7 @@ const readingHelp = {
   'Wi-Fi':'Received strength in dBm. A less negative number is stronger. In hotspot mode the count is the number of devices joined.',
   Hotspot:'Standby means the fallback is ready. Active means the Pi is providing a network.',
   'Station controls':'Restart bridge affects only qFT8. Restart appliance reboots the Pi. Shut down stops the Pi. Physically inhibit RF and disable TX first. Clients will lose their connection.',
-  'Portable hotspot':'Start hotspot changes the Pi network. Console QR shares access to this console. Hotspot QR lets a phone join the hotspot. Keep the join code private.',
+  "Portable hotspot":"Start hotspot changes the Pi network. Connect using the saved password, then open the Pi address on port 8080.",
   'Offline clock':'Copy time from this device only if its clock is accurate. The qFT8 client keeps a separate clock.',
   'Network recovery':'Choose how long to wait before fallback and when to retry home Wi-Fi. Save the two delays together.',
   'Recent connections':'Changes of connection type since the console started. Times use this browser’s local clock.',

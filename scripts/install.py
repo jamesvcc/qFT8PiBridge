@@ -58,7 +58,7 @@ SERVICES = ("qft8-bridge.service", "qft8-appliance.service")
 RECOVERY_UNITS = ("qft8-network.service", "qft8-network.timer")
 BOOT_RECOVERY = "qft8-install-recovery.service"
 SOURCES = ("scripts", "systemd", "VERSION", "src", "web", "assets/brand", "docs/manual", "LICENSE")
-DEPS = ("dbus-user-session", "qrencode", "ca-certificates", "pipewire", "pipewire-pulse", "wireplumber",
+DEPS = ("dbus-user-session", "ca-certificates", "pipewire", "pipewire-pulse", "wireplumber",
         "pulseaudio-utils", "alsa-utils", "iproute2", "avahi-daemon", "avahi-utils",
         "libasound2t64")
 # Full legacy distribution only; the headless JRE supplies its own dependencies.
@@ -400,9 +400,18 @@ def choose_screen(path):
     print("  3  HDMI")
     print("  4  Custom ST7789 · existing panel.json")
     print("  5  Virtual image")
+    print("  6  Experimental Waveshare 2.13 V4 B&W · Zero 2 W · SPI0 CE0 only")
     choice = input("Screen [1]: ").strip().lower() or "1"
-    display = {"1": "none", "2": "mini", "3": "hdmi", "4": "st7789", "5": "image"}.get(choice, choice)
-    if display in ("none", "image", "hdmi"):
+    display = {"1": "none", "2": "mini", "3": "hdmi", "4": "st7789", "5": "image", "6": "epd-v4"}.get(choice, choice)
+    if display == "epd-v4":
+        if not Path("/proc/device-tree/model").read_text().startswith("Raspberry Pi Zero 2 W"):
+            raise RuntimeError("V4 requires the reviewed Zero 2 W pin layout.")
+        if not all(Path(node).is_char_device() for node in ("/dev/spidev0.0", "/dev/gpiochip0")):
+            raise RuntimeError("Check GPIO and enable SPI locally. Reboot if required and retry.")
+        print("Check the rear V4 marking, black and white panel and free BCM 8, 10, 11, 17, 18, 24, 25.")
+        if input("Panel verified, TFT and buttons removed with power off? Type V4: ").strip() != "V4":
+            raise RuntimeError("Display setup cancelled.")
+    if display in ("none", "image", "hdmi", "epd-v4"):
         return {"display": display}
     if display == "st7789":
         if not path.is_file() or path.is_symlink():
@@ -510,7 +519,7 @@ def options(first, answers):
         atomic_text(profile, json.dumps(dict(backend="waveshare-c", bus=1, address=67, shunt_ohms=.01)), 0o644)
     if not panel.exists() and not (UNITS / "qft8-display.service").exists():
         display = answers.get("display", "none")
-        if display not in ("none", "st7789", "image", "hdmi"):
+        if display not in ("none", "st7789", "image", "hdmi", "epd-v4"):
             raise ValueError("Unknown display")
         if answers.get("mini"):
             panel.parent.mkdir(exist_ok=True)
@@ -533,6 +542,8 @@ def options(first, answers):
                 "libgbm1", "libegl1", "libegl-mesa0", "libgl1-mesa-dri")
             run("/usr/bin/python3", "-c", "import pygame, PIL, ctypes; ctypes.CDLL('libdrm.so.2'); ctypes.CDLL('libgbm.so.1')")
             log_event("HDMI · SDL KMSDRM selected · monitor check required")
+        if panel.exists() and "DISPLAY_BACKEND=epd-v4" in panel.read_text():
+            run("usermod", "-aG", "spi,gpio", "qft8-appliance")
         if panel.exists() and "st7789" in panel.read_text():
             run("usermod", "-aG", "spi,gpio", "qft8-appliance")
             configure_buttons(panel, answers.get("buttons", False))

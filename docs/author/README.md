@@ -12,7 +12,7 @@ The compiler combines source chapters, the illustration descriptions in scripts/
 
 - Write in British English for a radio operator. Start with the decision or task, then show the tab, action, expected reading, limits and way back. Define terms at first use. Avoid claims of radio readiness based on a process check.
 - Match case and units to the interface. Distinguish missing, false, zero, stale and unsupported. For a setting include scope, permitted values, defaults, dependencies, effect, persistence and recovery. For CLI work include privilege, prerequisites, examples, expected output and failure handling.
-- Put safety instructions before disruptive actions. Use readable labels alongside colour. Never photograph a secret, QR payload, private station detail or live TX operation.
+- Put safety instructions before disruptive actions. Use readable labels alongside colour. Never photograph a secret, private station detail or live TX operation.
 - Keep the G5JCC mast proportions. Edit [cover.svg](cover.svg) as vector artwork. Keep the title legible at thumbnail size. Regenerate cover.png at 520 pixels wide. The builder renders the full 1600 × 2560 master separately.
 - Bind numbered explanations to stable selectors. Use real console components and the intercepted browser fixture. Add a new scenario for new behaviour. Check zoom, narrow layouts, number placement and contrast. Keep system-specific browser chrome out of the book.
 - Update paths.json for changed signal paths. Run diagrams.py to emit editable SVG and PNG. Compare arrows and terminology against the implementation. The icon key reads the console path data.

@@ -62,11 +62,11 @@ Treat deliberate SIGINT exit 130 separately from unexpected exits. Retain restar
 
 ## Physical access and maintenance
 
-The physical display shows the active network even with recovery paused. Scan Join Wi-Fi on home Wi-Fi or the hotspot and Open console on wired or wireless connections. A successful button switch keeps the new network. Web switches retain their two-minute trial. Update can wait for a busy installer and recover interrupted switches.
+The physical display shows the active network even with recovery paused. Join manually and type the address shown on Network. A successful button switch keeps the new network. Web switches retain their two-minute trial. Update can wait for a busy installer and recover interrupted switches.
 
-Back up the card, inhibit TX and close operating clients. The installer preserves unrecognised service edits. Use Update for compatible appliance releases including managed services. Keep the network and screen private. A photograph can reveal the home Wi-Fi password.
+Back up the card, inhibit TX and close operating clients. The installer preserves unrecognised service edits. Use Update for compatible appliance releases including managed services. Keep the network and screen private.
 
-Owner decision superseding hotspot-only codes and runtime-only updates. Keep keys on the physical display path and out of HTTP, logs and image previews. A reviewed channel revision can supply privileged helpers and units. Protect the repository and use Development only on a spare card. Preserve exclusive installation and station safety checks.
+Owner amendment on physical access and updates. Never request network credentials for display. A reviewed channel revision can supply privileged helpers and units. Protect the repository and use Development only on a spare card. Preserve exclusive installation and station safety checks.
 
 ## Battery scope · 16 December 2026
 
@@ -82,7 +82,7 @@ The owner chose a fixed HDMI dashboard and removal of nonessential detail. Autom
 
 ## Console layout · 16 December 2026
 
-Clarify battery flow when a charger is connected, split Station into four tasks, remove duplicate console addresses, align the three software cards and open help beside each label. Treat battery direction and charger presence independently. Keep the console QR for other devices. Preserve worker permissions, checks and confirmation steps.
+Clarify battery flow when a charger is connected, split Station into four tasks, remove duplicate console addresses, align the three software cards and open help beside each label. Treat battery direction and charger presence independently. Preserve worker permissions, checks and confirmation steps.
 
 ## Installation and applied settings
 
@@ -137,3 +137,7 @@ For confirmed console updates, software restoration, bridge restart, reboot and 
 Beta initially accepts one status-sharing client with explicit unkeyed, disarmed idle, receiving or decoding activity, healthy API and matching transport counts. Other clients need assisted disconnection. A final check cannot reserve the upstream listener. Maintain physical inhibition across the check-to-stop interval. No protocol changes or new management privileges. No settings migration is required for this policy. Reverting the worker and matching console restores strict isolation.
 
 The operator console retains six primary areas. Terminal remains a separate utility. Treat the reported iPhone and Mac 3.50 connection failure as an open compatibility investigation. Verify successful client operation separately from process health.
+
+## Retained snapshots · owner decision of 20 December 2026
+
+Remove every connection code and all display access to Wi-Fi secrets. Join manually. Legacy join and console page values map to Network. Preserve credentials, profiles and existing hardware. Use only reviewed snapshots for the five V4 dashboards. Field and Balanced are the defaults. Do not infer RF safety from a retained image. Hardware selection remains local pending qualification of remote commissioning.

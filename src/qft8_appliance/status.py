@@ -40,6 +40,7 @@ from .browser_settings import current as display_settings
 from .identity import current as appliance_identity
 from .hardware import inventory
 from . import hardware_settings, power_settings
+from . import paper
 from .bridge import observe
 from . import radio as radio_diagnostics
 from . import info
@@ -319,6 +320,7 @@ def collect():
         "system": system_readings(),
         "power": power,
         "display_settings": display_settings(),
+        "paper": paper.current(),
         "identity": appliance_identity(),
         "hardware": inventory(),
         "hardware_settings": hardware_settings.current(),

@@ -22,7 +22,7 @@ The installer enables [confirmed updates](docs/UPDATES.md) on the same unauthent
 
 ## Portable station and support access
 
-With browser settings and maintenance enabled, every allowed LAN client can manage saved Wi-Fi profiles, issue restart and shutdown requests, change an unsynchronised clock and collect a support ZIP. QR codes for joining a hotspot contain the entered key. Treat them like passwords. Support files can disclose hardware, software, frequency, timing and faults. Inspect them and send them privately. Never post diagnostic archives to public issues.
+With browser settings and maintenance enabled, every allowed LAN client can manage saved Wi-Fi profiles, issue restart and shutdown requests, change an unsynchronised clock and collect a support ZIP. Support files can disclose hardware, software, frequency, timing and faults. Inspect them and send them privately. Never post diagnostic archives to public issues.
 
 ## Integrated Terminal
 
@@ -32,8 +32,8 @@ The gateway processes credentials in memory. The shell retains normal permission
 
 ## Physical access and maintenance
 
-The physical display shows the active network even with recovery paused. Scan Join Wi-Fi on home Wi-Fi or the hotspot and Open console on wired or wireless connections. A successful button switch keeps the new network. Web switches retain their two-minute trial. Update can wait for a busy installer and recover interrupted switches.
+The physical display shows the active network even with recovery paused. Join manually and type the address shown on Network. A successful button switch keeps the new network. Web switches retain their two-minute trial. Update can wait for a busy installer and recover interrupted switches.
 
-Back up the card, inhibit TX and close operating clients. The installer preserves unrecognised service edits. Use Update for compatible appliance releases including managed services. Keep the network and screen private. A photograph can reveal the home Wi-Fi password.
+Back up the card, inhibit TX and close operating clients. The installer preserves unrecognised service edits. Use Update for compatible appliance releases including managed services. Keep the network and screen private.
 
-Owner decision superseding hotspot-only codes and runtime-only updates. Keep keys on the physical display path and out of HTTP, logs and image previews. A reviewed channel revision can supply privileged helpers and units. Protect the repository and use Development only on a spare card. Preserve exclusive installation and station safety checks.
+Owner amendment on physical access and updates. Never request network credentials for display. A reviewed channel revision can supply privileged helpers and units. Protect the repository and use Development only on a spare card. Preserve exclusive installation and station safety checks.

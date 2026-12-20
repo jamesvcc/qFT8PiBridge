@@ -60,7 +60,7 @@ When managed output is enabled, a persisted headless selection is honoured at st
 
 ## HDMI dashboard
 
-With the HDMI backend configured, use Automatic or Overview in Display pages. The display service opens the current full-screen pygame output. It needs a working graphics session. The dashboard uses the current status snapshot and redraws on visible changes. Radio sharing controls access to dial and decode data. Network selection retains the connection and QR pages. Return to Automatic after scanning. The monitor controls its own backlight.
+With the HDMI backend configured, use Automatic or Overview in Display pages. The display service opens the current full-screen pygame output. It needs a working graphics session. The dashboard uses the current status snapshot and redraws on visible changes. Radio sharing controls access to dial and decode data. Network shows the connection details. The monitor controls its own backlight.
 
 ![Simulated HDMI output](../manual/panel-hdmi.png)
 
@@ -71,3 +71,7 @@ This is the production renderer with a synthetic station at 1280 × 720. Verify 
 On a Zero 2 W with a matching 240 × 240 Adafruit Mini PiTFT, choose **2**. Confirm SPI0 CE0, DC GPIO25 and backlight GPIO22. The installer enables SPI if needed and sets rotation to 180° and the start row to 80. Confirm the two buttons only for active-low GPIO23 and GPIO24. If SPI needs a reboot, reboot and rerun `./install.sh` from the checkout. Other panels need their own wiring profile.
 
 The [profile](mini-pitft-240.json) uses a 4 MHz clock and no GPIO reset. Verify the [pinout](https://learn.adafruit.com/adafruit-mini-pitft-135x240-color-tft-add-on-for-raspberry-pi/pinouts) and [panel geometry](https://learn.adafruit.com/adafruit-mini-pitft-135x240-color-tft-add-on-for-raspberry-pi/python-usage) before confirming. An existing panel.json is preserved. Use option 4 after checking it. Check all four corners with the alignment grid, then test the buttons. The preset has not been physically qualified.
+
+## Experimental V4
+
+See the [screen chapter](../manual/index.html#screens) for installation, settings, pin assignments and rollback. Review the [manufacturer guide](https://www.waveshare.com/wiki/2.13inch_e-Paper_HAT) and [command reference](https://github.com/waveshareteam/e-Paper/blob/master/RaspberryPi_JetsonNano/python/lib/waveshare_epd/epd2in13_V4.py) before bench work. The driver uses the existing SPI and GPIO libraries. No vendor Python package is bundled. Only the 250 × 122 landscape canvas is supported, with an optional half turn. Full updates only. The three-minute minimum and daily maintenance interval apply in normal service. Do not power cycle to force an update.
