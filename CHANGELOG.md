@@ -2,6 +2,8 @@
 
 ## 1.1.0-beta.3 · Unreleased · 19 December 2026 · Field test only
 
+- Refine Overview, navigation and bridge settings. Allow a confirmed service interruption for one receiving or idle client with fresh TX evidence. Retain physical RF inhibition and separate commissioning checks.
+- Known limitation — dedicated 3.50 connections on iPhone and Mac await upstream investigation and physical retest.
 - [#57](https://github.com/jamesvcc/qFT8PiBridge/issues/57) Handle HTTP 429 from the local qFT8 information API during maintenance. Wait briefly and re-read the complete status and health pair, up to three attempts; persistent throttling refuses maintenance. Never accept cached, missing or unsafe evidence.
 - Upgrade the appliance before migrating qFT8. If the earlier Beta refuses the appliance update, follow the local installer instructions with RF inhibited and all clients disconnected. Keep the working bridge, card backup and SSH access.
 - Isolated upstream 3.49 API and regression tests passed; physical migration and recovery qualification remain outstanding. Existing known issues [#37](https://github.com/jamesvcc/qFT8PiBridge/issues/37) and [#48](https://github.com/jamesvcc/qFT8PiBridge/issues/48) remain open.

@@ -110,6 +110,26 @@ class InfoTests(unittest.TestCase):
                 self.assertTrue(data["maintenance_idle"])
                 self.assertEqual(data["faults"], [])
 
+    def test_interruptible_is_distinct_from_commissioning_idle(self):
+        for field, name, value, allowed in [
+                ("activity", "state", "receiving", True), ("activity", "state", "idle", True),
+                ("activity", "state", "decoding", True), ("activity", "state", "transmitting", False),
+                ("activity", "state", None, False), ("activity", "tx_armed", True, False),
+                ("activity", "tx_armed", None, False), ("activity", "tx_armed", 0, False),
+                ("radio", "keyed", True, False), ("radio", "keyed", None, False),
+                ("bridge", "client_pushes_status", False, False),
+                ("bridge", "clients_connected", 2, False)]:
+            doc = fixture()
+            doc[field][name] = value
+            with self.subTest(name=name, value=value), patch.object(
+                    info, "fetch", side_effect=[doc, {"state": "ok"}]):
+                result = info.snapshot()
+                self.assertIs(result["maintenance_safe"], allowed)
+                self.assertFalse(result["maintenance_idle"])
+        for health in ("degraded", "fault", None):
+            with patch.object(info, "fetch", side_effect=[fixture(), {"state": health}]):
+                self.assertFalse(info.snapshot()["maintenance_safe"])
+
     def test_full_and_bridge_only(self):
         doc = fixture()
         with patch.object(info, "fetch", side_effect=[doc, {"state":"ok"}]):

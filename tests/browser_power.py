@@ -28,6 +28,7 @@
 
 """Optional browser regression test. All requests are served by local fixtures."""
 
+import json
 import os
 from pathlib import Path
 
@@ -69,7 +70,9 @@ def check(page):
         elif path == "/api/settings/bridge":
             data = route.request.post_data_json
             route.fulfill(json=dict(name=data.get("name", "Field"), tx_volume=35,
-                                    revision=REVISION, can_restore=True))
+                                    revision=REVISION, can_restore=True,
+                                    schema={"version": 1, "name": {"option": "--name", "limit": 64},
+                                            "tx_volume": {"option": "--tx-volume", "min": 1, "max": 100}}))
         elif path == "/api/installation-log":
             route.fulfill(content_type="text/plain", body="Installation complete")
         elif path == "/api/hardware-check":
@@ -148,7 +151,7 @@ def check(page):
         page.set_viewport_size({"width":width,"height":800})
         for view in ("overview","bridge","network","settings","update","terminal","power"):
             page.locator('[data-view="'+view+'"]').click()
-            expect(page.locator('nav [aria-current]')).to_have_attribute('aria-controls', view)
+            expect(page.locator('[data-view][aria-current]')).to_have_attribute('aria-controls', view)
             skip.focus()
             page.keyboard.press('Enter')
             expect(page.locator('#'+view+' h1')).to_be_focused()
@@ -158,7 +161,16 @@ def check(page):
     expect(page.locator('#settings summary .glyph')).to_have_count(8)
     page.locator('#settings details').evaluate_all('nodes=>nodes.forEach(n=>n.open=true)')
     expect(page.locator("#bridge-name")).to_have_value("Field")
+    page.locator("#bridge-inspect").click()
+    expect(page.locator("#bridge-preview")).to_contain_text("--name [hidden] --tx-volume 35")
+    page.locator("#bridge-name").fill("--show-password")
+    page.locator("#bridge-save").click()
+    expect(page.locator("#bridge-result")).to_contain_text("hyphen")
     page.locator("#bridge-name").fill("Office")
+    with page.expect_download() as download:
+        page.locator("#bridge-export").click()
+    assert json.loads(download.value.path().read_text()) == {"schema": 1, "tx_volume": 35}
+    page.locator("#bridge-inspect").click()
     page.once("dialog", lambda dialog: dialog.accept())
     with page.expect_request("http://localhost/api/settings/bridge") as changed:
         page.locator("#bridge-save").click()
@@ -316,6 +328,18 @@ def check(page):
         update(station)
         expect(page.locator("#update-os")).to_contain_text(message)
         expect(page.locator("#update-os").get_by_text("Install update")).to_be_disabled()
+    station["information_server"] = sample(dict(clients=1, maintenance_safe=True, tx_armed=False))
+    update(station)
+    expect(page.locator("#update-os").get_by_text("Install update")).to_be_disabled()
+    station["bridge"].update(tcp_connections=sample(1), tcp_idle=sample(False))
+    update(station)
+    expect(page.locator("#update-os").get_by_text("Install update")).to_be_enabled()
+    expect(page.locator("#recover-radio")).to_be_enabled()
+    station["information_server"] = sample(dict(clients=1, maintenance_safe=True, tx_armed=True))
+    update(station)
+    expect(page.locator("#update-os").get_by_text("Install update")).to_be_disabled()
+    expect(page.locator("#recover-radio")).to_be_disabled()
+    station["bridge"].update(tcp_connections=sample(0))
     station["information_server"] = sample(dict(clients=0, maintenance_idle=True))
     for idle, reason in [(False,"Connection closing"), (None,"Connection status unavailable"), (True,"")]:
         station["bridge"]["tcp_idle"] = sample(idle)

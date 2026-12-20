@@ -23,7 +23,7 @@ Hardware output preferences select the locally commissioned backend, a software 
 
 The managed UPS monitor uses a fixed 1,000 mAh Waveshare C preset, with pause, calibration, sample interval and low-voltage advisory in Settings. The installer enables managed preferences.
 
-Settings → Bridge settings reads and applies installed name and TX audio level through the locked worker. Confirm RF inhibition and disconnect all clients before apply or restore. The local installed bridge maintenance command provides revision-checked show/apply/restore/restart, explicit physical TX inhibition and idle confirmation, checks service-owned listener and absence of active TCP connections before restarting, and attempts rollback on failed activation. See docs/architecture/BRIDGE.md. The transport check is not an RF interlock and a new client can race it.
+Settings → Bridge Configuration reads and applies installed name and TX audio level through the locked worker. Confirm RF inhibition and disconnect all clients before apply or restore. The local installed bridge maintenance command provides revision-checked show/apply/restore/restart, explicit physical TX inhibition and idle confirmation, checks service-owned listener and absence of active TCP connections before restarting, and attempts rollback on failed activation. See docs/architecture/BRIDGE.md. The transport check is not an RF interlock and a new client can race it.
 
 ## Software maintenance
 
@@ -43,3 +43,5 @@ sudo rm -f /etc/qft8-appliance/bridge-password.env
 sudo systemctl daemon-reload
 sudo systemctl restart qft8-bridge.service
 ```
+
+The Beta worker uses the same stop and verification sequence as maintenance for confirmed profile changes. It always requires disconnected clients because the profile includes TX drive. After verifying shutdown it saves the previous file and atomically replaces the active one. Failed verification triggers a further strict check if the service is live. If isolation cannot be re-established, keep RF inhibited and use SSH to inspect both files before any restart. An older worker retains its previous restart procedure until upgraded.

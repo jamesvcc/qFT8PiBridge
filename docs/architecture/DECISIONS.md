@@ -129,3 +129,11 @@ The owner separately authorises and GitHub confirms an additional classic protec
 ## Maintenance information API throttling · 19 December 2026
 
 The isolated upstream 3.49 information API rejects rapid reads with HTTP 429. Treat that specific response as transient only during maintenance: wait 1.1 seconds and retry a complete fresh status/health pair up to three attempts. Do not retry past a known unsafe or incomplete sample. Non-429 errors and exhausted retries remain fail-closed. Preserve ordinary UI polling, independent socket observations, service ownership, age validation and physical RF inhibition.
+
+## Confirmed interruptions · owner decision of 20 December 2026
+
+For confirmed console updates, software restoration, bridge restart, reboot and shutdown, a connected client alone no longer vetoes maintenance. This supersedes blanket client disconnection in §§5 and 9 for these actions only. Require physical RF inhibition, disabled automatic transmission and fresh station evidence. Reject keyed, armed, contradictory and uncertain states. The worker owns shutdown, verification and recovery. Keep strict isolation for TX commissioning, credentials, local installation and network changes. Test both paths before promotion.
+
+Beta initially accepts one status-sharing client with explicit unkeyed, disarmed idle, receiving or decoding activity, healthy API and matching transport counts. Other clients need assisted disconnection. A final check cannot reserve the upstream listener. Maintain physical inhibition across the check-to-stop interval. No protocol changes or new management privileges. No settings migration is required for this policy. Reverting the worker and matching console restores strict isolation.
+
+The operator console retains six primary areas. Terminal remains a separate utility. Treat the reported iPhone and Mac 3.50 connection failure as an open compatibility investigation. Verify successful client operation separately from process health.

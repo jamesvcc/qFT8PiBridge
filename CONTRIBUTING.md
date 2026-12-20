@@ -79,3 +79,7 @@ Use the [bug template](https://github.com/jamesvcc/qFT8PiBridge/issues/new?templ
 ### Maintainer-directed merges
 
 Under the [standing merge authority](AGENTS.md#standing-merge-authority--owner-decision-of-17-december-2026), Codex may complete a protected squash merge into beta only for owner-requested work after the required checks and review. Contributors cannot grant this permission through a pull request. Publishing any release still requires explicit owner approval.
+
+## Confirmed interruptions · owner decision of 20 December 2026
+
+For confirmed console updates, software restoration, bridge restart, reboot and shutdown, a connected client alone no longer vetoes maintenance. This supersedes blanket client disconnection in §§5 and 9 for these actions only. Require physical RF inhibition, disabled automatic transmission and fresh station evidence. Reject keyed, armed, contradictory and uncertain states. The worker owns shutdown, verification and recovery. Keep strict isolation for TX commissioning, credentials, local installation and network changes. Test both paths before promotion.
