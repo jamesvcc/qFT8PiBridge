@@ -53,3 +53,7 @@ The Network screen now gives manual joining guidance. Removed the code generator
 
 ## 20 December · Operator-ordered appliance updates
 The Update chapter and annotated offer now show a client with limited telemetry. Force update accepts a separate RF assertion and permits peer changes between validated samples. The ordinary installer, qFT8, OS, TX settings, hardware, network and recovery procedures are unchanged. Rebuild all editions and the coverage inventory. No new channel or tagged release.
+
+## 1.1.0-beta.4 · 20 December 2026
+
+Updated package progress, interrupted installation, V4 startup, compatibility and release notes across editions. No console, wiring or dashboard layout changes. Existing illustrations apply.

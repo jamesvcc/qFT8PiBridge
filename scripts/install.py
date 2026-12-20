@@ -101,6 +101,16 @@ def progress(step, title):
     print(f"  [{'━' * (step*2)}{'·' * (20-step*2)}] {step*10:3}%  {title}", flush=True)
 
 
+def wait_packages(process, start, trace):
+    while True:
+        try:
+            return process.wait(timeout=20)
+        except subprocess.TimeoutExpired:
+            elapsed = int(time.monotonic() - start)
+            print(f"  Package operation · {elapsed}s elapsed · "
+                  f"{os.fstat(trace.fileno()).st_size} bytes in details.log", flush=True)
+
+
 def run(*args):
     if not logging_enabled:
         subprocess.run(args, check=True)
@@ -117,9 +127,14 @@ def run(*args):
     with (LOG / "details.log").open("ab") as trace:
         trace.write(("\n" + tool + "\n").encode())
         trace.flush()
-        result = subprocess.run(args, stdin=subprocess.DEVNULL,
-                                stdout=trace if tool in ("apt-get", "systemd-analyze") else subprocess.DEVNULL,
-                                stderr=trace, env=dict(os.environ, DEBIAN_FRONTEND="noninteractive"))
+        if tool == "apt-get":
+            with subprocess.Popen(args, stdin=subprocess.DEVNULL, stdout=trace, stderr=trace,
+                                  env=dict(os.environ, DEBIAN_FRONTEND="noninteractive")) as proc:
+                result = subprocess.CompletedProcess(args, wait_packages(proc, start, trace))
+        else:
+            result = subprocess.run(args, stdin=subprocess.DEVNULL,
+                                    stdout=trace if tool == "systemd-analyze" else subprocess.DEVNULL,
+                                    stderr=trace, env=dict(os.environ, DEBIAN_FRONTEND="noninteractive"))
     log_event(f"{tool} · exit {result.returncode} · {time.monotonic()-start:.1f} s")
     result.check_returncode()
     if tool == "apt-get" and args[1] == "install":
@@ -482,6 +497,12 @@ def collect_options(first):
     return result
 
 
+def display_packages(backend):
+    common = ("python3-pil", "fonts-dejavu-core", "librsvg2-bin",
+              "python3-spidev", "python3-libgpiod")
+    return common if backend == "epd-v4" else (*common, "python3-pygame")
+
+
 def options(first, answers):
     sys.path.insert(0, str(ROOT / "src"))
     from qft8_appliance import network, identity
@@ -534,8 +555,9 @@ def options(first, answers):
         run("apt-get", "install", "--no-remove", "-y", "python3-smbus")
         selected.append("qft8-power")
     if panel.exists() or (UNITS / "qft8-display.service").exists():
-        run("apt-get", "install", "--no-remove", "-y", "python3-pil", "fonts-dejavu-core", "librsvg2-bin",
-            "python3-spidev", "python3-libgpiod", "python3-pygame")
+        backend = panel.read_text().strip() if panel.exists() else ""
+        run("apt-get", "install", "--no-remove", "-y",
+            *display_packages(backend.removeprefix("DISPLAY_BACKEND=")))
         selected.append("qft8-display")
         if panel.exists() and "DISPLAY_BACKEND=hdmi" in panel.read_text():
             run("apt-get", "install", "--no-remove", "-y", "libsdl2-2.0-0", "libdrm2",
@@ -598,16 +620,17 @@ def upstream_digest(root):
     return digest.hexdigest()
 
 
-def ensure_bridge_runtime():
+def ensure_bridge_runtime(index_ready=False):
     """Install only the reviewed headless runtime, before touching running links."""
     if not BRIDGE_JAVA.is_file():
-        run("apt-get", "update", "--error-on=any")
+        if not index_ready:
+            run("apt-get", "update", "--error-on=any")
         run("apt-get", "install", "--no-remove", "-y", BRIDGE_PACKAGE)
     if not BRIDGE_JAVA.is_file():
         raise RuntimeError("OpenJDK 21 headless runtime unavailable.")
 
 
-def stage_upstream(version, checksum, variant="bridge"):
+def stage_upstream(version, checksum, variant="bridge", *, index_ready=False):
     if not re.fullmatch(r"\d+\.\d+(?:\.\d+)?", version) or not re.fullmatch(r"[a-f0-9]{64}", checksum):
         raise ValueError("Invalid upstream release.")
     if variant == "full":
@@ -656,7 +679,7 @@ def stage_upstream(version, checksum, variant="bridge"):
             raise RuntimeError("Cached bridge JAR SHA-256 does not match.")
     if (dest / "qFT8").read_text() != BRIDGE_LAUNCHER:
         raise RuntimeError("Dedicated bridge launcher differs from expected launcher.")
-    ensure_bridge_runtime()
+    ensure_bridge_runtime(index_ready=index_ready)
     prepare_upstream_permissions(dest)
     # This option exits without starting a server or touching the radio.
     reported = subprocess.check_output(["runuser", "-u", "qft8-bridge", "--",
@@ -1063,7 +1086,7 @@ def install_locked(lock, full_bridge=False):
     if before and bridge_version_key(bridge_identity(before.name)[0]) > bridge_version_key(release["version"]):
         raise RuntimeError("Installed qFT8 is newer than the latest stable release. Refusing downgrade.")
     progress(4, "Checking qFT8 " + release["version"])
-    bridge_target = stage_upstream(release["version"], release["sha256"], release["variant"])
+    bridge_target = stage_upstream(release["version"], release["sha256"], release["variant"], index_ready=True)
     progress(5, "Configuring hardware")
     optional = options(first, answers)
     if first:
@@ -1114,6 +1137,9 @@ def install_locked(lock, full_bridge=False):
         run("systemctl", "enable", service + ".service")
         run("systemctl", "restart", service + ".service")
     progress(10, "Installation complete")
+    if "qft8-display" in optional and answers.get("display") == "epd-v4":
+        print("V4 e-paper · Allow three minutes from display service start for the first image.")
+        print("Check with cat /run/qft8-display/hardware.json · waiting is normal during startup.")
     print("Software services running; no reboot required.")
     print("Installation log: Station → Support or /var/log/qft8-install/summary.log")
     print("Console: http://" + platform.node() + ".local:8080/")

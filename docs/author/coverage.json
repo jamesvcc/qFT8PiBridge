@@ -555,7 +555,7 @@
       }
     }
   },
-  "version": "1.1.0-beta.3",
+  "version": "1.1.0-beta.4",
   "chapters": {
     "start": "Start here",
     "layout": "Station layout",
@@ -601,7 +601,7 @@
     "roadmap": "Roadmap",
     "release-100": "Release notes · 1.1.0-beta.1",
     "release-110-beta2": "Release notes · 1.1.0-beta.2",
-    "release-110-beta3": "Release notes · 1.1.0-beta.3"
+    "release-110-beta4": "Release notes · 1.1.0-beta.4"
   },
   "controls": {
     "#skip-workspace": "preferences",
@@ -1472,7 +1472,7 @@
     "scripts/configure_github.py": "642d2026d4e908eb74c282bb49571d7aacd502b8304922092ab6e04cc8e934c8",
     "scripts/diagrams.py": "6bd48e1279c7ee07f25f51551884930de75137b03e5dbd0accb323d1aba927cf",
     "scripts/handbook.py": "704bb0c5a3e4444d6ff9e0675eaa43db24aca95305fb32d50f5e29b8ae169baa",
-    "scripts/install.py": "27581f5f0749a28ce1f391ab2eeac117ff31f2a0c885db738274584eaa747cc6",
+    "scripts/install.py": "09070e6043d4ceff2393274f3d265d8afa0ff4d49d6d4b0647766bbe7454bd53",
     "scripts/maintenance.py": "40642b4a0e499ad421c325ea4b77b4ce11553346f15d35fb497e61177e0e54a1",
     "scripts/recover_install.py": "77490d9a12dc38e94832c9bc6e744e2003e2a3695e85126daf49f35e24822c7b",
     "scripts/support.py": "a3c4a00d4150737c24f0d52cc7e11eec4bbad9f2bbdea5105ce21bbdb1b6ebd9",
@@ -1497,10 +1497,10 @@
     "systemd/qft8-updates@.service": "f8eb2ee95ecb1a6cf624dc09a60afa0698dac7054f9a41dfa10714c1001725e2",
     "install.sh": "d9e8a40f56cb6458aaf7f98d46715a64456c229345715f0e5c692e49018a7113",
     "assets/brand/tokens.css": "5efb0238e80901f5a73be0505cd1a12b7cd6d71bbc87f9f36a26f5ec04ac0619",
-    "VERSION": "e1e5bb6297cc59ce009486caa85c60a1bec48a213ce9bf3aebb7281dad7de0fe"
+    "VERSION": "378ef0d2844cc171a68c41ff33810228b242e922d95a71de235059619538c887"
   },
   "illustrations": {
-    "cover.png": "9760f56064dcf9d50a84be62a5a6142a862582610e5cabbe82afeb3c3f58b72c",
+    "cover.png": "dff22f7c21d46e4f2df9b3d3dad41ed2b273ef594a39c98425fd1ba5a0511c9f",
     "favicon.png": "295ea57a57da2748f1b9cced6dc17c4a160d3a57e5505b7e9e7558bffabe9c3f",
     "icons.png": "a35a22f9d8ae453787119b7d6e54463caef9defbc605222d1d7cc22e841ad7a2",
     "instruments.png": "1a92d235e4e471ac977d9cfceed5f7cd6f46234ce029be9b701ccae3a55ac208",
