@@ -67,7 +67,7 @@ def load(path=PATH):
     for key in ("current", "previous"):
         if not isinstance(record[key], dict) or set(record[key]) != {"page", "interval"}:
             raise ValueError("Invalid preference values.")
-        validate(**record[key])
+        record[key] = validate(**record[key])
     if (not isinstance(record["revision"], str) or len(record["revision"]) != 16
             or any(c not in "0123456789abcdef" for c in record["revision"])):
         raise ValueError("Invalid preference revision.")

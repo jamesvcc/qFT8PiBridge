@@ -19,16 +19,10 @@
       "Display & Brightness": "screens",
       "Screen and buttons": "screens",
       "Battery": "power-controls",
-      "Bridge Configuration": "preferences"
+      "Bridge Configuration": "preferences",
+      "Display · e-Paper": "screens"
     },
     "settings": {
-      "qr-key": {
-        "chapter": "field",
-        "limits": {
-          "type": "password"
-        },
-        "choices": []
-      },
       "fallback-delay": {
         "chapter": "wifi",
         "limits": {},
@@ -335,6 +329,171 @@
         },
         "choices": []
       },
+      "dash0": {
+        "chapter": "screens",
+        "limits": {
+          "type": "radio"
+        },
+        "choices": []
+      },
+      "dash1": {
+        "chapter": "screens",
+        "limits": {
+          "type": "radio"
+        },
+        "choices": []
+      },
+      "dash2": {
+        "chapter": "screens",
+        "limits": {
+          "type": "radio"
+        },
+        "choices": []
+      },
+      "dash3": {
+        "chapter": "screens",
+        "limits": {
+          "type": "radio"
+        },
+        "choices": []
+      },
+      "dash4": {
+        "chapter": "screens",
+        "limits": {
+          "type": "radio"
+        },
+        "choices": []
+      },
+      "ep-rotate": {
+        "chapter": "screens",
+        "limits": {
+          "type": "checkbox"
+        },
+        "choices": []
+      },
+      "seq0": {
+        "chapter": "screens",
+        "limits": {},
+        "choices": [
+          "0",
+          "1",
+          "2",
+          "3",
+          "4",
+          "5"
+        ]
+      },
+      "seq1": {
+        "chapter": "screens",
+        "limits": {},
+        "choices": [
+          "0",
+          "1",
+          "2",
+          "3",
+          "4",
+          "5"
+        ]
+      },
+      "seq2": {
+        "chapter": "screens",
+        "limits": {},
+        "choices": [
+          "0",
+          "1",
+          "2",
+          "3",
+          "4",
+          "5"
+        ]
+      },
+      "seq3": {
+        "chapter": "screens",
+        "limits": {},
+        "choices": [
+          "0",
+          "1",
+          "2",
+          "3",
+          "4",
+          "5"
+        ]
+      },
+      "seq4": {
+        "chapter": "screens",
+        "limits": {},
+        "choices": [
+          "0",
+          "1",
+          "2",
+          "3",
+          "4",
+          "5"
+        ]
+      },
+      "ep-minutes": {
+        "chapter": "screens",
+        "limits": {},
+        "choices": [
+          "5",
+          "10",
+          "30",
+          "60"
+        ]
+      },
+      "ep-profile": {
+        "chapter": "screens",
+        "limits": {},
+        "choices": [
+          "Balanced",
+          "Expedition",
+          "Responsive",
+          "On demand",
+          "Static identity"
+        ]
+      },
+      "ep-name": {
+        "chapter": "screens",
+        "limits": {
+          "type": "checkbox"
+        },
+        "choices": []
+      },
+      "ep-callsign": {
+        "chapter": "screens",
+        "limits": {
+          "type": "checkbox"
+        },
+        "choices": []
+      },
+      "ep-network": {
+        "chapter": "screens",
+        "limits": {
+          "type": "checkbox"
+        },
+        "choices": []
+      },
+      "ep-battery": {
+        "chapter": "screens",
+        "limits": {
+          "type": "checkbox"
+        },
+        "choices": []
+      },
+      "ep-frequency": {
+        "chapter": "screens",
+        "limits": {
+          "type": "checkbox"
+        },
+        "choices": []
+      },
+      "ep-flip": {
+        "chapter": "screens",
+        "limits": {
+          "type": "checkbox"
+        },
+        "choices": []
+      },
       "hw-a_short": {
         "chapter": "screens"
       },
@@ -464,10 +623,6 @@
     "#task-controls": "station",
     "#task-support": "station",
     "[data-command=\"hotspot\"]": "field",
-    "#console-qr": "field",
-    "#qr-key": "field",
-    "#wifi-qr": "field",
-    "#hide-qr": "field",
     "[data-command=\"clock\"]": "field",
     "#fallback-delay": "wifi",
     "#retry-delay": "wifi",
@@ -545,6 +700,41 @@
     "#bridge-restore": "preferences",
     "#bridge-inspect": "preferences",
     "#bridge-export": "preferences",
+    "summary-10": "screens",
+    "#dash0": "screens",
+    "#zoom0": "screens",
+    "#read0": "screens",
+    "#dash1": "screens",
+    "#zoom1": "screens",
+    "#read1": "screens",
+    "#dash2": "screens",
+    "#zoom2": "screens",
+    "#read2": "screens",
+    "#dash3": "screens",
+    "#zoom3": "screens",
+    "#read3": "screens",
+    "#dash4": "screens",
+    "#zoom4": "screens",
+    "#read4": "screens",
+    "#ep-live": "screens",
+    "#ep-close": "screens",
+    "#ep-rotate": "screens",
+    "#seq0": "screens",
+    "#seq1": "screens",
+    "#seq2": "screens",
+    "#seq3": "screens",
+    "#seq4": "screens",
+    "#ep-minutes": "screens",
+    "#ep-profile": "screens",
+    "#ep-name": "screens",
+    "#ep-callsign": "screens",
+    "#ep-network": "screens",
+    "#ep-battery": "screens",
+    "#ep-frequency": "screens",
+    "#ep-flip": "screens",
+    "#ep-save": "screens",
+    "#ep-refresh": "screens",
+    "#ep-test": "screens",
     "#hw-a_short": "screens",
     "#hw-b_short": "screens",
     "#hw-a_long": "screens",
@@ -592,13 +782,13 @@
       "parser.add_argument('--expect')"
     ],
     "src/qft8_appliance/display.py": [
-      "parser.add_argument('--backend', choices=('image', 'hdmi', 'st7789'), required=True)",
+      "parser.add_argument('--backend', choices=('image', 'hdmi', 'st7789', 'epd-v4'), required=True)",
       "parser.add_argument('--profile', help='Explicit ST7789 wiring and geometry JSON')",
       "parser.add_argument('--input-profile', default=os.environ.get('DISPLAY_INPUT_PROFILE'), help='Optional two-button GPIO input JSON')",
       "parser.add_argument('--output', default='/tmp/qft8-status.png')",
       "parser.add_argument('--width', type=int, default=240)",
       "parser.add_argument('--height', type=int, default=240)",
-      "parser.add_argument('--page', choices=('auto', *PAGES), default='auto')",
+      "parser.add_argument('--page', choices=('auto', *PAGES, 'join', 'console'), default='auto')",
       "parser.add_argument('--interval', type=int, default=8, help='Seconds per page in automatic mode (3-60)')",
       "parser.add_argument('--once', action='store_true')",
       "parser.add_argument('--splash', action='store_true', help='Render the branded startup frame only')"
@@ -806,12 +996,9 @@
       "chapter": "field",
       "title": "Take the station portable",
       "file": "view-10.png",
-      "area": "#network .tools:has(#console-qr)",
+      "area": "#network .tools:has(#network-block)",
       "notes": {
         "[data-command=\"hotspot\"]": "Start a temporary switch",
-        "#console-qr": "Show the console link",
-        "#qr-key": "Enter the current hotspot secret",
-        "#wifi-qr": "Show a private join code",
         "[data-command=\"clock\"]": "Copy this device’s time"
       }
     },
@@ -1206,6 +1393,53 @@
       "file": "view-52.png",
       "area": "#network",
       "notes": {}
+    },
+    {
+      "chapter": "screens",
+      "title": "Choose a dashboard",
+      "file": "view-53.png",
+      "area": "#paper-gallery",
+      "notes": {
+        "#dash0": "Field overview",
+        "#dash1": "Network details",
+        "#dash2": "Radio snapshot",
+        "#dash3": "Pi power",
+        "#dash4": "Expedition label",
+        "#ep-live": "Preview current appliance"
+      }
+    },
+    {
+      "chapter": "screens",
+      "title": "Order the rotation",
+      "file": "view-54.png",
+      "area": "#paper-rotation",
+      "notes": {
+        "#ep-rotate": "Start or pause",
+        "#seq0": "Field position",
+        "#seq1": "Connection position",
+        "#seq2": "Radio position",
+        "#seq3": "Power position",
+        "#seq4": "Expedition position",
+        "#ep-minutes": "Minimum dwell time"
+      }
+    },
+    {
+      "chapter": "screens",
+      "title": "Control retained information",
+      "file": "view-55.png",
+      "area": "#paper-options",
+      "notes": {
+        "#ep-profile": "Choose refresh policy",
+        "#ep-name": "Include name",
+        "#ep-callsign": "Include callsign",
+        "#ep-network": "Reveal network",
+        "#ep-battery": "Show reserve",
+        "#ep-frequency": "Include dial",
+        "#ep-flip": "Invert orientation",
+        "#ep-save": "Save choices",
+        "#ep-refresh": "Request saved snapshot",
+        "#ep-test": "Check orientation and edges"
+      }
     }
   ],
   "inputs": {
@@ -1214,36 +1448,38 @@
     "src/qft8_appliance/bridge.py": "2552d72993d80c5222d1ff3a9677c0b797978c98e2b341293f2231eb8190e0b0",
     "src/qft8_appliance/bridge_settings.py": "d3af86baf443cf4a6a39a472b355581cabe2cc11720dd5d8c21ed00d4f51940c",
     "src/qft8_appliance/bridge_transport.py": "a77f3f3c90ff16306fc8c261760a08faa3040c3edc769cfb41f1967b2ce2bcca",
-    "src/qft8_appliance/browser_settings.py": "ba851d5f44d7747e98268ccb231214d21ac8aecbea3460c89165beee4ee8ce59",
-    "src/qft8_appliance/display.py": "c1b6c2679e93ad2721aa8eeced526488ea905136dbdae2e7c14037c2cc83868a",
+    "src/qft8_appliance/browser_settings.py": "42d6076b8ecf78d9ecb563c48a6e3e4def25de8bcd3e1673406ec66201438c7f",
+    "src/qft8_appliance/display.py": "b6a80b5fbf8c9866530b69476f85827d985fde5de64975158aa8bfa81e1825e0",
     "src/qft8_appliance/display_input.py": "b94145012a52ec6cb00e2a24044718448655dcdd51b469747948cc11973fcf55",
-    "src/qft8_appliance/hardware.py": "95a5ab284a640a3e7a3ff2ebf343ad98bbf6bb8b645cadeea2d14c7c93dcfc2b",
+    "src/qft8_appliance/epd_v4.py": "4422d34a44e06586e0af518c96dd55b0112d2ecd7b9bef022130c4217b383f51",
+    "src/qft8_appliance/hardware.py": "cc9a35af438c8953ef92c65615aae45df0f79ba5d8b1301627a3974ba76d1950",
     "src/qft8_appliance/hardware_settings.py": "60932ef9d3cb125a04b38e8eab37379c5f445e3bf0c0457b0dce30d31f27e2f4",
     "src/qft8_appliance/identity.py": "9e923e12cf83b9d817dc45bd36e0c4a1edea96a421422fe8989c55737b2af7fa",
     "src/qft8_appliance/info.py": "099218382b23596a1d5f1304c38fef9f8d69979678f0196e03316b4ad0d05287",
     "src/qft8_appliance/network.py": "1bf12e8b0164a26ca38cf691fafcfeb080ea6ea7b63e873d94fab0598e34a6f0",
+    "src/qft8_appliance/paper.py": "560eacca683e81a194a9946c3ab2a23810a0ab92404aed99cd2284debbaf065c",
     "src/qft8_appliance/power.py": "6cb012992c1a72cd8dd1859de83fb532095461bbae748654bc3c0a66a1b75f59",
     "src/qft8_appliance/power_settings.py": "9e56b123cbc57d91f021ceff60132e04ade379f2a737afd7710c9f4fea423cd3",
     "src/qft8_appliance/qualification.py": "92208cbece62ede98addae3c8e1813b023bfb5eda9007b8629a2f82e3e4d8f5d",
     "src/qft8_appliance/radio.py": "6919be4f359f44d1bea9d8f86b90be366d08f92bfd0249489cc46e17d2cee8d8",
-    "src/qft8_appliance/server.py": "033451754a820fe9ce229dc629da8692a2da141f8dd31111d90fd4c1ea768a8f",
-    "src/qft8_appliance/settings.py": "1c9dfea6365de3b6edf044b148ead9b2df255cb42c00bfc9bf1b7cb98c13af2a",
+    "src/qft8_appliance/server.py": "93e2480d2577a9f287d3165595059f469b4370588d9383fb48b11c4592c1f9d0",
+    "src/qft8_appliance/settings.py": "ffc03b566be31968cc7452dea798d2de9a0ed0ef413570a2277ba131d88c29dc",
     "src/qft8_appliance/st7789.py": "044de22d10ab2675ae83f02da448abf00cfd10a3772ca4c115855c61437145b4",
-    "src/qft8_appliance/status.py": "7b70f6e678096c9a8e4a1f868fae687e87d999c6c23a1be742a53637b076f3ab",
+    "src/qft8_appliance/status.py": "a8c7306ee44c9ef9de7bb0cdae749c90d40c5c0f71b5279c07c07b9aac967cb9",
     "src/qft8_appliance/terminal.py": "309f371c6938c0823f7c7f84e1d75f20f016d4091d4598e80e7ccdfa632ccb16",
     "scripts/build_manual.py": "6a22a0fd20c39be760dc87c81496980b4e2650a6d20718953f9ee358f30dc01c",
-    "scripts/capture_manual.py": "68e383c48c3c819d05cc179ddd2af3201fde5b9ee4022098325fec9a92ccf5d3",
+    "scripts/capture_manual.py": "43855b27d604bfd3ea6e86c5bec9dc521720b14d17bce866c9d3cfd9bf27ebd8",
     "scripts/configure_github.py": "642d2026d4e908eb74c282bb49571d7aacd502b8304922092ab6e04cc8e934c8",
     "scripts/diagrams.py": "6bd48e1279c7ee07f25f51551884930de75137b03e5dbd0accb323d1aba927cf",
-    "scripts/handbook.py": "50b36e1b4c0427d50b61139112f462892cc5ed7628ac7bb0609871deb8b78cc0",
-    "scripts/install.py": "92d3dc66115506ecf2307d7567e9afa43c805c760227cd5750d1f78835040637",
-    "scripts/maintenance.py": "71bb1f20d65cf7f25ca284889f570ac6ef37a69a03b5a4f63212bd972d270267",
+    "scripts/handbook.py": "704bb0c5a3e4444d6ff9e0675eaa43db24aca95305fb32d50f5e29b8ae169baa",
+    "scripts/install.py": "27581f5f0749a28ce1f391ab2eeac117ff31f2a0c885db738274584eaa747cc6",
+    "scripts/maintenance.py": "efb5dbcec22e5d7bf36265185dda4fec35c2c2bc9b70a1d910968109486dc442",
     "scripts/recover_install.py": "77490d9a12dc38e94832c9bc6e744e2003e2a3695e85126daf49f35e24822c7b",
-    "scripts/support.py": "37d602eae26b9db06e0e48ea42b136775c477fb59ed85d87fa7f076515150f32",
-    "web/app.js": "b5476711e70b0824eda53205283324e4021e048a1a0afc16999d1201daa4eb50",
-    "web/index.html": "bb9cd23964090b5c3bdfa5edff5dc7feccef2979e3f24847e963d29e08d9de4e",
+    "scripts/support.py": "a3c4a00d4150737c24f0d52cc7e11eec4bbad9f2bbdea5105ce21bbdb1b6ebd9",
+    "web/app.js": "148054c64fc56db08a906e936dd0b7ae9e14d3ceb15a976e686693e9c48c0bc2",
+    "web/index.html": "61b41e88203a5c3ec9cccf054331c1308f6a018cec74169c65bae61486242aec",
     "web/login.html": "374ca842d2fa782387cbd90ca5ae48450cf5c58cf86069d4b87bba38eefac9df",
-    "web/style.css": "f23abcffa4e10509b3cd58701f1ceb774f77b62653cec4c6f0ff3d13c2d5b74f",
+    "web/style.css": "94455d6aeeb2f20c805acd5f68c7e1bd459b3b7216592ad41eed47945cc9714e",
     "web/terminal.css": "aef594a8835c6b322c504617de52b5c8a70fca58483aae26d882984b0c4ef497",
     "web/terminal.js": "f91ac0a1d42a8a01ba7eca8f5000693e0aea8d8ec227c4d03fa63e063be0b170",
     "systemd/qft8-appliance.service": "b6aa1bd07273efd5792632fce3a340c04f2a15a421aed2deb53971f0f5d32a12",
@@ -1274,6 +1510,11 @@
     "panel-power.png": "2c3e5b91d50d62a7d7be2b900592990ddb8b50ddf2795750ee240f25f5dd8153",
     "panel-radio.png": "15dd1d98dcaad9cb59dd5f397e401983ce47e8589a759972e356b7fec620c430",
     "panel-system.png": "17175e914ff421d81246797b870bba72d08660573a78ba4651dca9eefacdb2cf",
+    "paper-0.png": "3a9bc606524664ba190845a0607ca060d3c7605c76191b13a58c4ce7f1bcf35d",
+    "paper-1.png": "1cee67923629ccbbc53e15e0ab3e1b9a438a4fb37c1cfc0e92efb24ba1d32435",
+    "paper-2.png": "366fec96f08685b4b2cb53f15365efa85f521c02d5be7f7c8f870ca2ecdd90d4",
+    "paper-3.png": "0a198ecb23b5e09a5a139ab0a6794cca068f4b19b651b475a19762fffa875b10",
+    "paper-4.png": "ba6f3421473cc31a9a6a8602d7299fe14ad49f944644cba18855665e7ebbc25c",
     "path-api.png": "3d3381e3154dac93709aad85f1c8d3c988468bc7e22aae4d7a828402caf1bf3a",
     "path-connect.png": "acb82c51ee5a5f8b3b5ec916068ccceabb1ddd2e3332298f3c1b2c0ff5586d77",
     "path-field.png": "2d0572e3dc3da7f112914e774df46aa753c14a2e5da71fd40e6d538f178b58ca",
@@ -1297,7 +1538,7 @@
     "view-07.png": "8b23c27dd76b95c06049446e1eb2a4e7759af6639194e8c484305e844fa25774",
     "view-08.png": "7164f1b824cb1aa6b20b33e5ab6df5fcb93a5011f91e28438364119182b6cc87",
     "view-09.png": "7f06d1363c8f1744d05e8407952a3a0ba1e9ae429016d2c7cd44ec386b1b1bcd",
-    "view-10.png": "f4e6262f24f2a50cc15eb81ac7fa8d16b10f7e652daf098a1d39131ec2e20ea7",
+    "view-10.png": "55c1c98acb647d4d663698c4c0362ead20fcab55880732e59efc6ed06faf8306",
     "view-11.png": "1b864cc2171cfaa96fc3e0315a33c6a8bf7a143f58efdc06b459f70039ae9671",
     "view-12.png": "5ee4ecafe9a7e329a9b90d82cbb6033d7e3b19411ead7be0a31bc5e8bd5d89f6",
     "view-13.png": "5fc781a9d6ba7548473bf386274ac9fb9ca174d3b2d90ac8115a29c9c219f1c2",
@@ -1315,7 +1556,7 @@
     "view-25.png": "b9785153cdd1d44bf385e59d27226160801845fc61c91466bd89bc8240ade695",
     "view-26.png": "90c93770f9a3e6534acade9fb3fd7a50b9b9922303e5b8077a333f7690323052",
     "view-27.png": "23261e755a9a741f18446ead794d3a041ec2d96ed71fe766a133667c0708d469",
-    "view-28.png": "6ffb6a364d9defb90b4501b2008365d4cff6474c9153fe9063c5a6d0f7a356fb",
+    "view-28.png": "dbf71a96a1e41816ec318fe936ebf5403a609dfe9f900557d13983f7161fa80c",
     "view-29.png": "cc5896ae3748b50835d05df86903b1de70ee209d0aa715bb4028ed4a5c114290",
     "view-30.png": "b212216f5a3ebd07e87ba8bb1ee38917fa94ed81f80ff1f2ddc07d7694008455",
     "view-31.png": "360489e7bb61cd64ffd3dccc7c32adbed7a8dd257749882a94904c1c484e4727",
@@ -1333,12 +1574,15 @@
     "view-43.png": "65fc90dba265a6cccc06e0fa6b5c30b637fd9cb4c0f05b407d15ae5bc30d69cc",
     "view-44.png": "4fd32aabe9bcbf222e9f112bed826631a23b0a985801563ff3a5462b6eb38625",
     "view-45.png": "c43c0bdf0983e178f8a79a11b9aaee0441b70a5ac4ad87220c53f2aa4868a979",
-    "view-46.png": "ea192c779080cd9bd9ba27a2b1fec7c0248a522518c5054154e86536d6ba49e1",
+    "view-46.png": "3f2b1d0abf38f4de20bb17e9510e05554afa62acf832bd918652db56e13d519c",
     "view-47.png": "d814007ef0050e4546b850d13a9202bbc197cb75451ca95a32086d700ef1f121",
     "view-48.png": "97422f9ee52052c3e38565f67e6339ae864a3a875a62b8252993b5bf3f906076",
-    "view-49.png": "1343c2ac1118210d016bece89eae958dcd367e22a0d545efb6545274e742fd45",
+    "view-49.png": "c6e2eac9c699a041281a6eb43293ec1931d489b038c8b8cb70b7f03d45e24c6f",
     "view-50.png": "b70c4a1bb5f831fa0ff38222f2c16c292d1651ec5e54123064ac1474a3954dd7",
     "view-51.png": "1585802e221d405d0379d17ee69fc86778e82ce7f178ab62e7bbb7a8c2da29d5",
-    "view-52.png": "ec6f5515a5ba8a68f26b0b83ae9df24b063364717b8a520034118173a8205bfb"
+    "view-52.png": "ec6f5515a5ba8a68f26b0b83ae9df24b063364717b8a520034118173a8205bfb",
+    "view-53.png": "9a82d3e433f501a865c640a4a1ce168bb95471dcc7617d6de1b375b8c510930c",
+    "view-54.png": "af29d84ce147b1e8c2d293e024b4cff9fbee7a36001fc1543b16079de8023a1f",
+    "view-55.png": "704e5b819c49e4cb5a10c12316a59e7aba21bc6df46d731fb0bd2ecdf31011a8"
   }
 }

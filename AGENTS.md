@@ -50,11 +50,11 @@ This authority excludes unrelated work, new security exceptions, protection bypa
 
 ## Physical access and maintenance
 
-The physical display shows the active network even with recovery paused. Scan Join Wi-Fi on home Wi-Fi or the hotspot and Open console on wired or wireless connections. A successful button switch keeps the new network. Web switches retain their two-minute trial. Update can wait for a busy installer and recover interrupted switches.
+The physical display shows the active network even with recovery paused. Join manually and type the address shown on Network. A successful button switch keeps the new network. Web switches retain their two-minute trial. Update can wait for a busy installer and recover interrupted switches.
 
-Back up the card, inhibit TX and close operating clients. The installer preserves unrecognised service edits. Use Update for compatible appliance releases including managed services. Keep the network and screen private. A photograph can reveal the home Wi-Fi password.
+Back up the card, inhibit TX and close operating clients. The installer preserves unrecognised service edits. Use Update for compatible appliance releases including managed services. Keep the network and screen private.
 
-Owner decision superseding hotspot-only codes and runtime-only updates. Keep keys on the physical display path and out of HTTP, logs and image previews. A reviewed channel revision can supply privileged helpers and units. Protect the repository and use Beta Release only on a spare card. Preserve exclusive installation and station safety checks.
+Owner amendment on physical access and updates. Never request network credentials for display. A reviewed channel revision can supply privileged helpers and units. Protect the repository and use Beta Release only on a spare card. Preserve exclusive installation and station safety checks.
 
 ## Installation and applied settings
 
@@ -76,3 +76,7 @@ The owner explicitly authorises a protected, owner-dispatched GitHub prerelease 
 ## Confirmed interruptions · owner decision of 20 December 2026
 
 For confirmed console updates, software restoration, bridge restart, reboot and shutdown, a connected client alone no longer vetoes maintenance. This supersedes blanket client disconnection in §§5 and 9 for these actions only. Require physical RF inhibition, disabled automatic transmission and fresh station evidence. Reject keyed, armed, contradictory and uncertain states. The worker owns shutdown, verification and recovery. Keep strict isolation for TX commissioning, credentials, local installation and network changes. Test both paths before promotion.
+
+## Retained snapshots · owner decision of 20 December 2026
+
+Remove every connection code and all display access to Wi-Fi secrets. Join manually. Legacy join and console page values map to Network. Preserve credentials, profiles and existing hardware. Use only reviewed snapshots for the five V4 dashboards. Field and Balanced are the defaults. Do not infer RF safety from a retained image. Hardware selection remains local pending qualification of remote commissioning.

@@ -50,10 +50,13 @@ STATES = {'modes':'Waiting for client|Bridge only|Radio unavailable|Connected|Id
           'instruments':'Armed|Disarmed|Clipping|On air|No reading|Even|Odd',
           'power-controls':'Sampling|Tracking|Charging|Checking charge|Battery steady|Setup|Low voltage',
           'offers':'Checking|Installing|Up to date|No eligible upgrades|Check again|Installed|Restart required|Failed'}
-EXTRA = {'[data-view=terminal]':'terminal','#bridge-inspect':'preferences','#bridge-export':'preferences','#skip-workspace':'preferences',**dict.fromkeys(('#task-checks','#task-links','#task-controls','#task-support'),'station'),'#hardware-download':'hardware-check','#keep':'wifi','#refresh-console':'overview','#overview-power':'power','#hide-qr':'field',
+EXTRA = {'[data-view=terminal]':'terminal','#bridge-inspect':'preferences','#bridge-export':'preferences','#skip-workspace':'preferences',**dict.fromkeys(('#task-checks','#task-links','#task-controls','#task-support'),'station'),'#hardware-download':'hardware-check','#keep':'wifi','#refresh-console':'overview','#overview-power':'power',
          '#download':'support','/manual':'start','/licence':'support',
          'https://github.com/jamesvcc/qFT8PiBridge/releases':'offers'}
-for i,c in enumerate('radio support wifi settings settings display screens screens power-controls preferences'.split()):
+for i in range(5):
+    EXTRA[f"#zoom{i}"]=EXTRA[f"#read{i}"]="screens"
+EXTRA["#ep-close"]="screens"
+for i,c in enumerate('radio support wifi settings settings display screens screens power-controls preferences screens'.split()):
     EXTRA[f'summary-{i}']=c
 
 

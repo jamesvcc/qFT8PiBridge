@@ -120,7 +120,7 @@ Reload the console. On 1.0.0 select **Stable** and save. The original three choi
 
 ## In the field
 
-The Pi can fall back to its protected hotspot away from home. Save the [offline manual](https://jamesvcc.github.io/qFT8PiBridge/offline-manual.zip) before leaving. A network QR code on the optional display can reveal your Wi-Fi key. Keep the screen private.
+The Pi can fall back to its protected hotspot away from home. Save the [offline manual](https://jamesvcc.github.io/qFT8PiBridge/offline-manual.zip) before leaving. Join manually using your saved network password.
 
 [Display setup](docs/display/SERVICE.md) · [Battery estimates](docs/power/COMMISSIONING.md) · [A4](docs/manual/qFT8PiBridge-manual-A4.pdf) · [US Letter](docs/manual/qFT8PiBridge-manual-Letter.pdf) · [EPUB](docs/manual/qFT8PiBridge-manual.epub)
 
@@ -135,3 +135,7 @@ Copyright (C) 2026 James Currie-Cathey (G5JCC).
 qFT8PiBridge is free software: you may redistribute it and/or modify it under the terms of the [GNU General Public License](LICENSE) as published by the Free Software Foundation, either version 3 of the License or (at your option) any later version. SPDX identifier: `GPL-3.0-or-later`.
 
 This software is provided without warranty. Upstream software remains subject to its own licence; this project is independent of the qFT8 authors.
+
+### Beta development · 20 December 2026
+
+Join Wi-Fi manually using saved credentials. The experimental [V4 display guide](docs/manual/index.html#screens) covers five selectable dashboards and retained information. Test only on spare media. Physical qualification, outdoor legibility and measured battery savings remain outstanding.

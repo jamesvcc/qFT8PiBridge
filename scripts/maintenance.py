@@ -36,7 +36,6 @@ from pathlib import Path
 import re
 import secrets
 import socket
-import struct
 import subprocess
 import sys
 import tempfile
@@ -763,59 +762,6 @@ def process(request, reply):
         publish(data)
 
 
-def active_wifi(net, device):
-    """No saved-network selector. Bind credentials to a live wireless interface."""
-    if not re.fullmatch(r"[a-zA-Z0-9_.-]{1,15}", device):
-        raise Refused("No wireless interface")
-    uid = net.active_uuid(device)
-    if not uid or not re.fullmatch("[a-fA-F0-9-]{36}", uid):
-        raise Refused("Wi-Fi disconnected")
-
-    def field(key, secret=False):
-        flags = ["--show-secrets"] if secret else []
-        raw = subprocess.check_output(["nmcli", *flags, "-e", "no", "-g", key,
-                                       "connection", "show", "uuid", uid],
-                                      text=True, timeout=2).removesuffix("\n")
-        if not raw.isprintable() and raw:
-            raise Refused("Unsupported Wi-Fi profile")
-        return raw
-
-    mode = field("802-11-wireless.mode")
-    if mode not in ("infrastructure", "ap", "", "--"):
-        raise Refused("Unsupported Wi-Fi mode")
-    ssid = field("802-11-wireless.ssid")
-    security = field("802-11-wireless-security.key-mgmt")
-    if security in ("wpa-psk", "sae"):
-        password = field("802-11-wireless-security.psk", True)
-        if not password or password == "--":
-            raise Refused("Key unavailable")
-        kind = "SAE" if security == "sae" else "WPA"
-    elif security in ("", "--"):
-        kind, password = "nopass", ""
-    else:
-        raise Refused("Use the network provider's sign-in")
-    ip = next((ip for dev, ip in net.addresses() if dev == device and ":" not in ip), None)
-    if not ssid or not ip or net.active_uuid(device) != uid:
-        raise Refused("Network changed")
-    return dict(ssid=ssid, password=password, address=ip, kind=kind)
-
-
-def display_credentials(peer, device=None):
-    """Deliver only the live recovery profile to the system display process."""
-    pid, _, _ = struct.unpack("3i", peer.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, 12))
-    if pid <= 0 or str(pid) != command("systemctl", "show", "-p", "MainPID",
-                                        "--value", "qft8-display.service").strip():
-        raise Refused("Physical display required")
-    net = hotspot_module()
-    if device is not None:
-        return active_wifi(net, device)
-    profile = json.loads(net.CONFIG.read_text())
-    if net.active_uuid(profile["device"]) != profile["uuid"]:
-        raise Refused("Hotspot inactive")
-    net.verify_profile(profile)
-    return {key: profile[key] for key in ("ssid", "password", "address")}
-
-
 def main():
     with socket.socket(fileno=os.dup(0)) as peer:
         with open(os.devnull, "rb") as null:
@@ -831,13 +777,7 @@ def main():
             if len(packet) > 512 or not packet.endswith(b"\n"):
                 raise Refused("Invalid request")
             request = json.loads(packet)
-            if (isinstance(request, dict) and set(request) == {"action", "device"}
-                    and request["action"] == "display-wifi" and isinstance(request["device"], str)):
-                reply(display_credentials(peer, request["device"]))
-            elif request == {"action": "display-hotspot"}:
-                reply(display_credentials(peer))
-            else:
-                process(request, reply)
+            process(request, reply)
         except Refused as exc:
             reply({"error": str(exc)})
         except Exception:

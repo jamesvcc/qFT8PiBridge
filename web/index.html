@@ -63,9 +63,8 @@
 <div id="station-links" hidden>
 <div class="grid path" id="interfaces"></div>
 <div class="item tools"><h2>Portable hotspot</h2><p id="network-block"></p><p id="fallback"></p>
-<button data-command="hotspot">Start hotspot</button><button id="console-qr">Console QR</button>
-<label for="qr-key">Hotspot password for QR</label><input id="qr-key" type="password" autocomplete="off"><button id="wifi-qr">Hotspot QR</button><button id="hide-qr" hidden>Hide QR</button>
-<img id="join-code" hidden alt="Connection QR code"><p id="qr-note" role="status"></p>
+<button data-command="hotspot">Start hotspot</button>
+<p>Join the network using its saved password. Open the Pi address on port 8080 in your browser. Use port 13498 in qFT8.</p>
 <h3>Offline clock</h3><button data-command="clock">Set Pi clock from this device</button>
 <p class="note">Use a device showing accurate time. The qFT8 client keeps its own clock.</p></div>
 <div class="item" id="recovery-options"><h2>Network recovery</h2>
@@ -158,6 +157,41 @@
 <p>These are saved options. Local service overrides can differ. Passwords are managed separately in Settings.</p>
 <button id="bridge-export" type="button" disabled>Export without identity</button></div></details>
 
+<details class="item" id="paper"><summary>Display · e-Paper</summary>
+<p id="paper-state" role="status"></p>
+<p>Waveshare 2.13″ V4 black and white · Experimental. Select hardware locally during installation. Images can remain after power loss. Check live radio status before maintenance.</p>
+<form id="paper-form">
+<div id="paper-gallery"><h3>Dashboards</h3><p>Example snapshots · 250 × 122 pixels. Select a default.</p>
+<div class="paper-grid">
+<div><label><input type="radio" name="dashboard" id="dash0" value="Field"> Field</label><img src="/paper-0.png" width="250" height="122" alt="Recommended · dial and reserve"><small>Recommended · dial and reserve</small><a id="zoom0" href="/paper-0.png" target="_blank" rel="noopener">Open image</a> · <a id="read0" href="/manual#screens">Guide</a></div>
+<div><label><input type="radio" name="dashboard" id="dash1" value="Connection"> Connection</label><img src="/paper-1.png" width="250" height="122" alt="Find the console address"><small>Find the console address</small><a id="zoom1" href="/paper-1.png" target="_blank" rel="noopener">Open image</a> · <a id="read1" href="/manual#screens">Guide</a></div>
+<div><label><input type="radio" name="dashboard" id="dash2" value="Radio"> Radio</label><img src="/paper-2.png" width="250" height="122" alt="Read shared dial and mode"><small>Read shared dial and mode</small><a id="zoom2" href="/paper-2.png" target="_blank" rel="noopener">Open image</a> · <a id="read2" href="/manual#screens">Guide</a></div>
+<div><label><input type="radio" name="dashboard" id="dash3" value="Power & Endurance"> Power & Endurance</label><img src="/paper-3.png" width="250" height="122" alt="Estimate Pi reserve"><small>Estimate Pi reserve</small><a id="zoom3" href="/paper-3.png" target="_blank" rel="noopener">Open image</a> · <a id="read3" href="/manual#screens">Guide</a></div>
+<div><label><input type="radio" name="dashboard" id="dash4" value="Expedition"> Expedition</label><img src="/paper-4.png" width="250" height="122" alt="Identify the station at a glance"><small>Identify the station at a glance</small><a id="zoom4" href="/paper-4.png" target="_blank" rel="noopener">Open image</a> · <a id="read4" href="/manual#screens">Guide</a></div>
+</div>
+<button type="button" id="ep-live">Preview current appliance</button>
+<div id="ep-preview" hidden><p id="ep-caption"></p><img id="ep-image" alt="Dashboard preview">
+<button type="button" id="ep-close">Close preview</button></div></div><div id="paper-rotation"><h3>Rotation</h3><label><input type="checkbox" id="ep-rotate"> Rotate dashboards</label><p>Set a unique position for each participating dashboard, including the default. Untick and apply to return to the default. More refreshes use more power.</p>
+<label for="seq0">Field</label><select id="seq0"><option value="0">Skip</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select>
+<label for="seq1">Connection</label><select id="seq1"><option value="0">Skip</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select>
+<label for="seq2">Radio</label><select id="seq2"><option value="0">Skip</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select>
+<label for="seq3">Power & Endurance</label><select id="seq3"><option value="0">Skip</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select>
+<label for="seq4">Expedition</label><select id="seq4"><option value="0">Skip</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select>
+<label for="ep-minutes">Minutes per dashboard</label><select id="ep-minutes"><option>5</option><option>10</option><option>30</option><option>60</option></select></div>
+<div id="paper-options"><h3>Refresh &amp; power</h3>
+<label for="ep-profile">Refresh profile</label><select id="ep-profile"><option>Balanced</option><option>Expedition</option><option>Responsive</option><option>On demand</option><option>Static identity</option></select>
+<p>Allow at least 10, 30 or 5 minutes for Balanced, Expedition or Responsive rotation. On demand and Static identity require rotation off. The panel sleeps between writes.</p>
+<h3>Visible after power loss</h3>
+<label><input type="checkbox" id="ep-name"> Appliance name</label>
+<label><input type="checkbox" id="ep-callsign"> Callsign</label>
+<label><input type="checkbox" id="ep-network"> Network name and address</label>
+<label><input type="checkbox" id="ep-battery"> Pi battery</label>
+<label><input type="checkbox" id="ep-frequency"> Dial frequency</label>
+<label><input type="checkbox" id="ep-flip"> Turn landscape image 180°</label>
+<button id="ep-save">Apply dashboard</button>
+<button id="ep-refresh" type="button">Refresh saved dashboard</button>
+<button id="ep-test" type="button">Test panel</button>
+<p id="ep-note" role="status"></p></div></form></details>
 </section><footer>qFT8PiBridge · G5JCC</footer></main><div popover id="field-guide" role="note" aria-labelledby="guide-title" aria-describedby="guide-copy">
 <h2 id="guide-title"></h2><p id="guide-copy"></p>
 </div></body></html>

@@ -83,3 +83,7 @@ Under the [standing merge authority](AGENTS.md#standing-merge-authority--owner-d
 ## Confirmed interruptions · owner decision of 20 December 2026
 
 For confirmed console updates, software restoration, bridge restart, reboot and shutdown, a connected client alone no longer vetoes maintenance. This supersedes blanket client disconnection in §§5 and 9 for these actions only. Require physical RF inhibition, disabled automatic transmission and fresh station evidence. Reject keyed, armed, contradictory and uncertain states. The worker owns shutdown, verification and recovery. Keep strict isolation for TX commissioning, credentials, local installation and network changes. Test both paths before promotion.
+
+## Retained snapshots · owner decision of 20 December 2026
+
+Remove every connection code and all display access to Wi-Fi secrets. Join manually. Legacy join and console page values map to Network. Preserve credentials, profiles and existing hardware. Use only reviewed snapshots for the five V4 dashboards. Field and Balanced are the defaults. Do not infer RF safety from a retained image. Hardware selection remains local pending qualification of remote commissioning.

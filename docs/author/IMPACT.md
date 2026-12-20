@@ -47,3 +47,6 @@ Document bounded HTTP 429 maintenance retry and fail-closed behaviour; upgrade t
 ## Console and service interruption · 20 December 2026
 
 Review the navigation, Overview, update, recovery, confirmation and settings examples together. The receipt of a client connection no longer proves that maintenance must wait. Explain the limits of RF evidence and the independent recovery route. Existing power calibration, wiring, radio protocol and network trial diagrams remain applicable because their interfaces are unchanged. Inspect the regenerated reader and both print sizes before promotion.
+
+## 20 December · Beta retained display
+The Network screen now gives manual joining guidance. Removed the code generator, privileged secret lookup and installer dependency. Replaced the portable capture and added the display gallery, rotation and privacy captures. The screen chapter covers five dashboards, five profiles, hardware limits, persistence and reversal. The API and utility references cover the new backend. No bridge, RF, network profile or UPS calibration changes. Version stays at the existing Beta edition because the channel compares commit IDs. No tag or stable edition is intended.

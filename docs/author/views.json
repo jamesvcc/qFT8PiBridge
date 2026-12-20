@@ -85,12 +85,9 @@
     "chapter": "field",
     "title": "Take the station portable",
     "file": "view-10.png",
-    "area": "#network .tools:has(#console-qr)",
+    "area": "#network .tools:has(#network-block)",
     "notes": {
       "[data-command=\"hotspot\"]": "Start a temporary switch",
-      "#console-qr": "Show the console link",
-      "#qr-key": "Enter the current hotspot secret",
-      "#wifi-qr": "Show a private join code",
       "[data-command=\"clock\"]": "Copy this device’s time"
     }
   },
@@ -485,5 +482,52 @@
     "file": "view-52.png",
     "area": "#network",
     "notes": {}
+  },
+  {
+    "chapter": "screens",
+    "title": "Choose a dashboard",
+    "file": "view-53.png",
+    "area": "#paper-gallery",
+    "notes": {
+      "#dash0": "Field overview",
+      "#dash1": "Network details",
+      "#dash2": "Radio snapshot",
+      "#dash3": "Pi power",
+      "#dash4": "Expedition label",
+      "#ep-live": "Preview current appliance"
+    }
+  },
+  {
+    "chapter": "screens",
+    "title": "Order the rotation",
+    "file": "view-54.png",
+    "area": "#paper-rotation",
+    "notes": {
+      "#ep-rotate": "Start or pause",
+      "#seq0": "Field position",
+      "#seq1": "Connection position",
+      "#seq2": "Radio position",
+      "#seq3": "Power position",
+      "#seq4": "Expedition position",
+      "#ep-minutes": "Minimum dwell time"
+    }
+  },
+  {
+    "chapter": "screens",
+    "title": "Control retained information",
+    "file": "view-55.png",
+    "area": "#paper-options",
+    "notes": {
+      "#ep-profile": "Choose refresh policy",
+      "#ep-name": "Include name",
+      "#ep-callsign": "Include callsign",
+      "#ep-network": "Reveal network",
+      "#ep-battery": "Show reserve",
+      "#ep-frequency": "Include dial",
+      "#ep-flip": "Invert orientation",
+      "#ep-save": "Save choices",
+      "#ep-refresh": "Request saved snapshot",
+      "#ep-test": "Check orientation and edges"
+    }
   }
 ]

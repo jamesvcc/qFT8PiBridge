@@ -42,3 +42,7 @@ The management console is available without login on a trusted network. Terminal
 
 - [#37 · The Pi name stops resolving](https://github.com/jamesvcc/qFT8PiBridge/issues/37). After returning from the hotspot, allow one network timer cycle. Open the current LAN address on port 8080. Check the router lease and client isolation before changing any saved network.
 - [#48 · Clean installation on Pi 5](https://github.com/jamesvcc/qFT8PiBridge/issues/48). The installer now selects the executable before verifying the service and avoids duplicating the discovery prefix. A clean-card retest is outstanding. If verification fails, leave TX inhibited, retain the log and check the active links before retrying. Never bypass service verification.
+
+### Beta development · 20 December 2026
+
+Join Wi-Fi manually using saved credentials. The experimental [V4 display guide](docs/manual/index.html#screens) covers five selectable dashboards and retained information. Test only on spare media. Physical qualification, outdoor legibility and measured battery savings remain outstanding.
