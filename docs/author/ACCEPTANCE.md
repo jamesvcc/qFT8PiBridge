@@ -40,3 +40,7 @@ Local evidence for this edition: 183 unit tests passed without skips; the workfl
 ## 1.1.0-beta.3 · 19 December 2026
 
 Corrective change for [#57](https://github.com/jamesvcc/qFT8PiBridge/issues/57); field verification remains open. Isolated upstream 3.49 dedicated JAR: rapid reads returned HTTP 429 after five successful requests. Eight consecutive corrected maintenance snapshots each returned healthy and idle, with bounded retry delays. Ten information tests and 31 update tests passed, including complete fresh samples, sustained throttling, non-429 errors, and unsafe status. No radio or client was attached during loopback testing. Physical installation, upgrade, recovery and RF-inhibited CAT/audio/client checks remain outstanding.
+
+## 1.1.0-beta.4 · 20 December 2026
+
+On 437f264 the owner observed the V4 picture after the initial wait and a successful client connection on a Zero 2 W with dedicated 3.50. Pi 5 connection failure and the earlier interrupted installation remain unexplained. Repeat fresh installation, first refresh, recovery and matched client tests on this revision before promotion. No RF or battery qualification inferred.

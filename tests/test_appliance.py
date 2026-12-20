@@ -50,6 +50,33 @@ spec.loader.exec_module(installer)
 
 
 class ApplianceTests(unittest.TestCase):
+    def test_v4_dependencies(self):
+        packages = installer.display_packages("epd-v4")
+        self.assertNotIn("python3-pygame", packages)
+        self.assertIn("python3-spidev", packages)
+        self.assertIn("python3-libgpiod", packages)
+        for backend in ("hdmi", ""):
+            self.assertIn("python3-pygame", installer.display_packages(backend))
+
+    def test_runtime_refresh(self):
+        for ready in (True, False):
+            with patch.object(installer, "BRIDGE_JAVA") as java, patch.object(installer, "run") as run:
+                java.is_file.side_effect = [False, True]
+                installer.ensure_bridge_runtime(index_ready=ready)
+                self.assertEqual([c.args[1] for c in run.call_args_list],
+                                 ["install"] if ready else ["update", "install"])
+
+    def test_package_wait(self):
+        import subprocess
+        from unittest.mock import Mock
+        proc = Mock()
+        proc.wait.side_effect = [subprocess.TimeoutExpired("private", 20), 100]
+        with tempfile.TemporaryFile() as trace, patch("builtins.print") as out:
+            self.assertEqual(installer.wait_packages(proc, time.monotonic(), trace), 100)
+            out.assert_called_once()
+            self.assertNotIn("private", str(out.call_args))
+
+
     def test_mini_screen_and_existing_profile(self):
         from qft8_appliance.st7789 import profile
         with tempfile.TemporaryDirectory() as tmp:

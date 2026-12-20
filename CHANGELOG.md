@@ -1,6 +1,13 @@
 # Changelog
 
-## 1.1.0-beta.3 · Unreleased · 19 December 2026 · Field test only
+## 1.1.0-beta.4 · 20 December 2026 · Field test only
+
+- Known issues [#57](https://github.com/jamesvcc/qFT8PiBridge/issues/57) temporary status throttling and [#37](https://github.com/jamesvcc/qFT8PiBridge/issues/37) local name resolution after hotspot recovery.
+- Show elapsed time during package work and explain the first V4 refresh. Reuse the successful package refresh for Java. Skip Pygame for the standard V4 configuration.
+- Includes the V4 dashboards, manual network joining and confirmed Force update for reconnecting clients.
+- A client connected on a Zero 2 W with V4. The Pi 5 failure remains unresolved. Compare identical clients and installed bridge versions before migration.
+
+## 1.1.0-beta.3 · Branch build · 19 December 2026 · Field test only
 
 - Refine Overview, navigation and bridge settings. Allow a confirmed service interruption for one receiving or idle client with fresh TX evidence. Retain physical RF inhibition and separate commissioning checks.
 - Known limitation — dedicated 3.50 connections on iPhone and Mac await upstream investigation and physical retest.
