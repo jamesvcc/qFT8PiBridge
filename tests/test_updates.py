@@ -623,3 +623,61 @@ class UpdateTests(unittest.TestCase):
             (self.root / "bridge-pending.json").write_text(json.dumps({"previous":str(self.root)}))
             with self.assertRaises(RuntimeError):
                 recovery.recover()
+
+    def test_operator_order_is_scoped_to_one_fresh_appliance_offer(self):
+        item = dict(state="ready", checked=5, revision="sample")
+        request = dict(action="install", component="appliance", revision="sample",
+                       rf_inhibited=True, confirmed=True)
+        for component in ("bridge", "os", "appliance"):
+            data = {component:item}
+            payload = dict(request, component=component)
+            if component == "appliance":
+                updates.validate(payload, data, 6)
+            else:
+                with self.assertRaises(updates.Refused):
+                    updates.validate(payload, data, 6)
+        for changes in (dict(confirmed=False), dict(rf_inhibited=1), dict(revision="old"),
+                        dict(rf_inhibited=False), dict(action="check"), dict(force=True)):
+            with self.assertRaises(updates.Refused):
+                updates.validate({**request, **changes}, {"appliance":item}, 6)
+        with self.assertRaises(updates.Refused):
+            updates.validate(request, {"appliance":item}, updates.TTL + 10)
+
+    def test_ordered_stop_with_reconnecting_client(self):
+        limited = dict(maintenance_safe=False, maintenance_idle=False, operator_update=True,
+                       clients=1, keyed=False, tx_armed=None, activity=None, health="ok")
+        listener = "LISTEN 0 50 *:13498 *:* ino:123"
+        sockets = listener+"\nTIME-WAIT 0 0 192.0.2.1:13498 192.0.2.2:49000\nESTAB 36 0 192.0.2.1:13498 192.0.2.2:49001"
+        with patch.object(updates.info, "snapshot", return_value=limited) as info, patch.object(
+                updates.host, "bridge_listener", return_value=True), patch.object(
+                updates.host, "console_ready", return_value=True), patch.object(
+                updates, "command") as command:
+            with self.assertRaises(updates.Refused):
+                updates.require_idle(interrupt=True)
+            command.assert_not_called()
+            command.side_effect = [sockets, sockets.replace("49001","49002"), "", "inactive", "0", ""]
+            cycle = updates.Lifecycle(lambda _: None, operator_update=True)
+            updates.quiesce(cycle=cycle)
+            self.assertEqual(cycle.state, "maintaining")
+            self.assertEqual(command.call_args_list[2].args, ("systemctl", "stop", updates.BRIDGE_UNIT))
+            for later in (None, dict(limited, keyed=True), dict(limited, tx_armed=True),
+                          dict(limited, activity="transmitting"), dict(limited, health="fault"),
+                          dict(limited, operator_update=False)):
+                command.reset_mock()
+                command.side_effect = [sockets]
+                info.side_effect = [limited, later]
+                with self.assertRaises(updates.Refused):
+                    updates.quiesce(cycle=updates.Lifecycle(lambda _: None, operator_update=True))
+                self.assertEqual(command.call_count, 1)
+
+    def test_operator_order_expires_during_transport_checks(self):
+        state = dict(operator_update=True, maintenance_idle=True, clients=0, keyed=False, health="ok")
+        with patch.object(updates.info, "snapshot", return_value=state), patch.object(
+                updates.host, "bridge_listener", return_value=True), patch.object(
+                updates.host, "console_ready", return_value=True), patch.object(
+                updates, "command", return_value="LISTEN 0 50 *:13498 *:* ino:123") as command, patch.object(
+                updates.time, "monotonic", side_effect=[0, 120]):
+            with self.assertRaisesRegex(updates.Refused, "too long"):
+                updates.quiesce(cycle=updates.Lifecycle(lambda _: None, operator_update=True))
+            self.assertEqual(command.call_count, 2)
+            self.assertTrue(all(call.args[0]=="ss" for call in command.call_args_list))

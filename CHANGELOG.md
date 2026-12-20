@@ -46,3 +46,7 @@ The management console is available without login on a trusted network. Terminal
 ### Beta development · 20 December 2026
 
 Join Wi-Fi manually using saved credentials. The experimental [V4 display guide](docs/manual/index.html#screens) covers five selectable dashboards and retained information. Test only on spare media. Physical qualification, outdoor legibility and measured battery savings remain outstanding.
+
+### Beta development · Operator-ordered appliance updates
+
+Force update can interrupt a reconnecting client with limited activity telemetry after confirmation of physical RF inhibition and disabled automatic TX. The appliance worker retains keying, health, offer, transport, shutdown and recovery checks. Use a normal update with the client closed once to acquire this behaviour.
