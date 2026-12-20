@@ -277,7 +277,12 @@ def capture(page, out):
     data['updates']['jobs']['appliance'].update(state='ready',label='Next build (example)')
     page.goto('http://localhost/')
     view('update')
-    shot('offers','Wait for an appliance update','#update-appliance','force-update Retry a busy installer')
+    data["information_server"]=sample(dict(clients=1,maintenance_safe=False,operator_update=True,keyed=False))
+    data["bridge"].update(tcp_connections=sample(1),tcp_idle=sample(False))
+    page.evaluate("s=>render(s)",data)
+    shot("offers","Interrupt a reconnecting client","#update-appliance","force-update Confirm physical RF inhibition and stop the bridge")
+    data["information_server"]=sample(dict(clients=0,maintenance_idle=True))
+    data["bridge"].update(tcp_connections=sample(0),tcp_idle=sample(True))
     data.update(display_output=dict(light='on',state='active',buttons='ready'),
                 lighting=dict(dim=60,shade=40,sleep=300,battery_sleep=120,wake=True,revision=REV),
                 network_timing=[60,300],connection=sample(dict(mode='Wi-Fi',ssid='Field demo',address='192.0.2.8')))

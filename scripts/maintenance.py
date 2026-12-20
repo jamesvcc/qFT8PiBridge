@@ -138,8 +138,10 @@ def candidate(component):
 BRIDGE_UNIT = "qft8-bridge.service"
 
 
-def require_idle(*, interrupt=False, recovery=False):
-    """Only confirmed service interruptions accept a reporting RX client."""
+def require_idle(*, interrupt=False, recovery=False, operator_update=False):
+    """An operator order is scoped to a reviewed appliance installation."""
+    if operator_update and (not interrupt or recovery):
+        raise Refused("Operator order unavailable for this action")
     if __package__:
         from src.qft8_appliance.bridge_transport import SOCKETS, classify
         api = info
@@ -151,7 +153,12 @@ def require_idle(*, interrupt=False, recovery=False):
         state = api.snapshot(maintenance=True)
         if not state:
             raise Refused("Check qFT8 telemetry locally. Inhibit RF before repair")
-        connected = interrupt and state.get("maintenance_safe") is True and state.get("clients") == 1
+        if operator_update and (state.get("operator_update") is not True
+                                or state.get("keyed") is not False or state.get("tx_armed") is True
+                                or state.get("activity") == "transmitting" or state.get("health") != "ok"):
+            raise Refused("Cannot stop safely. Check bridge health, TX and arming. Keep RF inhibited")
+        connected = (interrupt and state.get("clients") == 1 and
+                     (operator_update or state.get("maintenance_safe") is True))
         if not connected and state.get("maintenance_idle") is not True:
             if interrupt and state.get("clients"):
                 raise Refused("Finish TX, disable arming and inhibit RF. If telemetry is limited, disconnect the client")
@@ -170,11 +177,16 @@ def require_idle(*, interrupt=False, recovery=False):
             raise Refused("Disconnect bridge clients first")
         return None
 
+    started = time.monotonic() if operator_update else None
     first = sample()
     if not host.bridge_listener(13502) or not host.bridge_listener() or (not recovery and not host.console_ready()):
         raise Refused("Check bridge and console health first")
-    if sample() != first:
+    # A reconnect may change the peer between samples. Each sample must
+    # independently match its socket evidence, including the final one.
+    if sample() != first and not operator_update:
         raise Refused("Client changed. Check the station and retry")
+    if operator_update and time.monotonic() - started > 6:
+        raise Refused("Station checks took too long. Check the connection and retry")
 
 
 def stopped():
@@ -201,7 +213,8 @@ class Lifecycle:
         "recovering": {"restarting"},
     }
 
-    def __init__(self, report):
+    def __init__(self, report, *, operator_update=False):
+        self.operator_update = operator_update
         self.state = "preparing"
         self.report = report
 
@@ -230,6 +243,8 @@ def quiesce(progress=lambda stage: None, cycle=None, *, recovery=False, commissi
         require_idle()
     elif recovery:
         require_idle(interrupt=True, recovery=True)
+    elif cycle and cycle.operator_update:
+        require_idle(interrupt=True, operator_update=True)
     else:
         require_idle(interrupt=True)
     try:
@@ -413,7 +428,12 @@ def activate(bridge, target, progress=lambda stage: None, cycle=None, *, package
 def install(component, review, progress=lambda stage: None, cycle=None):
     progress("Checking station")
     host.preflight()
-    require_idle(interrupt=True)
+    if cycle and cycle.operator_update:
+        if component != "appliance":
+            raise Refused("Operator order requires an appliance update")
+        require_idle(interrupt=True, operator_update=True)
+    else:
+        require_idle(interrupt=True)
     if component == "os":
         if apt_plan()[0] != review["target"]:
             raise Refused("Package list changed. Check again")
@@ -454,7 +474,12 @@ def validate(request, data, now):
         if now - item.get("checked", -60) < 30:
             raise Refused("Wait 30 seconds before checking again")
         return
-    if (set(request) != {"component", "action", "revision", "confirmed"}
+    fields = {"component", "action", "revision", "confirmed"}
+    if "rf_inhibited" in request:
+        if request["component"] != "appliance" or request["rf_inhibited"] is not True:
+            raise Refused("Confirm physical RF inhibition for the appliance update")
+        fields.add("rf_inhibited")
+    if (set(request) != fields
             or request["action"] != "install" or request["confirmed"] is not True
             or item.get("state") != "ready" or request["revision"] != item["revision"]
             or not 0 <= now - item["checked"] <= TTL):
@@ -736,7 +761,7 @@ def process(request, reply):
                 def phase(state):
                     job["phase"] = state
                     publish(data)
-                cycle = Lifecycle(phase)
+                cycle = Lifecycle(phase, operator_update=request.get("rf_inhibited") is True)
                 try:
                     install(key, review, progress, cycle)
                     cycle.move("completed")

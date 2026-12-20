@@ -401,11 +401,11 @@
   },
   {
     "chapter": "offers",
-    "title": "Wait for an appliance update",
+    "title": "Interrupt a reconnecting client",
     "file": "view-44.png",
     "area": "#update-appliance",
     "notes": {
-      "#force-update": "Retry a busy installer"
+      "#force-update": "Confirm physical RF inhibition and stop the bridge"
     }
   },
   {

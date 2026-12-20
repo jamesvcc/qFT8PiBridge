@@ -1202,6 +1202,11 @@ for (const [key,[name,symbol]] of Object.entries(software)) {
   apply.onclick = () => requestUpdate(key,true);
 }
 
+function operatorUpdateAllowed(s) {
+  const info = known(s?.information_server);
+  return s?.availability === 'current' && info?.operator_update === true &&
+    info.keyed === false && !info.tx_armed && info.activity !== 'transmitting';
+}
 let forceWaiting = false;
 function renderUpdates(s) {
   lastUpdates = s;
@@ -1235,7 +1240,9 @@ function renderUpdates(s) {
     if (job.state === 'ready' && info.enabled) {
       const reason = active ? software[active][0] + ' maintenance in progress' :
         updateBusy ? 'Waiting for station' : blocked;
-      if (reason) status += ' · ' + reason;
+      if (key === 'appliance' && !active && !updateBusy && blocked && operatorUpdateAllowed(s))
+        status += ' · Limited client status. Force update can disconnect the client.';
+      else if (reason) status += ' · '+reason;
     }
     if (view.state.textContent !== status) view.state.textContent = status;
     view.check.disabled = !info?.enabled || pending;
@@ -1244,7 +1251,7 @@ function renderUpdates(s) {
     if (view.force) {
       view.force.textContent = forceWaiting ? 'Cancel wait' : job.state === 'ready' ? 'Force update' : 'Force check';
       view.force.disabled = !forceWaiting && (!info?.enabled || updateBusy ||
-        (job.state === 'ready' && Boolean(blocked)));
+        (job.state === 'ready' && Boolean(blocked) && !operatorUpdateAllowed(s)));
       view.recover.disabled = !info?.enabled || pending || Boolean(connectionBlock(s));
     }
   }
@@ -1264,9 +1271,12 @@ async function requestUpdate(key, install, force=false, recover=false) {
     const [name,,question] = software[key];
     const wait = force ? 'Wait up to three minutes for other work to finish. Keep this page open.\n\n' : '';
     const runtime = key === 'bridge' ? '\nThe dedicated bridge may install OpenJDK 21 Headless via APT. OS packages are not rolled back.' : '';
-    if (!confirm(wait+name+' · '+job.label+'\n\n'+question+runtime+
+    const ordered = force && key === 'appliance' && operatorUpdateAllowed(lastUpdates);
+    const notice = ordered ? 'Operator override. Client activity or arming may be unavailable. The bridge will disconnect clients, including any that reconnect. They may reconnect after restart. Confirm automatic TX is disabled on every client and RF is physically inhibited until verification.\n\n' : '';
+    if (!confirm(notice+wait+name+' · '+job.label+'\n\n'+question+runtime+
       interruption('install'))) return;
     Object.assign(payload,{confirmed:true,revision:job.revision});
+    if (ordered) payload.rf_inhibited=true;
   }
   updateBusy = true;
   view.feedback.textContent = '';
@@ -1288,7 +1298,7 @@ async function requestUpdate(key, install, force=false, recover=false) {
       renderUpdates(lastUpdates);
       view.feedback.textContent = result.error + ' Waiting for access…';
       await new Promise(resolve=>setTimeout(resolve,3000));
-      if (!forceWaiting || performance.now() >= deadline || (install && maintenanceBlock(lastUpdates))) {
+      if (!forceWaiting || performance.now() >= deadline || (install && maintenanceBlock(lastUpdates) && !(payload.rf_inhibited && operatorUpdateAllowed(lastUpdates)))) {
         view.feedback.textContent = !forceWaiting ? 'Wait cancelled' : 'Wait ended. Check station status.';
         return;
       }
@@ -1735,7 +1745,7 @@ const readingHelp = {
   'Bridge recovery':'Disable TX and physically inhibit RF. If the client link was lost, reconnect and disconnect normally before retrying.',
   'Recent battery flow':'Up to ten one-minute samples of power through the battery. Battery steady means little or no net flow. Charger input and total system load are not measured.',
   'Installation history':'Recent update outcomes, newest first. Check the running revision after an installation.',
-  qFT8PiBridge:'The console and station services. A force check retries a busy installer. Force update waits for exclusive access and still checks station safety. Recover appliance restores a previous working installation when available.',
+  qFT8PiBridge:'The console and station services. A force check retries a busy installer. Force update can interrupt a reconnecting client after physical RF inhibition. The worker checks bridge health and TX again. Recover appliance restores a previous working installation when available.',
   qFT8:'The radio bridge on this Pi. This update leaves the client on your phone or computer unchanged.',
   'Raspberry Pi OS':'Eligible packages within the current operating system release. A restart may be required.',
   'Radio computer':'The Raspberry Pi board running this appliance.',

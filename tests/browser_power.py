@@ -377,6 +377,34 @@ def check(page):
         apply.click()
     assert sent.value.post_data_json == dict(action="install", component="bridge",
                                             revision="checked", confirmed=True)
+    page.wait_for_function("() => !updateBusy")
+    prior = station["information_server"]
+    limited = dict(clients=1,maintenance_safe=False,operator_update=True,keyed=False,
+                   tx_armed=None,activity=None,health="ok")
+    station["information_server"]=sample(limited)
+    station["bridge"].update(tcp_connections=sample(1),tcp_idle=sample(False))
+    update(station)
+    force=page.locator("#force-update")
+    expect(force).to_be_enabled()
+    expect(page.locator("#update-appliance").get_by_text("Install update")).to_be_disabled()
+    expect(page.locator("#update-appliance")).to_contain_text("Limited client status")
+    before=len(posts)
+    page.once("dialog", lambda dialog: dialog.dismiss())
+    force.click()
+    assert len(posts)==before
+    page.once("dialog", lambda dialog: dialog.accept())
+    with page.expect_request("http://localhost/api/updates") as sent:
+        force.click()
+    assert sent.value.post_data_json==dict(component="appliance",action="install",confirmed=True,
+                                           rf_inhibited=True,revision="checked")
+    page.wait_for_function("() => !updateBusy")
+    for change in [dict(keyed=True),dict(tx_armed=True),dict(operator_update=False)]:
+        station["information_server"]=sample({**limited,**change})
+        update(station)
+        expect(force).to_be_disabled()
+    station["information_server"]=prior
+    station["bridge"].update(tcp_connections=sample(0),tcp_idle=sample(True))
+    update(station)
     page.locator('[data-view="network"]').click()
     expect(page.locator("#station-checks")).to_be_visible()
     expect(page.locator("#station-links")).to_be_hidden()

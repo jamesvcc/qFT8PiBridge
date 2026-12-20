@@ -51,6 +51,25 @@ def fixture():
 
 
 class InfoTests(unittest.TestCase):
+    def test_operator_order_checks_unshared_activity(self):
+        doc = fixture()
+        doc["bridge"]["client_pushes_status"] = False
+        doc["faults"] = [dict(component="bridge", code="LINK_LOST", active=False)] * 10
+        for arm, state, allowed in [(None, None, True), (False, "receiving", True),
+                                    (True, None, False), (None, "transmitting", False),
+                                    (0, "idle", False), (False, "unexpected", False)]:
+            doc["activity"] = dict(tx_armed=arm, state=state)
+            with patch.object(info, "fetch", side_effect=[doc, {"state":"ok"}]):
+                result = info.snapshot()
+                self.assertIs(result["operator_update"], allowed)
+                self.assertFalse(result["maintenance_safe"])
+                self.assertFalse(result["maintenance_idle"])
+        doc["activity"] = dict(tx_armed=None, state=None)
+        for keyed in (True, None, 0):
+            doc["radio"]["keyed"] = keyed
+            with patch.object(info, "fetch", side_effect=[doc, {"state":"ok"}]):
+                self.assertFalse(info.snapshot()["operator_update"])
+
     def test_lost_link_requires_positive_recovery(self):
         doc = fixture()
         doc["bridge"]["clients_connected"] = 0

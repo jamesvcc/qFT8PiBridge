@@ -240,5 +240,16 @@ def _snapshot(read):
         data["health"] = health if health in ("ok", "degraded", "fault") else None
         data["maintenance_idle"] = status_idle and data["health"] == "ok"
         data["maintenance_safe"] = (status_idle or receiving) and data["health"] == "ok"
+        # Inspect raw activity even when sharing is off and select() omits it.
+        # The operator may confirm missing client-only fields for one update.
+        # This flag is never proof of station idle or physical RF inhibition.
+        limited = (
+            link_clear and data["clients"] == 1 and data["listening"] is True
+            and data["keyed"] is False and data["health"] == "ok"
+            and isinstance(activity, dict)
+            and (activity.get("tx_armed") is False or activity.get("tx_armed") is None)
+            and activity.get("state") in (None, "idle", "receiving", "decoding")
+        )
+        data["operator_update"] = data["maintenance_idle"] or limited
         data["maintenance_reason"] = None if data["maintenance_idle"] else maintenance_reason(data)
     return data

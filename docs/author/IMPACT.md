@@ -50,3 +50,6 @@ Review the navigation, Overview, update, recovery, confirmation and settings exa
 
 ## 20 December · Beta retained display
 The Network screen now gives manual joining guidance. Removed the code generator, privileged secret lookup and installer dependency. Replaced the portable capture and added the display gallery, rotation and privacy captures. The screen chapter covers five dashboards, five profiles, hardware limits, persistence and reversal. The API and utility references cover the new backend. No bridge, RF, network profile or UPS calibration changes. Version stays at the existing Beta edition because the channel compares commit IDs. No tag or stable edition is intended.
+
+## 20 December · Operator-ordered appliance updates
+The Update chapter and annotated offer now show a client with limited telemetry. Force update accepts a separate RF assertion and permits peer changes between validated samples. The ordinary installer, qFT8, OS, TX settings, hardware, network and recovery procedures are unchanged. Rebuild all editions and the coverage inventory. No new channel or tagged release.
