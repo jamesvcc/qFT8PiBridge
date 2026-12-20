@@ -136,31 +136,123 @@ def candidate(component):
     return appliance_candidate()
 
 
-def require_idle():
+BRIDGE_UNIT = "qft8-bridge.service"
+
+
+def require_idle(*, interrupt=False, recovery=False):
+    """Only confirmed service interruptions accept a reporting RX client."""
     if __package__:
         from src.qft8_appliance.bridge_transport import SOCKETS, classify
         api = info
     else:
-        # This copy is installed next to the worker by the local installer.
         from bridge_transport import SOCKETS, classify
         import info as api
-    state = api.snapshot(maintenance=True)
-    if not state:
-        raise Refused("qFT8 status unavailable")
-    if not host.bridge_listener(13502):
-        raise Refused("qFT8 information listener unavailable")
-    if (state or {}).get("maintenance_idle") is not True:
-        raise Refused(api.maintenance_reason(state))
-    if not classify(command(*SOCKETS))["idle"]:
-        raise Refused("Disconnect bridge clients first")
-    if not host.bridge_listener() or not host.console_ready():
+
+    def sample():
+        state = api.snapshot(maintenance=True)
+        if not state:
+            raise Refused("Check qFT8 telemetry locally. Inhibit RF before repair")
+        connected = interrupt and state.get("maintenance_safe") is True and state.get("clients") == 1
+        if not connected and state.get("maintenance_idle") is not True:
+            if interrupt and state.get("clients"):
+                raise Refused("Finish TX, disable arming and inhibit RF. If telemetry is limited, disconnect the client")
+            raise Refused(api.maintenance_reason(state))
+        raw = command(*SOCKETS)
+        transport = classify(raw)
+        if connected:
+            # Do not ignore an extra half-open or unidentified connection.
+            lines = [line for line in raw.splitlines() if line.split()]
+            live = [line for line in lines if line.split()[0] in ("ESTAB", "ESTABLISHED")]
+            rest = "\n".join(line for line in lines if line not in live)
+            if len(live) != 1 or len(transport["peers"]) != 1 or not classify(rest)["idle"]:
+                raise Refused("Client state changed. Check the station and retry")
+            return live[0].split()[4]
+        if not transport["idle"]:
+            raise Refused("Disconnect bridge clients first")
+        return None
+
+    first = sample()
+    if not host.bridge_listener(13502) or not host.bridge_listener() or (not recovery and not host.console_ready()):
         raise Refused("Check bridge and console health first")
-    # Health probes can take time. Recheck both upstream and transport evidence.
-    state = api.snapshot(maintenance=True)
-    if (state or {}).get("maintenance_idle") is not True:
-        raise Refused(api.maintenance_reason(state))
-    if not classify(command(*SOCKETS))["idle"]:
-        raise Refused("Disconnect bridge clients first")
+    if sample() != first:
+        raise Refused("Client changed. Check the station and retry")
+
+
+def stopped():
+    """Require the service and both managed listeners to be down."""
+    state = command("systemctl", "show", "-p", "ActiveState", "--value", BRIDGE_UNIT)
+    return state in ("inactive", "failed") and command(
+        "systemctl", "show", "-p", "MainPID", "--value", BRIDGE_UNIT) == "0" and not command(
+        "ss", "-H", "-ltn", "( sport = :13498 or sport = :13502 )")
+
+
+class Lifecycle:
+    """Track the worker side of an accepted operation under the install lock.
+
+    The offer (ready) and browser confirmation precede this state machine.
+    Only verified restoration or a power handover can complete a stopped job.
+    """
+    transitions = {
+        "preparing": {"quiescing"},
+        "quiescing": {"stopping"},
+        "stopping": {"maintaining"},
+        "maintaining": {"restarting", "handover"},
+        "restarting": {"verifying"},
+        "verifying": {"completed"},
+        "recovering": {"restarting"},
+    }
+
+    def __init__(self, report):
+        self.state = "preparing"
+        self.report = report
+
+    def move(self, state):
+        if state not in ("failed", "recovering") and state not in self.transitions.get(self.state, ()):
+            raise Refused("Unexpected maintenance stage. Verify services over SSH")
+        self.state = state
+        try:
+            self.report(state)
+        except OSError:
+            # Losing the status file must not strand a stopped bridge.
+            print("Maintenance progress unavailable", flush=True)
+
+
+def quiesce(progress=lambda stage: None, cycle=None, *, recovery=False, commissioning=False):
+    # A systemd stop suppresses Restart=on-failure and closes the listener.
+    # No atomic upstream session reservation exists. Physical inhibition is mandatory.
+    if cycle:
+        cycle.move("quiescing")
+    progress("Checking TX and client state")
+    if cycle:
+        cycle.move("stopping")
+    progress("Stopping bridge")
+    # Leave no progress writes between the last sample and SIGINT.
+    if commissioning:
+        require_idle()
+    elif recovery:
+        require_idle(interrupt=True, recovery=True)
+    else:
+        require_idle(interrupt=True)
+    try:
+        command("systemctl", "stop", BRIDGE_UNIT)
+        if not stopped():
+            raise Refused("Bridge still active. Check the station over SSH")
+        if cycle:
+            cycle.move("maintaining")
+    except (OSError, subprocess.SubprocessError) as exc:
+        raise Refused("Cannot verify bridge stop. Check service status over SSH") from exc
+
+
+def resume(cycle=None):
+    try:
+        if cycle:
+            cycle.move("restarting")
+        command("systemctl", "start", BRIDGE_UNIT)
+        if cycle:
+            cycle.move("verifying")
+        host.verify()
+    except Exception as exc:
+        raise Refused("Bridge verification failed. Keep RF inhibited and check services over SSH") from exc
 
 
 def stage_app(sha, branch="main"):
@@ -197,10 +289,10 @@ def infrastructure(source):
     return digest.hexdigest()
 
 
-def restart(bridge):
-    unit = "qft8-bridge.service" if bridge else "qft8-appliance.service"
-    host.run("systemctl", "restart", unit)
-    host.verify()
+def restart(bridge, cycle=None):
+    if not bridge:
+        host.run("systemctl", "restart", "qft8-appliance.service")
+    resume(cycle)
     if not bridge:
         for optional in ("qft8-power.service", "qft8-radio-audio.service"):
             if (host.UNITS / optional).exists():
@@ -260,16 +352,15 @@ def apply_services(changes):
             host.run("systemd-analyze", "verify", *units)
 
 
-def activate(bridge, target):
+def activate(bridge, target, progress=lambda stage: None, cycle=None, *, package=None):
     root = host.UPSTREAM if bridge else host.APP
     current = root / "current"
     old = current.resolve(strict=True)
     expected = root / ("versions" if bridge else "releases")
     if (old.parent != expected or target.parent != expected or target.resolve() != target
-            or not target.is_dir() or not current.is_symlink()):
+            or (package is None and not target.is_dir()) or not current.is_symlink()):
         raise Refused("Unrecognised installation")
     pending = host.STATE / ("bridge-pending.json" if bridge else "pending.json")
-    require_idle()
     # Earlier appliance revisions assume numeric/full-package directories. Do
     # not silently install one over a dedicated bridge, including Rollback.
     if not bridge and (host.UPSTREAM / "current").is_symlink():
@@ -280,26 +371,39 @@ def activate(bridge, target):
     record = {"previous": str(old), "target": str(target)}
     if changes:
         record["services"] = {str(p): values[0] for p, values in changes.items()}
-    restart_bridge = host.UNITS / "qft8-bridge.service" in changes
-    require_idle()
-    host.atomic_text(pending, json.dumps(record))
+    quiesce(progress, cycle)
     try:
+        if package is not None:
+            # Staging can install the headless runtime through APT.
+            progress("Downloading and staging")
+            staged = host.stage_upstream(package["version"], package["sha256"], package["variant"])
+            if staged != target or target.resolve() != target or not target.is_dir():
+                raise Refused("Unexpected staged bridge location")
+        progress("Applying maintenance")
+        host.atomic_text(pending, json.dumps(record))
         apply_services(changes)
         host.switch(current, target)
-        if restart_bridge:
-            host.run("systemctl", "restart", "qft8-bridge.service")
-        restart(bridge)
+        progress("Restarting and verifying services")
+        restart(bridge, cycle)
         if not bridge:
             host.verify_revision((target / "REVISION").read_text().strip())
             host.switch(root / "previous", old)
     except Exception:
         try:
+            if cycle:
+                cycle.move("recovering")
+            # A failed status write must not prevent recovery.
+            try:
+                progress("Recovering previous version")
+            except OSError:
+                pass
+            # Never interrupt a reconnected transmitter during rollback.
+            if not stopped():
+                quiesce(recovery=True)
             if changes:
                 recovery_module().restore_services(record)
             host.switch(current, old)
-            if restart_bridge:
-                host.run("systemctl", "restart", "qft8-bridge.service")
-            restart(bridge)
+            restart(bridge, cycle)
         except Exception as exc:
             raise Refused("Recovery needs SSH. Check services") from exc
         host.clear(pending)
@@ -307,17 +411,20 @@ def activate(bridge, target):
     host.clear(pending)
 
 
-def install(component, review, progress=lambda stage: None):
+def install(component, review, progress=lambda stage: None, cycle=None):
     progress("Checking station")
     host.preflight()
-    require_idle()
+    require_idle(interrupt=True)
     if component == "os":
         if apt_plan()[0] != review["target"]:
             raise Refused("Package list changed. Check again")
-        require_idle()
-        progress("Applying packages")
-        host.run(*APT, "-y", "-o", "Dpkg::Options::=--force-confold", "upgrade")
-        host.verify()
+        quiesce(progress, cycle)
+        try:
+            progress("Applying packages")
+            host.run(*APT, "-y", "-o", "Dpkg::Options::=--force-confold", "upgrade")
+        finally:
+            resume(cycle)
+        progress("Verified services")
         return
     progress("Verifying offer")
     if component == "bridge":
@@ -326,8 +433,10 @@ def install(component, review, progress=lambda stage: None):
             raise Refused("Check the installed qFT8 version again")
         if item["sha256"] != review["target"] or bridge_label(item) != review["label"]:
             raise Refused("Upstream release changed. Check again")
-        progress("Downloading and staging")
-        target = host.stage_upstream(item["version"], item["sha256"], item["variant"])
+        folder = item["version"] + ("-bridge" if item["variant"] == "bridge" else "")
+        target = host.UPSTREAM / "versions" / folder
+        activate(True, target, progress, cycle, package=item)
+        return
     else:
         selected = channel()
         if appliance_candidate(selected) != (review["target"], review["label"], True):
@@ -335,7 +444,7 @@ def install(component, review, progress=lambda stage: None):
         progress("Downloading and staging")
         target = stage_app(review["target"], CHANNELS[selected][0])
     progress("Activating and checking services")
-    activate(component == "bridge", target)
+    activate(False, target, progress, cycle)
 
 
 def validate(request, data, now):
@@ -428,7 +537,7 @@ def hotspot_module():
     return hotspot
 
 
-def control(request, reply):
+def control(request, reply, cycle=None):
     action = request.get("command")
     fields = {"timing": {"values", "previous"}, "channel": {"value"}, "rename": {"name"}, "save": {"name", "password"},
               "join": {"name"}, "forget": {"name"}, "hotspot": set(), "rollback": set(),
@@ -457,19 +566,20 @@ def control(request, reply):
         hotspot_module().wifi(action, request.get("name"), request.get("password"), reply, require_idle)
         return
     else:
-        require_idle()
         if action == "restart":
-            restart(True)
+            quiesce(cycle=cycle)
+            resume(cycle)
         elif action == "rollback":
             root = host.APP
             target = (root / "previous").resolve(strict=True)
             if target.parent != root / "releases" or target == (root / "current").resolve() or not (target/"REVISION").exists():
                 raise Refused("No previous version available")
-            activate(False, target)
+            activate(False, target, cycle=cycle)
             data = read_status()
             data.pop("appliance", None)
             publish(data)
         elif action == "clock":
+            require_idle()
             stamp = request["epoch"]
             if type(stamp) is not int or not 1767225600 <= stamp <= 4102444800:
                 raise Refused("Check device time")
@@ -477,7 +587,12 @@ def control(request, reply):
                 raise Refused("Clock is already synchronised")
             host.run("date", "--set=@" + str(stamp))
         else:
-            host.run("systemctl", "--no-block", "poweroff" if action == "shutdown" else "reboot")
+            quiesce(cycle=cycle)
+            try:
+                command("systemctl", "--no-block", "poweroff" if action == "shutdown" else "reboot")
+            except Exception:
+                resume(cycle)
+                raise
     reply({"revision": secrets.token_hex(8)})
 
 
@@ -489,6 +604,34 @@ def record_result(key, label, state):
         host.atomic_text(path, json.dumps([entry, *history[:9]]), 0o644)
     except (OSError, TypeError, ValueError):
         print("Update history unavailable", flush=True)
+
+
+def apply_profile(old, new, env, backup, atomic):
+    """Apply commissioned values only while the managed bridge is stopped."""
+    cycle = Lifecycle(lambda phase: print("Bridge settings", phase, flush=True))
+    try:
+        quiesce(cycle=cycle, commissioning=True)
+        try:
+            atomic(backup, old, 0o600)
+            atomic(env, new, 0o600)
+            resume(cycle)
+        except Exception as exc:
+            cycle.move("recovering")
+            try:
+                # Verification can fail after a client has reconnected.
+                if not stopped():
+                    quiesce(commissioning=True)
+                atomic(env, old, 0o600)
+                resume(cycle)
+            except Exception as failure:
+                raise Refused("Keep RF inhibited. Check bridge settings and services over SSH") from failure
+            raise Refused("Could not apply settings. Previous settings restored") from exc
+        cycle.move("completed")
+    except Exception:
+        cycle.move("failed")
+        record_result("control", "bridge settings", "failed")
+        raise
+    record_result("control", "bridge settings", "verified")
 
 
 def process(request, reply):
@@ -526,7 +669,7 @@ def process(request, reply):
                 sys.path.insert(0, str(host.APP / "current" / "src"))
                 from qft8_appliance.bridge_settings import profile
             try:
-                result = profile(request["settings"], require_idle)
+                result = profile(request["settings"], require_idle, apply_profile=apply_profile)
             except (ValueError, RuntimeError) as exc:
                 raise Refused(str(exc)) from None
             reply(result)
@@ -550,7 +693,22 @@ def process(request, reply):
             hotspot_module().wifi("button", None, None, reply, require_idle)
             return
         if isinstance(request, dict) and request.get("action") == "control":
-            control(request, reply)
+            action = request.get("command")
+            if action not in ("restart", "reboot", "shutdown", "rollback"):
+                control(request, reply)
+                return
+            # Do not mark an action failed just because the browser left.
+            replies = []
+            cycle = Lifecycle(lambda phase: print("Maintenance", action, phase, flush=True))
+            try:
+                control(request, replies.append, cycle)
+                cycle.move("handover" if action in ("reboot", "shutdown") else "completed")
+            except Exception:
+                cycle.move("failed")
+                record_result("control", action, "failed")
+                raise
+            record_result("control", action, "requested" if action in ("reboot", "shutdown") else "verified")
+            reply(replies[0])
             return
         data = read_status()
         now = time.monotonic()
@@ -576,7 +734,16 @@ def process(request, reply):
                 def progress(stage):
                     job["stage"] = stage
                     publish(data)
-                install(key, review, progress)
+                def phase(state):
+                    job["phase"] = state
+                    publish(data)
+                cycle = Lifecycle(phase)
+                try:
+                    install(key, review, progress, cycle)
+                    cycle.move("completed")
+                except Exception:
+                    cycle.move("failed")
+                    raise
                 job.update(state="installed", label=review["label"])
                 host.atomic_text(LAST, json.dumps(dict(component=key, label=review["label"],
                                                        at=int(time.time()))), 0o644)

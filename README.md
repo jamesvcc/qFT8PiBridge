@@ -16,6 +16,10 @@
 
 ## Beta field test · 1.1.0-beta.3
 
+**Beta maintenance.** An update can interrupt one client sharing safe receive or idle status. Disable automatic TX and physically inhibit RF before confirming. Check the bridge again before removing inhibition. See [maintenance and recovery](docs/UPDATES.md).
+
+**Known compatibility issue.** The owner reports connection failures with the dedicated qFT8 3.50 bridge on iPhone and Mac. A healthy service alone cannot confirm client compatibility.
+
 **Field test only.** This Beta uses upstream qFT8 3.49 or later's dedicated bridge JAR and Debian OpenJDK 21 Headless. The management console and client workflow are unchanged. Use a spare card or a restorable image; physical Pi, radio, audio and migration checks remain outstanding. Main remains the Current Release. Upgrade qFT8PiBridge to this Beta before migrating qFT8: beta.2 could refuse an idle station when the information API temporarily throttled requests. If the console cannot upgrade, use the local Beta installation instructions below; never bypass the safety checks.
 
 Existing Beta installations: update the appliance first, reload Update, then check qFT8 and confirm the Dedicated bridge offer. This can migrate a full installation at the same version number. A local Beta install migrates directly. The first migration may install the Java system package; keep power and Internet connected.

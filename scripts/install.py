@@ -1008,8 +1008,8 @@ def install_locked(lock, full_bridge=False):
             raise RuntimeError("Upstream licence not accepted.")
         default = bridge_default(platform.node())
         name = input(f"Bridge name [{default}]: ").strip() or default
-        if not re.fullmatch(r"[A-Za-z0-9 ._-]{1,64}", name):
-            raise RuntimeError("Bridge name must use 1–64 simple characters.")
+        if name.startswith("-") or not re.fullmatch(r"[A-Za-z0-9 ._-]{1,64}", name):
+            raise RuntimeError("Use 1–64 simple characters without a leading hyphen.")
         volume = input("qFT8 TX audio level 1–100 (check your radio manual): ").strip()
         if not volume.isdecimal() or not 1 <= int(volume) <= 100:
             raise RuntimeError("Enter an explicit TX audio level from 1 to 100.")

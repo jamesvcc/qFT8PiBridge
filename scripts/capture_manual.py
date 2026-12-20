@@ -154,7 +154,7 @@ def capture(page, out):
                           links=[dict(at=1800000000,mode='Wi-Fi')])
     view('overview')
     shot('start','Choose a workspace','nav','|'.join(f'[data-view={v}] {d}' for v,d in zip(
-        'overview bridge power network update settings terminal'.split(),['Read the station','Inspect the radio','Check reserve','Manage the Pi','Maintain software','Change preferences','Open Terminal'])))
+        'overview bridge power network update settings'.split(),['Read the station','Inspect the radio','Check reserve','Manage the Pi','Maintain software','Change preferences'])))
     shot('instruments','A shared FT8 session','#session-overview','.client-line Check the client and encryption|.signal-meter Read capture level|.slot-lane Follow the UTC interval|.operating Compare reception, timing and TX')
     shot('overview','Station at a glance','#station')
     shot('overview','Equipment readings','#cards')

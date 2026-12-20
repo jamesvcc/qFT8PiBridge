@@ -10,8 +10,7 @@
       "[data-view=power]": "Check reserve",
       "[data-view=network]": "Manage the Pi",
       "[data-view=update]": "Maintain software",
-      "[data-view=settings]": "Change preferences",
-      "[data-view=terminal]": "Open Terminal"
+      "[data-view=settings]": "Change preferences"
     }
   },
   {

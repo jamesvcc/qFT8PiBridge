@@ -41,6 +41,33 @@ from scripts import recover_install as recovery
 
 
 class UpdateTests(unittest.TestCase):
+    def test_commissioning_stops_before_write_and_verifies_rollback(self):
+        events = []
+        def command(*args):
+            events.append(args[1])
+        def save(path, value, mode):
+            self.assertEqual(mode, 0o600)
+            events.append((path, value))
+        with patch.object(updates, "require_idle") as idle, patch.object(
+                updates, "command", command), patch.object(updates, "stopped", return_value=True), patch.object(
+                updates.host, "verify", side_effect=[RuntimeError(), None]), patch.object(
+                updates, "record_result") as record:
+            with self.assertRaisesRegex(updates.Refused, "Previous settings restored"):
+                updates.apply_profile("old", "new", "env", "backup", save)
+            idle.assert_called_once_with()
+            self.assertEqual(events, ["stop", ("backup", "old"), ("env", "new"), "start",
+                                      ("env", "old"), "start"])
+            record.assert_called_once_with("control", "bridge settings", "failed")
+
+    def test_commissioning_refusal_leaves_live_configuration_untouched(self):
+        with patch.object(updates, "require_idle", side_effect=updates.Refused("TX")), patch.object(
+                updates, "command") as command, patch.object(updates, "record_result"):
+            writes = []
+            with self.assertRaisesRegex(updates.Refused, "TX"):
+                updates.apply_profile("old", "new", "env", "backup", lambda *args: writes.append(args))
+            command.assert_not_called()
+            self.assertEqual(writes, [])
+
     def test_service_upgrade_preserves_edits_and_restores_exact_bytes(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder).resolve()
@@ -217,6 +244,115 @@ class UpdateTests(unittest.TestCase):
         with self.assertRaises(updates.Refused):
             updates.process(request, lambda result: None)
 
+    def test_confirmed_job_reaches_verified_state_without_browser(self):
+        check = dict(action="check", component="os")
+        with patch.object(updates, "candidate", return_value=("sha", "2 packages", True)):
+            updates.process(check, lambda _: None)
+        revision = updates.read_status()["os"]["revision"]
+        request = dict(check, action="install", confirmed=True, revision=revision)
+        with patch.object(updates, "LAST", self.root / "last"), patch.object(
+                updates.host, "preflight"), patch.object(updates, "require_idle"), patch.object(
+                updates, "apt_plan", return_value=("sha", 2)), patch.object(
+                updates, "command", side_effect=["", "inactive", "0", "", ""]), patch.object(
+                updates.host, "run"), patch.object(updates.host, "verify") as verify:
+            updates.process(request, lambda _: None)
+            verify.assert_called_once()
+            job = updates.read_status()["os"]
+            self.assertEqual((job["state"], job["phase"]), ("installed", "completed"))
+
+    def test_lifecycle_rejects_early_completion_and_handles_recovery(self):
+        stages = []
+        cycle = updates.Lifecycle(stages.append)
+        with self.assertRaises(updates.Refused):
+            cycle.move("completed")
+        for stage in ("quiescing", "stopping", "maintaining", "recovering", "restarting",
+                      "verifying", "failed"):
+            cycle.move(stage)
+        self.assertEqual(stages[-1], "failed")
+
+    def test_staging_runtime_requires_verified_stop(self):
+        root = updates.host.UPSTREAM
+        old = root / "versions" / "3.48"
+        old.mkdir(parents=True)
+        (root / "current").symlink_to(old)
+        target = old.with_name("3.50-bridge")
+        package = dict(version="3.50", variant="bridge", sha256="a"*64)
+        with patch.object(updates, "quiesce", side_effect=updates.Refused("Unsafe")), patch.object(
+                updates.host, "stage_upstream") as stage, self.assertRaisesRegex(updates.Refused, "Unsafe"):
+            updates.activate(True, target, package=package)
+        stage.assert_not_called()
+
+    def test_recovery_checks_station_even_with_broken_console(self):
+        with patch.object(updates.host, "console_ready", return_value=False), patch.object(
+                updates.host, "bridge_listener", return_value=True), patch.object(
+                updates, "command", return_value="LISTEN 0 50 *:13498 *:* ino:100"), patch.object(
+                updates.info, "snapshot", return_value={"maintenance_idle": True}) as snapshot:
+            with self.assertRaises(updates.Refused):
+                updates.require_idle(interrupt=True)
+            updates.require_idle(interrupt=True, recovery=True)
+            snapshot.return_value = dict(maintenance_idle=False, keyed=True)
+            with self.assertRaises(updates.Refused):
+                updates.require_idle(interrupt=True, recovery=True)
+
+    def test_connected_interrupt_has_two_consistent_samples(self):
+        rx = dict(maintenance_safe=True, maintenance_idle=False, clients=1)
+        peer = "ESTAB 0 0 192.0.2.1:13498 192.0.2.2:43001 ino:456"
+        sockets = "LISTEN 0 50 *:13498 *:* ino:123\n" + peer
+        with patch.object(updates.info, "snapshot", return_value=rx), patch.object(
+                updates.host, "bridge_listener", return_value=True), patch.object(
+                updates.host, "console_ready", return_value=True), patch.object(
+                updates, "command", return_value=sockets) as probe:
+            with self.assertRaises(updates.Refused):
+                updates.require_idle()
+            updates.require_idle(interrupt=True)
+            for later in (sockets.replace("43001", "43999"), sockets + "\n" + peer,
+                          sockets + "\nSYN-RECV 0 0", ""):
+                probe.side_effect = [sockets, later]
+                with self.assertRaises(updates.Refused):
+                    updates.quiesce()
+
+    def test_stop_verified_before_restart(self):
+        request = dict(action="control", command="restart", confirmed=True)
+        with patch.object(updates, "require_idle") as check, patch.object(
+                updates, "command", side_effect=["", "inactive", "0", "", ""]) as run, patch.object(
+                updates.host, "verify") as verify:
+            updates.control(request, lambda _: None)
+            self.assertEqual(run.call_args_list[0].args, ("systemctl", "stop", updates.BRIDGE_UNIT))
+            self.assertEqual(run.call_args_list[-1].args, ("systemctl", "start", updates.BRIDGE_UNIT))
+            check.assert_called_once_with(interrupt=True)
+            verify.assert_called_once()
+            for responses in (["", "active"], ["", "inactive", "123"], ["", "inactive", "0", "LISTEN"]):
+                run.side_effect = responses
+                with self.assertRaisesRegex(updates.Refused, "still active"):
+                    updates.control(request, lambda _: None)
+            verify.assert_called_once()
+
+    def test_power_handoff_and_failure(self):
+        for action in ("shutdown", "reboot"):
+            request = dict(action="control", command=action, confirmed=True)
+            with patch.object(updates, "quiesce") as stop, patch.object(
+                    updates, "command") as run, patch.object(updates, "resume") as restore:
+                with self.assertRaises(updates.Refused):
+                    updates.control(dict(request, confirmed=False), self.fail)
+                stop.assert_not_called()
+                updates.control(request, lambda _: None)
+                stop.assert_called_once()
+                restore.assert_not_called()
+                run.side_effect = OSError()
+                with self.assertRaises(OSError):
+                    updates.control(request, self.fail)
+                restore.assert_called_once()
+
+    def test_failed_packages_restore_bridge(self):
+        with patch.object(updates.host, "preflight"), patch.object(updates, "require_idle"), patch.object(
+                updates, "apt_plan", return_value=("reviewed", 1)), patch.object(
+                updates, "quiesce") as stop, patch.object(updates.host, "run", side_effect=OSError()), patch.object(
+                updates, "resume") as restore:
+            with self.assertRaises(OSError):
+                updates.install("os", {"target": "reviewed"})
+            stop.assert_called_once()
+            restore.assert_called_once()
+
     def test_clients_and_missing_listener_block_install(self):
         for sockets in ("", "ESTAB 0 0", "LISTEN 0 0\nSYN-RECV 0 0"):
             with patch.object(updates.info, "snapshot", return_value={"maintenance_idle": True}), patch.object(updates.host, "bridge_listener", return_value=True), patch.object(updates, "command", return_value=sockets), self.assertRaises(updates.Refused):
@@ -303,7 +439,7 @@ class UpdateTests(unittest.TestCase):
             link = root / "current"
             link.symlink_to(previous)
             (target / "REVISION").write_text("b"*40)
-            with patch.object(updates, "require_idle"), patch.object(updates, "service_plan", return_value={}), \
+            with patch.object(updates, "quiesce"), patch.object(updates, "stopped", return_value=True), patch.object(updates, "service_plan", return_value={}), \
                     patch.object(updates.host, "verify_revision"), patch.object(
                     updates, "restart", side_effect=[RuntimeError(), None, None]):
                 with self.assertRaisesRegex(updates.Refused, "restored"):

@@ -70,10 +70,20 @@ def observe(command):
     return classify(raw)
 
 
+# The installer and worker consume the same two settings. The service unit
+# expands each environment value as one argument, never through a shell.
+PROFILE_SCHEMA = {
+    "version": 1,
+    "name": {"option": "--name", "limit": 64},
+    "tx_volume": {"option": "--tx-volume", "min": 1, "max": 100},
+}
+
+
 def validate(name, tx_volume):
-    if not isinstance(name, str) or not re.fullmatch(r"[A-Za-z0-9 ._-]{1,64}", name) or not name.strip():
+    if not isinstance(name, str) or len(name) > PROFILE_SCHEMA["name"]["limit"] or not re.fullmatch(r"[A-Za-z0-9 ._-]+", name) or not name.strip():
         raise ValueError("Bridge name must use 1-64 simple characters.")
-    if type(tx_volume) is not int or not 1 <= tx_volume <= 100:
+    limits = PROFILE_SCHEMA["tx_volume"]
+    if type(tx_volume) is not int or not limits["min"] <= tx_volume <= limits["max"]:
         raise ValueError("TX audio level must be an integer from 1 to 100.")
     return {"name": name, "tx_volume": tx_volume}
 
@@ -97,6 +107,8 @@ def parse_env(text):
 def proposed(old, name, tx_volume):
     parse_env(old)
     new = validate(name, tx_volume)
+    if name.lstrip().startswith("-"):
+        raise ValueError("Choose a bridge name that does not start with a hyphen.")
     lines = [line for line in old.splitlines()
              if not line.startswith(("BRIDGE_NAME=", "TX_VOLUME="))]
     lines.extend(('BRIDGE_NAME="' + new["name"] + '"', "TX_VOLUME=" + str(new["tx_volume"])))

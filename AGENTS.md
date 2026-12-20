@@ -72,3 +72,7 @@ For the parentless 1.0.0 launch only, the product owner accepts the review in pl
 ## Beta publication · owner decision of 19 December 2026
 
 The owner explicitly authorises a protected, owner-dispatched GitHub prerelease from Beta. Only beta/RC tags matching VERSION and the exact tested current beta revision may be published from that branch. Require successful manual and software checks, all required CodeQL jobs, read-only qualification, issue inventory and unique tag; retain the verified source and publications. The skipped Pages job is allowed only for Beta; Main publication still requires successful deployment and all existing stable gates. The owner alone dispatches and retries publication. Never publish Beta as Latest, deploy Beta to Pages, open a publication PR to Main or advance Main without separate authorisation.
+
+## Confirmed interruptions · owner decision of 20 December 2026
+
+For confirmed console updates, software restoration, bridge restart, reboot and shutdown, a connected client alone no longer vetoes maintenance. This supersedes blanket client disconnection in §§5 and 9 for these actions only. Require physical RF inhibition, disabled automatic transmission and fresh station evidence. Reject keyed, armed, contradictory and uncertain states. The worker owns shutdown, verification and recovery. Keep strict isolation for TX commissioning, credentials, local installation and network changes. Test both paths before promotion.

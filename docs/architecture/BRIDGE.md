@@ -1,6 +1,6 @@
 # Bridge maintenance
 
-The single-port, no-login console shows systemd process status and passive TCP listener/established connection counts at port 13498, the default qFT8 bridge port. A port-level observation does not verify ownership, qFT8 session state, CAT, audio or transmission. Settings → Bridge settings reads the installed name and TX audio drive (1–100). Apply changes and Restore previous require explicit confirmation, physical RF inhibition and idle clients. The constrained maintenance worker serialises writes against installation, validates the revision and restarts the bridge with rollback on failure. No saved draft is imported.
+The single-port, no-login console shows systemd process status and passive TCP listener/established connection counts at port 13498, the default qFT8 bridge port. A port-level observation does not verify ownership, qFT8 session state, CAT, audio or transmission. Settings → Bridge Configuration reads the installed name and TX audio drive (1–100). Apply changes and Restore previous require explicit confirmation, physical RF inhibition and idle clients. The constrained maintenance worker serialises writes against installation, validates the revision and restarts the bridge with rollback on failure. No saved draft is imported.
 
 On a physically attended, idle station, use the installed root-owned command:
 
@@ -70,3 +70,8 @@ sudo systemctl restart qft8-bridge.service
 Beta 1.1.0-beta.2 obtains the upstream dedicated bridge from a stable versioned release. A root-owned compatibility launcher retains the existing service command and strips only its leading legacy `--bridge` switch. The system OpenJDK 21 Headless runtime runs the verified JAR as the existing bridge account. The same API v1, credentials, encrypted transport and radio/device ownership apply. The installer validates the service-owned information listener and actual API version after switching. The API and client remain independent of the Java distribution; physical CAT/audio and client interoperability require separate qualification.
 
 Maintenance in beta.3 and later handles explicit HTTP 429 from the loopback information API by discarding the incomplete sample and waiting 1.1 seconds before a fresh status/health pair, within a three-attempt bound. Ordinary telemetry remains non-retrying. A known unsafe or incomplete status, other HTTP failures, invalid data, link faults, and persistent throttling never establish idle. Existing listener ownership and socket rechecks remain mandatory.
+
+
+## Configuration inspection
+
+[Dedicated bridge option coverage](BRIDGE_OPTIONS.md) records the evidence and remaining discovery work. The profile response adds schema metadata and validated previous values from the same restricted environment parser. The worker still accepts exactly two settings. The browser displays configured values only. The exporter explicitly selects the TX level and schema version. No new port, process or data flow to another host is required. A legacy name beginning with a hyphen remains readable. Rename it before applying changes. The installer rejects new ambiguous names.

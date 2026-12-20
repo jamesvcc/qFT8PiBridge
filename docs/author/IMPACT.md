@@ -43,3 +43,7 @@ A separate owner-approved Beta-only classic GitHub protection rule supplements t
 ## 1.1.0-beta.3 · 19 December 2026
 
 Document bounded HTTP 429 maintenance retry and fail-closed behaviour; upgrade the appliance before migrating the bridge and use the local installer if beta.2 refuses the update. No new controls, settings, radio/audio signal paths, hardware, ports or network diagrams. Refresh version-dependent illustrations, cover, edition inventory and all publication formats.
+
+## Console and service interruption · 20 December 2026
+
+Review the navigation, Overview, update, recovery, confirmation and settings examples together. The receipt of a client connection no longer proves that maintenance must wait. Explain the limits of RF evidence and the independent recovery route. Existing power calibration, wiring, radio protocol and network trial diagrams remain applicable because their interfaces are unchanged. Inspect the regenerated reader and both print sizes before promotion.

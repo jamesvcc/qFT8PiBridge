@@ -31,7 +31,7 @@
 from . import bridge
 
 
-def profile(request, require_idle):
+def profile(request, require_idle, *, apply_profile=None):
     """Called only under the privileged worker's installation lock."""
     env = bridge.ENV
     backup = bridge.STATE / "bridge-settings.previous"
@@ -40,9 +40,20 @@ def profile(request, require_idle):
     bridge.secure_path(env)
     old = env.read_text()
     values = bridge.parse_env(old)
-    rev = bridge.revision(values)
+    previous = None
+    if backup.is_file():
+        try:
+            bridge.secure_path(backup)
+            previous = bridge.parse_env(backup.read_text())
+        except (OSError, ValueError):
+            # A damaged backup must not prevent inspection of current values.
+            pass
+    # A second operator can change the backup and return to the same active
+    # settings. Bind the confirmation to both halves of the preview.
+    rev = bridge.revision([values, previous])
     if request == {"action": "read"}:
-        return dict(values, revision=rev, can_restore=backup.is_file())
+        return dict(values, revision=rev, schema=bridge.PROFILE_SCHEMA, previous=previous,
+                    can_restore=bool(previous and previous != values))
     bridge.require_settled_installation()
     action = request.get("action")
     keys = {"action", "revision", "confirmed"}
@@ -51,17 +62,21 @@ def profile(request, require_idle):
     if action not in ("apply", "restore") or set(request) != keys or request["confirmed"] is not True:
         raise ValueError("Confirm with RF inhibited and all clients disconnected.")
     if request["revision"] != rev:
-        raise ValueError("Settings changed. Reopen Bridge settings.")
+        raise ValueError("Settings changed. Reopen Bridge Configuration.")
     if action == "restore":
-        if not backup.is_file():
-            raise ValueError("No previous bridge settings.")
-        bridge.secure_path(backup)
-        target = bridge.parse_env(backup.read_text())
+        if previous is None:
+            raise ValueError("No valid previous bridge settings.")
+        target = previous
     else:
         target = bridge.validate(request["name"], request["tx_volume"])
     new = bridge.proposed(old, **target)
     if target == values:
         raise ValueError("These settings are already installed.")
-    require_idle()
-    bridge.activate(old, new, env, backup)
-    return dict(target, revision=bridge.revision(target), can_restore=True)
+    if apply_profile is None:
+        # Existing workers may still be running during an appliance upgrade.
+        require_idle()
+        bridge.activate(old, new, env, backup)
+    else:
+        apply_profile(old, new, env, backup, bridge.atomic)
+    return dict(target, revision=bridge.revision([target, values]), can_restore=True,
+                schema=bridge.PROFILE_SCHEMA, previous=values)

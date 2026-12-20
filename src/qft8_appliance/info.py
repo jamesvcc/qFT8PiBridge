@@ -217,6 +217,14 @@ def _snapshot(read):
             and (activity["tx_armed"] is None or activity["tx_armed"] is False)
             and "state" in activity and activity["state"] in (None, "idle")
         )
+        # A single sharing client may be interrupted only after an explicit
+        # confirmation. Never reuse this permission for TX commissioning.
+        receiving = (
+            link_clear and data["clients"] == 1 and data["listening"] is True
+            and data["keyed"] is False and data["sharing"] is True
+            and data.get("tx_armed") is False
+            and data.get("activity") in ("idle", "receiving", "decoding")
+        )
         try:
             report = read("/health") or {}
         except RateLimited:
@@ -231,5 +239,6 @@ def _snapshot(read):
             return None
         data["health"] = health if health in ("ok", "degraded", "fault") else None
         data["maintenance_idle"] = status_idle and data["health"] == "ok"
+        data["maintenance_safe"] = (status_idle or receiving) and data["health"] == "ok"
         data["maintenance_reason"] = None if data["maintenance_idle"] else maintenance_reason(data)
     return data
