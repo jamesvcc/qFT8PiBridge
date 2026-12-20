@@ -493,7 +493,8 @@
       "#dash1": "Network details",
       "#dash2": "Radio snapshot",
       "#dash3": "Pi power",
-      "#dash4": "Expedition label"
+      "#dash4": "Expedition label",
+      "#ep-live": "Preview current appliance"
     }
   },
   {

@@ -42,6 +42,7 @@ for (const button of document.querySelectorAll('[data-view]')) {
       if (!shell.hasAttribute('src')) shell.src = '/terminal/login';
     } else shell.removeAttribute('src');
     byId('wifi-key').value = '';
+    if (button.dataset.view !== "settings") closePreview();
     if (button.dataset.view !== 'settings') byId('secret').value = byId('repeat').value = '';
     for (const name of ['overview','bridge','power','network','update','settings','terminal']) byId(name).hidden = name !== button.dataset.view;
   });
@@ -343,18 +344,20 @@ function dashboard(s) {
 
 let settingsRevision = null, settingsDirty = false, settingsWritable = false;
 let settingsBusy = false, settingsCanRestore = false;
-let paperRevision, paperDirty = false;
+let paperPrior, paperRevision, paperDirty = false;
 const dashboardNames = Array.from(document.querySelectorAll('[name=dashboard]'), el=>el.value);
 const paperFlags = ['rotate','name','callsign','network','battery','frequency','flip'];
 function renderPaper(s) {
   const cfg = s.availability === 'current' && s.paper;
+  if (cfg && paperPrior && cfg.revision===paperPrior.revision && performance.now()<paperPrior.until) return;
+  if (cfg) paperPrior=null;
   const output = s.display_output;
   const active = output?.backend === 'epd-v4';
   byId('paper-state').textContent = !cfg ? 'Settings unavailable' :
     (active ? 'V4 · '+output.state+(output.revision === cfg.revision ? ' · applied' : ' · pending') :
     'Preview only · no V4 report')+' · Saved '+cfg.page+' · '+cfg.profile;
-  byId('ep-save').disabled = !cfg || !s.display_settings?.browser_write;
-  byId('ep-refresh').disabled = byId('ep-save').disabled || !active || output.state==='paused';
+  byId('ep-save').disabled = !cfg || !s.hardware_settings?.browser_write;
+  byId('ep-refresh').disabled = paperDirty || byId('ep-save').disabled || !active || output.state==='paused';
   byId('ep-test').disabled=byId('ep-refresh').disabled || output?.state!=='active';
   if (!cfg || paperDirty || cfg.revision === paperRevision) return;
   paperRevision = cfg.revision;
@@ -365,7 +368,55 @@ function renderPaper(s) {
   for (const k of paperFlags) byId('ep-'+k).checked=cfg[k];
   for (const k of ['minutes','profile']) byId('ep-'+k).value=cfg[k];
 }
-byId('paper-form').oninput=()=>{paperDirty=true;};
+let previewURL, previewRequest=0;
+function closePreview() {
+  previewRequest++;
+  if (previewURL) URL.revokeObjectURL(previewURL);
+  previewURL=null;
+  byId('ep-image').removeAttribute('src');
+  byId('ep-preview').hidden=true;
+}
+byId('paper-form').oninput=()=>{
+  paperDirty=true;
+  byId('ep-test').disabled=byId('ep-refresh').disabled=true;
+  closePreview();
+};
+byId('ep-close').onclick=closePreview;
+byId('paper').addEventListener('toggle',()=>{if (!byId('paper').open) closePreview();});
+document.addEventListener('visibilitychange',()=>{if (document.hidden) closePreview();});
+async function previewPaper(i,live) {
+  closePreview();
+  const id=previewRequest, image=byId('ep-image');
+  const page=dashboardNames[i], caption=byId('ep-caption');
+  const flip=byId('ep-flip').checked;
+  const options={page,profile:byId('ep-profile').value};
+  for (const key of paperFlags) if (key!=='rotate') options[key]=byId('ep-'+key).checked;
+  image.classList.toggle('turned',flip && !live);
+  try {
+    if (live) {
+      const response=await post('paper-preview',options,5000);
+      if (!response.ok) throw Error();
+      const blob=await response.blob();
+      if (id!==previewRequest) return;
+      previewURL=URL.createObjectURL(blob);
+    }
+    caption.textContent=page+(live?' · Current appliance snapshot':' · Example data');
+    image.alt=caption.textContent;
+    image.src=previewURL || '/paper-'+i+'.png';
+    byId('ep-preview').hidden=false;
+    byId('ep-close').focus();
+    byId('ep-preview').scrollIntoView({block:'nearest'});
+  } catch {
+    if (id===previewRequest) byId('ep-note').textContent='Preview unavailable. Check the connection and display libraries.';
+  }
+}
+dashboardNames.forEach((name,i)=>{
+  byId('zoom'+i).onclick=e=>{e.preventDefault();previewPaper(i,false);};
+});
+byId('ep-live').onclick=()=>{
+  const i=dashboardNames.indexOf(byId('paper-form').elements.dashboard.value);
+  if (i>=0) previewPaper(i,true);
+};
 async function savePaper(refresh) {
   const note=byId('ep-note'), payload={revision:paperRevision};
   if (refresh) payload[refresh]=true;
@@ -387,7 +438,11 @@ async function savePaper(refresh) {
   try {
     const response=await post('settings/paper',payload);
     if (!response.ok) throw Error();
+    const saved=await response.json();
     if (!refresh) paperDirty=false;
+    paperPrior={revision:paperRevision,until:performance.now()+12000};
+    paperRevision=saved.revision;
+    poll();
     note.textContent='Request saved. Allow at least three minutes between panel updates.';
   } catch { note.textContent='Could not save. Reload to check for changes and try again.'; }
 }

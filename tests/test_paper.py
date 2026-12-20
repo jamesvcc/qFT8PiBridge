@@ -114,3 +114,28 @@ class PaperTests(unittest.TestCase):
                 page = dict(page=old, interval=8)
                 path.write_text(json.dumps(dict(current=page, previous=page, revision="a"*16)))
                 self.assertEqual(browser_settings.load(path)["previous"]["page"], "network")
+
+    def test_preview_and_clock(self):
+        options = {k:v for k,v in paper.DEFAULT.items() if k not in ("order", "rotate", "minutes")}
+        self.assertTrue(paper.stamp(self.station).endswith("?"))
+        self.station["clock"] = {"value":"yes"}
+        self.assertFalse(paper.stamp(self.station).endswith("?"))
+        with patch.object(epd_v4, "present") as device:
+            self.assertEqual(paper.preview(self.station, options).size, (250,122))
+            with self.assertRaises(ValueError):
+                paper.preview(self.station, dict(options, password="never"))
+            device.assert_not_called()
+
+    def test_exclusive_access(self):
+        with tempfile.TemporaryDirectory() as folder, patch.object(epd_v4, "LAST", Path(folder)/"last"):
+            with patch.object(epd_v4, "run_panel", side_effect=lambda read: epd_v4.serve(read)):
+                with self.assertRaises(BlockingIOError):
+                    epd_v4.serve(lambda: {})
+
+    def test_panel_failure(self):
+        with tempfile.TemporaryDirectory() as folder, patch.object(epd_v4, "LAST", Path(folder)/"last"):
+            with patch.object(epd_v4, "present", side_effect=TimeoutError):
+                with self.assertRaises(TimeoutError):
+                    epd_v4.write_frame(paper.test_frame(False))
+                clock = epd_v4.Schedule(epd_v4.elapsed_guard())
+                self.assertIsNone(clock.pending(clock.last + 179, self.station, self.cfg))

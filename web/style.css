@@ -570,3 +570,5 @@ input[type="checkbox"] { accent-color:var(--theme-button); min-width:24px; min-h
 #paper .field-row select {min-width:0;max-width:100%}
 .paper-grid > div {min-width:0}
 .paper-grid > div:focus-within {outline:2px solid currentColor}
+#ep-image {display:block;width:min(100%,750px);height:auto;image-rendering:pixelated}
+#ep-image.turned {transform:rotate(180deg)}

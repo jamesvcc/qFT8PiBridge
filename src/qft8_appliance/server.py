@@ -28,6 +28,7 @@
 
 import json
 import base64
+import io
 import shutil
 from . import paper
 import subprocess
@@ -184,7 +185,7 @@ def unique_fields(pairs):
 
 class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
-        if self.path not in ("/api/installation-log", "/api/control", "/api/hardware-check", "/api/support", "/api/settings/paper", "/api/settings/display", "/api/settings/identity", "/api/settings/light", "/api/settings/hardware", "/api/settings/power", "/api/settings/bridge", "/api/settings/password", "/api/updates"):
+        if self.path not in ("/api/installation-log", "/api/control", "/api/hardware-check", "/api/support", "/api/paper-preview", "/api/settings/paper", "/api/settings/display", "/api/settings/identity", "/api/settings/light", "/api/settings/hardware", "/api/settings/power", "/api/settings/bridge", "/api/settings/password", "/api/updates"):
             self.send_error(501)
             return
         if self.path != "/api/updates" and not browser_settings.enabled():
@@ -216,6 +217,20 @@ class Handler(BaseHTTPRequestHandler):
             if not isinstance(payload, dict):
                 raise ValueError("Expected object")
             json.dumps(payload, allow_nan=False)
+            if self.path == "/api/paper-preview":
+                if not REPORT_LOCK.acquire(blocking=False):
+                    self.send_error(429)
+                    return
+                try:
+                    frame = paper.preview(current(), payload)
+                    output = io.BytesIO()
+                    frame.save(output, format="PNG")
+                    self.send_data(output.getvalue(), "image/png")
+                except (ImportError, OSError):
+                    self.send_error(503)
+                finally:
+                    REPORT_LOCK.release()
+                return
             if self.path == "/api/hardware-check":
                 if set(payload) != {"case"} or payload["case"] not in qualification.CASES:
                     raise ValueError

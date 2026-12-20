@@ -312,7 +312,7 @@ def capture(page, out):
     data["display_output"]=dict(backend="epd-v4",state="active",revision="initial")
     view("settings")
     page.locator("#paper summary").click()
-    shot("screens","Choose a dashboard","#paper-gallery","dash0 Field overview|dash1 Network details|dash2 Radio snapshot|dash3 Pi power|dash4 Expedition label")
+    shot("screens","Choose a dashboard","#paper-gallery","dash0 Field overview|dash1 Network details|dash2 Radio snapshot|dash3 Pi power|dash4 Expedition label|ep-live Preview current appliance")
     shot("screens","Order the rotation","#paper-rotation","ep-rotate Start or pause|seq0 Field position|seq1 Connection position|seq2 Radio position|seq3 Power position|seq4 Expedition position|ep-minutes Minimum dwell time")
     shot("screens","Control retained information","#paper-options","ep-profile Choose refresh policy|ep-name Include name|ep-callsign Include callsign|ep-network Reveal network|ep-battery Show reserve|ep-frequency Include dial|ep-flip Invert orientation|ep-save Save choices|ep-refresh Request saved snapshot|ep-test Check orientation and edges")
     return figures

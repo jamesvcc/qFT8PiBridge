@@ -27,6 +27,7 @@
 # =============================================================================
 
 """Only the explicitly commissioned Zero 2 W SPI0 CE0 configuration."""
+import fcntl
 import json
 import time
 from pathlib import Path
@@ -154,10 +155,19 @@ def elapsed_guard():
 def write_frame(frame):
     boot = Path("/proc/sys/kernel/random/boot_id").read_text().strip()
     atomic(LAST, json.dumps(dict(boot=boot, time=time.monotonic())), 0o600)
-    present(frame)
+    try:
+        present(frame)
+    finally:
+        atomic(LAST, json.dumps(dict(boot=boot, time=time.monotonic())), 0o600)
 
 
-def serve(read, once=False):
+def serve(read):
+    with LAST.with_name("panel.lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        run_panel(read)
+
+
+def run_panel(read):
     schedule = Schedule(elapsed_guard())
     failed = False
     tested = None
@@ -172,14 +182,16 @@ def serve(read, once=False):
                     raise ValueError
                 if mode == "configured":
                     now = time.monotonic()
-                    model = schedule.pending(now, read(), cfg)
+                    status = read()
+                    model = schedule.pending(now, status, cfg)
                     if model:
                         schedule.last = now
                         if cfg.get("test") and cfg["revision"] != tested and schedule.rev is not None:
                             write_frame(paper.test_frame(cfg["flip"]))
+                            schedule.last = time.monotonic()
                             tested = cfg["revision"]
                         else:
-                            write_frame(paper.render(*model, flip=cfg["flip"]))
+                            write_frame(paper.render(*model, stamp=paper.stamp(status), flip=cfg["flip"]))
                             schedule.commit(time.monotonic(), model, cfg["revision"])
                         failed = False
                     if failed:
@@ -193,12 +205,11 @@ def serve(read, once=False):
             except (OSError, ValueError, RuntimeError, ImportError, TypeError, KeyError, AttributeError):
                 state = "fault"
                 failed = True
+                schedule.last = time.monotonic()
                 schedule.rev = None
             record = dict(monotonic=time.monotonic(), backend="epd-v4", state=state,
                           mode=mode, revision=schedule.rev, light="unsupported", buttons="missing")
             atomic(hardware_settings.REPORT, json.dumps(record), 0o644)
-            if once:
-                return
             time.sleep(5)
     except KeyboardInterrupt:
         if (schedule.rev and not failed and time.monotonic() - schedule.last >= FLOOR

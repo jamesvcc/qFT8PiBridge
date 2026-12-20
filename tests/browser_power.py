@@ -65,6 +65,10 @@ def check(page):
         path = route.request.url.removeprefix("http://localhost")
         if path in FILES:
             route.fulfill(path=ROOT / FILES[path])
+        elif path=="/api/paper-preview" or path.startswith("/paper-"):
+            route.fulfill(path=ROOT/"docs/manual/paper-0.png")
+        elif path=="/api/settings/paper":
+            route.fulfill(json={"revision":"b"*32})
         elif path == "/api/status":
             route.fulfill(json=current)
         elif path == "/api/settings/bridge":
@@ -408,6 +412,33 @@ def check(page):
     station["display_output"]["light"] = "unsupported"
     update(station)
     expect(page.locator('#light-off')).to_be_disabled()
+    station["paper"]=dict(revision="initial",page="Field",profile="Balanced",minutes=30,
+                          order=["Field","Connection","Radio","Power & Endurance","Expedition"],
+                          battery=True,frequency=True,network=False,flip=False,rotate=False)
+    station["display_output"].update(backend="epd-v4")
+    update(station)
+    page.locator('#paper summary').click()
+    for i in range(5):
+        page.locator(f'#dash{i}').check()
+        page.locator(f'#zoom{i}').click()
+        expect(page.locator('#ep-caption')).to_contain_text('Example data')
+        page.locator('#ep-close').click()
+        with page.expect_request('http://localhost/api/paper-preview') as preview:
+            page.locator('#ep-live').click()
+        assert preview.value.post_data_json['page']==station['paper']['order'][i]
+        expect(page.locator('#ep-caption')).to_contain_text('Current appliance')
+        page.locator('#ep-close').click()
+    expect(page.locator('#ep-test')).to_be_disabled()
+    page.locator('#ep-rotate').check()
+    page.once('dialog',lambda dialog:dialog.accept())
+    with page.expect_request('http://localhost/api/settings/paper') as request:
+        page.locator('#ep-save').click()
+    assert request.value.post_data_json['values']['page']=='Expedition'
+    assert request.value.post_data_json['values']['rotate'] is True
+    expect(page.locator('#ep-note')).to_contain_text('Request saved')
+    update(station)
+    expect(page.locator('#dash4')).to_be_checked()
+    page.locator('#paper summary').click()
     page.locator('[data-view="network"]').click()
     page.locator('#task-links').click()
     page.locator('#retry-delay').select_option("0")

@@ -986,9 +986,9 @@ def main():
         args.page = "network"
     if args.backend == "epd-v4":
         from .epd_v4 import serve
-        if args.input_profile or args.splash:
-            parser.error("Remove button assignments and splash for V4")
-        return serve(read_snapshot, args.once)
+        if args.input_profile or args.splash or args.once:
+            parser.error("V4 requires continuous service without button assignments or splash")
+        return serve(read_snapshot)
     if not 3 <= args.interval <= 60:
         parser.error("--interval must be 3-60 seconds")
     def factory(rotation=-1, origin=-1):

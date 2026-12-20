@@ -58,7 +58,7 @@ SERVICES = ("qft8-bridge.service", "qft8-appliance.service")
 RECOVERY_UNITS = ("qft8-network.service", "qft8-network.timer")
 BOOT_RECOVERY = "qft8-install-recovery.service"
 SOURCES = ("scripts", "systemd", "VERSION", "src", "web", "assets/brand", "docs/manual", "LICENSE")
-DEPS = ("dbus-user-session", "ca-certificates", "pipewire", "pipewire-pulse", "wireplumber",
+DEPS = ("dbus-user-session", "python3-pil", "fonts-dejavu-core", "ca-certificates", "pipewire", "pipewire-pulse", "wireplumber",
         "pulseaudio-utils", "alsa-utils", "iproute2", "avahi-daemon", "avahi-utils",
         "libasound2t64")
 # Full legacy distribution only; the headless JRE supplies its own dependencies.

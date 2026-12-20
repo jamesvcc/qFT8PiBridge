@@ -103,7 +103,7 @@ def lines(status, cfg, page):
     label = " · ".join(str(identity[k]) for k in ("name", "callsign")
                        if cfg[k] and identity.get(k)) or "qFT8PiBridge"
     if cfg["profile"] == "Static identity":
-        return label, "G5JCC · Bridge", "Equipment label only"
+        return label, "qFT8 · Bridge server", "Equipment label only"
     info = value(status, "information_server") or {}
     power = value(status, "power") or {} if cfg["battery"] else {}
     link = live_link(status) if cfg["network"] else {}
@@ -180,7 +180,7 @@ def render(page, rows, stamp=None, flip=False):
     for row, top, size in zip(rows, (26, 59, 81), (28, 17, 15)):
         fit(row, top, size)
     draw.line((5, 100, 244, 100), 0)
-    stamp = stamp or datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%MZ")
+    stamp = stamp or "Clock unverified"
     fit("Snapshot · " + stamp, 105, 13)
     return frame.transpose(Image.Transpose.ROTATE_180) if flip else frame
 
@@ -193,3 +193,17 @@ def test_frame(flip):
     for i in range(12):
         draw.rectangle((5 + i*20, 79, 24 + i*20, 97), fill=i % 2, outline=0)
     return frame.transpose(Image.Transpose.ROTATE_180) if flip else frame
+
+
+def preview(status, options):
+    """No preferences, device handles or filesystem writes."""
+    if set(options) != DEFAULT.keys() - {"order", "rotate", "minutes"}:
+        raise ValueError("Unexpected preview fields")
+    cfg = validate({**DEFAULT, **options})
+    return render(cfg["page"], lines(status, cfg, cfg["page"]), stamp(status), cfg["flip"])
+
+
+def stamp(status):
+    from .display import value
+    when = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%MZ")
+    return when if value(status, "clock") == "yes" else when + " ?"
