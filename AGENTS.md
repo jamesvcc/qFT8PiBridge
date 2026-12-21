@@ -88,3 +88,7 @@ The owner authorises Force update for a reviewed qFT8PiBridge offer despite a re
 ## Radio Face · owner decision of 21 December 2026
 
 Replace selectable V4 dashboards with one white, six-area Radio Face. Every area accepts Off. Use a shared one-bit renderer for previews and hardware. Default to 15-second opportunities and skip unchanged frames. Keep panel safeguards independent of the chosen interval. Preserve orientation and hidden dial settings. Verify migration and rollback using the original preferences. Require representative renders, browser tests and simulated bus tests for changes. Disconnect enters standby only on confirmed evidence. A retained image cannot prove that Linux has halted or that transmission is inhibited. Keep work on Beta and retain the physical qualification gate.
+
+## Radio Face controls · owner decision of 21 December 2026
+
+Use fixed region numbers 1–6 over the existing A–F storage keys. Present one editable sample layout and keep diagnostics in the support bundle. Keep the confirmed physical display test in Station → Support. List the V4 as a normal Zero 2 W option. The label change does not qualify any hardware or waive Stable evidence requirements.

@@ -490,18 +490,17 @@
     "area": "#ep-layout",
     "notes": {
       "#ep-preview": "Select a region on the example",
-      "#ep-areas": "Choose A to F by keyboard",
-      "#ep-source": "Compare demonstration, current and standby images"
+      "#ep-areas": "Select area 1 to 6 by keyboard"
     }
   },
   {
     "chapter": "screens",
-    "title": "Choose a Radio Complication and interval",
+    "title": "Choose content and refresh interval",
     "file": "view-54.png",
     "area": "#ep-select",
     "notes": {
       "#ep-choice": "Pick a compatible reading or Off",
-      "#ep-detail": "Check the example and availability",
+      "#ep-detail": "Read the description",
       "#ep-interval": "Set the opportunity to refresh",
       "#ep-flip": "Turn the image upside down"
     }
@@ -514,8 +513,7 @@
     "notes": {
       "#ep-save": "Confirm the new face",
       "#ep-cancel": "Return to saved settings",
-      "#ep-defaults": "Preview the original layout",
-      "#ep-test": "Check a commissioned display after saving"
+      "#ep-defaults": "Preview the original layout"
     }
   },
   {
@@ -524,5 +522,14 @@
     "file": "view-56.png",
     "area": "#paper > summary",
     "notes": {}
+  },
+  {
+    "chapter": "support",
+    "title": "Test a commissioned V4 display",
+    "file": "view-57.png",
+    "area": "#ep-support",
+    "notes": {
+      "#ep-test": "Confirm the test pattern"
+    }
   }
 ]

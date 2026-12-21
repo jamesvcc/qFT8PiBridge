@@ -54,7 +54,7 @@ EXTRA = {'[data-view=terminal]':'terminal','#bridge-inspect':'preferences','#bri
          '#download':'support','/manual':'start','/licence':'support',
          'https://github.com/jamesvcc/qFT8PiBridge/releases':'offers'}
 EXTRA["/manual#screens"]="screens"
-for i,c in enumerate('radio support wifi settings settings display screens screens screens screens power-controls preferences'.split()):
+for i,c in enumerate('radio support wifi settings settings display screens screens screens power-controls preferences'.split()):
     EXTRA[f'summary-{i}']=c
 
 

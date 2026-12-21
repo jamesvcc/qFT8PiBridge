@@ -153,3 +153,7 @@ Replace selectable V4 dashboards with one white, six-area Radio Face. Every area
 ## V4 scheduling · 21 December 2026
 
 The owner requested faster startup, predictable visible changes and an icon. The experimental V4 policy now separates the 180-second fault retry from the five-second post-write guard. Preserve the five-partial limit and require a new base after sleep. Keep priority dial detection within existing client sharing rules. The 45-second idle window allows a skipped default slot. Confirm timing, energy and ghosting on hardware before promotion.
+
+## Radio Face editor · 21 December 2026
+
+The owner promotes the monochrome V4 to a normal Zero 2 W display choice. This supersedes the experimental label while retaining the physical qualification gate. Settings uses fixed numeric positions and one illustrated layout. Preserve the A–F storage keys and preview API for compatibility. Station → Support owns display testing and the support bundle carries filtered observations. Settings retains confirmation, validation and conflict handling. Keep radio control and panel timing unchanged.

@@ -2,7 +2,7 @@
 
 | Combination | Target | Evidence | Qualification |
 |---|---|---|---|
-| Zero 2 W with 2.13-inch monochrome V4 | Experimental | Radio Face renderer and simulated V4 bus only | Physical SPI, UPS coexistence and energy measurements outstanding |
+| Zero 2 W with 2.13-inch monochrome V4 | Optional | Owner reports working Radio Face on Zero 2 W with QMX. Automated bus tests are simulated | Physical SPI, UPS coexistence and energy measurements outstanding |
 | Zero 2 W, Trixie ARM64, QMX family, Waveshare C | Minimum | Owner station observations and [partial UPS record](../power/QUALIFICATION.md) | Partial, complete setup and endurance not verified |
 | Pi 5 and IC-7300 MKII | Reference | No signed-off combination record | Not verified |
 | QMX+ and native HDMI | Reference cases | Renderer fixtures only | Not verified |

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.0-beta.7 · 21 December 2026 · Field test only
+
+Settings uses fixed numbers 1–6 and a single sample layout. Existing assignments and timings carry over. Station → Support now offers the V4 test and includes controller observations in the support bundle. Review archives before sharing. The Zero 2 W monochrome V4 is a normal display option. Hardware qualification remains open. Before installation back up the card, disable automatic TX, inhibit RF and disconnect clients. See [#37](https://github.com/jamesvcc/qFT8PiBridge/issues/37), [#48](https://github.com/jamesvcc/qFT8PiBridge/issues/48) and [#57](https://github.com/jamesvcc/qFT8PiBridge/issues/57). A rollback across the Radio Face format boundary also needs matching preferences.
+
 ## 1.1.0-beta.6 · 21 December 2026 · Field test only
 
 Radio Face gains a Settings icon, timing and fault details. Shared dial and mode changes take priority. After five partial writes the next changed image refreshes fully without the former three-minute delay. Startup uses a five-second guard. Fault retry remains three minutes. Test power draw and ghosting on spare media. Back up the card, physically inhibit RF and disconnect clients before installing. Known issues [#37](https://github.com/jamesvcc/qFT8PiBridge/issues/37) and [#57](https://github.com/jamesvcc/qFT8PiBridge/issues/57) remain under review.
