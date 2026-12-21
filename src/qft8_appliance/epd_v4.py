@@ -177,7 +177,7 @@ class Schedule:
 
     def __init__(self, last=-WRITE_GUARD):
         self.last = last
-        self.dial = None
+        self.dial = self.link = None
         self.next_due = self.burst = 0
         self.previous = self.rev = self.writer = self.tested = None
         self.disconnect_sample = self.identity = None
@@ -216,7 +216,7 @@ class Schedule:
                 self.face["wakes"] += 1
             self.writer(image, partial)
             self.burst = self.burst + 1 if partial else 0
-            if state != "Operating" or self.burst >= MAX_PARTIALS or interval >= IDLE:
+            if state not in paper.ACTIVE_FACES or self.burst >= MAX_PARTIALS or interval >= IDLE:
                 self.sleep()
         finally:
             mark()
@@ -244,14 +244,14 @@ class Schedule:
         state = "Shutting down" if shutting_down() else paper.state(status)
         rev = cfg["revision"]
         if (cfg.get("test") and self.rev is not None and rev != self.tested
-                and state in ("Standby", "Operating")):
+                and state in ("Standby", *paper.ACTIVE_FACES)):
             state = "Testing"
         if self.writer and now - self.last >= IDLE:
             self.sleep()
-        # Debounce the final client leaving using two separate collector
+        # Confirm both connections are absent using two separate collector
         # snapshots. A second read of the same cache is not confirmation.
         sample = status.get("observed_at")
-        if state == "Standby" and self.face["state"] == "Operating" and sample is not None:
+        if state == "Standby" and self.face["state"] in paper.ACTIVE_FACES and sample is not None:
             if self.disconnect_sample is None:
                 self.disconnect_sample = sample
             if sample == self.disconnect_sample:
@@ -263,11 +263,12 @@ class Schedule:
         label = identity.get("callsign") or identity.get("name")
         # Respect the same single-client sharing rules as the visible dial.
         dial = paper.complications.Snapshot(status).dial("mode") if state == "Operating" else None
+        link = paper.radio_link(status) if state in paper.ACTIVE_FACES else None
         event = (state != self.face["state"] or rev != self.rev or label != self.identity
-                 or dial != self.dial)
+                 or dial != self.dial or link != self.link)
         if not event and not self.failed:
             if state == "Standby":
-                self.defer("Waiting for client")
+                self.defer("Waiting for radio or client")
                 return "active"
             if now < self.next_due:
                 return "active"
@@ -288,6 +289,7 @@ class Schedule:
         self.rev = rev
         self.identity = label
         self.dial = dial
+        self.link = link
         if cfg.get("test"):
             self.tested = rev
         # Count from the start of the operation so SPI latency does not
@@ -302,7 +304,7 @@ class Schedule:
         else:
             self.next_due = max(now + interval, self.last + WRITE_GUARD)
         if state == "Standby":
-            self.defer("Waiting for client")
+            self.defer("Waiting for radio or client")
         else:
             self.defer("Scheduled check" if changed else "Image unchanged", self.next_due)
         return "testing" if state == "Testing" else "active"

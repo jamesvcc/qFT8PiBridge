@@ -415,7 +415,7 @@
       }
     }
   },
-  "version": "1.1.0-beta.7",
+  "version": "1.1.0-beta.8",
   "chapters": {
     "start": "Start here",
     "layout": "Station layout",
@@ -461,7 +461,7 @@
     "roadmap": "Roadmap",
     "release-100": "Release notes · 1.1.0-beta.1",
     "release-110-beta2": "Release notes · 1.1.0-beta.2",
-    "release-110-beta7": "Release notes · 1.1.0-beta.7"
+    "release-110-beta8": "Release notes · 1.1.0-beta.8"
   },
   "controls": {
     "#skip-workspace": "preferences",
@@ -1285,16 +1285,16 @@
     "src/qft8_appliance/bridge_settings.py": "d3af86baf443cf4a6a39a472b355581cabe2cc11720dd5d8c21ed00d4f51940c",
     "src/qft8_appliance/bridge_transport.py": "a77f3f3c90ff16306fc8c261760a08faa3040c3edc769cfb41f1967b2ce2bcca",
     "src/qft8_appliance/browser_settings.py": "42d6076b8ecf78d9ecb563c48a6e3e4def25de8bcd3e1673406ec66201438c7f",
-    "src/qft8_appliance/complications.py": "694505530521fb2f9af4712b2bba0fce120146a5934483d5e7434a684413a035",
+    "src/qft8_appliance/complications.py": "30d7de9f8560e8205a85863083457b2096818fc9c04d392c138c005d662f8054",
     "src/qft8_appliance/display.py": "b6a80b5fbf8c9866530b69476f85827d985fde5de64975158aa8bfa81e1825e0",
     "src/qft8_appliance/display_input.py": "b94145012a52ec6cb00e2a24044718448655dcdd51b469747948cc11973fcf55",
-    "src/qft8_appliance/epd_v4.py": "e874a437d1d88ae72693021e3cd966f15cdb10665f54de394a7824f16e126191",
+    "src/qft8_appliance/epd_v4.py": "fd8b2f8fe4f08967e8a71a1e67257b9b59176c4c7e50a86bba6af2a9274d35c6",
     "src/qft8_appliance/hardware.py": "cc9a35af438c8953ef92c65615aae45df0f79ba5d8b1301627a3974ba76d1950",
     "src/qft8_appliance/hardware_settings.py": "3e3417ba0b2837c1ba65f44a1d965605e7a16b4d325f048db2158fb90cede596",
     "src/qft8_appliance/identity.py": "9e923e12cf83b9d817dc45bd36e0c4a1edea96a421422fe8989c55737b2af7fa",
     "src/qft8_appliance/info.py": "dedc04a27b176c2a0edabda7b8ba924fca5f1e0693b7442f61f46a80304a58d7",
     "src/qft8_appliance/network.py": "1bf12e8b0164a26ca38cf691fafcfeb080ea6ea7b63e873d94fab0598e34a6f0",
-    "src/qft8_appliance/paper.py": "5060a2988896e9c0792b4bc473d8cd736accf86a9a9514f5a2ce919c5aa1c465",
+    "src/qft8_appliance/paper.py": "5103178c2eba814dd236a6720327e262dd229347267f1ddaf71d630adf45864b",
     "src/qft8_appliance/power.py": "6cb012992c1a72cd8dd1859de83fb532095461bbae748654bc3c0a66a1b75f59",
     "src/qft8_appliance/power_settings.py": "9e56b123cbc57d91f021ceff60132e04ade379f2a737afd7710c9f4fea423cd3",
     "src/qft8_appliance/qualification.py": "92208cbece62ede98addae3c8e1813b023bfb5eda9007b8629a2f82e3e4d8f5d",
@@ -1305,14 +1305,14 @@
     "src/qft8_appliance/status.py": "d25ec8596e2479ef2a9dba8c0d69e01804d56f2c66f0dd6fcc68f773a22ba167",
     "src/qft8_appliance/terminal.py": "309f371c6938c0823f7c7f84e1d75f20f016d4091d4598e80e7ccdfa632ccb16",
     "scripts/build_manual.py": "6a22a0fd20c39be760dc87c81496980b4e2650a6d20718953f9ee358f30dc01c",
-    "scripts/capture_manual.py": "14c40c129b3a43f0e75edd75f4bea416c6c278caaf097330da923736f9c87767",
+    "scripts/capture_manual.py": "7505d158f8172b3f10cae84f6ca6da41a60850b9937d09df8236129a16fd3d2b",
     "scripts/configure_github.py": "642d2026d4e908eb74c282bb49571d7aacd502b8304922092ab6e04cc8e934c8",
     "scripts/diagrams.py": "6bd48e1279c7ee07f25f51551884930de75137b03e5dbd0accb323d1aba927cf",
     "scripts/handbook.py": "c9024788426696ae14adb4765b992d98bba66ffd43dbc78c69689a806447e40b",
     "scripts/install.py": "2a16ee7d871904ac6fc2d0d47b5086c18da0f827fa517ac1c13c9255b0c217b4",
     "scripts/maintenance.py": "84932de3d3de9497574be77380a3bb7dbf0eef13f8341b5a1c1d4f2252b39b91",
     "scripts/recover_install.py": "77490d9a12dc38e94832c9bc6e744e2003e2a3695e85126daf49f35e24822c7b",
-    "scripts/support.py": "6e67f6fe02d107b5629934cbf648dd7fe4b5058849b2fb27ea297724bdbba107",
+    "scripts/support.py": "90ca72d4d184d0c1eaa33df47717bfbb963d8d3ed51148341edf13868c49b4bc",
     "web/app.js": "6e5fbeb2ef9bb42bdfe2c449d2193eec859aa375af6b3e406172b31d05d7ed0c",
     "web/index.html": "78b6b59f8e908abd43c1c558a730c32f40b0b2524da14d568ddc5b87b369b004",
     "web/login.html": "374ca842d2fa782387cbd90ca5ae48450cf5c58cf86069d4b87bba38eefac9df",
@@ -1334,10 +1334,11 @@
     "systemd/qft8-updates@.service": "f8eb2ee95ecb1a6cf624dc09a60afa0698dac7054f9a41dfa10714c1001725e2",
     "install.sh": "d9e8a40f56cb6458aaf7f98d46715a64456c229345715f0e5c692e49018a7113",
     "assets/brand/tokens.css": "5efb0238e80901f5a73be0505cd1a12b7cd6d71bbc87f9f36a26f5ec04ac0619",
-    "VERSION": "e6d30e7c9931d73f79b068a759073c940aa6f5bc0ced39984dbf2b265c71cf78"
+    "VERSION": "d935656ba54bc1f3449c772ea345ea27f34a18ae2af9138bfcbc57c3dbe72145"
   },
   "illustrations": {
-    "cover.png": "184a87cdc359464a6247145bafbd46b0f9b84793252e5aa7f7f9448d9b6773d1",
+    "client-only.png": "5e819bf8b133077e5a9d3d4a76dcaaa88d98232a151bbdf534f4b0d51d544c41",
+    "cover.png": "9bb9e41888c795b725b2e969c0cda8636026cddd2b502253fdcc0d8fa63edf05",
     "favicon.png": "295ea57a57da2748f1b9cced6dc17c4a160d3a57e5505b7e9e7558bffabe9c3f",
     "icons.png": "a35a22f9d8ae453787119b7d6e54463caef9defbc605222d1d7cc22e841ad7a2",
     "instruments.png": "1a92d235e4e471ac977d9cfceed5f7cd6f46234ce029be9b701ccae3a55ac208",
@@ -1361,6 +1362,7 @@
     "path-settings.png": "b6c0583440fc70b27ae10e8528e309e5771947766ef8f9597c4948a3ec5cf1bc",
     "path-wifi.png": "1f86ebce4cb099d6dcaa34fa62a7e86414d6782ae65dd7b703d6bfe40eec513f",
     "radio-face.png": "b5c4c9af62b6ef14180c3e8fc086466252aa122eb6ff6e1e3a3c011823028906",
+    "radio-only.png": "ceb03e2fc27e3384da94bb9b7c98fce0bd799fe0e9856e70f7d5f039d77825ba",
     "shutdown.png": "a8c830d1e198ed63310ef985a00213d45dd14b7babc10280431a6f97acc043e4",
     "standby.png": "1c9f144f8767e9b4a8cdad9850bc8bb961fc1c831fffce03e27cfb0221758e53",
     "station-map.png": "4bd5785cb1a82780b40b130d90a242ec228dc3068f3bcbaafdb6ea17aa888f54",

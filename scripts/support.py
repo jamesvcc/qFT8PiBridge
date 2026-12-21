@@ -111,9 +111,9 @@ def display_snapshot(data):
         if type(value) is int and 0 <= value < 2**53:
             record[key] = value
     allowed = {
-        "state": ("Starting", "Operating", "Standby", "Connection unavailable",
+        "state": ("Starting", "Operating", "Radio only", "Standby", "Connection unavailable",
                   "Bridge unavailable", "Updating", "Shutting down", "Testing", "Low battery"),
-        "reason": ("Scheduled check", "Image unchanged", "Panel settling", "Waiting for client",
+        "reason": ("Scheduled check", "Image unchanged", "Panel settling", "Waiting for radio or client",
                    "Confirming disconnect", "Retry after display fault", "Display paused"),
         "error_kind": ("OSError", "RuntimeError", "PermissionError", "ValueError", "KeyError",
                        "TimeoutError", "TypeError", "ImportError", "ModuleNotFoundError",

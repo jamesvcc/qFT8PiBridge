@@ -1,5 +1,7 @@
 # Roadmap
 
+Verify all four Radio Face connection combinations on the Zero 2 W with a QMX, including unplugging the radio after the last client disconnects.
+
 | Status | Scope | Evidence or next decision |
 |---|---|---|
 | Implemented | V4 Radio Face, six numbered areas and support diagnostics | [Measure real V4 behaviour](docs/display/RADIO_FACE.md) |

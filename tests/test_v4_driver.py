@@ -182,6 +182,31 @@ class PanelTests(unittest.TestCase):
         self.assertFalse(self.device.call_args.args[1])
         self.assertIsNotNone(self.schedule.face["recovered"])
 
+    def test_radio_survives_disconnect_and_last_interface_leaves(self):
+        self.cfg["interval"] = 30
+        self.tick(0)
+        sample = dict(pixel=1, observed_at=1, state="Radio only",
+                      radio=dict(serial_candidates=dict(value=["ttyACM0"])))
+        self.clock = 5
+        self.assertEqual(self.schedule.tick(sample, self.cfg), "active")
+        self.assertIsNotNone(self.schedule.writer)
+        self.assertEqual(self.schedule.face["state"], "Radio only")
+        self.assertTrue(self.device.call_args.args[1])
+        self.clock = 10
+        absent = dict(pixel=2, observed_at=2, state="Standby")
+        self.assertEqual(self.schedule.tick(absent, self.cfg), "waiting")
+        self.assertEqual(self.schedule.tick(absent, self.cfg), "waiting")
+        self.assertEqual(self.device.call_count, 2)
+        self.schedule.tick(dict(absent, observed_at=3), self.cfg)
+        self.assertIsNone(self.schedule.writer)
+        self.assertEqual(self.schedule.face["state"], "Standby")
+        self.clock = 15
+        self.schedule.tick(dict(sample, observed_at=4), self.cfg)
+        self.assertFalse(self.device.call_args.args[1])
+        self.assertEqual(self.schedule.face["state"], "Radio only")
+        self.tick(20)
+        self.assertEqual(self.schedule.face["state"], "Operating")
+
     def test_cached_disconnect_and_identity(self):
         self.tick(0)
         self.clock = 5

@@ -114,6 +114,22 @@ def public(status):
     return cfg
 
 
+ACTIVE_FACES = ("Operating", "Radio only")
+
+
+def radio_link(status):
+    """Match Overview's USB serial detection without inferring CAT or RF state."""
+    info = complications.known(status.get("information_server")) or {}
+    ports = complications.known((status.get("radio") or {}).get("serial_candidates"))
+    if info.get("serial_open") is True:
+        return "Port open"
+    if isinstance(ports, list) and any(isinstance(p, str) and p for p in ports):
+        return "USB detected"
+    if ports == [] and info.get("serial_open") is False:
+        return "Absent"
+    return None
+
+
 def state(status):
     if status.get("availability") != "current":
         return "Connection unavailable"
@@ -122,9 +138,9 @@ def state(status):
         return "Updating"
     if ((status.get("power") or {}).get("value") or {}).get("low_voltage_warning"):
         return "Low battery"
-    info = (status.get("information_server") or {}).get("value") or {}
+    info = complications.known(status.get("information_server")) or {}
     bridge = status.get("bridge") or {}
-    peers = bridge.get("tcp_connections", {}).get("value")
+    peers = complications.known(bridge.get("tcp_connections"))
     closed = (info.get("client_closed") is True and info.get("health") == "fault"
               and info.get("clients") == 0 and peers == 0 and info.get("keyed") is False)
     if ((info.get("health") == "fault" and not closed) or info.get("listening") is False
@@ -135,9 +151,16 @@ def state(status):
             or type(clients) is not int or clients < 0
             or (type(peers) is int and bool(clients) != bool(peers))):
         return "Connection unavailable"
-    if not clients and (info.get("keyed") or info.get("tx_armed")):
+    if clients:
+        return "Operating"
+    if info.get("keyed") is True or info.get("tx_armed"):
         return "Connection unavailable"
-    return "Operating" if clients else "Standby"
+    link = radio_link(status)
+    if link in ("Port open", "USB detected"):
+        return "Radio only"
+    if link == "Absent" and type(peers) is int and peers == 0 and info.get("keyed") is False:
+        return "Standby"
+    return "Connection unavailable"
 
 
 @lru_cache(maxsize=24)
@@ -168,7 +191,7 @@ def render(status, cfg, phase):
         offset = {"left": 0, "right": gap, "center": gap//2}[align]
         draw.text((x+offset-left, y+(height-bottom-top)//2), text, font=face, fill=0)
 
-    if phase != "Operating":
+    if phase not in ACTIVE_FACES:
         identity = status.get("identity") or {}
         name = identity.get("callsign") or identity.get("name") or "qFT8PiBridge"
         label(name, 5, 6, 240, 49, (46, 32, 22, 15), True)
@@ -180,8 +203,16 @@ def render(status, cfg, phase):
     else:
         items = complications.values(status, set(cfg["slots"].values()) | {"audio_status", "activity"})
         label("qFT8 Bridge", 5, 0, 143, 25, (19,), align="left")
-        flag = "TX reported" if items.get("activity") == "TX" else "Connected"
-        label(flag, 148, 0, 97, 25, (14,), align="right")
+        link = radio_link(status)
+        flag = "Client only" if link == "Absent" else "Connected"
+        if phase == "Radio only":
+            flag = "No client" if "radio" in cfg["slots"].values() else link or "Radio only"
+            # No client is sharing CAT, operating mode or a dial reading.
+            items.update(client="Waiting for client", radio=link or "—", cat="CAT unknown",
+                         dial="Dial unavailable")
+        if items.get("activity") == "TX":
+            flag = "TX reported"
+        label(flag, 148, 0, 97, 25, (14, 12), align="right")
         slots = cfg["slots"]
         for slot, y, height, sizes in (("A", 25, 15, (13, 11)), ("B", 40, 22, (16, 13)),
                                        ("C", 62, 20, (18, 14, 12))):
@@ -191,6 +222,11 @@ def render(status, cfg, phase):
             value = items.get(key, "—")
             if key != "meter":
                 label(value, 5, y, 240, height, sizes, slot == "C")
+                continue
+            if phase == "Radio only":
+                cards = complications.known((status.get("audio") or {}).get("usb_cards"))
+                audio = "USB audio detected" if isinstance(cards, list) and cards else "Audio unavailable"
+                label(audio, 5, y, 240, height, sizes)
                 continue
             valid = type(value) in (int, float) and math.isfinite(value)
             count = min(18, max(0, round((value+90)/5))) if valid else 0

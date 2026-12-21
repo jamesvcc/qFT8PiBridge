@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.0-beta.8 · 21 December 2026 · Field test only
+
+Radio Face stays visible with a radio, a qFT8 client or both. Standby means neither is detected. USB detected means a serial interface is present. An unrelated USB serial adaptor can also trigger it. Port open means qFT8 has opened a serial port. Neither confirms CAT. A sound card alone does not count. With no client, the display drops the previous dial, CAT and audio level readings. Test on a spare card. Disable automatic TX, physically inhibit RF and disconnect clients before installation. See [#37](https://github.com/jamesvcc/qFT8PiBridge/issues/37), [#48](https://github.com/jamesvcc/qFT8PiBridge/issues/48) and [#57](https://github.com/jamesvcc/qFT8PiBridge/issues/57). A rollback across the Radio Face format boundary also needs matching preferences.
+
 ## 1.1.0-beta.7 · 21 December 2026 · Field test only
 
 Settings uses fixed numbers 1–6 and a single sample layout. Existing assignments and timings carry over. Station → Support now offers the V4 test and includes controller observations in the support bundle. Review archives before sharing. The Zero 2 W monochrome V4 is a normal display option. Hardware qualification remains open. Before installation back up the card, disable automatic TX, inhibit RF and disconnect clients. See [#37](https://github.com/jamesvcc/qFT8PiBridge/issues/37), [#48](https://github.com/jamesvcc/qFT8PiBridge/issues/48) and [#57](https://github.com/jamesvcc/qFT8PiBridge/issues/57). A rollback across the Radio Face format boundary also needs matching preferences.

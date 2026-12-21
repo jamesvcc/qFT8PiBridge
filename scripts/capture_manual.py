@@ -352,6 +352,20 @@ if __name__=='__main__':
     status['power']['value']['battery_percent']=98
     for state, filename in (("Operating", "radio-face"), ("Standby", "standby"), ("Shutting down", "shutdown")):
         paper.render(complications.DEMO, paper.DEFAULT, state).save(target / (filename + ".png"))
+    # Use the real state selector so examples cannot reuse a disconnected client.
+    from copy import deepcopy
+    example = deepcopy(complications.DEMO)
+    info = example["information_server"]["value"]
+    info.clear()
+    info.update(health="ok", clients=0, serial_open=False, keyed=False, listening=True)
+    example["bridge"]["tcp_connections"]["value"] = 0
+    example["audio"] = dict(usb_cards=sample([dict(card="card1")]))
+    paper.render(example, paper.DEFAULT, paper.state(example)).save(target / "radio-only.png")
+    info.update(clients=1, sharing=False)
+    example["bridge"]["tcp_connections"]["value"] = 1
+    example["radio"]["serial_candidates"]["value"] = []
+    example["audio"]["usb_cards"]["value"] = []
+    paper.render(example, paper.DEFAULT, paper.state(example)).save(target / "client-only.png")
     for panel in display.PAGES:
         display.render(status,240,240,panel).save(target/('panel-'+panel+'.png'))
     display.hdmi_image(display.hdmi_model(status),1280,720).save(target/'panel-hdmi.png')

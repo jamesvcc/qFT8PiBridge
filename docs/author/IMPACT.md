@@ -73,3 +73,7 @@ Updated the Settings disclosure and its illustration, refresh timing and trouble
 ## Beta 7 · 21 December 2026
 
 Updated Settings and Support tasks, numbered areas, controls inventory, diagnostic archive description, installer option, V4 matrix, roadmap, release notes and illustrated editions. Recaptured all console views and added the moved display test. The renderer, SPI timing, radio control, network configuration and wiring remain unchanged because this change edits presentation and filters support observations. The existing API accepts old preview requests and preserves saved layout keys. The owner decision changes presentation only. Existing physical qualification and protection requirements continue.
+
+## Beta 8 · Radio presence
+
+Radio Face stays visible with a radio, a qFT8 client or both. Standby means neither is detected. The console and radio access remain unchanged. The display consumes existing status. Two simulated manual figures show the new states. Support exports the additional state without exposing port names.

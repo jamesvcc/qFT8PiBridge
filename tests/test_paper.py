@@ -53,6 +53,10 @@ class PaperTests(unittest.TestCase):
         self.info.update(clients=0)
         self.assertEqual(paper.state(self.station), "Connection unavailable")
         self.station["bridge"]["tcp_connections"]["value"] = 0
+        self.assertEqual(paper.state(self.station), "Radio only")
+        self.info.update(serial_open=False)
+        self.assertEqual(paper.state(self.station), "Radio only")
+        self.station["radio"]["serial_candidates"]["value"] = []
         self.assertEqual(paper.state(self.station), "Standby")
         self.info.update(health="fault")
         self.assertEqual(paper.state(self.station), "Bridge unavailable")
@@ -63,6 +67,44 @@ class PaperTests(unittest.TestCase):
         self.assertEqual(paper.state({}), "Connection unavailable")
         self.station["power"]["value"]["low_voltage_warning"] = True
         self.assertEqual(paper.state(self.station), "Low battery")
+
+    def test_client_and_radio_presence(self):
+        self.info.update(serial_open=False, sharing=False)
+        self.station["radio"]["serial_candidates"]["value"] = []
+        self.assertEqual(paper.state(self.station), "Operating")
+        self.info.update(clients=0)
+        self.station["bridge"]["tcp_connections"]["value"] = 0
+        self.station["audio"] = dict(usb_cards=dict(value=[dict(card="card1")]))
+        self.assertEqual(paper.state(self.station), "Standby")
+        self.station["radio"]["serial_candidates"]["state"] = "unavailable"
+        self.assertEqual(paper.state(self.station), "Connection unavailable")
+        self.info.update(serial_open=True, health="fault", client_closed=True)
+        self.assertEqual(paper.state(self.station), "Radio only")
+        self.info.update(health="ok", keyed=True)
+        self.assertEqual(paper.state(self.station), "Connection unavailable")
+        self.info.update(keyed=False, serial_open=False)
+        self.station["radio"]["serial_candidates"]["state"] = "known"
+        self.station["bridge"]["tcp_connections"]["value"] = None
+        self.assertEqual(paper.state(self.station), "Connection unavailable")
+
+    def test_radio_only_uses_no_old_client_readings(self):
+        self.station["bridge"]["tcp_connections"]["value"] = 0
+        self.info.update(clients=0, serial_open=False)
+        cfg = dict(paper.DEFAULT, slots=dict(self.cfg["slots"], A="radio", B="cat"))
+        def image():
+            return paper.preview(self.station, dict(values=cfg, source="live"))
+        before = image()
+        self.info.update(frequency_hz=7030000, model="Old radio", cat="failed",
+                         level_dbfs=-1, mode="CW", tx_armed=False)
+        self.assertEqual(before.tobytes(), image().tobytes())
+        self.assertEqual(paper.state(self.station), "Radio only")
+        self.info["serial_open"] = True
+        self.assertNotEqual(before.tobytes(), image().tobytes())
+        normal = image()
+        cfg["flip"] = True
+        self.assertEqual(normal.rotate(180).tobytes(), image().tobytes())
+        cfg.update(flip=False, slots=dict.fromkeys("ABCDEF", "off"))
+        self.assertEqual(image().crop((0,25,250,122)).getextrema(), (1,1))
 
     def test_matrix(self):
         from PIL import Image

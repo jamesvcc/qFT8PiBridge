@@ -3,6 +3,12 @@
 Open **Settings → Display · Radio Face**. Select a number or tap the layout. The preview uses sample values even in Standby. Apply changes saves the layout. Use **Station → Support** for the physical test and support bundle. Check the panel by eye.
 
 ![Operating example](../manual/radio-face.png)
+Radio Face stays visible with a radio, a qFT8 client or both. Standby means neither is detected. USB detected means a serial interface is present. An unrelated USB serial adaptor can also trigger it. Port open means qFT8 has opened a serial port. Neither confirms CAT. A sound card alone does not count. With no client, the display drops the previous dial, CAT and audio level readings.
+
+![Radio only](../manual/radio-only.png)
+
+![Client only](../manual/client-only.png)
+
 ![Standby example](../manual/standby.png)
 ![Shutdown request example](../manual/shutdown.png)
 
@@ -20,7 +26,7 @@ For portable use try estimated Pi runtime in 1 and battery charge in 4. For a de
 
 ## Data and recovery
 
-The collector supplies a snapshot valid for 12 seconds. The panel process polls independently, prioritising authorised shutdown, maintenance, low battery, faults and connection uncertainty over normal operation. A healthy listening bridge reports client count. Conflicting transport evidence prevents standby. The exact client-closed fault can count as disconnection only with zero sessions and peers and explicit unkeyed status. Two different samples confirm a direct operating-to-standby transition. A browser does not count. The client owns session expiry. A half-open connection that upstream still reports as active can outlast a network loss.
+The collector supplies a snapshot valid for 12 seconds. The panel process polls independently, prioritising authorised shutdown, maintenance, low battery, faults and connection uncertainty over normal operation. A healthy listening bridge reports client count. Conflicting transport evidence prevents standby. The exact client-closed fault can count as disconnection only with zero sessions and peers and explicit unkeyed status. Leaving either active layout for Standby requires two distinct reports with no serial candidates, a closed port, zero clients and peers and explicit unkeyed status. A browser does not count. The client owns session expiry. A half-open connection that upstream still reports as active can outlast a network loss.
 
 The worker writes a 60-second monotonic shutdown hint after quiescing. The panel checks it on termination. A stop or reboot alone cannot establish completed shutdown. SPI may already be unavailable or a guard may prevent the final image. Never unplug based on the display. A previous image may persist during startup.
 
@@ -40,7 +46,7 @@ The packed frame has 250 rows of 16 bytes, including six padding bits per row. C
 
 The [V4 specification, section on refresh methods](https://files.waveshare.com/upload/4/4e/2.13inch_e-Paper_V4_Specification.pdf#page=9) recommends a full image after five partials. Sleep at that bound and use a full waveform on the next changed frame. Other reasons to sleep include non-operating writes, 45 seconds idle and intervals longer than 45 seconds. Allow at least five seconds from write completion, or from service start without a valid same-boot marker. Use monotonic time for protection. Faults invalidate the baseline and delay retry for 180 seconds. These timings require hardware qualification. More frequent full writes can increase energy use and flashing.
 
-The optional display_output.face fields reason, next_check (Unix seconds) and error_kind describe the latest decision, projected check and last exception class. No exception text is exported. A check may skip identical pixels. Client, identity, shared dial and mode events can advance the next opportunity. Standby still requires two independent disconnect samples after operation. Monitor clock synchronisation when comparing timestamps.
+The optional display_output.face fields reason, next_check (Unix seconds) and error_kind describe the latest decision, projected check and last exception class. No exception text is exported. A check may skip identical pixels. Radio, client, identity, shared dial and mode events can advance the next opportunity. Standby still requires two independent disconnect samples after operation. Monitor clock synchronisation when comparing timestamps.
 
 On a spare V4 log at least 13 changing frames at 15 s. Expect full frames at indices 0, 6 and 12 if continuously awake. Verify unchanged slots, wake after 45 s idle, restart, rapid reconnect and both orientations. Record current, ghosting, controller temperature and BUSY failures before promotion. Restore the previous release on excessive ghosting, heat or unexpected bus activity.
 
@@ -61,7 +67,7 @@ On the development host, 10 warm-ups and 300 serial renders plus packing per pro
 1. Use a spare backed-up Trixie ARM64 card. Keep RF physically inhibited. Record revision, Pi, OS, panel marking, wiring, ambient temperature, UPS, radio, cable and client versions. Follow [commissioning](../manual/index.html#screens). The driver permits Zero 2 W only. Use Pi 5 for headless previews and regression testing until its GPIO mapping is separately qualified.
 2. Record headless and previous-version baselines. For each run warm up ten minutes. Log CPU, RSS, writes, temperature, throttling, audio underruns and client timing for 30 minutes each in standby and receive-only operation. Repeat on home Wi-Fi and protected hotspot, with and without the commissioned UPS C. Measure input power independently.
 3. Test both orientations and every interval. Compare the retained image with the preview. Record BUSY widths and SPI bytes with a logic analyser. Check full and partial counts and wake events in diagnostics. Leave an unchanged image for 30 minutes and confirm no refresh. Exercise changing readings for 24 hours. Record residual images and daylight legibility before and after cleaning.
-4. Exercise manual closure, lost Wi-Fi, two clients, stale API, reconnect, service restart and approved shutdown. Check for misleading messages. Confirm standby has no recurring clock. Verify recovery after a simulated BUSY timeout on an isolated bench. Check that boot replaces stale content when eligible.
+4. Connect a radio alone, add a client, remove the radio, then disconnect the client. Repeat in reverse order. Exercise manual closure, lost Wi-Fi, two clients, stale API, reconnect, service restart and approved shutdown. Check for misleading messages. Confirm standby has no recurring clock. Verify recovery after a simulated BUSY timeout on an isolated bench. Check that boot replaces stale content when eligible.
 5. Verify clean install, legacy conversion, rollback and recovery on spare media. Stop on audio loss, unexpected keying, overheating, or panel errors. Save the results with the hardware record. No physical result has been established here.
 
 ## Pixel references
