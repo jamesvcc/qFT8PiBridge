@@ -287,9 +287,10 @@ def _known(value):
 DEMO = dict(
     availability="current", observed_at=1797857100, clock=_known("yes"),
     bridge=dict(process=_known("active"), tcp_connections=_known(1)),
+    radio=dict(serial_candidates=_known(["ttyACM0"])),
     identity=dict(state="known", callsign="M0ABC", name="Field Bridge"),
     information_server=_known(dict(
-        health="ok", clients=1, listening=True, sharing=True, encryption="on",
+        health="ok", clients=1, listening=True, sharing=True, serial_open=True, encryption="on",
         client_version="3.48", keyed=False, tx_armed=False, mode="FT8", radio_mode="USB-D",
         frequency_hz=14074000, band="20 m", model="QMX+", cat="ok", activity="receiving",
         slot_decodes=24, level_dbfs=-42, clipping=False, input_device="QMX USB",

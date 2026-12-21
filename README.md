@@ -14,11 +14,11 @@
 
 *Example readings from the console. A client that shares only the bridge connection supplies less detail.*
 
-## Beta field test · 1.1.0-beta.7
+## Beta field test · 1.1.0-beta.8
 
 **Beta maintenance.** An update can interrupt one client sharing safe receive or idle status. Disable automatic TX and physically inhibit RF before confirming. Check the bridge again before removing inhibition. See [maintenance and recovery](docs/UPDATES.md).
 
-**Installation.** During long package operations the installer reports elapsed time every 20 seconds. Watch `sudo tail -f /var/log/qft8-install/details.log` in a second SSH session. The V4 driver waits five seconds on a fresh start before attempting a write. Edit numbered areas in Settings → Display · Radio Face. Find the panel test and support bundle in Station → Support.
+**Installation.** During long package operations the installer reports elapsed time every 20 seconds. Watch `sudo tail -f /var/log/qft8-install/details.log` in a second SSH session. The V4 driver waits five seconds on a fresh start before attempting a write. Radio Face stays visible with a radio, a qFT8 client or both. Standby means neither is detected. Edit numbered areas in Settings → Display · Radio Face. Find the panel test and support bundle in Station → Support.
 
 **Connection checks.** A client connected on a Zero 2 W with V4. A Pi 5 connection failure remains under investigation. A healthy service alone cannot confirm client compatibility.
 

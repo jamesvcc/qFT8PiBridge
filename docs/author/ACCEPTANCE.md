@@ -62,3 +62,7 @@ Field test candidate. Simulated slots exercise two cleaning cycles, standby, ear
 ## 1.1.0-beta.7 · 21 December 2026
 
 The operator reported a working V4 on the earlier Beta. This is partial field evidence. Recheck the candidate on both reference boards and inspect an actual support archive. Automated tests use synthetic preview, controls and station data. Physical print, Apple Books, panel measurements and recovery sign-off remain open.
+
+## Beta 8 · Radio presence
+
+Exercise both devices independently and together, then disconnect both. Verify stale evidence, priority warnings and two distinct samples before leaving an active layout for Standby. Simulated renders and bus tests cannot qualify QMX detection or panel timing. Physical checks remain open.

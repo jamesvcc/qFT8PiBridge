@@ -157,3 +157,7 @@ The owner requested faster startup, predictable visible changes and an icon. The
 ## Radio Face editor · 21 December 2026
 
 The owner promotes the monochrome V4 to a normal Zero 2 W display choice. This supersedes the experimental label while retaining the physical qualification gate. Settings uses fixed numeric positions and one illustrated layout. Preserve the A–F storage keys and preview API for compatibility. Station → Support owns display testing and the support bundle carries filtered observations. Settings retains confirmation, validation and conflict handling. Keep radio control and panel timing unchanged.
+
+## Beta 8 · Radio presence
+
+Owner decision on 21 December 2026 supersedes client-only activation. Radio Face stays visible with a radio, a qFT8 client or both. Standby means neither is detected. USB detected means a serial interface is present. An unrelated USB serial adaptor can also trigger it. Port open means qFT8 has opened a serial port. Neither confirms CAT. A sound card alone does not count. With no client, the display drops the previous dial, CAT and audio level readings.
