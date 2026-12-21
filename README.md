@@ -14,7 +14,7 @@
 
 *Example readings from the console. A client that shares only the bridge connection supplies less detail.*
 
-## Beta field test · 1.1.0-beta.4
+## Beta field test · 1.1.0-beta.5
 
 **Beta maintenance.** An update can interrupt one client sharing safe receive or idle status. Disable automatic TX and physically inhibit RF before confirming. Check the bridge again before removing inhibition. See [maintenance and recovery](docs/UPDATES.md).
 
