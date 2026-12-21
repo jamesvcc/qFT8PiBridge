@@ -171,7 +171,7 @@ def check(page):
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), (width,view)
     # Exercise every disclosure, including the dynamically built gesture fields.
     page.locator('[data-view="settings"]').click()
-    expect(page.locator('#settings summary .glyph')).to_have_count(8)
+    expect(page.locator('#settings summary .glyph')).to_have_count(9)
     page.locator('#settings details').evaluate_all('nodes=>nodes.forEach(n=>n.open=true)')
     expect(page.locator("#bridge-name")).to_have_value("Field")
     page.locator("#bridge-inspect").click()
@@ -449,10 +449,13 @@ def check(page):
     station["display_output"]["light"] = "unsupported"
     update(station)
     expect(page.locator('#light-off')).to_be_disabled()
-    station["paper"] = dict(paper.DEFAULT, revision="initial")
+    station["paper"] = dict(paper.DEFAULT, revision="initial",
+                            diagnostics=dict(reason="Panel settling", next_check=1797873357))
     station["display_output"].update(backend="epd-v4", revision=station["paper"]["revision"])
     update(station)
     page.locator("#paper > summary").click()
+    expect(page.locator("#paper > summary svg.glyph")).to_be_visible()
+    expect(page.locator("#paper-timing")).to_contain_text("Panel settling · Next check")
     expect(page.locator("#ep-caption")).to_contain_text("Demonstration")
     expect(page.locator("#ep-interval")).to_have_value("15")
     expect(page.locator("#ep-test")).to_be_enabled()

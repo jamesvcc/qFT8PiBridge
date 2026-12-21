@@ -330,6 +330,8 @@ def capture(page, out):
          "ep-choice Pick a compatible reading or Off|ep-detail Check the example and availability|ep-interval Set the opportunity to refresh|ep-flip Turn the image upside down")
     shot("screens", "Apply or discard edits", "#paper-form .form-actions",
          "ep-save Confirm the new face|ep-cancel Return to saved settings|ep-defaults Preview the original layout|ep-test Check a commissioned display after saving")
+    page.locator("#paper > summary").click()
+    shot("screens", "Find Radio Face in Settings", "#paper > summary")
     return figures
 
 

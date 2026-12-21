@@ -107,11 +107,12 @@ def report(path=REPORT, now=None):
                 result["buttons"] = record["buttons"]
             face = record.get("face")
             if record.get("backend") == "epd-v4" and isinstance(face, dict):
-                fields = "refreshed full recovered partials skipped errors wakes bytes duration_ms changed_bytes"
+                fields = "refreshed full recovered partials skipped errors wakes bytes duration_ms changed_bytes next_check"
                 result["face"] = {key: face[key] for key in fields.split()
                                   if type(face.get(key)) is int and 0 <= face[key] < 2**53}
-                if isinstance(face.get("state"), str):
-                    result["face"]["state"] = face["state"][:32]
+                for key in ("state", "reason", "error_kind"):
+                    if isinstance(face.get(key), str):
+                        result["face"][key] = face[key][:32]
             return result
     except (OSError, ValueError, TypeError, KeyError):
         pass

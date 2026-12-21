@@ -54,3 +54,7 @@ An independent AI review identified a known client-closure health reason, activi
 ## 1.1.0-beta.5 · 21 December 2026 · Field test candidate
 
 Radio Face edition. Local testing used simulated data, Chromium and a librsvg adapter. The initial software run after staging the version passed 225 tests. Rebuilt the bundled books and reader cover after detecting the old edition. Require exact-head GitHub validation, publication checks and owner dispatch. Hardware, real RF, Apple Books and physical print checks remain outstanding. See the Radio Face bench procedure above.
+
+## 1.1.0-beta.6 · 21 December 2026
+
+Field test candidate. Simulated slots exercise two cleaning cycles, standby, early dial changes and failed writes. Synthetic Chromium checks cover the Radio Face icon and timing text. Require exact revision CI. Glass, SPI waveforms, battery use, ghosting, physical print and Apple Books remain unverified.

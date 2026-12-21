@@ -37,10 +37,10 @@ from pathlib import Path
 from . import hardware_settings, paper
 from .settings import atomic
 
-FLOOR = 180
-PARTIAL_GUARD = 5
+FAULT_BACKOFF = 180
+WRITE_GUARD = 5
 MAX_PARTIALS = 5
-IDLE = 20
+IDLE = 45
 SHUTDOWN = Path("/run/qft8-radio-face-shutdown")
 LAST = Path("/run/qft8-display/last-full.json")
 RESET, DC, BUSY, POWER = 17, 25, 24, 18
@@ -175,8 +175,9 @@ def shutting_down():
 class Schedule:
     """Single writer, no frame queue. Re-read the latest snapshot on eligibility."""
 
-    def __init__(self, last=-FLOOR):
-        self.last = self.base = last
+    def __init__(self, last=-WRITE_GUARD):
+        self.last = last
+        self.dial = None
         self.next_due = self.burst = 0
         self.previous = self.rev = self.writer = self.tested = None
         self.disconnect_sample = self.identity = None
@@ -190,10 +191,18 @@ class Schedule:
         self.writer = None
         self.resources.close()
 
-    def fault(self):
+    def defer(self, reason, due=None):
+        self.face["reason"] = reason
+        self.face["next_check"] = (None if due is None else
+                                   int(time.time() + max(0, due - time.monotonic()) + .999))
+
+    def fault(self, problem=None):
         self.failed = True
         self.face["errors"] += 1
-        self.last = self.base = time.monotonic()
+        self.last = time.monotonic()
+        self.next_due = self.last + FAULT_BACKOFF
+        self.defer("Retry after display fault", self.next_due)
+        self.face["error_kind"] = type(problem).__name__ if problem else "Unknown"
         with suppress(OSError, RuntimeError):
             self.sleep()
 
@@ -207,7 +216,7 @@ class Schedule:
                 self.face["wakes"] += 1
             self.writer(image, partial)
             self.burst = self.burst + 1 if partial else 0
-            if state != "Operating" or self.burst >= MAX_PARTIALS or interval > IDLE:
+            if state != "Operating" or self.burst >= MAX_PARTIALS or interval >= IDLE:
                 self.sleep()
         finally:
             mark()
@@ -216,7 +225,6 @@ class Schedule:
         if partial:
             self.face["partials"] += 1
         else:
-            self.base = self.last
             self.face["full"] = stamp
         if self.failed:
             self.face["recovered"] = stamp
@@ -230,6 +238,9 @@ class Schedule:
 
     def tick(self, status, cfg):
         now = time.monotonic()
+        if self.failed and now < self.next_due:
+            self.defer("Retry after display fault", self.next_due)
+            return "fault"
         state = "Shutting down" if shutting_down() else paper.state(status)
         rev = cfg["revision"]
         if (cfg.get("test") and self.rev is not None and rev != self.tested
@@ -244,37 +255,56 @@ class Schedule:
             if self.disconnect_sample is None:
                 self.disconnect_sample = sample
             if sample == self.disconnect_sample:
+                self.defer("Confirming disconnect")
                 return "waiting"
         else:
             self.disconnect_sample = None
         identity = status.get("identity") or {}
         label = identity.get("callsign") or identity.get("name")
-        event = state != self.face["state"] or rev != self.rev or label != self.identity
-        if not event and not self.failed and (state == "Standby" or now < self.next_due):
-            return "active"
-        if now - self.last < PARTIAL_GUARD or (not self.writer and now - self.base < FLOOR):
-            return "fault" if self.failed else "waiting" if event else "active"
+        # Respect the same single-client sharing rules as the visible dial.
+        dial = paper.complications.Snapshot(status).dial("mode") if state == "Operating" else None
+        event = (state != self.face["state"] or rev != self.rev or label != self.identity
+                 or dial != self.dial)
+        if not event and not self.failed:
+            if state == "Standby":
+                self.defer("Waiting for client")
+                return "active"
+            if now < self.next_due:
+                return "active"
+        # Sleeping invalidates controller RAM, not the selected cadence.
+        # The sixth changed frame reloads both planes instead of waiting 180 s.
+        if now < self.last + WRITE_GUARD:
+            self.defer("Panel settling", self.last + WRITE_GUARD)
+            return "waiting"
         frame = (paper.test_frame(cfg["flip"]) if state == "Testing"
                  else paper.render(status, cfg, state))
         image = packed(frame)
-        if self.failed or image != self.previous:
+        changed = self.failed or image != self.previous
+        if changed:
             self.write(image, state, cfg["interval"])
         else:
             self.face["skipped"] += 1
             self.face["state"] = state
         self.rev = rev
         self.identity = label
+        self.dial = dial
         if cfg.get("test"):
             self.tested = rev
-        # Anchor opportunities just after a UTC slot. Re-evaluate phase
-        # each cycle, never basing electrical guard times on the wall clock.
+        # Count from the start of the operation so SPI latency does not
+        # accumulate. The independent guard always runs from completion.
         interval = cfg["interval"]
         delay = interval
         if interval == 15:
             delay = 15 - ((time.time() - 1) % 15)
-            if delay < PARTIAL_GUARD:
+            if delay < WRITE_GUARD:
                 delay += 15
-        self.next_due = time.monotonic() + delay
+            self.next_due = time.monotonic() + delay
+        else:
+            self.next_due = max(now + interval, self.last + WRITE_GUARD)
+        if state == "Standby":
+            self.defer("Waiting for client")
+        else:
+            self.defer("Scheduled check" if changed else "Image unchanged", self.next_due)
         return "testing" if state == "Testing" else "active"
 
 
@@ -297,22 +327,30 @@ def run_panel(read):
 
     previous = signal.signal(signal.SIGTERM, stop)
     try:
+        previous_mode = None
         while not stopping:
             mode = None
             try:
-                prefs = hardware_settings.current(writable=True)
-                mode = prefs.get("mode")
-                cfg = paper.current()
-                if not cfg or prefs.get("state") != "known":
-                    raise ValueError
-                if mode == "configured":
-                    state = schedule.tick(read(), cfg)
+                if schedule.failed and time.monotonic() < schedule.next_due:
+                    # Keep reporting without repeatedly touching a failing device.
+                    state = "fault"
+                    mode = previous_mode
                 else:
-                    schedule.sleep()
-                    state = "paused"
-            except ERRORS:
-                schedule.fault()
+                    prefs = hardware_settings.current(writable=True)
+                    mode = prefs.get("mode")
+                    cfg = paper.current()
+                    if not cfg or prefs.get("state") != "known":
+                        raise ValueError
+                    if mode == "configured":
+                        state = schedule.tick(read(), cfg)
+                    else:
+                        schedule.sleep()
+                        state = "paused"
+                        schedule.defer("Display paused")
+            except ERRORS as exc:
+                schedule.fault(exc)
                 state = "fault"
+            previous_mode = mode
             record = dict(monotonic=time.monotonic(), backend="epd-v4", state=state,
                           mode=mode, revision=schedule.rev, light="unsupported", buttons="missing",
                           face=schedule.face)

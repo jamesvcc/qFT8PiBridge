@@ -2,6 +2,7 @@
 
 | Status | Scope | Evidence or next decision |
 |---|---|---|
+| Experimental | V4 Radio Face scheduling, priority dial updates and next check | [Measure real V4 behaviour](docs/display/RADIO_FACE.md) |
 | Implemented | Bridge supervision, trusted-LAN console, recovery hotspot, optional displays and UPS | [Architecture](docs/architecture/README.md) |
 | Awaiting qualification | Installation, upgrade, interruption recovery and sustained operation | [Test both reference systems](docs/standards/FIELD-ACCEPTANCE.md) |
 | Experimental | Direct HDMI on Lite and board-specific accessories | Verify wake, rotation, controls, resource use and failure isolation on each combination |

@@ -87,11 +87,56 @@ class PanelTests(unittest.TestCase):
         self.assertEqual(self.schedule.face["bytes"], 28000)
         self.assertEqual(self.schedule.face["partials"], 5)
         self.assertIsNone(self.schedule.writer)
-        self.tick(179, 8)
+        self.tick(34, 8)
         self.assertEqual(self.device.call_count, 6)
-        self.tick(180, 9)
+        self.tick(35, 9)
         self.assertFalse(self.device.call_args.args[1])
         self.assertEqual(self.device.call_count, 7)
+
+    def test_continuous_utc_slots_and_full_after_five(self):
+        self.cfg["interval"] = 15
+        with patch.object(driver.time, "time", lambda: 1 + self.clock):
+            for i in range(13):
+                self.tick(15*i, i)
+                self.assertEqual(self.device.call_count, i+1)
+                self.assertEqual(self.device.call_args.args[1], i % 6 != 0)
+                self.assertEqual(self.schedule.face["next_check"], 16+15*i)
+        self.assertEqual(self.schedule.face["partials"], 10)
+
+    def test_settling_and_unchanged_slot(self):
+        self.schedule = driver.Schedule(driver.elapsed_guard())
+        self.assertEqual(self.tick(4), "waiting")
+        self.assertEqual(self.device.call_count, 0)
+        self.tick(5)
+        self.tick(20)
+        self.assertEqual(self.schedule.face["reason"], "Image unchanged")
+        self.tick(35, 1)
+        self.assertTrue(self.device.call_args.args[1])
+        self.tick(81, 2)
+        self.assertFalse(self.device.call_args.args[1])
+
+    def test_early_dial_and_mode_changes(self):
+        self.cfg["interval"] = 300
+        radio = dict(clients=1, sharing=True, mode="FT8", frequency_hz=14074000)
+        status = dict(availability="current", state="Operating", pixel=0,
+                      information_server=dict(value=radio))
+        self.schedule.tick(status, self.cfg)
+        for n, change in enumerate((dict(frequency_hz=7074000), dict(mode="FT4")), 1):
+            radio.update(change)
+            status["pixel"] = n
+            self.clock = 5*n-1
+            self.assertEqual(self.schedule.tick(status, self.cfg), "waiting")
+            self.clock += 1
+            self.schedule.tick(status, self.cfg)
+            self.assertEqual(self.device.call_count, n+1)
+        radio["sharing"] = False
+        self.clock = 15
+        self.schedule.tick(status, self.cfg)
+        radio["frequency_hz"] = 10136000
+        status["pixel"] = 3
+        self.clock = 21
+        self.schedule.tick(status, self.cfg)
+        self.assertEqual(self.device.call_count, 3)
 
     def test_standby_and_reconnect(self):
         self.tick(0)
@@ -104,8 +149,23 @@ class PanelTests(unittest.TestCase):
         self.assertEqual(self.device.call_count, 2)
         self.tick(86401)
         self.assertEqual(self.device.call_count, 3)
-        self.tick(86422)
+        self.tick(86447)
         self.assertIsNone(self.schedule.writer)
+
+    def test_diagnostic_fields_and_retry(self):
+        import json
+        self.tick(0)
+        self.schedule.fault(TimeoutError("private diagnostic"))
+        report = driver.LAST.parent / "report"
+        report.write_text(json.dumps(dict(backend="epd-v4", state="fault", revision=None,
+                                          monotonic=0, mode="configured", face=self.schedule.face)))
+        result = driver.hardware_settings.report(report, now=1)["face"]
+        self.assertEqual(result["reason"], "Retry after display fault")
+        self.assertEqual(result["error_kind"], "TimeoutError")
+        self.assertNotIn("private diagnostic", str(result))
+        self.assertGreater(result["next_check"], result["refreshed"])
+        self.assertEqual(self.tick(179, 1), "fault")
+        self.assertEqual(self.tick(180, 1), "active")
 
     def test_failed_partial_invalidates_base(self):
         self.tick(0)

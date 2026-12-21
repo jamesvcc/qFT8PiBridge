@@ -1138,7 +1138,7 @@ def install_locked(lock, full_bridge=False):
         run("systemctl", "restart", service + ".service")
     progress(10, "Installation complete")
     if "qft8-display" in optional and answers.get("display") == "epd-v4":
-        print("V4 e-paper · Allow three minutes from display service start for the first image.")
+        print("V4 e-paper · Allow five seconds before the first write, plus panel time.")
         print("Check with cat /run/qft8-display/hardware.json · waiting is normal during startup.")
     print("Software services running; no reboot required.")
     print("Installation log: Station → Support or /var/log/qft8-install/summary.log")

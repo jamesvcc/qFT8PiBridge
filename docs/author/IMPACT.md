@@ -65,3 +65,7 @@ The screens chapter replaces the V4 gallery with a configurable face, six areas,
 ## Beta 5 · 21 December 2026
 
 Aligned the cover, reader, release chapter and changelog with Radio Face. The version change leaves previously reviewed illustrations, wiring, controls and protocols unchanged. Physical display and recovery checks remain open.
+
+## Beta 6 · 21 December 2026
+
+Updated the Settings disclosure and its illustration, refresh timing and troubleshooting, API observations, installer message, bench procedure, release chapter and roadmap. The images on the panel use the existing renderer. Station wiring, bridge protocols, power calibration, network access and update mechanics are unchanged because scheduling acts only on shared snapshots and display output. The new icon uses the local outline set. Validate real SPI timing and power separately.

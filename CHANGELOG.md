@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.0-beta.6 · 21 December 2026 · Field test only
+
+Radio Face gains a Settings icon, timing and fault details. Shared dial and mode changes take priority. After five partial writes the next changed image refreshes fully without the former three-minute delay. Startup uses a five-second guard. Fault retry remains three minutes. Test power draw and ghosting on spare media. Back up the card, physically inhibit RF and disconnect clients before installing. Known issues [#37](https://github.com/jamesvcc/qFT8PiBridge/issues/37) and [#57](https://github.com/jamesvcc/qFT8PiBridge/issues/57) remain under review.
+
 ## 1.1.0-beta.5 · 21 December 2026 · Field test only
 
 Use a spare card. Disable automatic TX and physically inhibit RF before updating. Verify service recovery before enabling RF. Standby does not confirm shutdown. Known issues [#57](https://github.com/jamesvcc/qFT8PiBridge/issues/57) and [#37](https://github.com/jamesvcc/qFT8PiBridge/issues/37) remain under review. The Pi 5 dedicated bridge connection remains unverified.
