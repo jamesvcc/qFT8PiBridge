@@ -425,7 +425,7 @@
       }
     }
   },
-  "version": "1.1.0-beta.4",
+  "version": "1.1.0-beta.5",
   "chapters": {
     "start": "Start here",
     "layout": "Station layout",
@@ -471,7 +471,7 @@
     "roadmap": "Roadmap",
     "release-100": "Release notes · 1.1.0-beta.1",
     "release-110-beta2": "Release notes · 1.1.0-beta.2",
-    "release-110-beta4": "Release notes · 1.1.0-beta.4"
+    "release-110-beta5": "Release notes · 1.1.0-beta.5"
   },
   "controls": {
     "#skip-workspace": "preferences",
@@ -1332,7 +1332,7 @@
     "systemd/qft8-updates@.service": "f8eb2ee95ecb1a6cf624dc09a60afa0698dac7054f9a41dfa10714c1001725e2",
     "install.sh": "d9e8a40f56cb6458aaf7f98d46715a64456c229345715f0e5c692e49018a7113",
     "assets/brand/tokens.css": "5efb0238e80901f5a73be0505cd1a12b7cd6d71bbc87f9f36a26f5ec04ac0619",
-    "VERSION": "378ef0d2844cc171a68c41ff33810228b242e922d95a71de235059619538c887"
+    "VERSION": "9c2691ed62a132487f0669e6f8f2a7de725056f44d6a7446722220e175525e15"
   },
   "illustrations": {
     "cover.png": "dff22f7c21d46e4f2df9b3d3dad41ed2b273ef594a39c98425fd1ba5a0511c9f",
