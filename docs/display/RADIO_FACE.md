@@ -38,7 +38,11 @@ The [Waveshare guide](https://www.waveshare.com/wiki/2.13inch_e-Paper_HAT) and [
 
 The packed frame has 250 rows of 16 bytes, including six padding bits per row. Compare with the last acknowledged frame before writing. Unchanged pictures cause no panel access for refresh. A base writes both RAM planes (8,000 payload bytes). A partial waveform transfers one whole plane (4,000 bytes). Region writes and electrical isolation of unchanged pixels remain unverified. No custom waveform is loaded.
 
-Allow 180 seconds at startup and between full writes. Allow five seconds after completion before another partial. After five partials, 20 seconds of inactivity, an interval over 20 seconds or a non-operating image the panel sleeps. Waking needs a base. Failures invalidate the controller state and retry conservatively. The next changed picture may wait three minutes even on reconnection. The one-second option is excluded. Guards are engineering choices awaiting measurement. The retained display can miss short-lived warnings.
+The [V4 specification, section on refresh methods](https://files.waveshare.com/upload/4/4e/2.13inch_e-Paper_V4_Specification.pdf#page=9) recommends a full image after five partials. Sleep at that bound and use a full waveform on the next changed frame. Other reasons to sleep include non-operating writes, 45 seconds idle and intervals longer than 45 seconds. Allow at least five seconds from write completion, or from service start without a valid same-boot marker. Use monotonic time for protection. Faults invalidate the baseline and delay retry for 180 seconds. These experimental values require hardware qualification. More frequent full writes can increase energy use and flashing.
+
+The optional display_output.face fields reason, next_check (Unix seconds) and error_kind describe the latest decision, projected check and last exception class. No exception text is exported. A check may skip identical pixels. Client, identity, shared dial and mode events can advance the next opportunity. Standby still requires two independent disconnect samples after operation. Monitor clock synchronisation when comparing timestamps.
+
+On a spare V4 log at least 13 changing frames at 15 s. Expect full frames at indices 0, 6 and 12 if continuously awake. Verify unchanged slots, wake after 45 s idle, restart, rapid reconnect and both orientations. Record current, ghosting, controller temperature and BUSY failures before promotion. Restore the previous release on excessive ghosting, heat or unexpected bus activity.
 
 ## Extending the library
 

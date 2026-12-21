@@ -517,5 +517,12 @@
       "#ep-defaults": "Preview the original layout",
       "#ep-test": "Check a commissioned display after saving"
     }
+  },
+  {
+    "chapter": "screens",
+    "title": "Find Radio Face in Settings",
+    "file": "view-56.png",
+    "area": "#paper > summary",
+    "notes": {}
   }
 ]

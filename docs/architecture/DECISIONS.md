@@ -149,3 +149,7 @@ The owner authorises Force update for a reviewed qFT8PiBridge offer despite a re
 ## Radio Face · owner decision of 21 December 2026
 
 Replace selectable V4 dashboards with one white, six-area Radio Face. Every area accepts Off. Use a shared one-bit renderer for previews and hardware. Default to 15-second opportunities and skip unchanged frames. Keep panel safeguards independent of the chosen interval. Preserve orientation and hidden dial settings. Verify migration and rollback using the original preferences. Require representative renders, browser tests and simulated bus tests for changes. Disconnect enters standby only on confirmed evidence. A retained image cannot prove that Linux has halted or that transmission is inhibited. Keep work on Beta and retain the physical qualification gate.
+
+## V4 scheduling · 21 December 2026
+
+The owner requested faster startup, predictable visible changes and an icon. The experimental V4 policy now separates the 180-second fault retry from the five-second post-write guard. Preserve the five-partial limit and require a new base after sleep. Keep priority dial detection within existing client sharing rules. The 45-second idle window allows a skipped default slot. Confirm timing, energy and ghosting on hardware before promotion.

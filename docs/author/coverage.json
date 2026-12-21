@@ -425,7 +425,7 @@
       }
     }
   },
-  "version": "1.1.0-beta.5",
+  "version": "1.1.0-beta.6",
   "chapters": {
     "start": "Start here",
     "layout": "Station layout",
@@ -471,7 +471,7 @@
     "roadmap": "Roadmap",
     "release-100": "Release notes · 1.1.0-beta.1",
     "release-110-beta2": "Release notes · 1.1.0-beta.2",
-    "release-110-beta5": "Release notes · 1.1.0-beta.5"
+    "release-110-beta6": "Release notes · 1.1.0-beta.6"
   },
   "controls": {
     "#skip-workspace": "preferences",
@@ -1274,6 +1274,13 @@
         "#ep-defaults": "Preview the original layout",
         "#ep-test": "Check a commissioned display after saving"
       }
+    },
+    {
+      "chapter": "screens",
+      "title": "Find Radio Face in Settings",
+      "file": "view-56.png",
+      "area": "#paper > summary",
+      "notes": {}
     }
   ],
   "inputs": {
@@ -1286,9 +1293,9 @@
     "src/qft8_appliance/complications.py": "694505530521fb2f9af4712b2bba0fce120146a5934483d5e7434a684413a035",
     "src/qft8_appliance/display.py": "b6a80b5fbf8c9866530b69476f85827d985fde5de64975158aa8bfa81e1825e0",
     "src/qft8_appliance/display_input.py": "b94145012a52ec6cb00e2a24044718448655dcdd51b469747948cc11973fcf55",
-    "src/qft8_appliance/epd_v4.py": "c6f2235c173de97ad43364b5f35b1feea1affe2ac52c1031bd7f8276edb6c9ee",
+    "src/qft8_appliance/epd_v4.py": "32b52c3eeecbd016a0bf315c17f00cd73772f3b03591e9d0a8ef2d8f92d13119",
     "src/qft8_appliance/hardware.py": "cc9a35af438c8953ef92c65615aae45df0f79ba5d8b1301627a3974ba76d1950",
-    "src/qft8_appliance/hardware_settings.py": "9457995964471aad63b2f4bae70a3f42e5813ab3c6886ea9335e3f92a90fef7e",
+    "src/qft8_appliance/hardware_settings.py": "3e3417ba0b2837c1ba65f44a1d965605e7a16b4d325f048db2158fb90cede596",
     "src/qft8_appliance/identity.py": "9e923e12cf83b9d817dc45bd36e0c4a1edea96a421422fe8989c55737b2af7fa",
     "src/qft8_appliance/info.py": "dedc04a27b176c2a0edabda7b8ba924fca5f1e0693b7442f61f46a80304a58d7",
     "src/qft8_appliance/network.py": "1bf12e8b0164a26ca38cf691fafcfeb080ea6ea7b63e873d94fab0598e34a6f0",
@@ -1303,16 +1310,16 @@
     "src/qft8_appliance/status.py": "d25ec8596e2479ef2a9dba8c0d69e01804d56f2c66f0dd6fcc68f773a22ba167",
     "src/qft8_appliance/terminal.py": "309f371c6938c0823f7c7f84e1d75f20f016d4091d4598e80e7ccdfa632ccb16",
     "scripts/build_manual.py": "6a22a0fd20c39be760dc87c81496980b4e2650a6d20718953f9ee358f30dc01c",
-    "scripts/capture_manual.py": "baa4ae12d6ec21d901498a9cddfa063e2a2380aed09ba02c7ceddc1b50a08910",
+    "scripts/capture_manual.py": "7244edd019e79640ccdaa2be5b9e867dbf7fbb6ff02505d6a01aebbb94550118",
     "scripts/configure_github.py": "642d2026d4e908eb74c282bb49571d7aacd502b8304922092ab6e04cc8e934c8",
     "scripts/diagrams.py": "6bd48e1279c7ee07f25f51551884930de75137b03e5dbd0accb323d1aba927cf",
     "scripts/handbook.py": "a764f85c65fe118aa9e17e493ae932cabf0d5b85b62468171c0a9846fa8a7a70",
-    "scripts/install.py": "09070e6043d4ceff2393274f3d265d8afa0ff4d49d6d4b0647766bbe7454bd53",
+    "scripts/install.py": "8b52657a99a76ff62bef1b55bfab1c9a1f1e0eda970f9faeb4b00058f67e9cb8",
     "scripts/maintenance.py": "84932de3d3de9497574be77380a3bb7dbf0eef13f8341b5a1c1d4f2252b39b91",
     "scripts/recover_install.py": "77490d9a12dc38e94832c9bc6e744e2003e2a3695e85126daf49f35e24822c7b",
     "scripts/support.py": "a3c4a00d4150737c24f0d52cc7e11eec4bbad9f2bbdea5105ce21bbdb1b6ebd9",
-    "web/app.js": "c194a3c458251cd8057555ce1be330dff48a880ba21948289c93bf3b71d1f43b",
-    "web/index.html": "3bd81887e1c27685a9da3bcb58f35385f6935f4b2084cf645264de9ca89b94c5",
+    "web/app.js": "3606146d62fce85bf30cb262d554c59525ba99b1e0c167ed7a28511e495bca9e",
+    "web/index.html": "cb8285e8b802cb636fd336a33e8abe5d58e5647ef62705de905b826d997e5754",
     "web/login.html": "374ca842d2fa782387cbd90ca5ae48450cf5c58cf86069d4b87bba38eefac9df",
     "web/style.css": "4c6ffbb32eb392893ba4a9d8fa39a30b31a32e356610c913189a16420c7811dc",
     "web/terminal.css": "aef594a8835c6b322c504617de52b5c8a70fca58483aae26d882984b0c4ef497",
@@ -1332,10 +1339,10 @@
     "systemd/qft8-updates@.service": "f8eb2ee95ecb1a6cf624dc09a60afa0698dac7054f9a41dfa10714c1001725e2",
     "install.sh": "d9e8a40f56cb6458aaf7f98d46715a64456c229345715f0e5c692e49018a7113",
     "assets/brand/tokens.css": "5efb0238e80901f5a73be0505cd1a12b7cd6d71bbc87f9f36a26f5ec04ac0619",
-    "VERSION": "9c2691ed62a132487f0669e6f8f2a7de725056f44d6a7446722220e175525e15"
+    "VERSION": "fbd37e6f282533f026260a1f5e0f9a313cf0ad2c1756e1751450eabbd8e107ae"
   },
   "illustrations": {
-    "cover.png": "9b12110b753f69779eea519ce14eb13dc7eb80e843341477c2a1515d10c98329",
+    "cover.png": "a7224a9001caed53a2d9c49aef570a453755d6f91a64af5b20bf404657b87195",
     "favicon.png": "295ea57a57da2748f1b9cced6dc17c4a160d3a57e5505b7e9e7558bffabe9c3f",
     "icons.png": "a35a22f9d8ae453787119b7d6e54463caef9defbc605222d1d7cc22e841ad7a2",
     "instruments.png": "1a92d235e4e471ac977d9cfceed5f7cd6f46234ce029be9b701ccae3a55ac208",
@@ -1416,6 +1423,7 @@
     "view-52.png": "ec6f5515a5ba8a68f26b0b83ae9df24b063364717b8a520034118173a8205bfb",
     "view-53.png": "52573b36e14ed1f080bdc89985d1d3af49b0d987bbe771557d7273031683a09d",
     "view-54.png": "99b618e50d019b47117f47db26ce907bc85d354f2f72675d3867c6739586d9fe",
-    "view-55.png": "933819e22292d42162969709f0101200532a86e8ce544777d3ba67b359e89934"
+    "view-55.png": "933819e22292d42162969709f0101200532a86e8ce544777d3ba67b359e89934",
+    "view-56.png": "963ea99c65d4bbab06c1023f0c9566aa19e215c8e7dc5221a77c690dcd3d8fc1"
   }
 }

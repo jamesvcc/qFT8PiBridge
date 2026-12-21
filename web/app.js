@@ -67,6 +67,7 @@ const icons = {
   pulse:'M2 12h5l3-8 4 16 3-8h5',
   power:'M14 2 5 14h6l-1 8 9-12h-6z',
   sun:'M7 12a5 5 0 1 0 10 0a5 5 0 1 0-10 0M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2',
+  paper:'M3 4h18v16H3zM6 8h12M6 12h5m-5 4h5m3-4h4v4h-4z',
   screen:'M2 4h20v13H2zM12 17v4m-5 0h10',
   link:'M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-2 2M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l2-2'
 };
@@ -217,6 +218,7 @@ const disclosures = {
   'Passwords':['link','Bridge and hotspot access'],
   'Station name and callsign':['bridge','Station identity'],
   'Display & Brightness':['sun','Wake, dim and sleep'],
+  'Display · Radio Face':['paper','E-paper layout and refresh timing'],
   'Display pages':['overview','First page and rotation interval'],
   'Screen and buttons':['screen','Output, orientation and shortcuts'],
   'Battery':['power','Monitor and low battery alert'],
@@ -533,6 +535,7 @@ function renderPaper(s) {
   faceActive=active && output.state==='active' && output.revision===cfg?.revision;
   if (!cfg || !Array.isArray(cfg.catalogue)) {
     faceWritable=false;
+    byId('paper-timing').textContent='';
     byId('paper-state').textContent='Settings unavailable';
     ep('diagnostics').replaceChildren();
     if (ep('source').value==='live') previewPaper();
@@ -554,15 +557,21 @@ function renderPaper(s) {
     'Saved settings changed elsewhere. Cancel to load the latest revision.' :
     (active?'V4 · '+output.state+(faceActive?' · applied':' · pending'):'Preview only · no V4 report')+
     ' · Saved interval '+cfg.interval+' s'+(faceWritable?'':' · Read only');
+  const timing=cfg.diagnostics || output?.face;
+  const when=timing?.next_check;
+  byId('paper-timing').textContent=active && timing?.reason
+    ? timing.reason+(Number.isFinite(when)?' · Next check '+new Date(when*1000).toLocaleTimeString():'')
+    : '';
   const details=ep('diagnostics');
   details.replaceChildren();
   const labels={display:'Display service',state:'Radio Face',refreshed:'Last refresh',full:'Last full refresh',
+    reason:'Refresh status',next_check:'Next check',error_kind:'Last fault type',
     recovered:'Last recovery',partials:'Partial refreshes',skipped:'Unchanged frames',errors:'Controller errors',
     wakes:'Controller wakes',bytes:'Image bytes sent',changed_bytes:'Bytes changed',duration_ms:'Refresh time (ms)'};
-  for (const [key,value] of Object.entries({display:active?'V4 · '+output.state:'No V4 report',...cfg.diagnostics})) {
+  for (const [key,value] of Object.entries({display:active?'V4 · '+output.state:'No V4 report',...timing})) {
     const term=document.createElement('dt'), data=document.createElement('dd');
     term.textContent=labels[key] || key.replaceAll('_',' ');
-    data.textContent=['refreshed','full','recovered'].includes(key) && Number.isFinite(value)
+    data.textContent=['refreshed','full','recovered','next_check'].includes(key) && Number.isFinite(value)
       ? new Date(value*1000).toLocaleString() : value ?? 'Unknown';
     details.append(term,data);
   }
