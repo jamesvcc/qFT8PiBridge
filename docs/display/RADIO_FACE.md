@@ -59,3 +59,12 @@ On the development host, 10 warm-ups and 300 serial renders plus packing per pro
 3. Test both orientations and every interval. Compare the retained image with the preview. Record BUSY widths and SPI bytes with a logic analyser. Check full and partial counts and wake events in diagnostics. Leave an unchanged image for 30 minutes and confirm no refresh. Exercise changing readings for 24 hours. Record residual images and daylight legibility before and after cleaning.
 4. Exercise manual closure, lost Wi-Fi, two clients, stale API, reconnect, service restart and approved shutdown. Check for misleading messages. Confirm standby has no recurring clock. Verify recovery after a simulated BUSY timeout on an isolated bench. Check that boot replaces stale content when eligible.
 5. Verify clean install, legacy conversion, rollback and recovery on spare media. Stop on audio loss, unexpected keying, overheating, or panel errors. Save the results with the hardware record. No physical result has been established here.
+
+## Pixel references
+
+The [reference sheet](radio-face-reference.png) contains four columns of actual one-bit output. The first row shows default, portable, desk and rotated configurations. The next four rows exercise states, all areas off, long identities, missing data, weak signal and audio and TX boundaries. Subsequent rows show each selectable complication in each compatible position in registry order. To regenerate from the repository root after reviewing an intentional change, run the following with Pillow and DejaVu installed.
+
+```sh
+PYTHONPATH=tests python3 -c 'from test_paper import reference_sheet; reference_sheet().save("docs/display/radio-face-reference.png")'
+python3 -m unittest discover -s tests -p test_paper.py
+```

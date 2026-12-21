@@ -149,3 +149,54 @@ class PaperTests(unittest.TestCase):
             with patch.object(epd_v4, "run_panel", side_effect=lambda read: epd_v4.serve(read)):
                 with self.assertRaises(BlockingIOError):
                     epd_v4.serve(lambda: {})
+
+    def test_reference_sheet(self):
+        from PIL import Image
+        sheet = reference_sheet()
+        with Image.open(ROOT/"docs/display/radio-face-reference.png") as expected:
+            self.assertEqual(sheet.size, expected.size)
+            # Compare each tile separately, allowing FreeType hinting differences.
+            for y in range(0, sheet.height, 132):
+                for x in range(0, sheet.width, 260):
+                    area = x, y, x+260, y+132
+                    actual = sheet.crop(area).tobytes()
+                    prior = expected.crop(area).tobytes()
+                    self.assertLess(sum((a ^ b).bit_count() for a,b in zip(actual, prior)), 1200, area)
+
+
+def reference_sheet():
+    """Tile real renderer outputs in catalogue order. Never touch GPIO."""
+    from copy import deepcopy
+    from PIL import Image
+    demo = paper.complications.DEMO
+    default = paper.DEFAULT
+    tiles = []
+
+    def add(status=demo, phase="Operating", **changes):
+        tiles.append(paper.render(status, dict(default, **changes), phase))
+
+    add()
+    add(slots=dict(default["slots"], A="runtime", D="battery"))
+    add(slots=dict(default["slots"], A="radio", D="utc"))
+    add(flip=True)
+    for phase in ("Standby", "Connection unavailable", "Bridge unavailable", "Shutting down",
+                  "Low battery", "Updating", "Starting"):
+        add(phase=phase)
+    add(slots=dict.fromkeys("ABCDEF", "off"))
+    for identity in (dict(callsign="M0ABC/1234567890"), dict(name="W"*40)):
+        add(dict(demo, identity=identity), "Standby")
+    add({})
+    add(dict(demo, power={}), slots=dict(default["slots"], A="runtime", D="battery"))
+    add(dict(demo, wifi_dbm=dict(value=-95)))
+    for changes in (dict(level_dbfs=0, clipping=True), dict(tx_armed=None, keyed=None),
+                    dict(activity="transmitting", keyed=None)):
+        sample = deepcopy(demo)
+        sample["information_server"]["value"].update(changes)
+        add(sample)
+    for key, positions in paper.complications.choices().items():
+        for position in positions:
+            add(slots={**dict.fromkeys("ABCDEF", "off"), position:key})
+    sheet = Image.new("1", (1040, ((len(tiles)+3)//4)*132), 1)
+    for index, frame in enumerate(tiles):
+        sheet.paste(frame, (5+260*(index%4), 5+132*(index//4)))
+    return sheet
