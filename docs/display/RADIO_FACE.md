@@ -1,6 +1,6 @@
 # Radio Face · Beta bench notes
 
-Open **Settings → Display · Radio Face**. Choose a letter, select a reading and check its example. Apply changes saves the whole face. Check diagnostics for acceptance by the display service. A pending image may be waiting for the next permitted refresh. Inspect the actual glass.
+Open **Settings → Display · Radio Face**. Select a number or tap the layout. The preview uses sample values even in Standby. Apply changes saves the layout. Use **Station → Support** for the physical test and support bundle. Check the panel by eye.
 
 ![Operating example](../manual/radio-face.png)
 ![Standby example](../manual/standby.png)
@@ -11,12 +11,12 @@ All three illustrations use synthetic data. The white canvas uses local DejaVu S
 | Area | Pixels from top | Default |
 |---|---|---|
 | Fixed | 0–24 | Product, connection or reported TX |
-| A | 25–39 | Client count and encryption |
-| B | 40–61 | Last sampled input level in dBFS |
-| C | 62–81 | Operating mode and dial |
-| D, E, F | 87–121 | Wi-Fi, Pi clock and TX |
+| 1 (A) | 25–39 | Client count and encryption |
+| 2 (B) | 40–61 | Last sampled input level in dBFS |
+| 3 (C) | 62–81 | Operating mode and dial |
+| 4–6 (D–F) | 87–121 | Wi-Fi, Pi clock and TX |
 
-For portable use try estimated Pi runtime in A and battery charge in D. For a desk station try radio model in A and UTC in D. A dash means unavailable. High audio by itself cannot confirm clipping. No audio peak, client platform, separate station call, locator or TX permission is inferred. See [operator instructions](../manual/index.html#screens).
+For portable use try estimated Pi runtime in 1 and battery charge in 4. For a desk station try radio model in 1 and UTC in 4. A dash means unavailable. High audio by itself cannot confirm clipping. No audio peak, client platform, separate station call, locator or TX permission is inferred. See [operator instructions](../manual/index.html#screens).
 
 ## Data and recovery
 
@@ -34,11 +34,11 @@ Old records convert in memory. The first save or test preserves the original as 
 
 ## Panel contract
 
-The [Waveshare guide](https://www.waveshare.com/wiki/2.13inch_e-Paper_HAT) and [V4 reference](https://github.com/waveshareteam/e-Paper/blob/master/RaspberryPi_JetsonNano/python/lib/waveshare_epd/epd2in13_V4.py) inform the experimental policy. Verify the black-and-white V4 before connecting. The product does not detect the revision electrically.
+The [Waveshare guide](https://www.waveshare.com/wiki/2.13inch_e-Paper_HAT) and [V4 reference](https://github.com/waveshareteam/e-Paper/blob/master/RaspberryPi_JetsonNano/python/lib/waveshare_epd/epd2in13_V4.py) inform the V4 policy. Verify the black-and-white V4 before connecting. The product does not detect the revision electrically.
 
 The packed frame has 250 rows of 16 bytes, including six padding bits per row. Compare with the last acknowledged frame before writing. Unchanged pictures cause no panel access for refresh. A base writes both RAM planes (8,000 payload bytes). A partial waveform transfers one whole plane (4,000 bytes). Region writes and electrical isolation of unchanged pixels remain unverified. No custom waveform is loaded.
 
-The [V4 specification, section on refresh methods](https://files.waveshare.com/upload/4/4e/2.13inch_e-Paper_V4_Specification.pdf#page=9) recommends a full image after five partials. Sleep at that bound and use a full waveform on the next changed frame. Other reasons to sleep include non-operating writes, 45 seconds idle and intervals longer than 45 seconds. Allow at least five seconds from write completion, or from service start without a valid same-boot marker. Use monotonic time for protection. Faults invalidate the baseline and delay retry for 180 seconds. These experimental values require hardware qualification. More frequent full writes can increase energy use and flashing.
+The [V4 specification, section on refresh methods](https://files.waveshare.com/upload/4/4e/2.13inch_e-Paper_V4_Specification.pdf#page=9) recommends a full image after five partials. Sleep at that bound and use a full waveform on the next changed frame. Other reasons to sleep include non-operating writes, 45 seconds idle and intervals longer than 45 seconds. Allow at least five seconds from write completion, or from service start without a valid same-boot marker. Use monotonic time for protection. Faults invalidate the baseline and delay retry for 180 seconds. These timings require hardware qualification. More frequent full writes can increase energy use and flashing.
 
 The optional display_output.face fields reason, next_check (Unix seconds) and error_kind describe the latest decision, projected check and last exception class. No exception text is exported. A check may skip identical pixels. Client, identity, shared dial and mode events can advance the next opportunity. Standby still requires two independent disconnect samples after operation. Monitor clock synchronisation when comparing timestamps.
 

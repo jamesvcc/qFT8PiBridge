@@ -415,7 +415,7 @@ def choose_screen(path):
     print("  3  HDMI")
     print("  4  Custom ST7789 · existing panel.json")
     print("  5  Virtual image")
-    print("  6  Experimental Waveshare 2.13 V4 B&W · Zero 2 W · SPI0 CE0 only")
+    print("  6  Waveshare 2.13 V4 B&W · Zero 2 W · SPI0 CE0 only")
     choice = input("Screen [1]: ").strip().lower() or "1"
     display = {"1": "none", "2": "mini", "3": "hdmi", "4": "st7789", "5": "image", "6": "epd-v4"}.get(choice, choice)
     if display == "epd-v4":

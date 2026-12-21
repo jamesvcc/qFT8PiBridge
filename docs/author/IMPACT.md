@@ -69,3 +69,7 @@ Aligned the cover, reader, release chapter and changelog with Radio Face. The ve
 ## Beta 6 · 21 December 2026
 
 Updated the Settings disclosure and its illustration, refresh timing and troubleshooting, API observations, installer message, bench procedure, release chapter and roadmap. The images on the panel use the existing renderer. Station wiring, bridge protocols, power calibration, network access and update mechanics are unchanged because scheduling acts only on shared snapshots and display output. The new icon uses the local outline set. Validate real SPI timing and power separately.
+
+## Beta 7 · 21 December 2026
+
+Updated Settings and Support tasks, numbered areas, controls inventory, diagnostic archive description, installer option, V4 matrix, roadmap, release notes and illustrated editions. Recaptured all console views and added the moved display test. The renderer, SPI timing, radio control, network configuration and wiring remain unchanged because this change edits presentation and filters support observations. The existing API accepts old preview requests and preserves saved layout keys. The owner decision changes presentation only. Existing physical qualification and protection requirements continue.

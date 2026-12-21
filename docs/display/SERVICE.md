@@ -72,6 +72,6 @@ On a Zero 2 W with a matching 240 × 240 Adafruit Mini PiTFT, choose **2**. Conf
 
 The [profile](mini-pitft-240.json) uses a 4 MHz clock and no GPIO reset. Verify the [pinout](https://learn.adafruit.com/adafruit-mini-pitft-135x240-color-tft-add-on-for-raspberry-pi/pinouts) and [panel geometry](https://learn.adafruit.com/adafruit-mini-pitft-135x240-color-tft-add-on-for-raspberry-pi/python-usage) before confirming. An existing panel.json is preserved. Use option 4 after checking it. Check all four corners with the alignment grid, then test the buttons. The preset has not been physically qualified.
 
-## Experimental V4
+## Waveshare 2.13-inch V4
 
 See the [screen chapter](../manual/index.html#screens) for installation, settings, pin assignments and rollback. Review the [manufacturer guide](https://www.waveshare.com/wiki/2.13inch_e-Paper_HAT) and [command reference](https://github.com/waveshareteam/e-Paper/blob/master/RaspberryPi_JetsonNano/python/lib/waveshare_epd/epd2in13_V4.py) before bench work. The driver uses the existing SPI and GPIO libraries. No vendor Python package is bundled. Only the 250 × 122 landscape canvas is supported, with an optional half turn. See [Radio Face](RADIO_FACE.md) for partial waveforms, full refresh guards and standby. Do not power cycle to force an update.

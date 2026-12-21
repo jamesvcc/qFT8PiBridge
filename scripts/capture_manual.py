@@ -321,17 +321,22 @@ def capture(page, out):
     page.locator("#paper > summary").click()
     page.locator("#ep-image[src]").wait_for()
     shot("screens", "Choose an area on Radio Face", "#ep-layout",
-         "ep-preview Select a region on the example|ep-areas Choose A to F by keyboard|ep-source Compare demonstration, current and standby images")
+         "ep-preview Select a region on the example|ep-areas Select area 1 to 6 by keyboard")
     page.locator("#area-D").click()
     page.locator("#ep-choice").select_option("bars")
     page.locator("#ep-interval").select_option("30")
     page.locator("#ep-image[src]").wait_for()
-    shot("screens", "Choose a Radio Complication and interval", "#ep-select",
-         "ep-choice Pick a compatible reading or Off|ep-detail Check the example and availability|ep-interval Set the opportunity to refresh|ep-flip Turn the image upside down")
+    shot("screens", "Choose content and refresh interval", "#ep-select",
+         "ep-choice Pick a compatible reading or Off|ep-detail Read the description|ep-interval Set the opportunity to refresh|ep-flip Turn the image upside down")
     shot("screens", "Apply or discard edits", "#paper-form .form-actions",
-         "ep-save Confirm the new face|ep-cancel Return to saved settings|ep-defaults Preview the original layout|ep-test Check a commissioned display after saving")
+         "ep-save Confirm the new face|ep-cancel Return to saved settings|ep-defaults Preview the original layout")
+    page.locator("#ep-cancel").click()
     page.locator("#paper > summary").click()
     shot("screens", "Find Radio Face in Settings", "#paper > summary")
+    data["hardware_settings"] = dict(state="known", revision="0"*16, browser_write=True, mode="configured", rotation=-1, origin=-1, width=240, height=240, grid=False, actions=None)
+    view("network")
+    page.locator("#task-support").click()
+    shot("support", "Test a commissioned V4 display", "#ep-support", "ep-test Confirm the test pattern")
     return figures
 
 

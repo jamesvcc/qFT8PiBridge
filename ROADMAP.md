@@ -2,14 +2,14 @@
 
 | Status | Scope | Evidence or next decision |
 |---|---|---|
-| Experimental | V4 Radio Face scheduling, priority dial updates and next check | [Measure real V4 behaviour](docs/display/RADIO_FACE.md) |
+| Implemented | V4 Radio Face, six numbered areas and support diagnostics | [Measure real V4 behaviour](docs/display/RADIO_FACE.md) |
 | Implemented | Bridge supervision, trusted-LAN console, recovery hotspot, optional displays and UPS | [Architecture](docs/architecture/README.md) |
 | Awaiting qualification | Installation, upgrade, interruption recovery and sustained operation | [Test both reference systems](docs/standards/FIELD-ACCEPTANCE.md) |
 | Experimental | Direct HDMI on Lite and board-specific accessories | Verify wake, rotation, controls, resource use and failure isolation on each combination |
 | Proposed for 1.1 | Wider radio and display coverage, stronger network diagnostics and measured battery estimates | Prioritise reproducible [field reports](SUPPORT.md) |
 | Under consideration | Additional operating roles | Requires a separate design and RF safety review |
 
-Future scope and dates depend on test results and maintainer approval.
+See the [1.1 release assessment](docs/standards/READINESS-1.1.md) for open decisions and tests.
 
 - Dedicated qFT8 bridge: Beta field testing of clean install, migration and rollback, connected client telemetry and receive-only CAT/audio on Zero 2 W and Pi 5. Compare runtime memory and CPU before drawing conclusions.
 
@@ -21,4 +21,4 @@ Qualify confirmed maintenance interruptions, the revised Overview and bridge set
 
 ### Beta development · 20 December 2026
 
-Join Wi-Fi manually using saved credentials. The experimental [V4 display guide](docs/manual/index.html#screens) covers Radio Face, its six configurable areas and retained information. Test only on spare media. Physical qualification, outdoor legibility and measured battery savings remain outstanding.
+Join Wi-Fi manually using saved credentials. The [V4 display guide](docs/manual/index.html#screens) covers Radio Face, its six configurable areas and retained information. Test only on spare media. Physical qualification, outdoor legibility and measured battery savings remain outstanding.

@@ -22,7 +22,7 @@
 #  Author:      James Currie-Cathey (G5JCC)
 #  Maintainer:  James Currie-Cathey (G5JCC)
 #
-#  Purpose:     Drive an experimental monochrome V4 panel.
+#  Purpose:     Drive the monochrome V4 panel.
 #
 # =============================================================================
 

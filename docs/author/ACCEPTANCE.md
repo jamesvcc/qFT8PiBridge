@@ -58,3 +58,7 @@ Radio Face edition. Local testing used simulated data, Chromium and a librsvg ad
 ## 1.1.0-beta.6 · 21 December 2026
 
 Field test candidate. Simulated slots exercise two cleaning cycles, standby, early dial changes and failed writes. Synthetic Chromium checks cover the Radio Face icon and timing text. Require exact revision CI. Glass, SPI waveforms, battery use, ghosting, physical print and Apple Books remain unverified.
+
+## 1.1.0-beta.7 · 21 December 2026
+
+The operator reported a working V4 on the earlier Beta. This is partial field evidence. Recheck the candidate on both reference boards and inspect an actual support archive. Automated tests use synthetic preview, controls and station data. Physical print, Apple Books, panel measurements and recovery sign-off remain open.

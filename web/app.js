@@ -365,25 +365,19 @@ function closePreview() {
 function previewPaper() {
   closePreview();
   if (!faceDraft || !byId('paper').open || document.hidden || byId('settings').hidden) return;
-  if (ep('source').value==='live' && faceSnapshot?.availability!=='current') {
-    ep('caption').textContent='Current readings unavailable.';
-    return;
-  }
-  const request=previewRequest, source=ep('source').value;
+  const request=previewRequest;
   ep('caption').textContent='Preparing preview…';
   previewTimer=setTimeout(async ()=>{
     try {
-      const requestedAt=new Date().toLocaleTimeString();
-      const response=await post('paper-preview',{values:faceDraft,source},5000);
+      const response=await post('paper-preview',{values:faceDraft,source:'demo'},5000);
       if (!response.ok) throw Error();
       const blob=await response.blob();
       if (request!==previewRequest) return;
       previewURL=URL.createObjectURL(blob);
       ep('image').src=previewURL;
-      ep('image').alt=ep('source').selectedOptions[0].text+' · 250 × 122';
-      ep('caption').textContent=source==='live' ?
-        'Snapshot requested at '+requestedAt+' · Switch previews to update' : ep('image').alt;
-      ep('targets').hidden=source!=='demo';
+      ep('image').alt='Radio Face layout with sample readings';
+      ep('caption').textContent='Layout preview · Sample values';
+      ep('targets').hidden=false;
       ep('targets').classList.toggle('turned',faceDraft.flip);
     } catch {
       if (request===previewRequest) ep('caption').textContent='Preview unavailable. Check the appliance and try again.';
@@ -404,7 +398,7 @@ function openFace() {
 }
 async function fetchCatalogue() {
   loadingCatalogue=true;
-  byId('paper-state').textContent='Loading Radio Complications…';
+  byId('paper-state').textContent='Loading layout…';
   try {
     const response=await fetch('/api/paper-catalogue',{cache:'no-store',signal:AbortSignal.timeout(5000)});
     if (!response.ok) throw Error();
@@ -423,7 +417,7 @@ async function fetchCatalogue() {
 }
 byId('paper').addEventListener('toggle',openFace);
 document.addEventListener('visibilitychange',openFace);
-ep('source').onchange=previewPaper;
+
 
 function faceDirty() {
   return faceDraft && faceSaved && (faceDraft.interval!==faceSaved.interval ||
@@ -432,7 +426,7 @@ function faceDirty() {
 function faceButtons() {
   const dirty=faceDirty(), locked=faceBusy || !faceWritable || faceSaved?.revision!==faceRevision;
   ep('save').disabled=locked || !dirty;
-  ep('test').disabled=locked || dirty || !faceActive;
+  ep('test').disabled=faceBusy || !faceWritable || Boolean(dirty) || !faceActive;
   ep('cancel').disabled=faceBusy || (!dirty && faceSaved?.revision===faceRevision);
   ep('defaults').disabled=faceBusy || !faceSaved;
   for (const key of ['interval','choice','flip']) ep(key).disabled=faceBusy;
@@ -440,16 +434,13 @@ function faceButtons() {
 function faceDetail() {
   const value=faceDraft.slots[selectedArea];
   const choice=faceSaved.catalogue.find(c=>c.id===value);
-  const group=choice?.group || '';
-  const glyph=/audio/i.test(group)?'audio':/power|battery/i.test(group)?'power':/time/i.test(group)?'clock':
-    /network|connect/i.test(group)?'network':/radio/i.test(group)?'bridge':
-    /client/i.test(group)?'clients':/system/i.test(group)?'chip':'screen';
-  ep('example').replaceChildren(icon(glyph),'Example · ',choice?.example || choice?.name || 'Unavailable');
-  ep('description').textContent=choice ? choice.description+' · '+choice.availability : 'Choose another complication.';
-  for (const area of faceAreas) {
+  ep('description').textContent=choice ? choice.description+
+    (choice.availability==='Available'?'':' '+choice.availability) : 'Choose another reading.';
+  for (const [index,area] of faceAreas.entries()) {
     const name=faceSaved.catalogue.find(c=>c.id===faceDraft.slots[area])?.name || 'Unavailable';
-    const compact={client:'Client',clock:'Pi clock',dial:'Mode & dial',meter:'Audio',wifi:'Wi-Fi',armed:'TX'};
-    byId('area-'+area).textContent=area+' · '+(compact[faceDraft.slots[area]] || name);
+    const number=String(index+1);
+    byId('area-'+area).textContent=number;
+    byId('area-'+area).setAttribute('aria-label','Area '+number+', '+name);
     byId('area-'+area).title=name;
     byId('area-'+area).setAttribute('aria-pressed',String(area===selectedArea));
     byId('target-'+area).classList.toggle('selected',area===selectedArea);
@@ -457,7 +448,7 @@ function faceDetail() {
 }
 function selectArea(area) {
   selectedArea=area;
-  ep('label').textContent='Radio Complication · '+area;
+  ep('label').textContent='Area '+(faceAreas.indexOf(area)+1)+' content';
   const picker=ep('choice'), groups=new Map();
   picker.replaceChildren();
   for (const item of faceSaved.catalogue) {
@@ -504,7 +495,6 @@ function editFace() {
 ep('interval').onchange=ep('flip').onchange=editFace;
 ep('choice').onchange=()=>{
   faceDraft.slots[selectedArea]=ep('choice').value;
-  ep('source').value='demo';
   faceDetail();
   editFace();
 };
@@ -522,23 +512,21 @@ function renderPaper(s) {
   faceSnapshot=s;
   const cfg=s.availability==='current' && s.paper && {...s.paper,catalogue:s.paper.catalogue ?? faceCatalogue};
   const output=s.display_output;
+  if (cfg && facePrior && cfg.revision===facePrior.revision && performance.now()<facePrior.until) return;
+  faceWritable=Boolean(cfg && s.hardware_settings?.browser_write);
+  const active=output?.backend==='epd-v4';
+  faceActive=active && output.state==='active' && output.revision===cfg?.revision;
+  ep('support').hidden=!active;
   if (cfg && !cfg.catalogue) {
-    faceWritable=false;
     faceButtons();
     if (byId('paper').open && !document.hidden && !byId('settings').hidden &&
         !loadingCatalogue && !catalogueFailed) fetchCatalogue();
     return;
   }
-  if (cfg && facePrior && cfg.revision===facePrior.revision && performance.now()<facePrior.until) return;
-  faceWritable=Boolean(cfg && s.hardware_settings?.browser_write);
-  const active=output?.backend==='epd-v4';
-  faceActive=active && output.state==='active' && output.revision===cfg?.revision;
   if (!cfg || !Array.isArray(cfg.catalogue)) {
     faceWritable=false;
-    byId('paper-timing').textContent='';
     byId('paper-state').textContent='Settings unavailable';
-    ep('diagnostics').replaceChildren();
-    if (ep('source').value==='live') previewPaper();
+    closePreview();
     faceButtons();
     return;
   }
@@ -551,55 +539,40 @@ function renderPaper(s) {
     loadFace(cfg);
   } else {
     if (changed) selectArea(selectedArea);
-    if (returning && ep('source').value==='live') previewPaper();
+    if (returning && byId('paper').open) previewPaper();
   }
   byId('paper-state').textContent=faceRevision!==cfg.revision ?
     'Saved settings changed elsewhere. Cancel to load the latest revision.' :
-    (active?'V4 · '+output.state+(faceActive?' · applied':' · pending'):'Preview only · no V4 report')+
-    ' · Saved interval '+cfg.interval+' s'+(faceWritable?'':' · Read only');
-  const timing=cfg.diagnostics || output?.face;
-  const when=timing?.next_check;
-  byId('paper-timing').textContent=active && timing?.reason
-    ? timing.reason+(Number.isFinite(when)?' · Next check '+new Date(when*1000).toLocaleTimeString():'')
-    : '';
-  const details=ep('diagnostics');
-  details.replaceChildren();
-  const labels={display:'Display service',state:'Radio Face',refreshed:'Last refresh',full:'Last full refresh',
-    reason:'Refresh status',next_check:'Next check',error_kind:'Last fault type',
-    recovered:'Last recovery',partials:'Partial refreshes',skipped:'Unchanged frames',errors:'Controller errors',
-    wakes:'Controller wakes',bytes:'Image bytes sent',changed_bytes:'Bytes changed',duration_ms:'Refresh time (ms)'};
-  for (const [key,value] of Object.entries({display:active?'V4 · '+output.state:'No V4 report',...timing})) {
-    const term=document.createElement('dt'), data=document.createElement('dd');
-    term.textContent=labels[key] || key.replaceAll('_',' ');
-    data.textContent=['refreshed','full','recovered','next_check'].includes(key) && Number.isFinite(value)
-      ? new Date(value*1000).toLocaleString() : value ?? 'Unknown';
-    details.append(term,data);
-  }
+    !faceWritable ? 'Read only' : '';
   faceButtons();
 }
 async function savePaper(test) {
+  const result=ep(test?'test-result':'note');
   if (faceBusy || ep(test?'test':'save').disabled) return;
   if (!confirm(test?'Show a test pattern on the physical panel?':'Apply Radio Face? Station details can remain visible after power loss.')) return;
   faceBusy=true;
   faceButtons();
-  const payload={revision:faceRevision,...(test?{test:true}:{values:faceDraft})};
+  const revision=test?faceSnapshot.paper.revision:faceRevision;
+  const payload={revision,...(test?{test:true}:{values:faceDraft})};
   try {
     const response=await post('settings/paper',payload);
     if (!response.ok) {
-      ep('note').textContent=response.status===409?'Settings changed. Cancel to reload.':
+      result.textContent=response.status===409?'Settings changed. Reload and try again.':
         response.status===429?'Please wait a moment and retry.':'Request rejected. Check settings and retry.';
       return;
     }
     const saved=await response.json();
-    facePrior={revision:faceRevision,until:performance.now()+12000};
-    faceSaved={...faceSaved,...payload.values,...saved};
-    faceRevision=saved.revision;
+    facePrior={revision,until:performance.now()+12000};
+    if (!test) {
+      faceSaved={...faceSaved,...payload.values,...saved};
+      faceRevision=saved.revision;
+    }
     faceActive=false;
-    byId('paper-state').textContent='Saved · awaiting display report';
-    ep('note').textContent=test?'Display test requested.':'Changes saved. Panel timing limits still apply.';
+    byId('paper-state').textContent='';
+    result.textContent=test?'Display test requested.':'Changes saved.';
     poll();
   } catch {
-    ep('note').textContent='Could not confirm the result. Reload before retrying.';
+    result.textContent='Could not confirm the result. Reload before retrying.';
   } finally {
     faceBusy=false;
     faceButtons();
@@ -775,7 +748,7 @@ function renderHardwareSettings(s) {
   byId('hardware-config-status').textContent = !valid ? 'Screen unavailable' :
     s.display_output?.state === 'fallback' ? 'Using the backup display' :
     s.display_output?.backend === 'hdmi' ? 'HDMI output active' :
-    installedScreen === 'epd-v4' ? 'V4 · see Display · e-Paper for settings and diagnostics.' :
+    installedScreen === 'epd-v4' ? 'Waveshare 2.13″ V4 · Edit the layout in Radio Face.' :
     ({ready:'Buttons ready',missing:'Buttons need a wiring profile. Run the installer over SSH.',
       failed:'Buttons unavailable. Check the wiring profile and GPIO access.'})[s.display_output?.buttons] || '';
   if (valid && (hwRevision !== cfg.revision || !hwDirty)) {
@@ -1864,7 +1837,6 @@ for (const field of document.querySelectorAll('section input, section select')) 
     fieldHelp[field.id] = {
       'ep-choice':'Choose a compatible reading for the selected area. Off leaves it blank. Unavailable readings can return when telemetry resumes.',
       'ep-interval':'How often to check for visible changes. Shorter intervals can use more power. Panel protection takes priority.',
-      'ep-source':'Demonstration data lets you select areas in the image. The appliance snapshot uses current readings. Standby shows the idle layout. Preview never refreshes the physical display.',
       'ep-flip':'Rotate the physical image by half a turn for an inverted enclosure.'
     }[field.id];
   }

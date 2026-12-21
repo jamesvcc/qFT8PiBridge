@@ -77,7 +77,7 @@ def check(page):
             paper.preview(current, route.request.post_data_json).save(png, format="PNG")
             route.fulfill(content_type="image/png", body=png.getvalue())
         elif path == "/api/settings/paper":
-            route.fulfill(json=dict(revision="b"*32, **route.request.post_data_json["values"]))
+            route.fulfill(json=dict(revision="b"*32, **route.request.post_data_json.get("values",paper.DEFAULT)))
         elif path == "/api/status":
             route.fulfill(json=current)
         elif path == "/api/settings/bridge":
@@ -453,10 +453,25 @@ def check(page):
                             diagnostics=dict(reason="Panel settling", next_check=1797873357))
     station["display_output"].update(backend="epd-v4", revision=station["paper"]["revision"])
     update(station)
+    page.locator('[data-view="network"]').click()
+    page.locator('#task-support').click()
+    expect(page.locator("#ep-test")).to_be_visible()
+    page.once("dialog", lambda dialog: dialog.accept())
+    with page.expect_request("http://localhost/api/settings/paper") as physical:
+        page.locator("#ep-test").click()
+    assert physical.value.post_data_json == dict(revision="initial", test=True)
+    expect(page.locator("#ep-test-result")).to_contain_text("requested")
+    station["paper"]["revision"] = "b"*32
+    station["display_output"]["revision"] = "b"*32
+    update(station)
+    page.locator('[data-view="settings"]').click()
     page.locator("#paper > summary").click()
     expect(page.locator("#paper > summary svg.glyph")).to_be_visible()
-    expect(page.locator("#paper-timing")).to_contain_text("Panel settling · Next check")
-    expect(page.locator("#ep-caption")).to_contain_text("Demonstration")
+    expect(page.locator("#ep-support")).to_be_hidden()
+    expect(page.locator("#paper-timing,#ep-source,#ep-diagnostics,#paper #ep-test")).to_have_count(0)
+    expect(page.locator("#paper")).not_to_contain_text("Panel settling")
+    expect(page.locator("#ep-areas button")).to_have_text(list("123456"))
+    expect(page.locator("#ep-caption")).to_contain_text("Layout preview")
     expect(page.locator("#ep-interval")).to_have_value("15")
     expect(page.locator("#ep-test")).to_be_enabled()
     for area in "ABCDEF":
@@ -466,13 +481,13 @@ def check(page):
     expect(page.locator("#ep-test")).to_be_disabled()
     page.locator("#ep-cancel").click()
     expect(page.locator("#ep-choice")).to_have_value("armed")
-    for source in ("live", "standby", "demo"):
-        with page.expect_request("http://localhost/api/paper-preview") as preview:
-            page.locator("#ep-source").select_option(source)
-        assert preview.value.post_data_json["source"] == source
-        page.locator("#ep-image[src]").wait_for()
+    page.locator("#ep-image[src]").wait_for()
+    expect(page.locator("#ep-areas button")).to_have_text(list("123456"))
     page.locator("#target-D").click()
     page.locator("#ep-choice").select_option("bars")
+    expect(page.locator("#ep-label")).to_have_text("Area 4 content")
+    expect(page.locator("#area-D")).to_have_text("4")
+    expect(page.locator("#area-D")).to_have_attribute("aria-label", "Area 4, Wi-Fi bars")
     page.locator("#ep-interval").select_option("30")
     page.locator("#ep-flip").check()
     page.once("dialog", lambda dialog: dialog.accept())

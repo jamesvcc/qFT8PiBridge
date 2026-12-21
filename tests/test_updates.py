@@ -456,6 +456,11 @@ class UpdateTests(unittest.TestCase):
         private = "PersonalSecret123"
         status = self.root / "status.json"
         status.write_text(json.dumps(dict(monotonic=0, status=dict(
+            display_output=dict(backend="epd-v4", state="active", revision=private,
+                                face=dict(state="Operating", reason="Panel settling",
+                                          error_kind=private, next_check=1000, partials=7,
+                                          errors=0, wakes=private, image=private)),
+            paper=dict(interval=15, revision=private, slots=dict(A=private)),
             identity=dict(callsign=private), recovery=dict(value=dict(ssid=private, mode="lan")),
             bridge_settings=dict(name=private), power=dict(value=dict(battery_percent=74)),
             bridge=dict(tcp_peers=dict(value=[private]))))))
@@ -472,6 +477,9 @@ class UpdateTests(unittest.TestCase):
                 self.assertIn(b"PermissionError",z.read("journal/qft8-bridge.json"))
                 self.assertIn("systemd",json.loads(z.read("manifest.json"))["missing"])
                 self.assertEqual(json.loads(z.read("station.json"))["data"]["power"]["battery_percent"],74)
+                face = json.loads(z.read("station.json"))["data"]["display"]["face"]
+                self.assertEqual(face, dict(state="Operating", reason="Panel settling", applied=True,
+                                            interval=15, next_check=1000, partials=7, errors=0))
                 for name in z.namelist():
                     self.assertNotIn(private.encode(), z.read(name))
 
