@@ -39,64 +39,83 @@ from qft8_appliance import browser_settings, epd_v4, paper, settings
 
 
 class PaperTests(unittest.TestCase):
+
     def setUp(self):
+        from copy import deepcopy
+        self.station = deepcopy(paper.complications.DEMO)
+        self.info = self.station["information_server"]["value"]
         self.cfg = dict(paper.DEFAULT, revision="initial")
-        self.station = dict(availability="current", identity=dict(name="SECRET", callsign="SECRET"),
-                            connection=dict(value=dict(mode="Hotspot", address="192.0.2.1",
-                                                       ssid="SECRET", password="SECRET")),
-                            information_server=dict(value=dict(sharing=True, clients=1,
-                                frequency_hz=14074000, mode="FT8", level_dbfs=0.0)))
+
+    def test_state(self):
+        self.assertEqual(paper.state(self.station), "Operating")
+        self.info.update(clients=2)
+        self.assertEqual(paper.state(self.station), "Operating")
+        self.info.update(clients=0)
+        self.assertEqual(paper.state(self.station), "Connection unavailable")
+        self.station["bridge"]["tcp_connections"]["value"] = 0
+        self.assertEqual(paper.state(self.station), "Standby")
+        self.info.update(health="fault")
+        self.assertEqual(paper.state(self.station), "Bridge unavailable")
+        self.info.update(client_closed=True)
+        self.assertEqual(paper.state(self.station), "Standby")
+        self.info.update(keyed=True)
+        self.assertEqual(paper.state(self.station), "Bridge unavailable")
+        self.assertEqual(paper.state({}), "Connection unavailable")
+        self.station["power"]["value"]["low_voltage_warning"] = True
+        self.assertEqual(paper.state(self.station), "Low battery")
 
     def test_matrix(self):
-        for page in paper.PAGES:
-            for profile in paper.PERIOD:
-                with self.subTest(page=page, profile=profile):
-                    cfg = dict(self.cfg, profile=profile, page=page)
-                    clock = epd_v4.Schedule()
-                    model = clock.pending(0, self.station, cfg)
-                    self.assertEqual(model[0], page)
-                    self.assertNotIn("SECRET", str(model))
-                    frame = paper.render(*model)
-                    self.assertEqual(frame.size, (250, 122))
+        from PIL import Image
+        off = dict.fromkeys("ABCDEF", "off")
+        base = paper.render(self.station, dict(self.cfg, slots=off), "Operating")
+        self.assertEqual(base.crop((0,25,250,122)).getextrema(), (1,1))
+        for item, slots in paper.complications.choices().items():
+            for slot in slots:
+                cfg = dict(paper.DEFAULT, slots={**off, slot:item})
+                with self.subTest(item=item, slot=slot):
+                    frame = paper.preview(self.station, dict(values=cfg, source="demo"))
                     self.assertEqual(len(epd_v4.packed(frame)), 4000)
-                    clock.commit(0, model, cfg["revision"])
-                    self.assertIsNone(clock.pending(179, {}, dict(cfg, revision="next")))
-                    self.assertIsNone(clock.pending(1800, self.station, cfg))
-                    self.assertTrue(clock.pending(86400, self.station, cfg))
-                    self.assertEqual(paper.lines({"reason":"stale"}, cfg, page)[0], "Stale snapshot")
+                    self.assertEqual(frame.rotate(180).tobytes(), paper.render(
+                        self.station, dict(cfg, flip=True), "Operating").tobytes())
+        for phase, name in (("Standby","standby"), ("Operating","radio-face"),
+                            ("Shutting down","shutdown")):
+            with Image.open(ROOT/"docs"/"manual"/(name+".png")) as reference:
+                self.assertEqual(reference.size, (250,122))
+                self.assertEqual(reference.mode, "1")
+                # FreeType rendering differs by distro. Compare layout, not rasteriser versions.
+                frame = paper.render(self.station, self.cfg, phase)
+                delta = sum((a ^ b).bit_count() for a,b in zip(frame.tobytes(), reference.tobytes()))
+                self.assertLess(delta, 1200)
 
-    def test_shared_and_private(self):
-        self.assertIn("0.0 dBFS", str(paper.lines(self.station, self.cfg, "Radio")))
-        self.station["information_server"]["value"]["sharing"] = False
-        self.assertEqual(paper.lines(self.station, self.cfg, "Radio")[0], "Bridge only")
-        self.assertNotIn("14.074", str(paper.lines(self.station, self.cfg, "Field")))
-        self.assertNotIn("192.0.2", str(paper.lines(self.station, self.cfg, "Connection")))
-        self.station["connection"]["value"]["ssid"] = "A" * 100
-        rows = paper.lines(self.station, dict(self.cfg, network=True), "Connection")
-        self.assertIn("192.0.2.1:8080", rows)
-        self.assertNotIn("SECRET", str(rows))
-
-    def test_rotation(self):
-        clock = epd_v4.Schedule()
-        cfg = dict(self.cfg, rotate=True, order=["Field", "Radio"], minutes=10)
-        clock.commit(0, clock.pending(0, self.station, cfg), cfg["revision"])
-        self.assertIsNone(clock.pending(599, self.station, cfg))
-        self.assertEqual(clock.pending(600, self.station, cfg)[0], "Radio")
-        for extra in (dict(profile="On demand"), dict(order=["Radio", "Radio"]),
-                      dict(minutes=5), dict(network=1), dict(password="sensitive")):
-            with self.assertRaises(ValueError):
-                paper.validate(dict(paper.DEFAULT, rotate=True, **extra))
-
-    def test_preferences(self):
+    def test_migration_and_recovery(self):
+        old = dict(page="Field", profile="Balanced", order=["Field"], rotate=False,
+                   minutes=30, network=False, name=False, callsign=False, battery=True,
+                   frequency=False, flip=True)
         with tempfile.TemporaryDirectory() as temp, patch.object(paper, "last_write", -1):
             path = Path(temp)/"paper.json"
-            payload = dict(values=dict(paper.DEFAULT, page="Radio"), revision="initial")
-            paper.change(payload, path)
-            self.assertEqual(paper.current(path)["page"], "Radio")
+            rec = json.dumps(dict(values=old, revision="a"*32))
+            path.write_text(rec)
+            cfg = paper.current(path)
+            self.assertEqual(cfg["slots"]["C"], "off")
+            self.assertTrue(cfg["flip"])
+            self.assertEqual(cfg["interval"], 15)
+            self.assertEqual(path.read_text(), rec)
+            payload = dict(values=paper.DEFAULT, revision=cfg["revision"])
+            new = paper.change(payload, path)
             with self.assertRaises(browser_settings.Conflict):
                 paper.change(payload, path)
+            paper.last_write = -1
+            paper.change(dict(revision=new["revision"], test=True), path)
+            self.assertEqual(path.with_suffix(".legacy").read_text(), rec)
             path.write_text("bad")
             self.assertIsNone(paper.current(path))
+
+    def test_invalid(self):
+        for extra in (dict(interval=1), dict(interval=True), dict(slots={}),
+                      dict(slots=dict(self.cfg["slots"], F="meter")), dict(flip=0),
+                      dict(version=3), dict(password="secret")):
+            with self.assertRaises(ValueError):
+                paper.validate(dict(paper.DEFAULT, **extra))
 
     def test_busy_timeout(self):
         with self.assertRaises(TimeoutError):
@@ -115,27 +134,18 @@ class PaperTests(unittest.TestCase):
                 path.write_text(json.dumps(dict(current=page, previous=page, revision="a"*16)))
                 self.assertEqual(browser_settings.load(path)["previous"]["page"], "network")
 
-    def test_preview_and_clock(self):
-        options = {k:v for k,v in paper.DEFAULT.items() if k not in ("order", "rotate", "minutes")}
-        self.assertTrue(paper.stamp(self.station).endswith("?"))
-        self.station["clock"] = {"value":"yes"}
-        self.assertFalse(paper.stamp(self.station).endswith("?"))
-        with patch.object(epd_v4, "present") as device:
+
+    def test_preview(self):
+        with patch.object(epd_v4, "panel") as device, patch.object(paper, "atomic") as write:
+            options = dict(values=paper.DEFAULT, source="live")
             self.assertEqual(paper.preview(self.station, options).size, (250,122))
             with self.assertRaises(ValueError):
                 paper.preview(self.station, dict(options, password="never"))
             device.assert_not_called()
+            write.assert_not_called()
 
     def test_exclusive_access(self):
         with tempfile.TemporaryDirectory() as folder, patch.object(epd_v4, "LAST", Path(folder)/"last"):
             with patch.object(epd_v4, "run_panel", side_effect=lambda read: epd_v4.serve(read)):
                 with self.assertRaises(BlockingIOError):
                     epd_v4.serve(lambda: {})
-
-    def test_panel_failure(self):
-        with tempfile.TemporaryDirectory() as folder, patch.object(epd_v4, "LAST", Path(folder)/"last"):
-            with patch.object(epd_v4, "present", side_effect=TimeoutError):
-                with self.assertRaises(TimeoutError):
-                    epd_v4.write_frame(paper.test_frame(False))
-                clock = epd_v4.Schedule(epd_v4.elapsed_guard())
-                self.assertIsNone(clock.pending(clock.last + 179, self.station, self.cfg))

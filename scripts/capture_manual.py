@@ -112,8 +112,10 @@ def capture(page, out):
            '/tokens.css':'assets/brand/tokens.css','/icon.svg':'assets/brand/icon.svg'}
     def route(r):
         path=r.request.url.removeprefix('http://localhost')
-        if path.startswith("/paper-") and path.endswith(".png"):
-            r.fulfill(path=out/path[1:])
+        if path == "/api/paper-preview":
+            png = io.BytesIO()
+            paper.preview(data, r.request.post_data_json).save(png, format="PNG")
+            r.fulfill(content_type="image/png", body=png.getvalue())
             return
         if path in files:
             r.fulfill(path=ROOT/files[path])
@@ -190,7 +192,7 @@ def capture(page, out):
     page.set_viewport_size(dict(width=760,height=1100))
     view('settings')
     for i,(ch,title,keys) in enumerate(PANELS):
-        area=f'#settings details:nth-of-type({i+1+(i>=4)})'
+        area=f'#settings > details:nth-of-type({i+1+(i>=4)+(i>=5)})'
         page.locator(area).evaluate('e=>e.open=true')
         if "bridge-name" in keys:
             page.wait_for_function("document.querySelector('#bridge-name').value.length > 0")
@@ -244,7 +246,7 @@ def capture(page, out):
     view('bridge')
     assert 'Closed' in page.locator('#session').inner_text() or 'error' in page.locator('#session').inner_text().lower()
     view('settings')
-    page.locator('#settings details:nth-of-type(4)').evaluate('e=>e.open=true')
+    page.locator('#settings > details:nth-of-type(4)').evaluate('e=>e.open=true')
     page.locator('#display-interval').fill('9')
     assert page.locator("#settings-apply").is_enabled()
     prompts=[]
@@ -313,13 +315,21 @@ def capture(page, out):
     view('network')
     page.locator('#task-checks').click()
     shot('station','Choose a station task','#network')
-    data["paper"]=dict(paper.DEFAULT,revision="initial")
-    data["display_output"]=dict(backend="epd-v4",state="active",revision="initial")
+    data["paper"] = dict(paper.DEFAULT, revision="initial", catalogue=complications.catalogue(complications.DEMO))
+    data["display_output"] = dict(backend="epd-v4", state="active", revision=data["paper"]["revision"])
     view("settings")
-    page.locator("#paper summary").click()
-    shot("screens","Choose a dashboard","#paper-gallery","dash0 Field overview|dash1 Network details|dash2 Radio snapshot|dash3 Pi power|dash4 Expedition label|ep-live Preview current appliance")
-    shot("screens","Order the rotation","#paper-rotation","ep-rotate Start or pause|seq0 Field position|seq1 Connection position|seq2 Radio position|seq3 Power position|seq4 Expedition position|ep-minutes Minimum dwell time")
-    shot("screens","Control retained information","#paper-options","ep-profile Choose refresh policy|ep-name Include name|ep-callsign Include callsign|ep-network Reveal network|ep-battery Show reserve|ep-frequency Include dial|ep-flip Invert orientation|ep-save Save choices|ep-refresh Request saved snapshot|ep-test Check orientation and edges")
+    page.locator("#paper > summary").click()
+    page.locator("#ep-image[src]").wait_for()
+    shot("screens", "Choose an area on Radio Face", "#ep-layout",
+         "ep-preview Select a region on the example|ep-areas Choose A to F by keyboard|ep-source Compare demonstration, current and standby images")
+    page.locator("#area-D").click()
+    page.locator("#ep-choice").select_option("bars")
+    page.locator("#ep-interval").select_option("30")
+    page.locator("#ep-image[src]").wait_for()
+    shot("screens", "Choose a Radio Complication and interval", "#ep-select",
+         "ep-choice Pick a compatible reading or Off|ep-detail Check the example and availability|ep-interval Set the opportunity to refresh|ep-flip Turn the image upside down")
+    shot("screens", "Apply or discard edits", "#paper-form .form-actions",
+         "ep-save Confirm the new face|ep-cancel Return to saved settings|ep-defaults Preview the original layout|ep-test Check a commissioned display after saving")
     return figures
 
 
@@ -328,14 +338,13 @@ if __name__=='__main__':
     target=Path(sys.argv[1]) if len(sys.argv)>1 else OUT
     target.mkdir(exist_ok=True,parents=True)
     sys.path.insert(0,str(ROOT/'src'))
-    from qft8_appliance import display, paper
+    from qft8_appliance import complications, display, paper
     status=fixture()
     status['connection']=sample(dict(mode='Wi-Fi',device='wlan0',ssid='Field demo',address='192.0.2.8'))
     status['recovery']=sample(None)
     status['power']['value']['battery_percent']=98
-    cfg=dict(paper.DEFAULT,network=True,name=True)
-    for i,name in enumerate(paper.PAGES):
-        paper.render(name,paper.lines(status,cfg,name),"2026-12-20 12:00Z").save(target/f"paper-{i}.png")
+    for state, filename in (("Operating", "radio-face"), ("Standby", "standby"), ("Shutting down", "shutdown")):
+        paper.render(complications.DEMO, paper.DEFAULT, state).save(target / (filename + ".png"))
     for panel in display.PAGES:
         display.render(status,240,240,panel).save(target/('panel-'+panel+'.png'))
     display.hdmi_image(display.hdmi_model(status),1280,720).save(target/'panel-hdmi.png')

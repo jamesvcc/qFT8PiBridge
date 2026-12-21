@@ -612,9 +612,20 @@ def control(request, reply, cycle=None):
             host.run("date", "--set=@" + str(stamp))
         else:
             quiesce(cycle=cycle)
+            # Best-effort presentation hint only. Never gate or delay poweroff on the panel.
+            marker = Path("/run/qft8-radio-face-shutdown")
+            if action == "shutdown":
+                try:
+                    host.atomic_text(marker, str(time.monotonic()), 0o644)
+                except OSError:
+                    pass
             try:
                 command("systemctl", "--no-block", "poweroff" if action == "shutdown" else "reboot")
             except Exception:
+                try:
+                    marker.unlink(missing_ok=True)
+                except OSError:
+                    pass
                 resume(cycle)
                 raise
     reply({"revision": secrets.token_hex(8)})

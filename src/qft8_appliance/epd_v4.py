@@ -29,6 +29,8 @@
 """Only the explicitly commissioned Zero 2 W SPI0 CE0 configuration."""
 import fcntl
 import json
+import signal
+from contextlib import ExitStack, contextmanager, suppress
 import time
 from pathlib import Path
 
@@ -36,7 +38,10 @@ from . import hardware_settings, paper
 from .settings import atomic
 
 FLOOR = 180
-DAILY = 86400
+PARTIAL_GUARD = 5
+MAX_PARTIALS = 5
+IDLE = 20
+SHUTDOWN = Path("/run/qft8-radio-face-shutdown")
 LAST = Path("/run/qft8-display/last-full.json")
 RESET, DC, BUSY, POWER = 17, 25, 24, 18
 
@@ -58,8 +63,43 @@ def packed(frame):
     return padded.tobytes()
 
 
-def present(frame):
-    """See Waveshare epd2in13_V4 full refresh command table."""
+def transfer(command, reset, busy, image, partial):
+    """Waveshare epd2in13_V4.py init/displayPartBaseImage/displayPartial.
+
+    Keep the vendor's full RAM window even for a partial waveform. A
+    smaller SPI region has not been qualified. Reinitialise for every base.
+    """
+    reset(partial)
+    wait_idle(busy)
+    if partial:
+        command(0x3c, [0x80])
+    else:
+        command(0x12)
+        wait_idle(busy)
+    for op, data in ((1, [249, 0, 0]), (17, [3]), (0x44, [0, 15]),
+                     (0x45, [0, 0, 249, 0]), (0x4e, [0]), (0x4f, [0, 0])):
+        command(op, data)
+    if not partial:
+        command(0x3c, [5])
+        command(0x21, [0, 128])
+        command(0x18, [128])
+        wait_idle(busy)
+    command(0x24, image)
+    if not partial:
+        command(0x26, image)
+    command(0x22, [0xff if partial else 0xf7])
+    command(0x20)
+    deadline = time.monotonic() + .2
+    while not busy():
+        if time.monotonic() >= deadline:
+            raise RuntimeError("No panel acknowledgement")
+        time.sleep(.002)
+    wait_idle(busy)
+
+
+@contextmanager
+def panel():
+    """One bounded burst. Power loss invalidates the controller's base."""
     import gpiod
     import spidev
     from gpiod.line import Direction, Value
@@ -84,81 +124,158 @@ def present(frame):
         def busy():
             return pins.get_value(BUSY) == Value.ACTIVE
 
+        def reset(partial):
+            sequence = ((0, .001), (1, .002)) if partial else ((1, .02), (0, .002), (1, .02))
+            for level, delay in sequence:
+                set_pin(RESET, level)
+                time.sleep(delay)
+
         try:
             spi.open(0, 0)
             spi.mode = 0
             spi.max_speed_hz = 4000000
             set_pin(POWER, True)
-            for level, delay in ((1, .02), (0, .002), (1, .02)):
-                set_pin(RESET, level)
-                time.sleep(delay)
-            wait_idle(busy)
-            command(0x12)
-            wait_idle(busy)
-            for op, data in ((1, [249, 0, 0]), (17, [3]), (0x44, [0, 15]),
-                             (0x45, [0, 0, 249, 0]), (0x4e, [0]), (0x4f, [0, 0]),
-                             (0x3c, [5]), (0x21, [0, 128]), (0x18, [128])):
-                command(op, data)
-            wait_idle(busy)
-            command(0x24, packed(frame))
-            command(0x22, [0xf7])
-            command(0x20)
-            time.sleep(.1)
+            yield lambda data, part: transfer(command, reset, busy, data, part)
             if not busy():
-                raise RuntimeError("No panel acknowledgement")
-            wait_idle(busy)
-            command(0x10, [1])
-            time.sleep(2)
+                command(0x10, [1])
+                time.sleep(2)
         finally:
-            set_pin(POWER, False)
-            spi.close()
+            try:
+                set_pin(POWER, False)
+            finally:
+                spi.close()
 
 
-class Schedule:
-    def __init__(self, last=-DAILY):
-        self.last = last
-        self.previous = self.rev = self.page = None
-
-    def pending(self, now, status, cfg):
-        elapsed = now - self.last
-        if elapsed < FLOOR:
-            return
-        changed = cfg["revision"] != self.rev
-        page = cfg["page"] if changed else self.page
-        if not changed and elapsed < DAILY:
-            if cfg["rotate"]:
-                if elapsed < cfg["minutes"] * 60:
-                    return
-                order = cfg["order"]
-                page = order[(order.index(page)+1) % len(order)]
-            elif elapsed < paper.PERIOD[cfg["profile"]]:
-                return
-        rows = paper.lines(status, cfg, page)
-        if changed or elapsed >= DAILY or (page, rows) != self.previous:
-            return page, rows
-
-    def commit(self, now, model, revision):
-        self.last, self.previous, self.rev, self.page = now, model, revision, model[0]
+def boot_id():
+    return Path("/proc/sys/kernel/random/boot_id").read_text().strip()
 
 
 def elapsed_guard():
     """Keep a conservative guard through service restarts and boot."""
     try:
         marker = json.loads(LAST.read_text())
-        if marker["boot"] == Path("/proc/sys/kernel/random/boot_id").read_text().strip():
-            return min(time.monotonic(), float(marker["time"]))
+        if marker["boot"] == boot_id() and 0 <= marker["time"] <= time.monotonic():
+            return marker["time"]
     except (OSError, ValueError, KeyError, TypeError):
         pass
     return time.monotonic()
 
 
-def write_frame(frame):
-    boot = Path("/proc/sys/kernel/random/boot_id").read_text().strip()
-    atomic(LAST, json.dumps(dict(boot=boot, time=time.monotonic())), 0o600)
+def mark():
+    atomic(LAST, json.dumps(dict(boot=boot_id(), time=time.monotonic())), 0o600)
+
+
+def shutting_down():
     try:
-        present(frame)
-    finally:
-        atomic(LAST, json.dumps(dict(boot=boot, time=time.monotonic())), 0o600)
+        return 0 <= time.monotonic() - float(SHUTDOWN.read_text()) <= 60
+    except (OSError, ValueError):
+        return False
+
+
+class Schedule:
+    """Single writer, no frame queue. Re-read the latest snapshot on eligibility."""
+
+    def __init__(self, last=-FLOOR):
+        self.last = self.base = last
+        self.next_due = self.burst = 0
+        self.previous = self.rev = self.writer = self.tested = None
+        self.disconnect_sample = self.identity = None
+        self.resources = ExitStack()
+        self.failed = False
+        self.face = dict(state="Starting", refreshed=None, full=None, recovered=None,
+                         partials=0, skipped=0, errors=0, wakes=0, bytes=0,
+                         changed_bytes=0, duration_ms=0)
+
+    def sleep(self):
+        self.writer = None
+        self.resources.close()
+
+    def fault(self):
+        self.failed = True
+        self.face["errors"] += 1
+        self.last = self.base = time.monotonic()
+        with suppress(OSError, RuntimeError):
+            self.sleep()
+
+    def write(self, image, state, interval):
+        started = time.monotonic()
+        partial = self.writer is not None
+        mark()
+        try:
+            if not partial:
+                self.writer = self.resources.enter_context(panel())
+                self.face["wakes"] += 1
+            self.writer(image, partial)
+            self.burst = self.burst + 1 if partial else 0
+            if state != "Operating" or self.burst >= MAX_PARTIALS or interval > IDLE:
+                self.sleep()
+        finally:
+            mark()
+        self.last = time.monotonic()
+        stamp = int(time.time())
+        if partial:
+            self.face["partials"] += 1
+        else:
+            self.base = self.last
+            self.face["full"] = stamp
+        if self.failed:
+            self.face["recovered"] = stamp
+        self.failed = False
+        changed = (len(image) if self.previous is None else
+                   sum(a != b for a, b in zip(image, self.previous)))
+        self.face.update(refreshed=stamp, state=state, changed_bytes=changed,
+                         duration_ms=round((self.last - started) * 1000))
+        self.face["bytes"] += len(image) * (1 if partial else 2)
+        self.previous = image
+
+    def tick(self, status, cfg):
+        now = time.monotonic()
+        state = "Shutting down" if shutting_down() else paper.state(status)
+        rev = cfg["revision"]
+        if (cfg.get("test") and self.rev is not None and rev != self.tested
+                and state in ("Standby", "Operating")):
+            state = "Testing"
+        if self.writer and now - self.last >= IDLE:
+            self.sleep()
+        # Debounce the final client leaving using two separate collector
+        # snapshots. A second read of the same cache is not confirmation.
+        sample = status.get("observed_at")
+        if state == "Standby" and self.face["state"] == "Operating" and sample is not None:
+            if self.disconnect_sample is None:
+                self.disconnect_sample = sample
+            if sample == self.disconnect_sample:
+                return "waiting"
+        else:
+            self.disconnect_sample = None
+        identity = status.get("identity") or {}
+        label = identity.get("callsign") or identity.get("name")
+        event = state != self.face["state"] or rev != self.rev or label != self.identity
+        if not event and not self.failed and (state == "Standby" or now < self.next_due):
+            return "active"
+        if now - self.last < PARTIAL_GUARD or (not self.writer and now - self.base < FLOOR):
+            return "fault" if self.failed else "waiting" if event else "active"
+        frame = (paper.test_frame(cfg["flip"]) if state == "Testing"
+                 else paper.render(status, cfg, state))
+        image = packed(frame)
+        if self.failed or image != self.previous:
+            self.write(image, state, cfg["interval"])
+        else:
+            self.face["skipped"] += 1
+            self.face["state"] = state
+        self.rev = rev
+        self.identity = label
+        if cfg.get("test"):
+            self.tested = rev
+        # Anchor opportunities just after a UTC slot. Re-evaluate phase
+        # each cycle, never basing electrical guard times on the wall clock.
+        interval = cfg["interval"]
+        delay = interval
+        if interval == 15:
+            delay = 15 - ((time.time() - 1) % 15)
+            if delay < PARTIAL_GUARD:
+                delay += 15
+        self.next_due = time.monotonic() + delay
+        return "testing" if state == "Testing" else "active"
 
 
 def serve(read):
@@ -167,55 +284,50 @@ def serve(read):
         run_panel(read)
 
 
+ERRORS = (OSError, ValueError, RuntimeError, ImportError, TypeError, KeyError, AttributeError)
+
+
 def run_panel(read):
     schedule = Schedule(elapsed_guard())
-    failed = False
-    tested = None
+    stopping = False
+
+    def stop(*_):
+        nonlocal stopping
+        stopping = True
+
+    previous = signal.signal(signal.SIGTERM, stop)
     try:
-        while True:
-            state = "waiting"
-            prefs = hardware_settings.current(writable=True)
-            mode = prefs.get("mode")
+        while not stopping:
+            mode = None
             try:
+                prefs = hardware_settings.current(writable=True)
+                mode = prefs.get("mode")
                 cfg = paper.current()
                 if not cfg or prefs.get("state") != "known":
                     raise ValueError
                 if mode == "configured":
-                    now = time.monotonic()
-                    status = read()
-                    model = schedule.pending(now, status, cfg)
-                    if model:
-                        schedule.last = now
-                        if cfg.get("test") and cfg["revision"] != tested and schedule.rev is not None:
-                            write_frame(paper.test_frame(cfg["flip"]))
-                            schedule.last = time.monotonic()
-                            tested = cfg["revision"]
-                        else:
-                            write_frame(paper.render(*model, stamp=paper.stamp(status), flip=cfg["flip"]))
-                            schedule.commit(time.monotonic(), model, cfg["revision"])
-                        failed = False
-                    if failed:
-                        state = "fault"
-                    elif schedule.rev == cfg["revision"]:
-                        state = "active"
-                    elif tested == cfg["revision"]:
-                        state = "testing"
+                    state = schedule.tick(read(), cfg)
                 else:
+                    schedule.sleep()
                     state = "paused"
-            except (OSError, ValueError, RuntimeError, ImportError, TypeError, KeyError, AttributeError):
+            except ERRORS:
+                schedule.fault()
                 state = "fault"
-                failed = True
-                schedule.last = time.monotonic()
-                schedule.rev = None
             record = dict(monotonic=time.monotonic(), backend="epd-v4", state=state,
-                          mode=mode, revision=schedule.rev, light="unsupported", buttons="missing")
+                          mode=mode, revision=schedule.rev, light="unsupported", buttons="missing",
+                          face=schedule.face)
             atomic(hardware_settings.REPORT, json.dumps(record), 0o644)
-            time.sleep(5)
+            if not stopping:
+                time.sleep(min(2, max(.25, schedule.next_due - time.monotonic()))
+                           if schedule.next_due > time.monotonic() else 2)
     except KeyboardInterrupt:
-        if (schedule.rev and not failed and time.monotonic() - schedule.last >= FLOOR
-                and hardware_settings.current(writable=True).get("mode") == "configured"):
-            try:
-                write_frame(paper.render("Display stopping", ("qFT8PiBridge", "Check station locally",
-                                                                "Power state unknown"), flip=cfg["flip"]))
-            except (OSError, ValueError, RuntimeError, ImportError, TypeError):
-                pass
+        pass
+    finally:
+        # Service restart and host shutdown both send SIGTERM. Only the
+        # authorised worker can request a shutdown image. Never wait out a guard.
+        with suppress(*ERRORS):
+            if shutting_down() and hardware_settings.current(writable=True).get("mode") == "configured":
+                schedule.tick(read(), paper.current())
+        with suppress(*ERRORS):
+            schedule.sleep()
+        signal.signal(signal.SIGTERM, previous)

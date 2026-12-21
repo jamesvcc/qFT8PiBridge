@@ -42,9 +42,10 @@ for (const button of document.querySelectorAll('[data-view]')) {
       if (!shell.hasAttribute('src')) shell.src = '/terminal/login';
     } else shell.removeAttribute('src');
     byId('wifi-key').value = '';
-    if (button.dataset.view !== "settings") closePreview();
+    if (button.dataset.view !== "settings") { closePreview(); faceCatalogue=null; }
     if (button.dataset.view !== 'settings') byId('secret').value = byId('repeat').value = '';
     for (const name of ['overview','bridge','power','network','update','settings','terminal']) byId(name).hidden = name !== button.dataset.view;
+    if (button.dataset.view==='settings') openFace();
   });
 }
 const icons = {
@@ -344,111 +345,259 @@ function dashboard(s) {
 
 let settingsRevision = null, settingsDirty = false, settingsWritable = false;
 let settingsBusy = false, settingsCanRestore = false;
-let paperPrior, paperRevision, paperDirty = false;
-const dashboardNames = Array.from(document.querySelectorAll('[name=dashboard]'), el=>el.value);
-const paperFlags = ['rotate','name','callsign','network','battery','frequency','flip'];
-function renderPaper(s) {
-  const cfg = s.availability === 'current' && s.paper;
-  if (cfg && paperPrior && cfg.revision===paperPrior.revision && performance.now()<paperPrior.until) return;
-  if (cfg) paperPrior=null;
-  const output = s.display_output;
-  const active = output?.backend === 'epd-v4';
-  byId('paper-state').textContent = !cfg ? 'Settings unavailable' :
-    (active ? 'V4 · '+output.state+(output.revision === cfg.revision ? ' · applied' : ' · pending') :
-    'Preview only · no V4 report')+' · Saved '+cfg.page+' · '+cfg.profile;
-  byId('ep-save').disabled = !cfg || !s.hardware_settings?.browser_write;
-  byId('ep-refresh').disabled = paperDirty || byId('ep-save').disabled || !active || output.state==='paused';
-  byId('ep-test').disabled=byId('ep-refresh').disabled || output?.state!=='active';
-  if (!cfg || paperDirty || cfg.revision === paperRevision) return;
-  paperRevision = cfg.revision;
-  dashboardNames.forEach((name,i)=>{
-    byId('dash'+i).checked = name === cfg.page;
-    byId('seq'+i).value = cfg.order.indexOf(name)+1;
-  });
-  for (const k of paperFlags) byId('ep-'+k).checked=cfg[k];
-  for (const k of ['minutes','profile']) byId('ep-'+k).value=cfg[k];
-}
-let previewURL, previewRequest=0;
+// Keep the revision that opened the editor until a save succeeds or edits are discarded.
+const faceDefaults = {version:2,slots:{A:'client',B:'meter',C:'dial',D:'wifi',E:'clock',F:'armed'},interval:15,flip:false};
+const faceAreas = Object.keys(faceDefaults.slots);
+const ep = key => byId('ep-'+key);
+let faceSaved, faceDraft, faceRevision, facePrior, faceWritable, faceActive, faceBusy=false;
+let selectedArea='A', previewRequest=0, previewURL, previewTimer;
+
 function closePreview() {
   previewRequest++;
+  clearTimeout(previewTimer);
   if (previewURL) URL.revokeObjectURL(previewURL);
   previewURL=null;
-  byId('ep-image').removeAttribute('src');
-  byId('ep-preview').hidden=true;
+  ep('image').removeAttribute('src');
+  ep('targets').hidden=true;
 }
-byId('paper-form').oninput=()=>{
-  paperDirty=true;
-  byId('ep-test').disabled=byId('ep-refresh').disabled=true;
+function previewPaper() {
   closePreview();
-};
-byId('ep-close').onclick=closePreview;
-byId('paper').addEventListener('toggle',()=>{if (!byId('paper').open) closePreview();});
-document.addEventListener('visibilitychange',()=>{if (document.hidden) closePreview();});
-async function previewPaper(i,live) {
-  closePreview();
-  const id=previewRequest, image=byId('ep-image');
-  const page=dashboardNames[i], caption=byId('ep-caption');
-  const flip=byId('ep-flip').checked;
-  const options={page,profile:byId('ep-profile').value};
-  for (const key of paperFlags) if (key!=='rotate') options[key]=byId('ep-'+key).checked;
-  image.classList.toggle('turned',flip && !live);
-  try {
-    if (live) {
-      const response=await post('paper-preview',options,5000);
+  if (!faceDraft || !byId('paper').open || document.hidden || byId('settings').hidden) return;
+  if (ep('source').value==='live' && faceSnapshot?.availability!=='current') {
+    ep('caption').textContent='Current readings unavailable.';
+    return;
+  }
+  const request=previewRequest, source=ep('source').value;
+  ep('caption').textContent='Preparing preview…';
+  previewTimer=setTimeout(async ()=>{
+    try {
+      const requestedAt=new Date().toLocaleTimeString();
+      const response=await post('paper-preview',{values:faceDraft,source},5000);
       if (!response.ok) throw Error();
       const blob=await response.blob();
-      if (id!==previewRequest) return;
+      if (request!==previewRequest) return;
       previewURL=URL.createObjectURL(blob);
+      ep('image').src=previewURL;
+      ep('image').alt=ep('source').selectedOptions[0].text+' · 250 × 122';
+      ep('caption').textContent=source==='live' ?
+        'Snapshot requested at '+requestedAt+' · Switch previews to update' : ep('image').alt;
+      ep('targets').hidden=source!=='demo';
+      ep('targets').classList.toggle('turned',faceDraft.flip);
+    } catch {
+      if (request===previewRequest) ep('caption').textContent='Preview unavailable. Check the appliance and try again.';
     }
-    caption.textContent=page+(live?' · Current appliance snapshot':' · Example data');
-    image.alt=caption.textContent;
-    image.src=previewURL || '/paper-'+i+'.png';
-    byId('ep-preview').hidden=false;
-    byId('ep-close').focus();
-    byId('ep-preview').scrollIntoView({block:'nearest'});
+  },150);
+}
+// Load metadata only while editing. Keep the regular appliance snapshots small.
+let faceSnapshot, faceCatalogue, loadingCatalogue=false, catalogueFailed=false;
+function openFace() {
+  closePreview();
+  if (!byId('paper').open || document.hidden || byId('settings').hidden) {
+    faceCatalogue=null;
+    return;
+  }
+  catalogueFailed=false;
+  if (faceSnapshot) renderPaper(faceSnapshot);
+  if (faceSnapshot?.availability==='current' && faceSnapshot?.paper?.catalogue) previewPaper();
+}
+async function fetchCatalogue() {
+  loadingCatalogue=true;
+  byId('paper-state').textContent='Loading Radio Complications…';
+  try {
+    const response=await fetch('/api/paper-catalogue',{cache:'no-store',signal:AbortSignal.timeout(5000)});
+    if (!response.ok) throw Error();
+    const catalogue=await response.json();
+    if (!Array.isArray(catalogue) || !catalogue.length) throw Error();
+    if (!byId('paper').open || document.hidden || byId('settings').hidden) return;
+    faceCatalogue=catalogue;
+    renderPaper(faceSnapshot);
+    previewPaper();
   } catch {
-    if (id===previewRequest) byId('ep-note').textContent='Preview unavailable. Check the connection and display libraries.';
+    catalogueFailed=true;
+    byId('paper-state').textContent='Could not load choices. Close and reopen Radio Face to retry.';
+  } finally {
+    loadingCatalogue=false;
   }
 }
-dashboardNames.forEach((name,i)=>{
-  byId('zoom'+i).onclick=e=>{e.preventDefault();previewPaper(i,false);};
-});
-byId('ep-live').onclick=()=>{
-  const i=dashboardNames.indexOf(byId('paper-form').elements.dashboard.value);
-  if (i>=0) previewPaper(i,true);
-};
-async function savePaper(refresh) {
-  const note=byId('ep-note'), payload={revision:paperRevision};
-  if (refresh) payload[refresh]=true;
-  else {
-    const slots=dashboardNames.map((name,i)=>[Number(byId('seq'+i).value),name])
-      .filter(([n])=>n).sort((a,b)=>a[0]-b[0]);
-    const values={page:byId('paper-form').elements.dashboard.value,order:slots.map(x=>x[1]),
-      minutes:Number(byId('ep-minutes').value),profile:byId('ep-profile').value};
-    for (const k of paperFlags) values[k]=byId('ep-'+k).checked;
-    const min={Balanced:10,Expedition:30,Responsive:5}[values.profile];
-    if (!slots.length || new Set(slots.map(x=>x[0])).size!==slots.length ||
-        (values.rotate && (!min || values.minutes<min || slots.length<2 || !values.order.includes(values.page)))) {
-      note.textContent='Choose unique positions. Rotation needs two or more pages including the default and a compatible interval.';
-      return;
-    }
-    payload.values=values;
+byId('paper').addEventListener('toggle',openFace);
+document.addEventListener('visibilitychange',openFace);
+ep('source').onchange=previewPaper;
+
+function faceDirty() {
+  return faceDraft && faceSaved && (faceDraft.interval!==faceSaved.interval ||
+    faceDraft.flip!==faceSaved.flip || faceAreas.some(k=>faceDraft.slots[k]!==faceSaved.slots[k]));
+}
+function faceButtons() {
+  const dirty=faceDirty(), locked=faceBusy || !faceWritable || faceSaved?.revision!==faceRevision;
+  ep('save').disabled=locked || !dirty;
+  ep('test').disabled=locked || dirty || !faceActive;
+  ep('cancel').disabled=faceBusy || (!dirty && faceSaved?.revision===faceRevision);
+  ep('defaults').disabled=faceBusy || !faceSaved;
+  for (const key of ['interval','choice','flip']) ep(key).disabled=faceBusy;
+}
+function faceDetail() {
+  const value=faceDraft.slots[selectedArea];
+  const choice=faceSaved.catalogue.find(c=>c.id===value);
+  const group=choice?.group || '';
+  const glyph=/audio/i.test(group)?'audio':/power|battery/i.test(group)?'power':/time/i.test(group)?'clock':
+    /network|connect/i.test(group)?'network':/radio/i.test(group)?'bridge':
+    /client/i.test(group)?'clients':/system/i.test(group)?'chip':'screen';
+  ep('example').replaceChildren(icon(glyph),'Example · ',choice?.example || choice?.name || 'Unavailable');
+  ep('description').textContent=choice ? choice.description+' · '+choice.availability : 'Choose another complication.';
+  for (const area of faceAreas) {
+    const name=faceSaved.catalogue.find(c=>c.id===faceDraft.slots[area])?.name || 'Unavailable';
+    const compact={client:'Client',clock:'Pi clock',dial:'Mode & dial',meter:'Audio',wifi:'Wi-Fi',armed:'TX'};
+    byId('area-'+area).textContent=area+' · '+(compact[faceDraft.slots[area]] || name);
+    byId('area-'+area).title=name;
+    byId('area-'+area).setAttribute('aria-pressed',String(area===selectedArea));
+    byId('target-'+area).classList.toggle('selected',area===selectedArea);
   }
-  if (!confirm('Request a retained snapshot? Visible information can remain after shutdown.')) return;
+}
+function selectArea(area) {
+  selectedArea=area;
+  ep('label').textContent='Radio Complication · '+area;
+  const picker=ep('choice'), groups=new Map();
+  picker.replaceChildren();
+  for (const item of faceSaved.catalogue) {
+    if (!item.slots.includes(area)) continue;
+    if (!groups.has(item.group)) {
+      const group=document.createElement('optgroup');
+      group.label=item.group;
+      groups.set(item.group,group);
+      picker.append(group);
+    }
+    const option=new Option(item.name+(item.availability==='Available'?'':' · '+item.availability),item.id);
+    option.disabled=!['Available','Unavailable'].includes(item.availability);
+    groups.get(item.group).append(option);
+  }
+  picker.value=faceDraft.slots[area];
+  faceDetail();
+}
+for (const area of faceAreas) {
+  const key=document.createElement('button'), target=document.createElement('span');
+  key.type='button';
+  key.id='area-'+area;
+  target.id='target-'+area;
+  key.onclick=()=>selectArea(area);
+  target.onclick=()=>{selectArea(area);key.focus({preventScroll:true});};
+  ep('areas').append(key);
+  ep('targets').append(target);
+}
+function loadFace(cfg) {
+  faceDraft={version:2,slots:{...cfg.slots},flip:cfg.flip,interval:cfg.interval};
+  ep('editor').hidden=false;
+  ep('interval').value=cfg.interval;
+  ep('flip').checked=cfg.flip;
+  selectArea(selectedArea);
+  faceButtons();
+  previewPaper();
+}
+function editFace() {
+  faceDraft.interval=Number(ep('interval').value);
+  faceDraft.flip=ep('flip').checked;
+  ep('note').textContent=faceDirty()?'Unsaved changes':'';
+  faceButtons();
+  previewPaper();
+}
+ep('interval').onchange=ep('flip').onchange=editFace;
+ep('choice').onchange=()=>{
+  faceDraft.slots[selectedArea]=ep('choice').value;
+  ep('source').value='demo';
+  faceDetail();
+  editFace();
+};
+ep('cancel').onclick=()=>{
+  faceRevision=faceSaved.revision;
+  loadFace(faceSaved);
+  ep('note').textContent='Showing saved settings.';
+};
+ep('defaults').onclick=()=>{
+  loadFace(faceDefaults);
+  ep('note').textContent=faceDirty()?'Defaults previewed. Apply to save.':'Defaults already in use.';
+};
+function renderPaper(s) {
+  const returning=faceSnapshot?.availability!=='current';
+  faceSnapshot=s;
+  const cfg=s.availability==='current' && s.paper && {...s.paper,catalogue:s.paper.catalogue ?? faceCatalogue};
+  const output=s.display_output;
+  if (cfg && !cfg.catalogue) {
+    faceWritable=false;
+    faceButtons();
+    if (byId('paper').open && !document.hidden && !byId('settings').hidden &&
+        !loadingCatalogue && !catalogueFailed) fetchCatalogue();
+    return;
+  }
+  if (cfg && facePrior && cfg.revision===facePrior.revision && performance.now()<facePrior.until) return;
+  faceWritable=Boolean(cfg && s.hardware_settings?.browser_write);
+  const active=output?.backend==='epd-v4';
+  faceActive=active && output.state==='active' && output.revision===cfg?.revision;
+  if (!cfg || !Array.isArray(cfg.catalogue)) {
+    faceWritable=false;
+    byId('paper-state').textContent='Settings unavailable';
+    ep('diagnostics').replaceChildren();
+    if (ep('source').value==='live') previewPaper();
+    faceButtons();
+    return;
+  }
+  facePrior=null;
+  const dirty=faceDirty();
+  const changed=JSON.stringify(faceSaved?.catalogue)!==JSON.stringify(cfg.catalogue);
+  faceSaved=cfg;
+  if (!dirty && !faceBusy && faceRevision!==cfg.revision) {
+    faceRevision=cfg.revision;
+    loadFace(cfg);
+  } else {
+    if (changed) selectArea(selectedArea);
+    if (returning && ep('source').value==='live') previewPaper();
+  }
+  byId('paper-state').textContent=faceRevision!==cfg.revision ?
+    'Saved settings changed elsewhere. Cancel to load the latest revision.' :
+    (active?'V4 · '+output.state+(faceActive?' · applied':' · pending'):'Preview only · no V4 report')+
+    ' · Saved interval '+cfg.interval+' s'+(faceWritable?'':' · Read only');
+  const details=ep('diagnostics');
+  details.replaceChildren();
+  const labels={display:'Display service',state:'Radio Face',refreshed:'Last refresh',full:'Last full refresh',
+    recovered:'Last recovery',partials:'Partial refreshes',skipped:'Unchanged frames',errors:'Controller errors',
+    wakes:'Controller wakes',bytes:'Image bytes sent',changed_bytes:'Bytes changed',duration_ms:'Refresh time (ms)'};
+  for (const [key,value] of Object.entries({display:active?'V4 · '+output.state:'No V4 report',...cfg.diagnostics})) {
+    const term=document.createElement('dt'), data=document.createElement('dd');
+    term.textContent=labels[key] || key.replaceAll('_',' ');
+    data.textContent=['refreshed','full','recovered'].includes(key) && Number.isFinite(value)
+      ? new Date(value*1000).toLocaleString() : value ?? 'Unknown';
+    details.append(term,data);
+  }
+  faceButtons();
+}
+async function savePaper(test) {
+  if (faceBusy || ep(test?'test':'save').disabled) return;
+  if (!confirm(test?'Show a test pattern on the physical panel?':'Apply Radio Face? Station details can remain visible after power loss.')) return;
+  faceBusy=true;
+  faceButtons();
+  const payload={revision:faceRevision,...(test?{test:true}:{values:faceDraft})};
   try {
     const response=await post('settings/paper',payload);
-    if (!response.ok) throw Error();
+    if (!response.ok) {
+      ep('note').textContent=response.status===409?'Settings changed. Cancel to reload.':
+        response.status===429?'Please wait a moment and retry.':'Request rejected. Check settings and retry.';
+      return;
+    }
     const saved=await response.json();
-    if (!refresh) paperDirty=false;
-    paperPrior={revision:paperRevision,until:performance.now()+12000};
-    paperRevision=saved.revision;
+    facePrior={revision:faceRevision,until:performance.now()+12000};
+    faceSaved={...faceSaved,...payload.values,...saved};
+    faceRevision=saved.revision;
+    faceActive=false;
+    byId('paper-state').textContent='Saved · awaiting display report';
+    ep('note').textContent=test?'Display test requested.':'Changes saved. Panel timing limits still apply.';
     poll();
-    note.textContent='Request saved. Allow at least three minutes between panel updates.';
-  } catch { note.textContent='Could not save. Reload to check for changes and try again.'; }
+  } catch {
+    ep('note').textContent='Could not confirm the result. Reload before retrying.';
+  } finally {
+    faceBusy=false;
+    faceButtons();
+  }
 }
 byId('paper-form').onsubmit=e=>{e.preventDefault();savePaper(false);};
-byId('ep-refresh').onclick=()=>savePaper('refresh');
-byId('ep-test').onclick=()=>savePaper('test');
+ep('test').onclick=()=>savePaper(true);
 const pages = ['auto','overview','radio','network','system','power'];
 function buttons() {
   byId('settings-apply').disabled = !settingsDirty || !settingsWritable || settingsBusy;
@@ -1703,12 +1852,12 @@ guide.addEventListener('toggle', () => {
 });
 for (const field of document.querySelectorAll('section input, section select')) {
   if (field.closest("#paper")) {
-    fieldHelp[field.id] = field.id.startsWith('seq') ? 'Choose a unique position or Skip. Rotation starts with the default.' :
-      field.name==='dashboard' ? 'Select this dashboard as the default. Apply to save. Preview uses example data.' :
-      field.id==='ep-profile' ? 'Balanced checks after ten minutes. Responsive allows three. Expedition waits thirty. On demand and Static identity refresh daily.' :
-      field.id==='ep-flip' ? 'Rotate the physical image by half a turn for an inverted enclosure.' :
-      ['ep-rotate','ep-minutes'].includes(field.id) ? 'Rotation uses more energy. Choose a dwell time compatible with the refresh profile.' :
-      'Include this reading on relevant dashboards. It can remain visible after power loss.';
+    fieldHelp[field.id] = {
+      'ep-choice':'Choose a compatible reading for the selected area. Off leaves it blank. Unavailable readings can return when telemetry resumes.',
+      'ep-interval':'How often to check for visible changes. Shorter intervals can use more power. Panel protection takes priority.',
+      'ep-source':'Demonstration data lets you select areas in the image. The appliance snapshot uses current readings. Standby shows the idle layout. Preview never refreshes the physical display.',
+      'ep-flip':'Rotate the physical image by half a turn for an inverted enclosure.'
+    }[field.id];
   }
   const label = field.labels[0], title = label.textContent.trim();
   const row = document.createElement('div'), heading = document.createElement('div');

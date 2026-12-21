@@ -57,3 +57,7 @@ The Update chapter and annotated offer now show a client with limited telemetry.
 ## 1.1.0-beta.4 · 20 December 2026
 
 Updated package progress, interrupted installation, V4 startup, compatibility and release notes across editions. No console, wiring or dashboard layout changes. Existing illustrations apply.
+
+## Radio Face · 21 December 2026 · unreleased Beta work
+
+The screens chapter replaces the V4 gallery with a configurable face, six areas, radio and UPS examples, retained-image safety, test and recovery steps. The API and storage chapters describe preview, validation and migration. Views 53–55 bind the editor, picker, timing and save controls to synthetic captures. The three retained-image figures use the same renderer as the display. The hardware topology, TFT and HDMI controls, CLI, radio ownership, access policy, network and battery calibration remain unchanged. Preserve historical Beta release notes. Review the compiled reader and all editions before publication. Physical verification is outstanding.

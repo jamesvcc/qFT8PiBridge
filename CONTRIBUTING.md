@@ -86,4 +86,8 @@ For confirmed console updates, software restoration, bridge restart, reboot and 
 
 ## Retained snapshots · owner decision of 20 December 2026
 
-Remove every connection code and all display access to Wi-Fi secrets. Join manually. Legacy join and console page values map to Network. Preserve credentials, profiles and existing hardware. Use only reviewed snapshots for the five V4 dashboards. Field and Balanced are the defaults. Do not infer RF safety from a retained image. Hardware selection remains local pending qualification of remote commissioning.
+Remove every connection code and all display access to Wi-Fi secrets. Join manually. Legacy join and console page values map to Network. Preserve credentials, profiles and existing hardware. Use only reviewed snapshots. The V4 dashboard decision is superseded by Radio Face. Do not infer RF safety from a retained image. Hardware selection remains local pending qualification of remote commissioning.
+
+## Radio Face · owner decision of 21 December 2026
+
+Replace selectable V4 dashboards with one white, six-area Radio Face. Every area accepts Off. Use a shared one-bit renderer for previews and hardware. Default to 15-second opportunities and skip unchanged frames. Keep panel safeguards independent of the chosen interval. Preserve orientation and hidden dial settings. Verify migration and rollback using the original preferences. Require representative renders, browser tests and simulated bus tests for changes. Disconnect enters standby only on confirmed evidence. A retained image cannot prove that Linux has halted or that transmission is inhibited. Keep work on Beta and retain the physical qualification gate.
