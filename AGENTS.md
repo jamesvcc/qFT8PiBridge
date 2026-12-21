@@ -92,3 +92,7 @@ Replace selectable V4 dashboards with one white, six-area Radio Face. Every area
 ## Radio Face controls · owner decision of 21 December 2026
 
 Use fixed region numbers 1–6 over the existing A–F storage keys. Present one editable sample layout and keep diagnostics in the support bundle. Keep the confirmed physical display test in Station → Support. List the V4 as a normal Zero 2 W option. The label change does not qualify any hardware or waive Stable evidence requirements.
+
+## Beta 9 · Bridge configuration
+
+On 21 December 2026 the owner requested all dedicated 3.50 arguments in the console and accepted the existing login-free HTTP channel for password reveal, off-LAN bridge access and encryption changes. This supersedes the fixed bridge and API ports and the blanket exclusion of those controls in §§4 and 6 for this profile. Retain local encrypted defaults, explicit risk confirmation, strict commissioning guards and a private management console. Never configure public forwarding. A confirmed bridge password reveal is a narrow exception to write-only access. Any LAN user can request it and HTTP traffic is observable. Keep keys, hotspot credentials and other secrets out of responses and logs.

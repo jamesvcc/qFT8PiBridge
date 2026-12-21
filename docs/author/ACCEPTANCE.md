@@ -66,3 +66,7 @@ The operator reported a working V4 on the earlier Beta. This is partial field ev
 ## Beta 8 · Radio presence
 
 Exercise both devices independently and together, then disconnect both. Verify stale evidence, priority warnings and two distinct samples before leaving an active layout for Standby. Simulated renders and bus tests cannot qualify QMX detection or panel timing. Physical checks remain open.
+
+## Beta 9 · Bridge configuration
+
+On spare media validate migration from Beta 8, alternate ports, encrypted and private network operation, API key and certificate renewal, profile rollback, credential handling, display indications and each available receiver on Zero 2 W and Pi 5. Verify the settings survive power cycling. No equipment qualification is claimed.

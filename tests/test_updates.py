@@ -41,6 +41,61 @@ from scripts import recover_install as recovery
 
 
 class UpdateTests(unittest.TestCase):
+    def test_private_password_action(self):
+        from src.qft8_appliance import bridge_settings as module
+        read = {"revision":"rev"}
+        request = dict(action="show-password", revision="rev", confirmed=True, risk=True)
+        with patch.object(module, "profile", return_value=read), patch.object(
+                module.bridge, "secure_path"), patch.object(module.bridge, "require_settled_installation"), \
+                patch.object(updates.host, "ETC", self.root), patch.object(updates, "bridge_password") as rotate:
+            (self.root/"bridge-password.env").write_text('QFT8_BRIDGE_PASSWORD="Example.1234"\n')
+            for change in ({"risk":False},{"confirmed":1},{"revision":"old"},{"unexpected":True}):
+                with self.assertRaises(updates.Refused):
+                    updates.credential_action(dict(request, **change), module)
+            self.assertEqual(updates.credential_action(request, module), {"secret":"Example.1234"})
+            rotated = updates.credential_action(dict(request, action="new-password"), module)
+            rotate.assert_called_once()
+            self.assertNotIn(rotate.call_args.args[0], str(rotated))
+
+    def test_migrate_only_managed_launcher(self):
+        h = updates.host
+        directory = self.root / "qft8-bridge.service.d"
+        directory.mkdir()
+        managed = directory/"50-local-info.conf"
+        with patch.multiple(h, LOCAL_LIB=self.root, UNITS=self.root):
+            managed.write_text("[Service]\nExecStart=/custom\n")
+            with self.assertRaises(RuntimeError):
+                h.configure_launcher(ROOT)
+            self.assertIn("/custom", managed.read_text())
+            managed.write_text("[Service]\nExecStart=\nExecStart=/opt/qft8/current/qFT8 --bridge "
+                               "--name ${BRIDGE_NAME} --tx-volume ${TX_VOLUME} --info-port 13502 --info-access device\n")
+            h.configure_launcher(ROOT)
+            h.configure_launcher(ROOT)
+            self.assertIn("ExecStartPre=+", managed.read_text())
+            self.assertIn("ExecStartPost=+", managed.read_text())
+            self.assertEqual((self.root/"qft8-bridge-options.py").read_bytes(),
+                             (ROOT/"src/qft8_appliance/bridge_options.py").read_bytes())
+
+    def test_devices_isolated_and_restarted_on_failure(self):
+        from src.qft8_appliance import bridge_settings as module
+        import pwd
+        import subprocess
+        with patch.object(module, "available", return_value=True), patch.object(
+                module, "profile", return_value={"options":module.opts.DEFAULTS, "revision":"r"}), \
+                patch.object(module.bridge, "require_settled_installation"), \
+                patch.object(updates, "quiesce") as stop, patch.object(updates, "resume") as restart, \
+                patch.object(pwd,"getpwnam"), patch.object(updates.os,"chown"), \
+                patch.object(subprocess,"run",side_effect=OSError) as run:
+            req = dict(action="devices", revision="r", confirmed=True)
+            with self.assertRaises(updates.Refused):
+                updates.inspect_bridge(dict(req, revision="stale"), module)
+            stop.assert_not_called()
+            with self.assertRaises(OSError):
+                updates.inspect_bridge(req, module)
+            stop.assert_called_once_with(commissioning=True)
+            restart.assert_called_once()
+            self.assertIn("--list-devices", run.call_args.args[0])
+
     def test_commissioning_stops_before_write_and_verifies_rollback(self):
         events = []
         def command(*args):

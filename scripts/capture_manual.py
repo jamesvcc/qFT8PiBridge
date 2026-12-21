@@ -69,7 +69,9 @@ def fixture():
         display_output=dict(state="active",buttons="ready"),
         hardware_settings=settings(mode="image",rotation=0,width=240,height=240,actions=dict(
             a_short="previous",b_short="next",a_long="pause",b_long="sleep",both="network")),
-        bridge_settings=settings(name="Field demo",tx_volume=25),
+        bridge_settings=settings(name="Field demo",tx_volume=25,advanced=True,
+            receivers=bridge_options.RECEIVERS, options=bridge_options.DEFAULTS,
+            arguments=bridge_options.arguments({}, "[hidden]", 25)),
         power_settings=settings(mode="configured",shunt="0.01",capacity_mah=1000,interval=3),
         power=dict(revision=REV,**sample(dict(estimate_state="tracking",direction="discharging",
             battery_percent=67,runtime_minutes=100,bus_voltage_v=3.88,battery_current_ma=-402,
@@ -337,6 +339,21 @@ def capture(page, out):
     view("network")
     page.locator("#task-support").click()
     shot("support", "Test a commissioned V4 display", "#ep-support", "ep-test Confirm the test pattern")
+    view("settings")
+    page.set_viewport_size(dict(width=760,height=1100))
+    page.locator(".bridge-config > summary").click()
+    page.locator("#bo-mode").select_option("sdr")
+    page.locator("#bo-receiver").select_option("rtl-net")
+    page.locator("#bo-host").fill("receiver.test")
+    page.locator("#bo-host").blur()
+    shot("preferences","Configure a receive-only source","#bo-sdr",
+         "bo-receiver Choose the receiver|bo-host Enter the network source|bo-gain Use a supported gain|bo-bias_tee Check antenna DC compatibility")
+    page.locator("#bo-mode").select_option("radio")
+    page.locator("#bo-radio > summary").click()
+    page.locator("#bo-only").fill("QMX")
+    page.locator("#bo-only").blur()
+    shot("preferences","Limit the devices offered to clients","#bo-radio",
+         "bo-max_tx Set the continuous limit|bo-only Add filters on separate lines|bo-serial Include extra serial ports")
     return figures
 
 
@@ -345,7 +362,7 @@ if __name__=='__main__':
     target=Path(sys.argv[1]) if len(sys.argv)>1 else OUT
     target.mkdir(exist_ok=True,parents=True)
     sys.path.insert(0,str(ROOT/'src'))
-    from qft8_appliance import complications, display, paper
+    from qft8_appliance import complications, display, paper, bridge_options
     status=fixture()
     status['connection']=sample(dict(mode='Wi-Fi',device='wlan0',ssid='Field demo',address='192.0.2.8'))
     status['recovery']=sample(None)

@@ -85,7 +85,7 @@ def rows(status):
         title, note = "Maintenance hotspot", link.get("ssid") or "Unknown"
     else:
         title = "Station overview"
-        note = "TX armed" if info.get("tx_armed") else ""
+        note = "TX armed" if info.get("tx_armed") else "SDR receive only" if info.get("sdr_receiver") else ""
     def detected(items):
         return "Unknown" if items is None else "Detected" if items else "None detected"
     count = info.get("clients")
@@ -318,6 +318,8 @@ def hdmi_model(status):
         state = "Bridge fault" if active else "Check bridge"
     elif armed:
         state = "TX armed"
+    elif info.get("sdr_receiver"):
+        state = "SDR receive only"
     elif info.get("clients") == 0:
         state = "Waiting for client"
     elif shared:

@@ -39,7 +39,7 @@ from playwright.sync_api import expect, sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
-from qft8_appliance import complications, paper
+from qft8_appliance import complications, paper, bridge_options
 
 REVISION = "0123456789abcdef"
 REFERENCE = "a" * 32
@@ -82,7 +82,13 @@ def check(page):
             route.fulfill(json=current)
         elif path == "/api/settings/bridge":
             data = route.request.post_data_json
+            if data["action"] == "show-password":
+                route.fulfill(json={"secret": "synthetic-reveal"})
+                return
+            cfg = data.get("options", bridge_options.DEFAULTS)
             route.fulfill(json=dict(name=data.get("name", "Field"), tx_volume=35,
+                                    advanced=True, receivers=bridge_options.RECEIVERS, options=cfg,
+                                    arguments=bridge_options.arguments(cfg, "[hidden]", 35),
                                     revision=REVISION, can_restore=True,
                                     schema={"version": 1, "name": {"option": "--name", "limit": 64},
                                             "tx_volume": {"option": "--tx-volume", "min": 1, "max": 100}}))
@@ -188,8 +194,26 @@ def check(page):
     with page.expect_request("http://localhost/api/settings/bridge") as changed:
         page.locator("#bridge-save").click()
     assert changed.value.post_data_json == dict(action="apply", revision=REVISION,
-                                                name="Office", tx_volume=35, confirmed=True)
+                                                name="Office", tx_volume=35, confirmed=True, options=bridge_options.DEFAULTS)
     expect(page.locator("#bridge-result")).to_contain_text("Settings applied")
+    expect(page.locator("#bo-receiver option")).to_have_count(22)
+    page.locator("#bo-only").fill("QMX\n16d0:0afd")
+    page.locator("#bo-mode").select_option("sdr")
+    expect(page.locator("#bridge-volume")).not_to_be_visible()
+    page.locator("#bo-receiver").select_option("kiwi")
+    page.locator("#bo-host").fill("receiver.test")
+    page.locator("#bo-rate").fill("48000")
+    page.once("dialog", lambda dialog: dialog.accept())
+    with page.expect_request("http://localhost/api/settings/bridge") as capture:
+        page.locator("#bridge-save").click()
+    opts = capture.value.post_data_json["options"]
+    assert opts["only"] == ["QMX", "16d0:0afd"] and opts["mode"] == "sdr"
+    expect(page.locator("#bridge-preview")).to_contain_text("--sdr kiwi:receiver.test,rate=48000")
+    page.once("dialog", lambda dialog: dialog.accept())
+    page.locator("#bo-show-password").click()
+    expect(page.locator("#bo-secret")).to_have_text("synthetic-reveal")
+    page.locator("#bo-show-password").click()
+    expect(page.locator("#bo-secret")).to_have_text("")
     for width, appearance in [(320,'dark'),(375,'light'),(768,'dark'),(1080,'light')]:
         page.set_viewport_size(dict(width=width,height=800))
         page.emulate_media(color_scheme=appearance)

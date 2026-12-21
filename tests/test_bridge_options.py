@@ -32,11 +32,13 @@ import json
 import re
 import sys
 import unittest
+import tempfile
+from unittest.mock import patch
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
-from qft8_appliance import bridge
+from qft8_appliance import bridge, bridge_settings, bridge_options as opts, bridge_transport, info
 
 
 def inventory():
@@ -64,12 +66,106 @@ class CapabilityTests(unittest.TestCase):
         self.assertEqual({arg for arg, kind in table.items() if kind == "editable"},
                          {schema[key]["option"] for key in ("name", "tx_volume")})
         self.assertEqual(table["--password"], "credential")
-        self.assertEqual(table["--allow-outside-lan"], "prohibited")
-        self.assertEqual(table["--from-anywhere"], "prohibited")
+        self.assertEqual(table["--allow-outside-lan"], "confirmed")
+        self.assertEqual(table["--from-anywhere"], "alias")
         self.assertEqual(schema["version"], 1)
         unit = (ROOT / "systemd/qft8-bridge.service").read_text()
         for key in ("name", "tx_volume"):
             self.assertIn(schema[key]["option"] + " ", unit)
+
+    def test_supplied_350_inventory(self):
+        flags = """--tx-volume --password --show-password --new-password --port --bind --name
+        --no-discovery --no-encryption --allow-outside-lan --from-anywhere --local-only
+        --max-tx-seconds --serial-port --only --sdr --info-port --info-access --info-key
+        --info-https --list-devices --version --help"""
+        observed = compare(flags)
+        self.assertEqual(observed["added"], [])
+        self.assertEqual(observed["absent_from_help"], [])
+        self.assertEqual(len(flags.split()), 23)
+
+    def test_radio_arguments(self):
+        self.assertEqual(opts.arguments({}, "Field A", 35),
+                         ["--name","Field A","--tx-volume","35","--info-port","13502","--info-access","device"])
+        cfg = dict(port=14000, bind="localhost", max_tx=45, discovery=False,
+                   outside=True, encryption=False, info_port=14001, access="local", https=True,
+                   only=["USB Audio CODEC", "16d0:0afd"], serial=["/dev/ttyS0", "/dev/ttyAMA0"])
+        self.assertEqual(opts.arguments(cfg, "A", 10), [
+            "--name", "A", "--tx-volume", "10", "--port", "14000", "--bind", "localhost",
+            "--no-discovery", "--no-encryption", "--allow-outside-lan", "--max-tx-seconds", "45",
+            "--serial-port", "/dev/ttyS0", "--serial-port", "/dev/ttyAMA0",
+            "--only", "USB Audio CODEC", "--only", "16d0:0afd", "--info-port", "14001",
+            "--info-access", "local", "--info-https"])
+
+    def test_sdr_catalogue_and_all_modifiers(self):
+        receivers = """rtl-net kiwi hpsdr1 airspy-net remote-host hpsdr2 tci-iq netsdr flex-rx
+            rtp-iq web-audio web-wide app-server rtl-usb airspyhf-usb airspy-usb hackrf-usb
+            hydrasdr-usb r8600-usb sdrplay pluto soundcard-iq""".split()
+        self.assertEqual(opts.RECEIVERS, receivers)
+        for receiver in receivers:
+            cfg = dict(mode="sdr", receiver=receiver, only=["QMX"], gain="auto", ppm="-2",
+                       rate="48000", hf_direct=True, centre="14074", swap=True, input="USB CODEC",
+                       dial="14074000", bias_tee=True, host="host.test", sdr_port="1234")
+            args = opts.arguments(cfg, "N", 50)
+            self.assertNotIn("--only", args)
+            self.assertEqual(args[args.index("--sdr")+1], receiver +
+                ":host.test:1234,gain=auto,ppm=-2,rate=48000,hf-direct,centre=14074,swap,input=USB CODEC,dial=14074000,bias-tee")
+
+    def test_validation(self):
+        for data in [dict(port=8080), dict(bind="not-an-address"), dict(port=13502),
+                     dict(info_port=True), dict(discovery=0), dict(max_tx=0), dict(only="a"),
+                     dict(serial=["/dev/mem"]), dict(only=["--help"]), dict(only=["a","a"]),
+                     dict(only=["USB\nPATH=/tmp"]), dict(host="x,bias-tee"), dict(receiver="help"),
+                     dict(input="a,swap"), dict(sdr_port="1"), dict(gain="nan"), dict(rate="-2"),
+                     dict(centre="1.2"), dict(args="--help"), dict(access="public")]:
+            with self.subTest(data=data), self.assertRaises(ValueError):
+                opts.validate(data)
+
+    def test_profile_roundtrip(self):
+        original = ('BRIDGE_NAME="Field"\nTX_VOLUME=100\nXDG_RUNTIME_DIR=/run/user/999\n'
+                    'PULSE_SERVER=unix:/run/user/999/pulse/native\n')
+        with tempfile.TemporaryDirectory() as folder, patch.object(bridge_settings, "available", return_value=True), \
+                patch.object(bridge, "secure_path"), patch.multiple(bridge, STATE=Path(folder), ENV=Path(folder)/"bridge.env"):
+            bridge.ENV.write_text(original)
+            def cycle(old, new, env, backup, atomic):
+                atomic(backup, old, 0o600)
+                atomic(env, new, 0o600)
+            def run(**request):
+                return bridge_settings.profile(request, self.fail, apply_profile=cycle)
+            read = run(action="read")
+            change = dict(action="apply", name="Field", tx_volume=100, confirmed=True,
+                          revision=read["revision"], options=dict(access="anywhere", https=True, only=["USB CODEC"]))
+            with self.assertRaisesRegex(ValueError, "key"):
+                run(**change)
+            change.update(key="synthetic-test-key")
+            with self.assertRaisesRegex(ValueError, "risks"):
+                run(**change)
+            saved = run(**change, risk=True)
+            self.assertEqual(saved, run(action="read"))
+            self.assertNotIn(change["key"], json.dumps(saved))
+            self.assertTrue(saved["has_key"])
+            self.assertEqual(saved["options"]["only"], ["USB CODEC"])
+            self.assertIn("BRIDGE_OPTIONS='", bridge.ENV.read_text())
+            with self.assertRaises(ValueError):
+                run(**change, risk=True)
+            restored = run(action="restore", revision=saved["revision"], confirmed=True)
+            self.assertNotIn(change["key"], json.dumps(restored))
+            self.assertEqual(bridge.ENV.read_text(), original)
+            with self.assertRaises(ValueError):
+                run(action="restore", revision=restored["revision"], confirmed=True)
+
+    def test_endpoint_credentials_and_ports(self):
+        api = dict(port=15000, info_port=15001, key="fake-key")
+        with patch.object(info, "endpoint", return_value=api), patch.object(
+                bridge_transport, "endpoint", return_value=api), patch.object(info.http.client, "HTTPConnection") as conn:
+            self.assertEqual(bridge_transport.sockets()[-1], "sport = :15000")
+            conn.return_value.getresponse.return_value.status = 403
+            self.assertIsNone(info.fetch("/status"))
+            conn.assert_called_once_with("127.0.0.1", 15001, timeout=.6)
+            conn.return_value.request.assert_called_once_with("GET", "/status", headers={
+                "Connection":"close", "Authorization":"Bearer fake-key"})
+            api["https"] = True
+            self.assertIsNone(info.fetch("/status"))
+            self.assertEqual(conn.call_count, 1)
 
     def test_drift(self):
         sample = " ".join(key for key in inventory() if key != "--bridge")

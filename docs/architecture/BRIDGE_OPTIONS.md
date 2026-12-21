@@ -1,30 +1,41 @@
 # Dedicated bridge option coverage
 
-**Target 3.50 · partial evidence · blocked for complete coverage.** The [release record](https://api.github.com/repos/lquesada/qFT8/releases/assets/907510189) identifies qFT8-v3.50-bridge.jar, 1,231,381 bytes, SHA-256 `fc9256d680edb709442c2480ecfd7f987fdf5f81cba1c9a91d4b842cc181dbf0`. The asset metadata and [manual](https://qft8.com/manual/) were available. The binary and its exact help text were unavailable. A published checksum is not a signature. The [download page](https://qft8.com/) distinguishes this distribution from the full application. Do not infer option parity from a different executable.
+The owner's 21 December 2026 Linux ARM64 capture of the installed 3.50 dedicated JAR matched the [asset record](https://api.github.com/repos/lquesada/qFT8/releases/assets/907510189), SHA-256 `fc9256d680edb709442c2480ecfd7f987fdf5f81cba1c9a91d4b842cc181dbf0`. The two help reports establish names and syntax. They do not establish which receiver combinations work. The application accepts validated settings and uses individual arguments. Shell input is never accepted.
 
-Evidence codes refer to the manual’s bridge command-line and minimal JAR sections (M), information server section (I), the appliance service, installer and worker (A), or reported older tests (H). M and I establish documentation only. A describes actual wrapper use. H needs verification against 3.50. All unlisted upstream bounds, defaults, repeatability, exclusions and version ranges remain unknown. No repetition is allowed by the profile. Runtime changes require a bridge restart. Only arguments labelled editable in this table enter the profile. No option below authorises direct radio operation.
+| Argument | Kind | Console behaviour |
+|---|---|---|
+| `--name TEXT` | editable | Discovery name, 1–64 simple characters. |
+| `--tx-volume N` | editable | Commissioned 1–100% audio level, preserved for both modes. |
+| `--password TEXT` | credential | Passwords writes a protected QFT8_BRIDGE_PASSWORD override. |
+| `--show-password` | action | Confirmed one-shot reveal of the active managed override for 15 seconds. |
+| `--new-password` | action | Generate and activate a random managed replacement. The JAR's separate saved password is not used to manage the override. |
+| `--port N` | profile | TCP control and UDP audio, default 13498. |
+| `--bind ADDRESS` | profile | Empty for all, localhost or IP. Check reachability on hotspot change. |
+| `--no-discovery` | profile | Clear Advertise to clients to stop discovery on UDP 13499. |
+| `--no-encryption` | confirmed | Both ends must agree. Audio and control traffic become readable. |
+| `--allow-outside-lan` | confirmed | Wider bridge scope on every start. No console exposure or port forwarding. |
+| `--from-anywhere` | alias | Same control as allow-outside-lan. |
+| `--local-only` | alias | Local default when the wider scope switch is off. |
+| `--max-tx-seconds N` | profile | Continuous TX limit. Appliance range 1–86400, default 600. |
+| `--serial-port PATH` | profile | Up to 32 distinct Linux serial device paths. |
+| `--only TEXT` | profile | Up to 32 distinct filters. Empty shares all. |
+| `--sdr SPEC` | profile | Receiver, optional host and port, then comma-separated modifiers. Radio filters remain saved. |
+| `--info-port N` | profile | Default 13502. Both configured ports must be distinct, 1024–65535 excluding 8080 and 13499. |
+| `--info-access WHO` | confirmed | Device by default. Confirm local or anywhere. Anywhere needs a key. |
+| `--info-key KEY` | credential | QFT8_INFO_KEY via protected environment. Collector sends a bearer header. |
+| `--info-https` | profile | Pin the local service certificate at startup. HTTP console unchanged. |
+| `--list-devices` | diagnostic | Confirm, check idle, stop, inspect saved filters as bridge user, restart and verify. |
+| `--version` | diagnostic | Read installed version in a temporary home. |
+| `--help` | diagnostic | Display bounded command help. SDR help uses --sdr help. |
+| `--bridge` | wrapper | Only the compatibility launcher consumes this historical switch. |
 
-| Syntax | Kind | Upstream meaning and default | Appliance policy, control and validation | Evidence |
-|---|---|---|---|---|
-| `--name TEXT` | editable | Discovery name, default qFT8 bridge | Text, 1–64 ASCII letters, digits, spaces, dot, underscore or hyphen. Reject blank or leading hyphen on change. Installer suggests hostname with qFT8 prefix as needed. Identity may be private. | M A |
-| `--tx-volume N` | editable | Required drive percentage, integer 1–100 | Numeric stepper, explicit commissioning with physical RF inhibition and disconnected clients. No generic default. | M A |
-| `--password TEXT` | credential | Replaces generated password | Never pass secrets in arguments. Separate protected field uses QFT8_BRIDGE_PASSWORD via private file. See [password rules](SETTINGS.md#passwords). Confirm login on target version. | M A |
-| `--show-password` | diagnostic | Prints stored secret | Excluded from console and logs. Replace a lost credential instead. | M |
-| `--new-password` | one-shot | Generates a new secret | Excluded to avoid competing with managed password override. | M |
-| `--allow-outside-lan` | prohibited | Enables external access, off | Fixed off under trusted LAN policy. | M |
-| `--from-anywhere` | prohibited | Alias for external access | Fixed off for the same reason. | M |
-| `--bind ADDRESS` | pending | Restricts listener, default all interfaces | Omitted. Requires local address discovery and failover qualification during hotspot transitions. | M |
-| `--only TEXT` | pending | Filters shared device names | Omitted. Needs tested matching semantics and verification against renames and ambiguous devices. | M |
-| `--sdr` | pending | Receive-only SDR support | Omitted. Exact syntax and ownership implications unverified. | M |
-| `--info-port N` | fixed | API port, disabled by default | 13502 only, distinct from bridge port 13498. Required for local health checks. | I A |
-| `--info-access device\|local\|anywhere` | fixed | API audience, default local | Device only. No network publication of status. | I A |
-| `--info-key KEY` | credential | Read key, mandatory for anywhere with minimum length 8 | Omitted. No external audience. Secret must never enter argv. | I |
-| `--info-https` | fixed | Enables TLS for API | Omitted. Existing collector expects HTTP on loopback. | I |
-| `--version` | diagnostic | Prints version | Installer verifies staged version. No user input. | A |
-| `--help` | diagnostic | Lists supported options | Offline review only. Never expose a free-form command. | M |
-| `--addresses` | candidate | Lists local addresses on full application | Dedicated support unverified. Never publish private addresses via an automatic diagnostic. | M |
-| `--list-devices` | candidate | Device enumeration reported on 3.49 | Dedicated 3.50 support unverified. Avoid parallel radio access. | H |
-| `--bridge` | wrapper | Selects bridge in full application | Compatibility launcher removes the initial switch. Do not send it to dedicated JAR. | M A |
+## Receivers and persistence
+
+The 22 receiver identifiers are rtl-net, kiwi, hpsdr1, airspy-net, remote-host, hpsdr2, tci-iq, netsdr, flex-rx, rtp-iq, web-audio, web-wide, app-server, rtl-usb, airspyhf-usb, airspy-usb, hackrf-usb, hydrasdr-usb, r8600-usb, sdrplay, pluto and soundcard-iq. Options are gain=DB or auto, ppm=N, rate=N, hf-direct, centre=KHZ, swap, input=NAME, dial=HZ and bias-tee. Unsupported combinations can fail when a client opens the source. Do not assume a listener proves reception.
+
+The existing root-only /etc/qft8-appliance/bridge.env stores BRIDGE_OPTIONS as single-quoted compact JSON alongside the original name, volume and audio values. QFT8_INFO_KEY is private. The separate bridge-password.env remains authoritative. The boot helper publishes a root-owned 0640 collector record in /run/qft8-bridge-api.json, including the private API key when set. Do not share these files. New ports apply to status, socket checks, installation and maintenance. Legacy ports remain defaults. Only the managed unit is migrated at first extended apply. Custom overrides require local review.
+
+The bridge profile POST limit is 15872 bytes, the corresponding socket limit 16384 bytes. Other operations keep their former limits. Apply binds the current and previous profiles to the confirmation. Restrict access to a private LAN. Any console user can confirm a reveal over clear HTTP. Do not share raw responses. Only the bridge password can be revealed. Credentials are omitted from exports, diagnostic command arguments and general status. API HTTPS does not secure the console.
 
 ## Reconcile a verified distribution
 

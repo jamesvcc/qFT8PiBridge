@@ -210,6 +210,9 @@ def render(status, cfg, phase):
             # No client is sharing CAT, operating mode or a dial reading.
             items.update(client="Waiting for client", radio=link or "—", cat="CAT unknown",
                          dial="Dial unavailable")
+        info = complications.known(status.get("information_server")) or {}
+        if info.get("sdr_receiver") and not info.get("tx_armed"):
+            flag = "SDR · RX only"
         if items.get("activity") == "TX":
             flag = "TX reported"
         label(flag, 148, 0, 97, 25, (14, 12), align="right")

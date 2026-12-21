@@ -14,7 +14,9 @@
 
 *Example readings from the console. A client that shares only the bridge connection supplies less detail.*
 
-## Beta field test · 1.1.0-beta.8
+## Beta field test · 1.1.0-beta.9
+
+**Bridge Configuration.** Dedicated 3.50 adds [radio filters, SDR receivers, network and status options](docs/architecture/BRIDGE_OPTIONS.md). Anyone on the HTTP console can reveal the bridge password and change encryption or access scope. Use only an isolated network. Reset extended options and apply before changing bridge version. Hardware qualification remains open.
 
 **Beta maintenance.** An update can interrupt one client sharing safe receive or idle status. Disable automatic TX and physically inhibit RF before confirming. Check the bridge again before removing inhibition. See [maintenance and recovery](docs/UPDATES.md).
 
@@ -22,7 +24,7 @@
 
 **Connection checks.** A client connected on a Zero 2 W with V4. A Pi 5 connection failure remains under investigation. A healthy service alone cannot confirm client compatibility.
 
-**Field test only.** This Beta uses upstream qFT8 3.49 or later's dedicated bridge JAR and Debian OpenJDK 21 Headless. The management console and client workflow are unchanged. Use a spare card or a restorable image; physical Pi, radio, audio and migration checks remain outstanding. Main remains the Current Release. Upgrade qFT8PiBridge to this Beta before migrating qFT8: beta.2 could refuse an idle station when the information API temporarily throttled requests. If the console cannot upgrade, use the local Beta installation instructions below; never bypass the safety checks.
+**Field test only.** This Beta uses upstream qFT8 3.49 or later's dedicated bridge JAR and Debian OpenJDK 21 Headless. Extended options target the dedicated 3.50 distribution. Use a spare card or a restorable image; physical Pi, radio, audio and migration checks remain outstanding. Main remains the Current Release. Upgrade qFT8PiBridge to this Beta before migrating qFT8: beta.2 could refuse an idle station when the information API temporarily throttled requests. If the console cannot upgrade, use the local Beta installation instructions below; never bypass the safety checks.
 
 Existing Beta installations: update the appliance first, reload Update, then check qFT8 and confirm the Dedicated bridge offer. This can migrate a full installation at the same version number. A local Beta install migrates directly. The first migration may install the Java system package; keep power and Internet connected.
 
@@ -117,7 +119,7 @@ Reload the console. On 1.0.0 select **Stable** and save. The original three choi
 ## First reception
 
 1. Physically inhibit transmission. Connect the radio and inspect **Radio** for USB and audio detection.
-2. Connect your qFT8 client to the Pi on port **13498**. Select the radio in the client and leave TX disabled.
+2. Connect your qFT8 client to the Pi on the configured port (default **13498**). Select the radio in the client and leave TX disabled.
 3. Compare **Overview** with the client. Check the frequency and receive audio when shared. Confirm reception in the client. USB detection alone cannot confirm reception.
 
 ## In the field

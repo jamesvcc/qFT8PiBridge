@@ -75,3 +75,7 @@ Maintenance in beta.3 and later handles explicit HTTP 429 from the loopback info
 ## Configuration inspection
 
 [Dedicated bridge option coverage](BRIDGE_OPTIONS.md) records the evidence and remaining discovery work. The profile response adds schema metadata and validated previous values from the same restricted environment parser. The worker still accepts exactly two settings. The browser displays configured values only. The exporter explicitly selects the TX level and schema version. No new port, process or data flow to another host is required. A legacy name beginning with a hyphen remains readable. Rename it before applying changes. The installer rejects new ambiguous names.
+
+## Beta 9 · Bridge configuration
+
+Beta 9 replaces the legacy drop-in on local install or first extended apply with the managed argument launcher. The original ports are defaults. See [option and endpoint handling](BRIDGE_OPTIONS.md). Do not manually add the earlier override to a managed station.

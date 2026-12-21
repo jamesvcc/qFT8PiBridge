@@ -34,6 +34,11 @@ import json
 import math
 import time
 
+if __package__:
+    from .bridge_transport import endpoint
+else:
+    from bridge_transport import endpoint
+
 LIMIT = 65536
 THROTTLE_WAIT = 1.1
 THROTTLE_ATTEMPTS = 3
@@ -51,9 +56,27 @@ def unique_fields(pairs):
 
 
 def fetch(path, *, report_throttle=False):
-    connection = http.client.HTTPConnection("127.0.0.1", 13502, timeout=.6)
+    api = endpoint()
+    port = api["info_port"]
+    headers = {"Connection": "close"}
+    if api.get("key"):
+        headers["Authorization"] = "Bearer " + api["key"]
+    if api.get("https"):
+        import ssl
+        if not api.get("certificate"):
+            return None
+        context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+        context.check_hostname = False
+        context.load_verify_locations(cadata=api["certificate"])
+        connection = http.client.HTTPSConnection("127.0.0.1", port, timeout=2, context=context)
+    else:
+        connection = http.client.HTTPConnection("127.0.0.1", port, timeout=.6)
     try:
-        connection.request("GET", path, headers={"Connection": "close"})
+        if api.get("https"):
+            connection.connect()
+            if connection.sock.getpeercert(binary_form=True) != ssl.PEM_cert_to_DER_cert(api["certificate"]):
+                return None
+        connection.request("GET", path, headers=headers)
         response = connection.getresponse()
         if response.status == 429 and report_throttle:
             raise RateLimited()
@@ -98,7 +121,7 @@ def select(doc):
             return value
         return None
 
-    if field("bridge.role") != "server" or field("bridge.port", int) != 13498:
+    if field("bridge.role") != "server" or field("bridge.port", int) != endpoint()["port"]:
         return None
     clients = field("bridge.clients_connected", int)
     connected = clients == 1
@@ -206,6 +229,9 @@ def _snapshot(read):
     doc = read("/status")
     data = select(doc)
     if data is not None:
+        api = endpoint()
+        if api.get("mode") == "sdr":
+            data["sdr_receiver"] = api["receiver"]
         data["faults"], link_clear = fault_history(doc)
         activity = doc.get("activity")
         # Do not retry past a status observation that is unsafe or incomplete.

@@ -531,5 +531,28 @@
     "notes": {
       "#ep-test": "Confirm the test pattern"
     }
+  },
+  {
+    "chapter": "preferences",
+    "title": "Configure a receive-only source",
+    "file": "view-58.png",
+    "area": "#bo-sdr",
+    "notes": {
+      "#bo-receiver": "Choose the receiver",
+      "#bo-host": "Enter the network source",
+      "#bo-gain": "Use a supported gain",
+      "#bo-bias_tee": "Check antenna DC compatibility"
+    }
+  },
+  {
+    "chapter": "preferences",
+    "title": "Limit the devices offered to clients",
+    "file": "view-59.png",
+    "area": "#bo-radio",
+    "notes": {
+      "#bo-max_tx": "Set the continuous limit",
+      "#bo-only": "Add filters on separate lines",
+      "#bo-serial": "Include extra serial ports"
+    }
   }
 ]
