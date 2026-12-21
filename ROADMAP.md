@@ -19,7 +19,7 @@ See the [1.1 release assessment](docs/standards/READINESS-1.1.md) for open decis
 
 ## In development · December 2026
 
-Qualify confirmed maintenance interruptions, the revised Overview and bridge settings on the Zero 2 W and Pi 5. Verify dedicated 3.50 help against the exact distribution and retest iPhone and Mac connections after upstream investigation.
+Qualify confirmed maintenance interruptions, the revised Overview and bridge settings on the Zero 2 W and Pi 5. Qualify the captured dedicated 3.50 options on hardware and retest iPhone and Mac connections after upstream investigation.
 
 ### Beta development · 20 December 2026
 

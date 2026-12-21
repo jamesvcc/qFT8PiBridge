@@ -161,3 +161,7 @@ The owner promotes the monochrome V4 to a normal Zero 2 W display choice. This s
 ## Beta 8 · Radio presence
 
 Owner decision on 21 December 2026 supersedes client-only activation. Radio Face stays visible with a radio, a qFT8 client or both. Standby means neither is detected. USB detected means a serial interface is present. An unrelated USB serial adaptor can also trigger it. Port open means qFT8 has opened a serial port. Neither confirms CAT. A sound card alone does not count. With no client, the display drops the previous dial, CAT and audio level readings.
+
+## Beta 9 · Bridge configuration
+
+On 21 December 2026 the owner requested all dedicated 3.50 arguments in the console and accepted the existing login-free HTTP channel for password reveal, off-LAN bridge access and encryption changes. This supersedes the fixed bridge and API ports and the blanket exclusion of those controls in §§4 and 6 for this profile. Retain local encrypted defaults, explicit risk confirmation, strict commissioning guards and a private management console. Never configure public forwarding. A confirmed bridge password reveal is a narrow exception to write-only access. Any LAN user can request it and HTTP traffic is observable. Keep keys, hotspot credentials and other secrets out of responses and logs. Preserve the current bridge.env transaction and credentials to avoid competing sources of truth. Represent aliases with one control and manage password operations against the effective override. See [option map](BRIDGE_OPTIONS.md).

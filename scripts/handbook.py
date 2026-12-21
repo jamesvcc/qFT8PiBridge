@@ -97,7 +97,7 @@ def console_inventory(ui, interactive, chapters, views):
         require(all(field in js for field in fields.values()),ref+' fields changed')
         require(any(v['chapter']==ref for v in views),ref+' has no illustration')
     settings={}
-    for field in ui.select('input,select'):
+    for field in ui.select('input,select,textarea'):
         name=field['id']
         settings[name]={'chapter':interactive['#'+name],
                         'limits':{k:field[k] for k in ('type','min','max','maxlength','minlength','step')
@@ -124,8 +124,13 @@ def compile_book():
     for shot in views:
         controls.update(dict.fromkeys(shot['notes'],shot['chapter']))
     ui=BeautifulSoup((ROOT/'web/index.html').read_text(),'html.parser')
+    controls.update({'#'+el['id']:'preferences' for el in ui.select('#bridge-advanced [id]')})
+    for i,summary in enumerate(ui.select('summary')):
+        if summary.find_parent(id='bridge-advanced'):
+            controls['summary-'+str(i)]='preferences'
+    controls['#bo-reset']='preferences'
     interactive={}
-    for el in ui.select('button, input, select, summary, a'):
+    for el in ui.select('button, input, select, textarea, summary, a'):
         key=f'[data-view={el["data-view"]}]' if el.has_attr('data-view') else None
         if el.has_attr('id'):
             key='#'+el['id']

@@ -503,6 +503,23 @@ def display_packages(backend):
     return common if backend == "epd-v4" else (*common, "python3-pygame")
 
 
+def configure_launcher(source):
+    directory = UNITS / "qft8-bridge.service.d"
+    managed = directory / "50-local-info.conf"
+    helper = LOCAL_LIB / "qft8-bridge-options.py"
+    legacy = ("[Service]\nExecStart=\nExecStart=/opt/qft8/current/qFT8 --bridge --name "
+              "${BRIDGE_NAME} --tx-volume ${TX_VOLUME} --info-port 13502 --info-access device\n")
+    cmd = f"/usr/bin/python3 -I -B {helper}"
+    directive = (f"[Service]\nExecStartPre=+{cmd} publish\nExecStart=\nExecStart={cmd}\n"
+                 f"ExecStartPost=+{cmd} pin\n")
+    if (managed.exists() and managed.read_text() not in (legacy, directive)) or any(
+            "ExecStart=" in f.read_text() for f in directory.glob("*.conf") if f != managed):
+        raise RuntimeError("Review custom bridge command locally before installing.")
+    helper.parent.mkdir(parents=True, exist_ok=True)
+    atomic_text(helper, (source / "src/qft8_appliance/bridge_options.py").read_text(), 0o644)
+    atomic_text(managed, directive, 0o644)
+
+
 def options(first, answers):
     sys.path.insert(0, str(ROOT / "src"))
     from qft8_appliance import network, identity
@@ -516,12 +533,7 @@ def options(first, answers):
         raise RuntimeError("Custom bridge password override. Review locally before installing.")
     atomic_text(override,
                 "[Service]\nEnvironmentFile=/etc/qft8-appliance/bridge-password.env\n", 0o644)
-    # Preserve an operator's existing information-server override.
-    if not any("--info-port" in f.read_text() for f in directory.glob("*.conf")):
-        if any("ExecStart=" in f.read_text() for f in directory.glob("*.conf")):
-            raise RuntimeError("Custom bridge command. Add device-only status on port 13502 first.")
-        atomic_text(directory / "50-local-info.conf", "[Service]\nExecStart=\nExecStart=/opt/qft8/current/qFT8 "
-                    "--bridge --name ${BRIDGE_NAME} --tx-volume ${TX_VOLUME} --info-port 13502 --info-access device\n", 0o644)
+    configure_launcher(ROOT)
     if first and not identity.PATH.exists():
         call = answers.get("call", "")
         values = identity.validate(identity.default()["name"], call)
@@ -777,7 +789,19 @@ def setup_audio():
     raise RuntimeError("Bridge user cannot reach its PulseAudio-compatible server.")
 
 
-def bridge_listener(port=13498):
+def api_module():
+    if __package__:
+        from src.qft8_appliance import info
+    elif (ROOT / "src/qft8_appliance").is_dir():
+        sys.path.insert(0, str(ROOT / "src"))
+        from qft8_appliance import info
+    else:
+        import info
+    return info
+
+
+def bridge_listener(port=None):
+    port = port or api_module().endpoint()["port"]
     group = output("systemctl", "show", "qft8-bridge.service", "-p", "ControlGroup", "--value")
     if not group.startswith("/") or group == "/" or ".." in Path(group).parts:
         return False
@@ -820,19 +844,15 @@ def verify_bridge_runtime():
     version, variant = active_bridge()
     if variant != "bridge":
         return True
-    if not bridge_listener(13502):
+    if not bridge_listener(api_module().endpoint()["info_port"]):
         return False
-    with urllib.request.urlopen("http://127.0.0.1:13502/status", timeout=2) as response:
-        payload = response.read(65537)
-    if len(payload) > 65536:
-        return False
-    doc = json.loads(payload)
+    doc = api_module().fetch("/status")
     if not isinstance(doc, dict) or not isinstance(doc.get("bridge"), dict):
         return False
     return (type(doc.get("api_version")) is int and doc["api_version"] == 1
             and doc.get("app") == "qFT8" and doc.get("served_by") == "bridge"
             and doc.get("app_version") == version and doc["bridge"].get("role") == "server"
-            and doc["bridge"].get("port") == 13498 and doc["bridge"].get("listening") is True
+            and doc["bridge"].get("port") == api_module().endpoint()["port"] and doc["bridge"].get("listening") is True
             and type(doc.get("time_utc")) is int
             and abs(time.time()*1000-doc["time_utc"]) <= 15000)
 
@@ -944,17 +964,17 @@ def check_station():
     state = subprocess.run(["systemctl", "is-active", "qft8-bridge.service"],
                            capture_output=True, text=True, timeout=5)
     from qft8_appliance import info
-    from qft8_appliance.bridge_transport import SOCKETS, classify
-    if state.returncode == 3 and state.stdout.strip() == "inactive" and not output(*SOCKETS):
+    from qft8_appliance.bridge_transport import endpoint, sockets, classify
+    if state.returncode == 3 and state.stdout.strip() == "inactive" and not output(*sockets()):
         return
     version, _ = active_bridge()
     if bridge_version_key(version) >= (3, 47):
-        if not bridge_listener(13502):
+        if not bridge_listener(api_module().endpoint()["info_port"]):
             raise RuntimeError("qFT8 information listener unavailable. Check the bridge service.")
         reading = info.snapshot(maintenance=True)
         if (reading or {}).get("maintenance_idle") is not True:
             raise RuntimeError(info.maintenance_reason(reading))
-    if not bridge_listener() or not classify(output(*SOCKETS))["idle"]:
+    if not bridge_listener() or not classify(output(*sockets()))["idle"]:
         raise RuntimeError("Disconnect clients and check bridge ownership.")
 
 
@@ -1035,6 +1055,9 @@ def install_locked(lock, full_bridge=False):
     config = ETC / "bridge.env"
     first = not config.exists()
     release = latest_bridge(full=full_bridge)
+    if (not first and "BRIDGE_OPTIONS=" in config.read_text()
+            and (release["version"], release["variant"]) != ("3.50", "bridge")):
+        raise RuntimeError("Reset extended options before changing bridge version.")
     print("Latest stable qFT8:", release["version"], release["variant"])
     if first:
         print("Upstream qFT8 licence: https://github.com/lquesada/qFT8/blob/v" + release["version"] + "/LICENSE")

@@ -153,6 +153,6 @@
 <path d="M-50 2090Q520 1700 1150 1900H1650" stroke="#C58A44" stroke-width="12"/>
 <circle cx="1150" cy="1900" r="35" fill="#0B1E34" stroke="#C58A44" stroke-width="12"/>
 </g>
-<text x="130" y="2240" font-size="46" letter-spacing="5" fill="#66DED4">1.1.0-beta.8   /   FIELD EDITION</text>
+<text x="130" y="2240" font-size="46" letter-spacing="5" fill="#66DED4">1.1.0-beta.9   /   FIELD EDITION</text>
 <text x="125" y="2380" font-size="72" font-weight="bold">James Currie-Cathey</text>
 </g></svg>

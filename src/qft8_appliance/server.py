@@ -158,13 +158,13 @@ def password(payload):
 
 def worker(payload, timeout):
     request = json.dumps(payload, separators=(",", ":")).encode() + b"\n"
-    if len(request) > 512:
+    if len(request) > (16384 if payload.get("action") == "bridge-profile" else 512):
         raise ValueError("Invalid update request")
     with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as client:
         client.settimeout(timeout)
         client.connect("/run/qft8-updates.sock")
         client.sendall(request)
-        result = json.loads(client.makefile("rb").readline(4194304 if payload.get("action") == "support" else 1024))
+        result = json.loads(client.makefile("rb").readline(4194304 if payload.get("action") == "support" else 65536 if payload.get("action") == "bridge-profile" else 1024))
     if "error" in result:
         raise browser_settings.Conflict(result["error"])
     return result
@@ -207,7 +207,7 @@ class Handler(BaseHTTPRequestHandler):
             if not size.isascii() or not size.isdecimal():
                 raise ValueError("Invalid length")
             length = int(size)
-            if not 0 < length <= 512:
+            if not 0 < length <= (15872 if self.path == "/api/settings/bridge" else 512):
                 self.send_error(413)
                 return
             raw = self.rfile.read(length)

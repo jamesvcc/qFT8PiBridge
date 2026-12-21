@@ -93,3 +93,7 @@ Keep independent access and physically inhibit TX. An offer can still be checked
 A combined upgrade records both previous targets in pending.json. Missing or redirected destinations stop boot recovery. Keep the record, preserve the card and inspect the recovery unit over SSH. Package, secret and hardware profile changes remain outside switch recovery. One successful link switch alone does not establish station health.
 
 For deliberate testing on a spare Pi see [both switching commands](../README.md#switch-between-main-and-beta-for-testing). A console channel change does not move the source checkout.
+
+## Beta 9 · Bridge configuration
+
+With dedicated 3.50, use Settings → Bridge Configuration → Reset extended options, then Apply changes before changing the upstream version or reverting to pre-profile software. This removes the read key and restores local defaults. Preserve a private backup. Verify client access and both listeners before proceeding.

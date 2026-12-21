@@ -222,7 +222,7 @@ const disclosures = {
   'Display pages':['overview','First page and rotation interval'],
   'Screen and buttons':['screen','Output, orientation and shortcuts'],
   'Battery':['power','Monitor and low battery alert'],
-  'Bridge Configuration':['settings','Bridge name and TX audio level']
+  'Bridge Configuration':['settings','Radio, SDR, network and status']
 };
 for (const row of document.querySelectorAll('details > summary')) {
   const title = row.textContent.trim();
@@ -1035,7 +1035,7 @@ function renderInstruments(strip,data,s) {
     tile('clock','Pi clock',!live || !known(s.clock) ? '—' : known(s.clock)==='yes'?'In sync':'Out of sync');
   }
   const tx = data?.keyed || data?.activity==='transmitting' ? 'On air' :
-    !sharing || data.tx_armed==null ? '—' : data.tx_armed ? 'Armed' : 'Disarmed';
+    data?.sdr_receiver && !data.tx_armed ? 'RX only' : !sharing || data.tx_armed==null ? '—' : data.tx_armed ? 'Armed' : 'Disarmed';
   const state = tile('power','TX',tx);
   if (tx==='On air'||tx==='Armed') state.className='armed';
   strip.append(stats);
@@ -1189,7 +1189,104 @@ function renderBridge(s) {
 }
 
 const bridgePanel = document.querySelector('.bridge-config');
-let bridgeProfile;
+let bridgeProfile, secretTimer;
+const advanced = byId('bridge-advanced');
+const optionField = key => byId('bo-'+key);
+function switchReceiver() {
+  const sdr = optionField('mode').value === 'sdr';
+  optionField('radio').hidden = sdr;
+  optionField('sdr').hidden = !sdr;
+  optionField('sdr').open = sdr;
+  byId('bridge-volume').closest('.field-row').hidden = sdr;
+}
+optionField('mode').onchange = switchReceiver;
+function clearSecret() {
+  clearTimeout(secretTimer);
+  optionField('secret').textContent = '';
+  optionField('show-password').textContent = 'Show bridge password';
+}
+optionField('secret').closest('details').addEventListener('toggle', e=>{if(!e.target.open) clearSecret();});
+document.addEventListener('visibilitychange', clearSecret);
+window.addEventListener('pagehide', clearSecret);
+function fillOptions(cfg) {
+  advanced.hidden = !cfg.advanced;
+  optionField('reset').hidden = !cfg.advanced;
+  optionField('notice').textContent = cfg.advanced ? '' :
+    'Extended options require the Beta 9 worker and dedicated bridge 3.50.';
+  if (!cfg.advanced) return;
+  optionField('receiver').replaceChildren(...cfg.receivers.map(key => new Option(key,key)));
+  for (const [key,value] of Object.entries(cfg.options)) {
+    const el = optionField(key);
+    if (typeof value === 'boolean') el.checked = value;
+    else el.value = Array.isArray(value) ? value.join('\n') : value;
+  }
+  optionField('key-status').textContent = cfg.has_key ? 'Read key saved' : 'No read key saved';
+  optionField('key').value = '';
+  optionField('remove').checked = false;
+  byId('bridge-preview').textContent = 'Saved arguments\n'+cfg.arguments.map(v =>
+    /\s/.test(v) ? JSON.stringify(v) : v).join(' ');
+  switchReceiver();
+}
+optionField('reset').onclick = () => {
+  if (!bridgeProfile?.defaults || bridgeBusy) return;
+  if (!confirm('Reset extended settings and remove the API key? Name, bridge password and TX audio stay unchanged. Apply changes to restart.')) return;
+  fillOptions({...bridgeProfile, options:bridgeProfile.defaults});
+  optionField('remove').checked = true;
+};
+function readOptions() {
+  const options = {};
+  for (const [key,value] of Object.entries(bridgeProfile.options)) {
+    const el = optionField(key);
+    options[key] = typeof value === 'boolean' ? el.checked :
+      typeof value === 'number' ? Number(el.value) :
+      Array.isArray(value) ? el.value.split('\n').map(s=>s.trim()).filter(Boolean) : el.value.trim();
+  }
+  return options;
+}
+function delta(target) {
+  const current = bridgeProfile.options;
+  if (!current) return '';
+  const changes = Object.entries(target.options || {}).filter(([k,v]) =>
+    JSON.stringify(current[k]) !== JSON.stringify(v));
+  return changes.map(([k,v])=>'\n'+k.replaceAll('_',' ')+': '+JSON.stringify(v)).join('')+
+    (target.key === undefined ? '' : target.key ? '\nReplace API key' : '\nRemove API key');
+}
+for (const action of ['devices','version','receivers','help','show-password','new-password']) {
+  optionField(action).onclick = async () => {
+    if (bridgeBusy || !bridgeRevision) return;
+    const result = byId('bridge-result');
+    const visible = optionField('secret').textContent;
+    clearSecret();
+    if (action === 'show-password' && visible) return;
+    const risk = action.endsWith('password');
+    const warning = risk ? 'Anyone monitoring HTTP can see the password. Use only an isolated network.\n' : '';
+    const interruption = ['devices','new-password'].includes(action) ?
+      'This restarts the bridge. Physically inhibit RF, disable TX and disconnect clients.\n' : '';
+    if (!confirm(warning+interruption+optionField(action).textContent+'?')) return;
+    const payload = {action,revision:bridgeRevision,confirmed:true};
+    if (risk) payload.risk = true;
+    bridgeBusy = advanced.disabled = true;
+    optionField('output').textContent = '';
+    result.textContent = 'Checking the installed bridge…';
+    try {
+      const r = await fetch('/api/settings/bridge',{method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify(payload),signal:AbortSignal.timeout(185000)});
+      const data = await r.json();
+      if (!r.ok) throw Error(data.error || 'Bridge action failed.');
+      result.textContent = '';
+      if (action === 'show-password' && bridgePanel.open && !document.hidden) {
+        optionField('secret').textContent = data.secret;
+        optionField(action).textContent = 'Hide password';
+        secretTimer = setTimeout(clearSecret,15000);
+      } else if (action === 'new-password') {
+        result.textContent = data.output;
+        bridgeRevision = null;
+        for (const id of bridgeIds) byId(id).disabled = true;
+      } else optionField('output').textContent = data.output || '';
+    } catch(e) { result.textContent = e.message; }
+    finally { bridgeBusy = false; advanced.disabled = !bridgeRevision; }
+  };
+}
 byId('bridge-inspect').onclick = () => {
   const details = byId('bridge-details');
   details.hidden = !details.hidden;
@@ -1206,7 +1303,7 @@ byId('bridge-export').onclick = () => {
   setTimeout(()=>URL.revokeObjectURL(link.href),60000);
 };
 function describeBridge(cfg) {
-  return cfg.name + ' · ' + cfg.tx_volume + '% TX audio';
+  return cfg.name + ' · ' + (cfg.options?.mode==='sdr' ? cfg.options.receiver+' · Receive only' : cfg.tx_volume + '% TX audio');
 }
 async function saveBridge(payload) {
   if (bridgeBusy) return;
@@ -1215,17 +1312,30 @@ async function saveBridge(payload) {
     if (!bridgeRevision || !bridgeProfile) return;
     const restore = payload.action === 'restore';
     const target = restore ? bridgeProfile.previous : payload;
-    if (target && target.name === bridgeProfile.name && target.tx_volume === bridgeProfile.tx_volume) {
+    if (target && target.name === bridgeProfile.name && target.tx_volume === bridgeProfile.tx_volume && !restore && !delta(target)) {
       byId('bridge-result').textContent = 'Already installed. No restart needed.';
       return;
     }
     const summary = target ? describeBridge(target) : 'Previous settings';
+    const c = target?.options;
+    if (c && (c.outside || !c.encryption || c.access !== 'device' || (c.mode==='sdr' && c.bias_tee))) {
+      const warnings = [
+        c.outside && 'Bridge accepts clients outside the LAN. Use a long password.',
+        !c.encryption && 'Audio and commands will travel unencrypted. Match the client.',
+        c.access !== 'device' && 'The status API will be accessible beyond this Pi: '+c.access+'.',
+        c.mode==='sdr' && c.bias_tee && 'DC on antenna input. Check compatibility before enabling.'
+      ].filter(Boolean);
+      if (!confirm(warnings.join('\n')+'\nConfirm these settings?')) return;
+      payload.risk = true;
+    }
     if (!confirm((restore ? 'Restore previous settings' : 'Apply changes') +
-        ' and restart qFT8?\n\nFrom ' + describeBridge(bridgeProfile) + '\nTo ' + summary +
+        ' and restart qFT8?\n\nFrom ' + describeBridge(bridgeProfile) + '\nTo ' + summary + (target ? delta(target) : '') + (restore ? '\nRestore the previous API credential too.' : '') +
         '\n\nConfirm RF is physically inhibited, TX is disabled and all clients are disconnected. Check audio drive before transmitting.')) return;
     payload.confirmed = true;
   }
   bridgeBusy = true;
+  advanced.disabled = true;
+  clearSecret();
   bridgeProfile = null;
   byId('bridge-installed').textContent = '';
   byId('bridge-preview').textContent = '';
@@ -1252,6 +1362,8 @@ async function saveBridge(payload) {
     }
     byId('bridge-name').value = cfg.name;
     byId('bridge-volume').value = cfg.tx_volume;
+    fillOptions(cfg);
+    advanced.disabled = !cfg.advanced;
     for (const id of bridgeIds) byId(id).disabled = false;
     byId('bridge-restore').disabled = !cfg.can_restore;
     result.textContent = reading ? '' : 'Settings applied. Bridge listener verified. Check audio before enabling TX.';
@@ -1261,6 +1373,9 @@ async function saveBridge(payload) {
   } finally { bridgeBusy = false; }
 }
 bridgePanel.addEventListener('toggle', () => {
+  clearSecret();
+  optionField('key').value = '';
+  optionField('output').textContent = '';
   if (bridgePanel.open) saveBridge({action:'read'});
 });
 byId('bridge-form').addEventListener('submit', e => {
@@ -1270,7 +1385,13 @@ byId('bridge-form').addEventListener('submit', e => {
     byId('bridge-result').textContent = 'Use 1–64 letters, numbers, spaces, dots, underscores or hyphens. Start without a hyphen.';
     return;
   }
-  saveBridge({action:'apply',revision:bridgeRevision,name,tx_volume});
+  const payload = {action:'apply',revision:bridgeRevision,name,tx_volume};
+  if (bridgeProfile?.advanced) {
+    payload.options = readOptions();
+    if (optionField('remove').checked) payload.key = '';
+    else if (optionField('key').value) payload.key = optionField('key').value;
+  }
+  saveBridge(payload);
 });
 byId('bridge-restore').onclick = () => saveBridge({action:'restore',revision:bridgeRevision});
 byId('install-log').onclick = async () => {
@@ -1833,6 +1954,7 @@ guide.addEventListener('toggle', () => {
   if (!guide.matches(':popover-open')) setHelpAnchor(null);
 });
 for (const field of document.querySelectorAll('section input, section select')) {
+  if (field.dataset.hint) fieldHelp[field.id] = field.dataset.hint;
   if (field.closest("#paper")) {
     fieldHelp[field.id] = {
       'ep-choice':'Choose a compatible reading for the selected area. Off leaves it blank. Unavailable readings can return when telemetry resumes.',

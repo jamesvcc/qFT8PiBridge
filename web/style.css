@@ -599,3 +599,17 @@ input[type="checkbox"] { accent-color:var(--theme-button); min-width:24px; min-h
   border-radius:var(--radius-small); border:1px solid var(--theme-border); max-width:100%;
 }
 #paper .form-actions { margin-bottom:var(--space-2); }
+
+#bridge-advanced { border:0; padding:0; min-width:0; margin:0; }
+#bridge-advanced legend { font-weight:700; margin: .6rem 0; }
+#bridge-advanced details { border-top:1px solid var(--theme-border); padding:.65rem 0; }
+#bridge-advanced summary { cursor:pointer; min-height:44px; display:flex; align-items:center; font-weight:600; }
+#bridge-advanced summary::after { margin-left:auto; }
+#bridge-advanced textarea { display:block; margin:.45rem 0; }
+#bridge-advanced small + label { margin-top:.8rem; display:block; }
+#bridge-advanced label { font-weight:600; }
+#bridge-advanced .field-row { margin: .6rem 0; }
+#bridge-advanced textarea, #bridge-advanced select { width:100%; background:var(--theme-panel); color:var(--theme-text); font:inherit; border:1px solid var(--theme-border); border-radius:var(--radius-small); padding:10px; }
+#bridge-advanced button:not(.help-dot) { min-height:44px; margin:4px 4px 4px 0; }
+#bridge-advanced pre, #bridge-preview { white-space:pre-wrap; overflow-wrap:anywhere; }
+#bo-secret { display:block; font:1.1rem monospace; overflow-wrap:anywhere; }

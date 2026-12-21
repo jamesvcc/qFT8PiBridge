@@ -77,3 +77,7 @@ Updated Settings and Support tasks, numbered areas, controls inventory, diagnost
 ## Beta 8 · Radio presence
 
 Radio Face stays visible with a radio, a qFT8 client or both. Standby means neither is detected. The console and radio access remain unchanged. The display consumes existing status. Two simulated manual figures show the new states. Support exports the additional state without exposing port names.
+
+## Beta 9 · Bridge configuration
+
+Bridge Configuration changes the installer, launcher, worker, endpoints, monitoring, recovery and display status. The guide illustrates SDR and repeatable device filters. No change to Wi-Fi setup, CAT ownership, physical wiring, graphics drivers or power management. Test helpers use synthetic credentials.

@@ -143,10 +143,10 @@ def require_idle(*, interrupt=False, recovery=False, operator_update=False):
     if operator_update and (not interrupt or recovery):
         raise Refused("Operator order unavailable for this action")
     if __package__:
-        from src.qft8_appliance.bridge_transport import SOCKETS, classify
+        from src.qft8_appliance.bridge_transport import endpoint, sockets, classify
         api = info
     else:
-        from bridge_transport import SOCKETS, classify
+        from bridge_transport import endpoint, sockets, classify
         import info as api
 
     def sample():
@@ -163,7 +163,7 @@ def require_idle(*, interrupt=False, recovery=False, operator_update=False):
             if interrupt and state.get("clients"):
                 raise Refused("Finish TX, disable arming and inhibit RF. If telemetry is limited, disconnect the client")
             raise Refused(api.maintenance_reason(state))
-        raw = command(*SOCKETS)
+        raw = command(*sockets())
         transport = classify(raw)
         if connected:
             # Do not ignore an extra half-open or unidentified connection.
@@ -179,7 +179,7 @@ def require_idle(*, interrupt=False, recovery=False, operator_update=False):
 
     started = time.monotonic() if operator_update else None
     first = sample()
-    if not host.bridge_listener(13502) or not host.bridge_listener() or (not recovery and not host.console_ready()):
+    if not host.bridge_listener(endpoint()["info_port"]) or not host.bridge_listener() or (not recovery and not host.console_ready()):
         raise Refused("Check bridge and console health first")
     # A reconnect may change the peer between samples. Each sample must
     # independently match its socket evidence, including the final one.
@@ -194,7 +194,8 @@ def stopped():
     state = command("systemctl", "show", "-p", "ActiveState", "--value", BRIDGE_UNIT)
     return state in ("inactive", "failed") and command(
         "systemctl", "show", "-p", "MainPID", "--value", BRIDGE_UNIT) == "0" and not command(
-        "ss", "-H", "-ltn", "( sport = :13498 or sport = :13502 )")
+        "ss", "-H", "-ltn", "( sport = :{} or sport = :{} )".format(
+            host.api_module().endpoint()["port"], host.api_module().endpoint()["info_port"]))
 
 
 class Lifecycle:
@@ -292,7 +293,7 @@ def stage_app(sha, branch="main"):
 def infrastructure(source):
     digest = hashlib.sha256()
     for name in ("scripts/install.py", "scripts/maintenance.py", "scripts/support.py", "scripts/recover_install.py",
-                 "src/qft8_appliance/network.py", "src/qft8_appliance/info.py", "src/qft8_appliance/bridge_transport.py", "systemd"):
+                 "src/qft8_appliance/network.py", "src/qft8_appliance/info.py", "src/qft8_appliance/bridge_transport.py", "src/qft8_appliance/bridge_options.py", "systemd"):
         base = source / name
         for path in sorted(base.rglob("*")) if base.is_dir() else [base]:
             if path.is_symlink() or not path.resolve().is_relative_to(source.resolve()):
@@ -381,6 +382,12 @@ def activate(bridge, target, progress=lambda stage: None, cycle=None, *, package
         if host.active_bridge()[1] == "bridge" and "BRIDGE_LAUNCHER" not in (
                 target / "scripts/install.py").read_text():
             raise Refused("Restore the full bridge over SSH before returning to an older appliance. See Update and recovery.")
+    config = host.ETC / "bridge.env"
+    if config.exists() and "BRIDGE_OPTIONS=" in config.read_text():
+        if bridge and target.name != "3.50-bridge":
+            raise Refused("Reset extended options before changing bridge version")
+        if not bridge and not (target / "src/qft8_appliance/bridge_options.py").is_file():
+            raise Refused("Reset extended options before returning to an older appliance")
     changes = {} if bridge else service_plan(old, target)
     record = {"previous": str(old), "target": str(target)}
     if changes:
@@ -647,6 +654,11 @@ def apply_profile(old, new, env, backup, atomic):
     try:
         quiesce(cycle=cycle, commissioning=True)
         try:
+            if "BRIDGE_OPTIONS=" in new:
+                # Beta 8 OTA workers can update existing scripts but cannot install
+                # a new drop-in. Migrate the known unit only at confirmed stop.
+                host.configure_launcher(host.APP / "current")
+                host.run("systemctl", "daemon-reload")
             atomic(backup, old, 0o600)
             atomic(env, new, 0o600)
             resume(cycle)
@@ -667,6 +679,63 @@ def apply_profile(old, new, env, backup, atomic):
         record_result("control", "bridge settings", "failed")
         raise
     record_result("control", "bridge settings", "verified")
+
+
+def inspect_bridge(settings, module):
+    """Run fixed queries as the bridge account without inherited credentials."""
+    options = module.opts
+    task = settings.get("action")
+    if task not in options.ACTIONS or not module.available():
+        raise Refused("Requires the dedicated 3.50 bridge and local Beta 9 installer.")
+    current = module.profile({"action": "read"}, require_idle)
+    if settings.get("confirmed") is not True or settings != dict(action=task, revision=current["revision"], confirmed=True):
+        raise Refused("Reopen Bridge Configuration and confirm the inspection.")
+    module.bridge.require_settled_installation()
+    args = list(options.ACTIONS[task])
+    devices = task == "devices"
+    if devices:
+        cfg = current["options"]
+        for field, flag in (("only", "--only"), ("serial", "--serial-port")):
+            for value in cfg[field]:
+                args.extend([flag, value])
+        quiesce(commissioning=True)
+    try:
+        import pwd
+        uid = pwd.getpwnam("qft8-bridge").pw_uid
+        with tempfile.TemporaryDirectory() as home:
+            os.chown(home, uid, -1)
+            run = subprocess.run(["/usr/sbin/runuser", "-u", "qft8-bridge", "--",
+                                  "/usr/bin/env", "-i", "HOME=" + home,
+                                  "XDG_RUNTIME_DIR=/run/user/" + str(uid),
+                                  str(host.BRIDGE_JAVA), "-Duser.home=" + home,
+                                  "-jar", "/opt/qft8/current/bridge.jar", *args],
+                                 cwd=home, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                                 stderr=subprocess.DEVNULL, timeout=20, check=True)
+            lines = run.stdout[:8192].decode(errors="replace").splitlines()
+            return {"output": "\n".join(line for line in lines if line.isprintable()
+                                         and "password" not in line.lower() and home not in line)}
+    finally:
+        if devices:
+            resume()
+
+
+def credential_action(settings, module):
+    """Explicit one-shot HTTP exception for the managed bridge password only."""
+    current = module.profile({"action": "read"}, require_idle)
+    action = settings["action"]
+    if (settings != dict(action=action, revision=current["revision"], confirmed=True, risk=True)
+            or settings["confirmed"] is not True or settings["risk"] is not True):
+        raise Refused("Refresh and confirm password access on this private network.")
+    module.bridge.require_settled_installation()
+    if action == "new-password":
+        bridge_password(secrets.token_urlsafe(18))
+        return {"output": "Managed password replaced. Reopen settings to reveal it privately."}
+    path = host.ETC / "bridge-password.env"
+    module.bridge.secure_path(path)
+    match = re.fullmatch(r'QFT8_BRIDGE_PASSWORD="([A-Za-z0-9.!@#_+?=-]{8,63})"', path.read_text().strip())
+    if not match:
+        raise Refused("No recognised managed password.")
+    return {"secret": match[1]}
 
 
 def process(request, reply):
@@ -699,12 +768,18 @@ def process(request, reply):
             if set(request) != {"action", "settings"} or not isinstance(request["settings"], dict):
                 raise Refused("Invalid settings")
             if __package__:
-                from src.qft8_appliance.bridge_settings import profile
+                from src.qft8_appliance import bridge_settings
             else:
                 sys.path.insert(0, str(host.APP / "current" / "src"))
-                from qft8_appliance.bridge_settings import profile
+                from qft8_appliance import bridge_settings
             try:
-                result = profile(request["settings"], require_idle, apply_profile=apply_profile)
+                settings = request["settings"]
+                if settings.get("action") in ("devices", "receivers", "help", "version"):
+                    result = inspect_bridge(settings, bridge_settings)
+                elif settings.get("action") in ("show-password", "new-password"):
+                    result = credential_action(settings, bridge_settings)
+                else:
+                    result = bridge_settings.profile(settings, require_idle, apply_profile=apply_profile)
             except (ValueError, RuntimeError) as exc:
                 raise Refused(str(exc)) from None
             reply(result)
@@ -809,10 +884,12 @@ def main():
             peer.shutdown(socket.SHUT_WR)
 
         try:
-            packet = peer.makefile("rb").readline(513)
-            if len(packet) > 512 or not packet.endswith(b"\n"):
+            packet = peer.makefile("rb").readline(16385)
+            if len(packet) > 16384 or not packet.endswith(b"\n"):
                 raise Refused("Invalid request")
             request = json.loads(packet)
+            if len(packet) > 512 and request.get("action") != "bridge-profile":
+                raise Refused("Invalid request")
             process(request, reply)
         except Refused as exc:
             reply({"error": str(exc)})

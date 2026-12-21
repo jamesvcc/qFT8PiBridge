@@ -23,7 +23,7 @@ Hardware output preferences select the locally commissioned backend, a software 
 
 The managed UPS monitor uses a fixed 1,000 mAh Waveshare C preset, with pause, calibration, sample interval and low-voltage advisory in Settings. The installer enables managed preferences.
 
-Settings → Bridge Configuration reads and applies installed name and TX audio level through the locked worker. Confirm RF inhibition and disconnect all clients before apply or restore. The local installed bridge maintenance command provides revision-checked show/apply/restore/restart, explicit physical TX inhibition and idle confirmation, checks service-owned listener and absence of active TCP connections before restarting, and attempts rollback on failed activation. See docs/architecture/BRIDGE.md. The transport check is not an RF interlock and a new client can race it.
+Settings → Bridge Configuration reads and applies installed name, TX audio level and [dedicated 3.50 options](BRIDGE_OPTIONS.md) through the locked worker. Confirm RF inhibition and disconnect all clients before apply or restore. The local installed bridge maintenance command provides revision-checked show/apply/restore/restart, explicit physical TX inhibition and idle confirmation, checks service-owned listener and absence of active TCP connections before restarting, and attempts rollback on failed activation. See docs/architecture/BRIDGE.md. The transport check is not an RF interlock and a new client can race it.
 
 ## Software maintenance
 
@@ -31,7 +31,7 @@ The [confirmed update service](../UPDATES.md) uses a separate local socket. Remo
 
 ## Passwords
 
-Run the local installer once to refresh the socket worker. Enable browser preferences as above. Settings → Passwords accepts 8–63 ASCII letters, digits or `. ! @ # _ + ? = -`. The console sends the new password over HTTP and never displays the stored value. Use unique passwords on a private network.
+Run the local installer once to refresh the socket worker. Enable browser preferences as above. Settings → Passwords accepts 8–63 ASCII letters, digits or `. ! @ # _ + ? = -`. The console sends the new password over HTTP and leaves the stored value hidden in this form. Beta 9 adds an explicit HTTP reveal of the managed bridge password under Bridge Configuration. See [extended settings](BRIDGE_OPTIONS.md). Use unique passwords on a private network.
 
 Change the hotspot password on the home LAN. The recovery helper refuses changes on an active or forced hotspot, reloads the private profile and verifies it with NetworkManager. On failure it attempts to restore the profile. Home Wi-Fi profiles stay unchanged.
 

@@ -31,7 +31,21 @@
 import ipaddress
 
 PORT = 13498
-SOCKETS = ("ss", "-H", "-Otane", "sport = :" + str(PORT))
+
+
+def endpoint():
+    import json
+    from pathlib import Path
+    try:
+        return json.loads(Path("/run/qft8-bridge-api.json").read_text())
+    except FileNotFoundError:
+        return dict(port=PORT, info_port=13502)
+
+
+def sockets():
+    return ("ss", "-H", "-Otane", "sport = :" + str(endpoint()["port"]))
+
+
 CLOSING = {"FIN-WAIT-1", "FIN-WAIT-2", "CLOSING", "LAST-ACK"}
 
 
@@ -71,4 +85,4 @@ def classify(raw):
                 if address and address not in peers and len(peers) < 8:
                     peers.append(address)
     return dict(listener=listener, connections=clients, peers=peers,
-                idle=listener and not busy, port=PORT)
+                idle=listener and not busy, port=endpoint()["port"])
