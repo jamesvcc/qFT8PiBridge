@@ -53,10 +53,8 @@ STATES = {'modes':'Waiting for client|Bridge only|Radio unavailable|Connected|Id
 EXTRA = {'[data-view=terminal]':'terminal','#bridge-inspect':'preferences','#bridge-export':'preferences','#skip-workspace':'preferences',**dict.fromkeys(('#task-checks','#task-links','#task-controls','#task-support'),'station'),'#hardware-download':'hardware-check','#keep':'wifi','#refresh-console':'overview','#overview-power':'power',
          '#download':'support','/manual':'start','/licence':'support',
          'https://github.com/jamesvcc/qFT8PiBridge/releases':'offers'}
-for i in range(5):
-    EXTRA[f"#zoom{i}"]=EXTRA[f"#read{i}"]="screens"
-EXTRA["#ep-close"]="screens"
-for i,c in enumerate('radio support wifi settings settings display screens screens power-controls preferences screens'.split()):
+EXTRA["/manual#screens"]="screens"
+for i,c in enumerate('radio support wifi settings settings display screens screens screens screens power-controls preferences'.split()):
     EXTRA[f'summary-{i}']=c
 
 

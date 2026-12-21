@@ -1,0 +1,70 @@
+# Radio Face · Beta bench notes
+
+Open **Settings → Display · Radio Face**. Choose a letter, select a reading and check its example. Apply changes saves the whole face. Check diagnostics for acceptance by the display service. A pending image may be waiting for the next permitted refresh. Inspect the actual glass.
+
+![Operating example](../manual/radio-face.png)
+![Standby example](../manual/standby.png)
+![Shutdown request example](../manual/shutdown.png)
+
+All three illustrations use synthetic data. The white canvas uses local DejaVu Sans Bold with tabular mono for the dial and identity. Stroke icons and a one-pixel divider adapt the G5JCC visual hierarchy to one-bit output. No colour represents a measurement.
+
+| Area | Pixels from top | Default |
+|---|---|---|
+| Fixed | 0–24 | Product, connection or reported TX |
+| A | 25–39 | Client count and encryption |
+| B | 40–61 | Last sampled input level in dBFS |
+| C | 62–81 | Operating mode and dial |
+| D, E, F | 87–121 | Wi-Fi, Pi clock and TX |
+
+For portable use try estimated Pi runtime in A and battery charge in D. For a desk station try radio model in A and UTC in D. A dash means unavailable. High audio by itself cannot confirm clipping. No audio peak, client platform, separate station call, locator or TX permission is inferred. See [operator instructions](../manual/index.html#screens).
+
+## Data and recovery
+
+The collector supplies a snapshot valid for 12 seconds. The panel process polls independently, prioritising authorised shutdown, maintenance, low battery, faults and connection uncertainty over normal operation. A healthy listening bridge reports client count. Conflicting transport evidence prevents standby. The exact client-closed fault can count as disconnection only with zero sessions and peers and explicit unkeyed status. Two different samples confirm a direct operating-to-standby transition. A browser does not count. The client owns session expiry. A half-open connection that upstream still reports as active can outlast a network loss.
+
+The worker writes a 60-second monotonic shutdown hint after quiescing. The panel checks it on termination. A stop or reboot alone cannot establish completed shutdown. SPI may already be unavailable or a guard may prevent the final image. Never unplug based on the display. A previous image may persist during startup.
+
+Version 2 defaults in paper.json are shown below without the outer revision, test and values fields.
+
+```json
+{"version":2,"flip":false,"interval":15,"slots":{"A":"client","B":"meter","C":"dial","D":"wifi","E":"clock","F":"armed"}}
+```
+
+Old records convert in memory. The first save or test preserves the original as paper.legacy in /var/lib/qft8-display-preferences. Each write backs up the previous record as paper.previous. Only the face record changes. For rollback isolate RF, disconnect clients, stop the display and console services, restore the matching software and copy paper.legacy over paper.json preserving ownership and mode 0600. Start the services and verify both settings and output. If in doubt boot the untouched card. The new standby identity is visible to anyone near the screen.
+
+## Panel contract
+
+The [Waveshare guide](https://www.waveshare.com/wiki/2.13inch_e-Paper_HAT) and [V4 reference](https://github.com/waveshareteam/e-Paper/blob/master/RaspberryPi_JetsonNano/python/lib/waveshare_epd/epd2in13_V4.py) inform the experimental policy. Verify the black-and-white V4 before connecting. The product does not detect the revision electrically.
+
+The packed frame has 250 rows of 16 bytes, including six padding bits per row. Compare with the last acknowledged frame before writing. Unchanged pictures cause no panel access for refresh. A base writes both RAM planes (8,000 payload bytes). A partial waveform transfers one whole plane (4,000 bytes). Region writes and electrical isolation of unchanged pixels remain unverified. No custom waveform is loaded.
+
+Allow 180 seconds at startup and between full writes. Allow five seconds after completion before another partial. After five partials, 20 seconds of inactivity, an interval over 20 seconds or a non-operating image the panel sleeps. Waking needs a base. Failures invalidate the controller state and retry conservatively. The next changed picture may wait three minutes even on reconnection. The one-second option is excluded. Guards are engineering choices awaiting measurement. The retained display can miss short-lived warnings.
+
+## Extending the library
+
+Add an Item in src/qft8_appliance/complications.py with stable ID, label, group, slot letters, explanation and a pure Snapshot formatter. Supply a representative DEMO value, compact CAPTIONS label and capability guard where needed. Unknown values use a dash. Do not add device readers. Keep formatting within the fixed area and add negative, missing, zero and extreme-value tests. Regenerate captures and all editions. For a new visual instrument extend paper.render and the pixel matrix. Keep GPIO out of the registry.
+
+## Performance evidence and qualification
+
+On the development host, 10 warm-ups and 300 serial renders plus packing per process gave the following results with synthetic telemetry. The baseline used the prior Field renderer with a fixed timestamp. The figures include Python and Pillow. They do not predict Pi power or timing.
+
+| Workload | Mean wall ms | Mean CPU ms | Peak RSS KiB |
+|---|---:|---:|---:|
+| Prior Field | 7.76 | 7.75 | 22616 |
+| Operating | 2.26 | 2.23 | 19452 |
+| Standby render | 0.79 | 0.77 | 18812 |
+
+1. Use a spare backed-up Trixie ARM64 card. Keep RF physically inhibited. Record revision, Pi, OS, panel marking, wiring, ambient temperature, UPS, radio, cable and client versions. Follow [commissioning](../manual/index.html#screens). The driver permits Zero 2 W only. Use Pi 5 for headless previews and regression testing until its GPIO mapping is separately qualified.
+2. Record headless and previous-version baselines. For each run warm up ten minutes. Log CPU, RSS, writes, temperature, throttling, audio underruns and client timing for 30 minutes each in standby and receive-only operation. Repeat on home Wi-Fi and protected hotspot, with and without the commissioned UPS C. Measure input power independently.
+3. Test both orientations and every interval. Compare the retained image with the preview. Record BUSY widths and SPI bytes with a logic analyser. Check full and partial counts and wake events in diagnostics. Leave an unchanged image for 30 minutes and confirm no refresh. Exercise changing readings for 24 hours. Record residual images and daylight legibility before and after cleaning.
+4. Exercise manual closure, lost Wi-Fi, two clients, stale API, reconnect, service restart and approved shutdown. Check for misleading messages. Confirm standby has no recurring clock. Verify recovery after a simulated BUSY timeout on an isolated bench. Check that boot replaces stale content when eligible.
+5. Verify clean install, legacy conversion, rollback and recovery on spare media. Stop on audio loss, unexpected keying, overheating, or panel errors. Save the results with the hardware record. No physical result has been established here.
+
+## Pixel references
+
+The [reference sheet](radio-face-reference.png) contains four columns of actual one-bit output. The first row shows default, portable, desk and rotated configurations. The next four rows exercise states, all areas off, long identities, missing data, weak signal and audio and TX boundaries. Subsequent rows show each selectable complication in each compatible position in registry order. To regenerate from the repository root after reviewing an intentional change, run the following with Pillow and DejaVu installed.
+
+```sh
+PYTHONPATH=tests python3 -c 'from test_paper import reference_sheet; reference_sheet().save("docs/display/radio-face-reference.png")'
+python3 -m unittest discover -s tests -p test_paper.py
+```

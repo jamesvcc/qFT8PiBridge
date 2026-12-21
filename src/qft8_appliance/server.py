@@ -298,6 +298,8 @@ class Handler(BaseHTTPRequestHandler):
             return
         if self.path == "/api/status":
             self.send_data(json.dumps(current()).encode(), "application/json")
+        elif self.path == "/api/paper-catalogue":
+            self.send_data(json.dumps(paper.complications.catalogue(current())).encode(), "application/json")
         elif self.path == "/health":
             data = current()
             self.send_data(json.dumps({"status": data["availability"],

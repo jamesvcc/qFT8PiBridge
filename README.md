@@ -140,4 +140,8 @@ This software is provided without warranty. Upstream software remains subject to
 
 ### Beta development · 20 December 2026
 
-Join Wi-Fi manually using saved credentials. The experimental [V4 display guide](docs/manual/index.html#screens) covers five selectable dashboards and retained information. Test only on spare media. Physical qualification, outdoor legibility and measured battery savings remain outstanding.
+Join Wi-Fi manually using saved credentials. The experimental [V4 display guide](docs/manual/index.html#screens) covers Radio Face, its six configurable areas and retained information. Test only on spare media. Physical qualification, outdoor legibility and measured battery savings remain outstanding.
+
+![Radio Face example with simulated client, audio, dial and status readings](docs/manual/radio-face.png)
+
+[Refresh behaviour, migration and bench checks](docs/display/RADIO_FACE.md)

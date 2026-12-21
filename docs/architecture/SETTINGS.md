@@ -45,3 +45,9 @@ sudo systemctl restart qft8-bridge.service
 ```
 
 The Beta worker uses the same stop and verification sequence as maintenance for confirmed profile changes. It always requires disconnected clients because the profile includes TX drive. After verifying shutdown it saves the previous file and atomically replaces the active one. Failed verification triggers a further strict check if the service is live. If isolation cannot be re-established, keep RF inhibited and use SSH to inspect both files before any restart. An older worker retains its previous restart procedure until upgraded.
+
+## Radio Face
+
+The existing console serves GET /api/paper-catalogue on demand. POST /api/paper-preview accepts a values object and a source of demo, live or standby. It returns a 250 × 122 PNG without writing. POST /api/settings/paper accepts revision with either values or test set to true. Use the current revision from /api/status. The server rejects incompatible slots, unexpected fields, invalid types, stale revisions and rapid writes. The trusted LAN can read and change preferences over unencrypted HTTP. The editor does not commission hardware.
+
+Values use version 2, interval in seconds, flip as a Boolean and six named slots. See [Radio Face](../display/RADIO_FACE.md) for defaults, recovery and capability rules.

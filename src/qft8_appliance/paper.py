@@ -22,43 +22,50 @@
 #  Author:      James Currie-Cathey (G5JCC)
 #  Maintainer:  James Currie-Cathey (G5JCC)
 #
-#  Purpose:     Compose monochrome dashboard snapshots.
+#  Purpose:     Compose and validate retained Radio Face images.
 #
 # =============================================================================
 
 """Shared, hardware-independent presentation and preferences."""
 import json
+import math
 import time
 import uuid
-from datetime import datetime, timezone
+from functools import lru_cache
 
-from . import browser_settings as settings
+from . import browser_settings as settings, complications
 from .settings import atomic
 
 PATH = settings.PATH.with_name("paper.json")
-PAGES = ("Field", "Connection", "Radio", "Power & Endurance", "Expedition")
-PERIOD = {"Balanced": 600, "Responsive": 180, "Expedition": 1800,
-          "On demand": 86400, "Static identity": 86400}
-DEFAULT = dict(page="Field", profile="Balanced", order=list(PAGES), rotate=False,
-               minutes=30, network=False, name=False, callsign=False, battery=True,
-               frequency=True, flip=False)
+DEFAULT = dict(version=2, slots=dict(zip("ABCDEF", ("client", "meter", "dial", "wifi", "clock", "armed"))),
+               interval=15, flip=False)
+INTERVALS = (5, 10, 15, 30, 60, 120, 300)
 last_write = -1.0
 
 
 def validate(data):
-    if not isinstance(data, dict) or data.keys() != DEFAULT.keys():
-        raise ValueError("Invalid dashboard settings")
-    if any(type(data[k]) is not type(v) for k, v in DEFAULT.items()):
-        raise ValueError("Invalid setting type")
-    order = data["order"]
-    if (data["page"] not in PAGES or data["profile"] not in PERIOD
-            or not 1 <= len(order) <= len(PAGES) or any(x not in PAGES for x in order)
-            or len(set(order)) != len(order) or data["minutes"] not in (5, 10, 30, 60)):
-        raise ValueError("Check order and interval")
-    if data["rotate"] and (len(order) < 2 or data["page"] not in order
-                           or 60 * data["minutes"] < PERIOD[data["profile"]]):
-        raise ValueError("Rotation conflicts with profile or default")
+    if (not isinstance(data, dict) or data.keys() != DEFAULT.keys()
+            or type(data["version"]) is not int or data["version"] != 2
+            or type(data["interval"]) is not int or data["interval"] not in INTERVALS
+            or type(data["flip"]) is not bool or not isinstance(data["slots"], dict)
+            or data["slots"].keys() != DEFAULT["slots"].keys()):
+        raise ValueError("Invalid Radio Face settings")
+    choices = complications.choices()
+    for slot, item in data["slots"].items():
+        if not isinstance(item, str) or slot not in choices.get(item, ""):
+            raise ValueError("Incompatible Radio Complication")
     return data
+
+
+def migrate(values):
+    # Lazy conversion leaves the old record intact until the first explicit save.
+    if isinstance(values, dict) and set(values) == set(
+            "page profile order rotate minutes network name callsign battery frequency flip".split()):
+        slots = DEFAULT["slots"].copy()
+        if values["frequency"] is not True:
+            slots["C"] = "off"
+        return dict(DEFAULT, slots=slots, flip=values["flip"])
+    return values
 
 
 def current(path=PATH):
@@ -68,7 +75,7 @@ def current(path=PATH):
         rev = record["revision"]
         if not isinstance(rev, str) or uuid.UUID(hex=rev).hex != rev:
             raise ValueError
-        return dict(validate(record["values"]), revision=rev, test=record.get("test") is True)
+        return dict(validate(migrate(record["values"])), revision=rev, test=record.get("test") is True)
     except FileNotFoundError:
         return dict(DEFAULT, revision="initial")
     except (OSError, KeyError, ValueError, TypeError, RecursionError):
@@ -83,127 +90,160 @@ def change(payload, path=PATH):
             raise settings.Conflict("Reload display settings")
         if set(payload) == {"revision", "values"}:
             values = validate(payload["values"])
-        elif any(set(payload) == {"revision", k} and payload[k] is True for k in ("refresh", "test")):
+        elif set(payload) == {"revision", "test"} and payload["test"] is True:
             values = {k: previous[k] for k in DEFAULT}
         else:
             raise ValueError("Invalid action")
         if time.monotonic() - last_write < 1:
             raise settings.TooSoon("Please wait")
+        if path.exists():
+            original = path.read_text()
+            if "version" not in json.loads(original)["values"]:
+                atomic(path.with_suffix(".legacy"), original, 0o600)
+            atomic(path.with_suffix(".previous"), original, 0o600)
         atomic(path, json.dumps(dict(values=values, revision=uuid.uuid4().hex, test=payload.get("test", False))), 0o600)
         last_write = time.monotonic()
         return current(path)
 
 
-def lines(status, cfg, page):
-    from .display import live_link, value
+def public(status):
+    cfg = current()
+    if cfg:
+        cfg.update(catalogue=complications.catalogue(status),
+                   diagnostics=status.get("display_output", {}).get("face", {}))
+    return cfg
+
+
+def state(status):
     if status.get("availability") != "current":
-        return ("Stale snapshot" if status.get("reason") == "stale" else "No snapshot",
-                "Check the console", "Radio state unknown")
-    identity = status.get("identity") or {}
-    label = " · ".join(str(identity[k]) for k in ("name", "callsign")
-                       if cfg[k] and identity.get(k)) or "qFT8PiBridge"
-    if cfg["profile"] == "Static identity":
-        return label, "qFT8 · Bridge server", "Equipment label only"
-    info = value(status, "information_server") or {}
-    power = value(status, "power") or {} if cfg["battery"] else {}
-    link = live_link(status) if cfg["network"] else {}
-    mode = link.get("mode", "Unknown" if cfg["network"] else "Private")
-    address = link.get("address")
-    voltage = power.get("bus_voltage_v")
-    charge = power.get("battery_percent")
-    runtime = power.get("runtime_minutes")
-    current_ma = power.get("battery_current_ma")
-    volts = f"{voltage:.2f} V" if voltage is not None else "UPS unknown"
-    reserve = f"~{charge:.0f}%" if charge is not None else volts
-    remaining = f"~{runtime:.0f} min" if runtime is not None else "Time unknown"
-    bridge = info.get("health") or value(status, "bridge", "process") or "Unknown"
-    count = info.get("clients")
-    clients = "Clients ?" if count is None else f"Clients {count}"
-    warning = ("Check TX in console" if info.get("keyed") or info.get("tx_armed") else
-               "Bridge fault" if bridge == "fault" else
-               "Low Pi battery" if power.get("low_voltage_warning") else "")
-    if not warning and any(job.get("state") == "installing"
-                           for job in status.get("updates", {}).get("jobs", {}).values()):
-        warning = "Update in progress"
-    if not warning and status.get("network_trial"):
-        warning = "Check network trial"
-    hz = info.get("frequency_hz") if cfg["frequency"] and count == 1 and info.get("sharing") is True else None
-    dial = f"{hz/1e6:.6f} MHz" if hz else None
-    if page == "Connection":
-        return (f"{address}:8080" if address else label, link.get("ssid") or mode,
-                warning or f"{mode} · Bridge 13498")
-    if page == "Radio":
-        if count != 1 or info.get("sharing") is not True:
-            return ("Bridge only" if count == 1 and info.get("sharing") is False else "No dial data",
-                    clients, warning or f"Bridge · {bridge}")
-        audio = info.get("level_dbfs")
-        level = f"{audio:.1f} dBFS" if audio is not None else "Audio ?"
-        modes = " · ".join(filter(None, (info.get("band"), info.get("mode"),
-                                         info.get("radio_mode"), info.get("model"))))
-        activity = info.get("activity") or "Unknown"
-        if activity == "transmitting":
-            activity = "Check TX"
-        return (dial or ("Dial hidden" if not cfg["frequency"] else "Dial unknown"),
-                modes or "Mode unknown", warning or f"{activity} · {level}")
-    if page == "Power & Endurance":
-        if not cfg["battery"]:
-            return "Power hidden", label, warning or "Privacy enabled"
-        flow = f"{current_ma:+.0f} mA" if current_ma is not None else "Flow ?"
-        direction = {"charging": "Charging", "discharging": "Discharging",
-                     "near_zero": "Steady"}.get(power.get("direction"), "Pi battery")
-        return (remaining if runtime is not None else direction, f"{reserve}   {volts}" if charge is not None else volts,
-                warning or f"{direction} · {flow}")
-    if page == "Expedition":
-        return label, warning or address or f"Bridge · {bridge}", reserve if cfg["battery"] else clients
-    operating = " ".join(filter(None, (info.get("band"), info.get("mode")))) if dial else clients
-    summary = f"{reserve} · {remaining}" if power else address or mode
-    return dial or label, warning or f"{bridge} · {operating}", summary
+        return "Connection unavailable"
+    jobs = status.get("updates", {}).get("jobs", {})
+    if any(job.get("state") == "installing" for job in jobs.values()):
+        return "Updating"
+    if ((status.get("power") or {}).get("value") or {}).get("low_voltage_warning"):
+        return "Low battery"
+    info = (status.get("information_server") or {}).get("value") or {}
+    bridge = status.get("bridge") or {}
+    peers = bridge.get("tcp_connections", {}).get("value")
+    closed = (info.get("client_closed") is True and info.get("health") == "fault"
+              and info.get("clients") == 0 and peers == 0 and info.get("keyed") is False)
+    if ((info.get("health") == "fault" and not closed) or info.get("listening") is False
+            or bridge.get("process", {}).get("value") in ("failed", "inactive")):
+        return "Bridge unavailable"
+    clients = info.get("clients")
+    if ((info.get("health") != "ok" and not closed) or info.get("listening") is not True
+            or type(clients) is not int or clients < 0
+            or (type(peers) is int and bool(clients) != bool(peers))):
+        return "Connection unavailable"
+    if not clients and (info.get("keyed") or info.get("tx_armed")):
+        return "Connection unavailable"
+    return "Operating" if clients else "Standby"
 
 
-def render(page, rows, stamp=None, flip=False):
-    from PIL import Image, ImageDraw, ImageFont
+@lru_cache(maxsize=24)
+def font(size, mono):
+    from PIL import ImageFont
+    return ImageFont.truetype("DejaVuSansMono-Bold.ttf" if mono else "DejaVuSans-Bold.ttf", size)
+
+
+def render(status, cfg, phase):
+    from PIL import Image, ImageDraw
     frame = Image.new("1", (250, 122), 1)
     draw = ImageDraw.Draw(frame)
-    draw.rectangle((0, 0, 249, 21), fill=0)
+    draw.fontmode = "1"
 
-    def fit(text, top, size, ink=0):
-        text = " ".join(str(text).split())[:64]
-        for px in range(size, 11, -1):
-            font = ImageFont.truetype("DejaVuSans-Bold.ttf", px)
-            if draw.textlength(text, font=font) <= 238:
+    def label(value, x, y, width, height, sizes, mono=False, align="center"):
+        text = " ".join(str(value).split())[:64]
+        for size in sizes:
+            face = font(size, mono)
+            left, top, right, bottom = draw.textbbox((0, 0), text, font=face)
+            if right-left <= width and bottom-top <= height:
                 break
-        while draw.textlength(text, font=font) > 238:
-            text = text[:-2] + "…"
-        draw.text((6, top), text, font=font, fill=ink, anchor="lt")
+        else:
+            while text and draw.textlength(text + "…", font=face) > width-2:
+                text = text[:-1]
+            text += "…"
+            left, top, right, bottom = draw.textbbox((0, 0), text, font=face)
+        gap = width - (right-left)
+        offset = {"left": 0, "right": gap, "center": gap//2}[align]
+        draw.text((x+offset-left, y+(height-bottom-top)//2), text, font=face, fill=0)
 
-    fit(page.upper(), 5, 14, 1)
-    for row, top, size in zip(rows, (26, 59, 81), (28, 17, 15)):
-        fit(row, top, size)
-    draw.line((5, 100, 244, 100), 0)
-    stamp = stamp or "Clock unverified"
-    fit("Snapshot · " + stamp, 105, 13)
-    return frame.transpose(Image.Transpose.ROTATE_180) if flip else frame
+    if phase != "Operating":
+        identity = status.get("identity") or {}
+        name = identity.get("callsign") or identity.get("name") or "qFT8PiBridge"
+        label(name, 5, 6, 240, 49, (46, 32, 22, 15), True)
+        label(phase, 4, 60, 242, 29, (24, 18, 15))
+        hint = {"Standby": "Waiting for connection", "Shutting down": "Keep power connected",
+                "Updating": "Keep power connected", "Starting": "Checking connection",
+                "Low battery": "Check Pi power"}.get(phase, "Check the console")
+        label(hint, 5, 93, 240, 22, (15, 13))
+    else:
+        items = complications.values(status, set(cfg["slots"].values()) | {"audio_status", "activity"})
+        label("qFT8 Bridge", 5, 0, 143, 25, (19,), align="left")
+        flag = "TX reported" if items.get("activity") == "TX" else "Connected"
+        label(flag, 148, 0, 97, 25, (14,), align="right")
+        slots = cfg["slots"]
+        for slot, y, height, sizes in (("A", 25, 15, (13, 11)), ("B", 40, 22, (16, 13)),
+                                       ("C", 62, 20, (18, 14, 12))):
+            key = slots[slot]
+            if key == "off":
+                continue
+            value = items.get(key, "—")
+            if key != "meter":
+                label(value, 5, y, 240, height, sizes, slot == "C")
+                continue
+            valid = type(value) in (int, float) and math.isfinite(value)
+            count = min(18, max(0, round((value+90)/5))) if valid else 0
+            label("CLIP" if items.get("audio_status") == "Clipping" else "AF",
+                  4, y, 32, height, (12,), align="left")
+            if valid:
+                for i in range(18):
+                    x = 38 + i*7
+                    draw.rectangle((x, y+5, x+4, y+height-6), outline=0, fill=int(i >= count))
+            else:
+                label("Unavailable", 38, y, 125, height, (12,))
+            label(f"{value:.0f} dBFS" if valid else "— dBFS", 164, y, 81, height, (13, 11), True, "right")
+        if any(slots[k] != "off" for k in "DEF"):
+            draw.line((5, 84, 244, 84), 0)
+        names = complications.CAPTIONS
+        for i, slot in enumerate("DEF"):
+            key = slots[slot]
+            if key == "off":
+                continue
+            x = 2 + 83*i
+            title = {"wifi": "Wi-Fi", "armed": "TX", "clock": "Clock"}.get(key, names.get(key, key))
+            if key in ("wifi", "clock", "armed", "bars"):
+                cx = x+18
+                if key in ("wifi", "bars"):
+                    for radius in (4, 8, 11):
+                        draw.arc((cx-radius, 99-radius, cx+radius, 99+radius), 225, 315, fill=0, width=2)
+                    draw.point((cx, 99), fill=0)
+                elif key == "clock":
+                    draw.ellipse((cx-5, 89, cx+5, 99), outline=0)
+                    draw.line((cx, 91, cx, 94, cx+3, 95), fill=0)
+                else:
+                    draw.line((cx-5, 94, cx, 89, cx+5, 94), fill=0, width=2)
+                    draw.line((cx, 90, cx, 99), fill=0, width=2)
+                label(title, x+29, 87, 49, 14, (11, 10), align="left")
+            else:
+                label(title, x, 87, 79, 14, (11, 10))
+            label(items.get(key, "—"), x, 101, 79, 19, (15, 13, 11))
+    return frame.transpose(Image.Transpose.ROTATE_180) if cfg["flip"] else frame
 
 
 def test_frame(flip):
-    from PIL import Image, ImageDraw
-    frame = render("V4 · Panel test", ("Top left", "Check all four edges", ""))
+    from PIL import ImageDraw
+    frame = render({}, DEFAULT, "Panel test")
     draw = ImageDraw.Draw(frame)
     draw.rectangle((0, 0, 249, 121), outline=0)
-    for i in range(12):
-        draw.rectangle((5 + i*20, 79, 24 + i*20, 97), fill=i % 2, outline=0)
-    return frame.transpose(Image.Transpose.ROTATE_180) if flip else frame
+    draw.rectangle((0, 0, 11, 11), fill=0)
+    return frame.rotate(180) if flip else frame
 
 
 def preview(status, options):
-    """No preferences, device handles or filesystem writes."""
-    if set(options) != DEFAULT.keys() - {"order", "rotate", "minutes"}:
-        raise ValueError("Unexpected preview fields")
-    cfg = validate({**DEFAULT, **options})
-    return render(cfg["page"], lines(status, cfg, cfg["page"]), stamp(status), cfg["flip"])
-
-
-def stamp(status):
-    from .display import value
-    when = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%MZ")
-    return when if value(status, "clock") == "yes" else when + " ?"
+    if set(options) != {"values", "source"} or options["source"] not in ("demo", "live", "standby"):
+        raise ValueError("Unknown preview")
+    cfg = validate(options["values"])
+    if options["source"] == "demo":
+        return render(complications.DEMO, cfg, "Operating")
+    return render(status, cfg, "Standby" if options["source"] == "standby" else state(status))

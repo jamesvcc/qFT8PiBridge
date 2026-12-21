@@ -286,7 +286,12 @@ def collect():
         return reading(telemetry.get(key), "qFT8 API v1")
 
     power = power_status()
+    output = hardware_settings.report()
+    face = paper.current()
+    if face:
+        face["diagnostics"] = output.get("face", {})
     return {
+        "hostname": platform.node(),
         "recent": recent_readings(link, power, time.monotonic()),
         "schema": 1, "observed_at": time.time(),
         "appliance_version": (ROOT / "VERSION").read_text().strip(),
@@ -320,13 +325,13 @@ def collect():
         "system": system_readings(),
         "power": power,
         "display_settings": display_settings(),
-        "paper": paper.current(),
+        "paper": face,
         "identity": appliance_identity(),
         "hardware": inventory(),
         "hardware_settings": hardware_settings.current(),
         "lighting": hardware_settings.lighting(),
         "light_request": document(str(hardware_settings.PATH.with_name("light-request.json")), {}),
         "power_settings": power_settings.current(),
-        "display_output": hardware_settings.report(),
+        "display_output": output,
         "information_server": reading(telemetry, "qFT8 API v1"),
     }

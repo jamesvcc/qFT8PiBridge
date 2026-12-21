@@ -140,7 +140,7 @@
     "chapter": "wifi",
     "title": "Join a network",
     "file": "view-15.png",
-    "area": "#settings details:nth-of-type(1)",
+    "area": "#settings > details:nth-of-type(1)",
     "notes": {
       "#hotspot-name": "Rename the portable network",
       "[data-command=\"rename\"]": "Apply its name",
@@ -156,7 +156,7 @@
     "chapter": "settings",
     "title": "Change a password",
     "file": "view-16.png",
-    "area": "#settings details:nth-of-type(2)",
+    "area": "#settings > details:nth-of-type(2)",
     "notes": {
       "#target": "Choose the hotspot or bridge",
       "#secret": "Enter the new secret",
@@ -168,7 +168,7 @@
     "chapter": "settings",
     "title": "Label the station",
     "file": "view-17.png",
-    "area": "#settings details:nth-of-type(3)",
+    "area": "#settings > details:nth-of-type(3)",
     "notes": {
       "#identity-name": "Set the console title",
       "#identity-call": "Add an optional callsign",
@@ -180,7 +180,7 @@
     "chapter": "display",
     "title": "Select a local page",
     "file": "view-18.png",
-    "area": "#settings details:nth-of-type(4)",
+    "area": "#settings > details:nth-of-type(4)",
     "notes": {
       "#display-page": "Rotate or pin a page",
       "#display-interval": "Set seconds per page",
@@ -192,7 +192,7 @@
     "chapter": "screens",
     "title": "Set up the screen",
     "file": "view-19.png",
-    "area": "#settings details:nth-of-type(6)",
+    "area": "#settings > details:nth-of-type(6)",
     "notes": {
       "#hw-mode": "Select installed, virtual or off",
       "#hw-width": "Set pixel width",
@@ -211,7 +211,7 @@
     "chapter": "power-controls",
     "title": "Configure the monitor",
     "file": "view-20.png",
-    "area": "#settings details:nth-of-type(7)",
+    "area": "#settings > details:nth-of-type(8)",
     "notes": {
       "#power-mode": "Select monitoring mode",
       "#power-shunt": "Match the sensing resistor",
@@ -225,7 +225,7 @@
     "chapter": "preferences",
     "title": "Apply bridge settings",
     "file": "view-21.png",
-    "area": "#settings details:nth-of-type(8)",
+    "area": "#settings > details:nth-of-type(9)",
     "notes": {
       "#bridge-name": "Name the bridge",
       "#bridge-volume": "Set TX audio level",
@@ -485,49 +485,37 @@
   },
   {
     "chapter": "screens",
-    "title": "Choose a dashboard",
+    "title": "Choose an area on Radio Face",
     "file": "view-53.png",
-    "area": "#paper-gallery",
+    "area": "#ep-layout",
     "notes": {
-      "#dash0": "Field overview",
-      "#dash1": "Network details",
-      "#dash2": "Radio snapshot",
-      "#dash3": "Pi power",
-      "#dash4": "Expedition label",
-      "#ep-live": "Preview current appliance"
+      "#ep-preview": "Select a region on the example",
+      "#ep-areas": "Choose A to F by keyboard",
+      "#ep-source": "Compare demonstration, current and standby images"
     }
   },
   {
     "chapter": "screens",
-    "title": "Order the rotation",
+    "title": "Choose a Radio Complication and interval",
     "file": "view-54.png",
-    "area": "#paper-rotation",
+    "area": "#ep-select",
     "notes": {
-      "#ep-rotate": "Start or pause",
-      "#seq0": "Field position",
-      "#seq1": "Connection position",
-      "#seq2": "Radio position",
-      "#seq3": "Power position",
-      "#seq4": "Expedition position",
-      "#ep-minutes": "Minimum dwell time"
+      "#ep-choice": "Pick a compatible reading or Off",
+      "#ep-detail": "Check the example and availability",
+      "#ep-interval": "Set the opportunity to refresh",
+      "#ep-flip": "Turn the image upside down"
     }
   },
   {
     "chapter": "screens",
-    "title": "Control retained information",
+    "title": "Apply or discard edits",
     "file": "view-55.png",
-    "area": "#paper-options",
+    "area": "#paper-form .form-actions",
     "notes": {
-      "#ep-profile": "Choose refresh policy",
-      "#ep-name": "Include name",
-      "#ep-callsign": "Include callsign",
-      "#ep-network": "Reveal network",
-      "#ep-battery": "Show reserve",
-      "#ep-frequency": "Include dial",
-      "#ep-flip": "Invert orientation",
-      "#ep-save": "Save choices",
-      "#ep-refresh": "Request saved snapshot",
-      "#ep-test": "Check orientation and edges"
+      "#ep-save": "Confirm the new face",
+      "#ep-cancel": "Return to saved settings",
+      "#ep-defaults": "Preview the original layout",
+      "#ep-test": "Check a commissioned display after saving"
     }
   }
 ]

@@ -44,3 +44,9 @@ Corrective change for [#57](https://github.com/jamesvcc/qFT8PiBridge/issues/57);
 ## 1.1.0-beta.4 · 20 December 2026
 
 On 437f264 the owner observed the V4 picture after the initial wait and a successful client connection on a Zero 2 W with dedicated 3.50. Pi 5 connection failure and the earlier interrupted installation remain unexplained. Repeat fresh installation, first refresh, recovery and matched client tests on this revision before promotion. No RF or battery qualification inferred.
+
+## Radio Face · unreleased Beta · 21 December 2026
+
+The first implementation commit 7c4212a passed GitHub repository validation (224 tests) and the PDF and EPUB workflow. Local Chromium exercises covered synthetic operator data and the offline reader. The rebuilt A4 and Letter editions contain 89 and 90 pages respectively. EPUBCheck 5.3.0 returned no warnings or errors. Selected rendered pages were inspected. The subsequent cleanup removes the five obsolete dashboard images and adds a [pixel reference sheet](../display/radio-face-reference.png). Recheck both workflows on the final revision.
+
+An independent AI review identified a known client-closure health reason, activity-only TX precedence and retention of the legacy record after repeated writes. These were corrected before the first implementation commit. No human sign-off, Apple Books, physical print, real SPI waveform, Pi performance, UPS endurance or physical shutdown confirmation is claimed. See the [bench procedure](../display/RADIO_FACE.md).

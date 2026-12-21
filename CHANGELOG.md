@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased · Beta
+
+Radio Face replaces the V4 dashboard selector. Preview six independent areas, choose the update interval and inspect retained status. Existing orientations carry over. Back up the card before saving the new format. Panel timing, ghosting, shutdown and UPS behaviour await physical checks. See [bench notes](docs/display/RADIO_FACE.md).
+
 ## 1.1.0-beta.4 · 20 December 2026 · Field test only
 
 - Known issues [#57](https://github.com/jamesvcc/qFT8PiBridge/issues/57) temporary status throttling and [#37](https://github.com/jamesvcc/qFT8PiBridge/issues/37) local name resolution after hotspot recovery.

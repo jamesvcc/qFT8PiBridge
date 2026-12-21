@@ -151,47 +151,52 @@
 <small>Use a button or Wake screen to resume. Sleep works on the hotspot too.</small>
 <button id="light-save" disabled>Save display preferences</button></form>
 <p role="status" id="light-note"></p></details>
-<details class="item hardware-config"><summary>Screen and buttons</summary><p id="hardware-config-status" role="status">Waiting for configuration.</p><form id="hardware-form"><label for="hw-mode">Output mode</label><select id="hw-mode"><option value="configured">Installed screen</option><option value="image">Virtual image</option><option value="headless">Screen off</option></select><label for="hw-origin">ST7789 window · 240 × 240</label><select id="hw-origin"><option value="-1">Installed profile</option><option value="0">Top · row 0</option><option value="80">Bottom · row 80</option></select><label><input type="checkbox" id="hw-grid"> Show alignment grid on the TFT</label><label for="hw-rotation">Screen orientation</label><select id="hw-rotation"><option value="-1">Use panel profile</option><option value="0">0°</option><option value="90">90°</option><option value="180">180°</option><option value="270">270°</option></select><label for="hw-width">Virtual width</label><input id="hw-width" type="number" min="128" max="800" required><label for="hw-height">Virtual height</label><input id="hw-height" type="number" min="128" max="800" required><label><input type="checkbox" id="hw-custom"> Override configured button actions</label><div id="hw-actions"></div><button type="submit" id="hw-save" disabled>Apply display configuration</button><button type="button" id="hw-restore" disabled>Restore previous configuration</button></form><p id="hw-result" role="status"></p></details><h2>Power and radio</h2><details class="item power-config"><summary>Battery</summary><p id="power-config-status" role="status">Waiting for configuration.</p><form id="power-form"><label for="power-mode">Monitoring mode</label><select id="power-mode"><option value="configured">Monitor battery</option><option value="disabled">Pause monitoring</option></select><label for="power-shunt">Current sensor resistance</label><select id="power-shunt"><option value="profile">Use commissioned profile</option><option value="unknown">Unknown / not calibrated</option><option value="0.01">0.01 Ω (R010)</option><option value="0.1">0.1 Ω (R100)</option></select><small>Waveshare UPS HAT (C) · 1,000 mAh</small><label for="power-interval">Measurement interval (seconds)</label><input id="power-interval" type="number" min="2" max="8" step="1" required><label for="power-warning">Low-voltage advisory (mV; optional)</label><input id="power-warning" type="number" min="3200" max="3800" step="1"><p class="note">Leave blank to disable. Shutdown is manual.</p><div class="form-actions"><button id="power-save" type="submit" disabled>Apply preferences</button><button id="power-restore" type="button" disabled>Restore previous</button></div></form><p id="power-result" role="status"></p></details><details class="item bridge-config"><summary>Bridge Configuration</summary><p id="bridge-installed"></p><p>Applying changes restarts qFT8. Inhibit RF, disable TX and disconnect clients first.</p><form id="bridge-form"><label for="bridge-name">Bridge name</label><input id="bridge-name" maxlength="64" required disabled><label for="bridge-volume">TX audio level (1–100%)</label><input id="bridge-volume" type="number" min="1" max="100" step="1" required disabled><div class="form-actions"><button id="bridge-save" type="submit" disabled>Apply changes</button><button id="bridge-restore" type="button" disabled>Restore previous</button></div></form><p id="bridge-result" role="status"></p>
+<details class="item hardware-config"><summary>Screen and buttons</summary><p id="hardware-config-status" role="status">Waiting for configuration.</p><form id="hardware-form"><label for="hw-mode">Output mode</label><select id="hw-mode"><option value="configured">Installed screen</option><option value="image">Virtual image</option><option value="headless">Screen off</option></select><label for="hw-origin">ST7789 window · 240 × 240</label><select id="hw-origin"><option value="-1">Installed profile</option><option value="0">Top · row 0</option><option value="80">Bottom · row 80</option></select><label><input type="checkbox" id="hw-grid"> Show alignment grid on the TFT</label><label for="hw-rotation">Screen orientation</label><select id="hw-rotation"><option value="-1">Use panel profile</option><option value="0">0°</option><option value="90">90°</option><option value="180">180°</option><option value="270">270°</option></select><label for="hw-width">Virtual width</label><input id="hw-width" type="number" min="128" max="800" required><label for="hw-height">Virtual height</label><input id="hw-height" type="number" min="128" max="800" required><label><input type="checkbox" id="hw-custom"> Override configured button actions</label><div id="hw-actions"></div><button type="submit" id="hw-save" disabled>Apply display configuration</button><button type="button" id="hw-restore" disabled>Restore previous configuration</button></form><p id="hw-result" role="status"></p></details>
+<details class="item" id="paper"><summary>Display · Radio Face</summary>
+<p id="paper-state" role="status">Waiting for display settings.</p>
+<form id="paper-form">
+<div id="ep-editor" hidden>
+<div id="ep-layout">
+<div id="ep-preview">
+<img id="ep-image" width="250" height="122" alt="Radio Face">
+<div id="ep-targets" aria-hidden="true"></div>
+</div>
+<p id="ep-caption" role="status"></p>
+<div id="ep-areas" role="group" aria-label="Select an area"></div>
+<label for="ep-source">Preview</label>
+<select id="ep-source"><option value="demo">Demonstration data</option><option value="live">Current appliance snapshot</option><option value="standby">Standby preview</option></select>
+</div>
+<div id="ep-select">
+<label for="ep-choice" id="ep-label">Radio Complication</label>
+<select id="ep-choice" aria-describedby="ep-description"></select>
+<div id="ep-detail" role="status"><strong id="ep-example"></strong><small id="ep-description"></small></div>
+<label for="ep-interval">Refresh interval</label>
+<select id="ep-interval">
+<option value="5">5 s · Responsive</option><option value="10">10 s · Frequent</option>
+<option value="15" selected>15 s · Standard (recommended)</option><option value="30">30 s · Reduced power</option>
+<option value="60">60 s · Power saving</option><option value="120">120 s · Extended runtime</option>
+<option value="300">300 s · Maximum economy</option></select>
+<label><input type="checkbox" id="ep-flip"> Turn image 180°</label>
+<small>Only visible changes need refreshing. Panel protection can delay updates.</small>
+</div>
+</div>
+<div class="form-actions">
+<button id="ep-save" type="submit" disabled>Apply changes</button>
+<button id="ep-cancel" type="button" disabled>Cancel</button>
+<button id="ep-defaults" type="button" disabled>Restore defaults</button>
+<button id="ep-test" type="button" disabled>Test display</button>
+</div>
+<p id="ep-note" role="status"></p>
+</form>
+<small>Experimental · Waveshare 2.13″ V4 black and white. Select hardware locally. Images can remain after power loss. Check live radio status before maintenance. <a href="/manual#screens">Display guide</a></small>
+<details><summary>Display diagnostics</summary><dl id="ep-diagnostics"></dl></details>
+</details>
+<h2>Power and radio</h2><details class="item power-config"><summary>Battery</summary><p id="power-config-status" role="status">Waiting for configuration.</p><form id="power-form"><label for="power-mode">Monitoring mode</label><select id="power-mode"><option value="configured">Monitor battery</option><option value="disabled">Pause monitoring</option></select><label for="power-shunt">Current sensor resistance</label><select id="power-shunt"><option value="profile">Use commissioned profile</option><option value="unknown">Unknown / not calibrated</option><option value="0.01">0.01 Ω (R010)</option><option value="0.1">0.1 Ω (R100)</option></select><small>Waveshare UPS HAT (C) · 1,000 mAh</small><label for="power-interval">Measurement interval (seconds)</label><input id="power-interval" type="number" min="2" max="8" step="1" required><label for="power-warning">Low-voltage advisory (mV; optional)</label><input id="power-warning" type="number" min="3200" max="3800" step="1"><p class="note">Leave blank to disable. Shutdown is manual.</p><div class="form-actions"><button id="power-save" type="submit" disabled>Apply preferences</button><button id="power-restore" type="button" disabled>Restore previous</button></div></form><p id="power-result" role="status"></p></details><details class="item bridge-config"><summary>Bridge Configuration</summary><p id="bridge-installed"></p><p>Applying changes restarts qFT8. Inhibit RF, disable TX and disconnect clients first.</p><form id="bridge-form"><label for="bridge-name">Bridge name</label><input id="bridge-name" maxlength="64" required disabled><label for="bridge-volume">TX audio level (1–100%)</label><input id="bridge-volume" type="number" min="1" max="100" step="1" required disabled><div class="form-actions"><button id="bridge-save" type="submit" disabled>Apply changes</button><button id="bridge-restore" type="button" disabled>Restore previous</button></div></form><p id="bridge-result" role="status"></p>
 <button type="button" aria-expanded="false" aria-controls="bridge-details" id="bridge-inspect">Technical details</button>
 <div hidden id="bridge-details"><p id="bridge-runtime"></p><p id="bridge-preview"></p>
 <p>These are saved options. Local service overrides can differ. Passwords are managed separately in Settings.</p>
 <button id="bridge-export" type="button" disabled>Export without identity</button></div></details>
 
-<details class="item" id="paper"><summary>Display · e-Paper</summary>
-<p id="paper-state" role="status"></p>
-<p>Waveshare 2.13″ V4 black and white · Experimental. Select hardware locally during installation. Images can remain after power loss. Check live radio status before maintenance.</p>
-<form id="paper-form">
-<div id="paper-gallery"><h3>Dashboards</h3><p>Example snapshots · 250 × 122 pixels. Select a default.</p>
-<div class="paper-grid">
-<div><label><input type="radio" name="dashboard" id="dash0" value="Field"> Field</label><img src="/paper-0.png" width="250" height="122" alt="Recommended · dial and reserve"><small>Recommended · dial and reserve</small><a id="zoom0" href="/paper-0.png" target="_blank" rel="noopener">Open image</a> · <a id="read0" href="/manual#screens">Guide</a></div>
-<div><label><input type="radio" name="dashboard" id="dash1" value="Connection"> Connection</label><img src="/paper-1.png" width="250" height="122" alt="Find the console address"><small>Find the console address</small><a id="zoom1" href="/paper-1.png" target="_blank" rel="noopener">Open image</a> · <a id="read1" href="/manual#screens">Guide</a></div>
-<div><label><input type="radio" name="dashboard" id="dash2" value="Radio"> Radio</label><img src="/paper-2.png" width="250" height="122" alt="Read shared dial and mode"><small>Read shared dial and mode</small><a id="zoom2" href="/paper-2.png" target="_blank" rel="noopener">Open image</a> · <a id="read2" href="/manual#screens">Guide</a></div>
-<div><label><input type="radio" name="dashboard" id="dash3" value="Power & Endurance"> Power & Endurance</label><img src="/paper-3.png" width="250" height="122" alt="Estimate Pi reserve"><small>Estimate Pi reserve</small><a id="zoom3" href="/paper-3.png" target="_blank" rel="noopener">Open image</a> · <a id="read3" href="/manual#screens">Guide</a></div>
-<div><label><input type="radio" name="dashboard" id="dash4" value="Expedition"> Expedition</label><img src="/paper-4.png" width="250" height="122" alt="Identify the station at a glance"><small>Identify the station at a glance</small><a id="zoom4" href="/paper-4.png" target="_blank" rel="noopener">Open image</a> · <a id="read4" href="/manual#screens">Guide</a></div>
-</div>
-<button type="button" id="ep-live">Preview current appliance</button>
-<div id="ep-preview" hidden><p id="ep-caption"></p><img id="ep-image" alt="Dashboard preview">
-<button type="button" id="ep-close">Close preview</button></div></div><div id="paper-rotation"><h3>Rotation</h3><label><input type="checkbox" id="ep-rotate"> Rotate dashboards</label><p>Set a unique position for each participating dashboard, including the default. Untick and apply to return to the default. More refreshes use more power.</p>
-<label for="seq0">Field</label><select id="seq0"><option value="0">Skip</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select>
-<label for="seq1">Connection</label><select id="seq1"><option value="0">Skip</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select>
-<label for="seq2">Radio</label><select id="seq2"><option value="0">Skip</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select>
-<label for="seq3">Power & Endurance</label><select id="seq3"><option value="0">Skip</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select>
-<label for="seq4">Expedition</label><select id="seq4"><option value="0">Skip</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select>
-<label for="ep-minutes">Minutes per dashboard</label><select id="ep-minutes"><option>5</option><option>10</option><option>30</option><option>60</option></select></div>
-<div id="paper-options"><h3>Refresh &amp; power</h3>
-<label for="ep-profile">Refresh profile</label><select id="ep-profile"><option>Balanced</option><option>Expedition</option><option>Responsive</option><option>On demand</option><option>Static identity</option></select>
-<p>Allow at least 10, 30 or 5 minutes for Balanced, Expedition or Responsive rotation. On demand and Static identity require rotation off. The panel sleeps between writes.</p>
-<h3>Visible after power loss</h3>
-<label><input type="checkbox" id="ep-name"> Appliance name</label>
-<label><input type="checkbox" id="ep-callsign"> Callsign</label>
-<label><input type="checkbox" id="ep-network"> Network name and address</label>
-<label><input type="checkbox" id="ep-battery"> Pi battery</label>
-<label><input type="checkbox" id="ep-frequency"> Dial frequency</label>
-<label><input type="checkbox" id="ep-flip"> Turn landscape image 180°</label>
-<button id="ep-save">Apply dashboard</button>
-<button id="ep-refresh" type="button">Refresh saved dashboard</button>
-<button id="ep-test" type="button">Test panel</button>
-<p id="ep-note" role="status"></p></div></form></details>
 </section><footer>qFT8PiBridge · G5JCC</footer></main><div popover id="field-guide" role="note" aria-labelledby="guide-title" aria-describedby="guide-copy">
 <h2 id="guide-title"></h2><p id="guide-copy"></p>
 </div></body></html>
