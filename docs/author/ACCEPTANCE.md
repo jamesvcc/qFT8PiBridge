@@ -50,3 +50,7 @@ On 437f264 the owner observed the V4 picture after the initial wait and a succes
 The first implementation commit 7c4212a passed GitHub repository validation (224 tests) and the PDF and EPUB workflow. Local Chromium exercises covered synthetic operator data and the offline reader. The rebuilt A4 and Letter editions contain 89 and 90 pages respectively. EPUBCheck 5.3.0 returned no warnings or errors. Selected rendered pages were inspected. The subsequent cleanup removes the five obsolete dashboard images and adds a [pixel reference sheet](../display/radio-face-reference.png). Recheck both workflows on the final revision.
 
 An independent AI review identified a known client-closure health reason, activity-only TX precedence and retention of the legacy record after repeated writes. These were corrected before the first implementation commit. No human sign-off, Apple Books, physical print, real SPI waveform, Pi performance, UPS endurance or physical shutdown confirmation is claimed. See the [bench procedure](../display/RADIO_FACE.md).
+
+## 1.1.0-beta.5 · 21 December 2026 · Field test candidate
+
+Radio Face edition. Local testing used simulated data, Chromium and a librsvg adapter. The initial software run after staging the version passed 225 tests. Rebuilt the bundled books and reader cover after detecting the old edition. Require exact-head GitHub validation, publication checks and owner dispatch. Hardware, real RF, Apple Books and physical print checks remain outstanding. See the Radio Face bench procedure above.

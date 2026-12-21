@@ -61,3 +61,7 @@ Updated package progress, interrupted installation, V4 startup, compatibility an
 ## Radio Face · 21 December 2026 · unreleased Beta work
 
 The screens chapter replaces the V4 gallery with a configurable face, six areas, radio and UPS examples, retained-image safety, test and recovery steps. The API and storage chapters describe preview, validation and migration. Views 53–55 bind the editor, picker, timing and save controls to synthetic captures. The three retained-image figures use the same renderer as the display. The hardware topology, TFT and HDMI controls, CLI, radio ownership, access policy, network and battery calibration remain unchanged. Preserve historical Beta release notes. Review the compiled reader and all editions before publication. Physical verification is outstanding.
+
+## Beta 5 · 21 December 2026
+
+Aligned the cover, reader, release chapter and changelog with Radio Face. The version change leaves previously reviewed illustrations, wiring, controls and protocols unchanged. Physical display and recovery checks remain open.
