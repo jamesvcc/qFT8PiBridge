@@ -31,3 +31,5 @@ The support collector accepts no paths, unit names or commands from the browser.
 ## Hardware feedback
 
 The Station hardware check uses the console account and a single in-memory report lock. An accepted same-origin request carries one fixed observation label. The report combines the current filtered status and passive Linux inventory. It never calls the root worker. The standalone command uses the same projection, reading a local status file if fresh and retaining multiple observations only in memory until writing a new private ZIP. An unknown model can still be described through USB product IDs and interface counts. No radio-control commands, bus scans, submission service or stored profile changes are involved. See [the privacy and contributor instructions](../../SUPPORT.md).
+
+UPS selection and capabilities are provided by power_settings, with measurements exclusively from commissioned power.py. The autonomous/external profiles bypass the sensor snapshot. Pi firmware flags are separate in system.power_health. See [X306 requirements and qualification](../power/X306-V1.3.md).

@@ -14,7 +14,9 @@
 
 *Example readings from the console. A client that shares only the bridge connection supplies less detail.*
 
-## Beta field test · 1.1.0-beta.10
+## Beta field test · 1.1.0-beta.11
+
+**Autonomous UPS.** Select Geekworm X306 V1.3 on Zero 2 W in Settings → UPS hardware and battery; optionally record nominal capacity. No battery sensor, gauge, estimate or automatic power control is provided. Check the physical LEDs and independent Pi firmware readings. See the [installation, limitations and physical test plan](docs/power/X306-V1.3.md).
 
 **Radio instrumentation.** Read-only RF power and SWR from verified shared qFT8 status when available, with explicitly labelled retained TX samples. Radio supply readings are not exposed by the reviewed API. See the [capability register and field tests](docs/architecture/RADIO_TELEMETRY.md).
 
@@ -24,7 +26,7 @@
 
 **Installation.** During long package operations the installer reports elapsed time every 20 seconds. Watch `sudo tail -f /var/log/qft8-install/details.log` in a second SSH session. The V4 driver waits five seconds on a fresh start before attempting a write. Radio Face stays visible with a radio, a qFT8 client or both. Standby means neither is detected. Edit numbered areas in Settings → Display · Radio Face. Find the panel test and support bundle in Station → Support.
 
-**Connection checks.** A client connected on a Zero 2 W with V4. A Pi 5 connection failure remains under investigation. A healthy service alone cannot confirm client compatibility.
+**Connection checks.** The owner reports Bridge 3.51 fixes the Pi 5 client connectivity problem. A full hardware matrix remains unqualified.
 
 **Field test only.** This Beta uses upstream qFT8 3.49 or later's dedicated bridge JAR and Debian OpenJDK 21 Headless. Extended options target dedicated 3.50 and 3.51; 3.51 is the reviewed current upstream. SDR serial selection requires 3.51. Use a spare card or a restorable image; physical Pi, radio, audio and migration checks remain outstanding. Main remains the Current Release. Upgrade qFT8PiBridge to this Beta before migrating qFT8: beta.2 could refuse an idle station when the information API temporarily throttled requests. If the console cannot upgrade, use the local Beta installation instructions below; never bypass the safety checks.
 

@@ -60,3 +60,5 @@ Repeat the checks on a Zero 2 W and Pi 5. Record the image, revision, connection
 ## Optional display on a fresh card
 
 On a Zero 2 W with a matching 240 × 240 Adafruit Mini PiTFT, choose **2**. Confirm SPI0 CE0, DC GPIO25 and backlight GPIO22. The installer enables SPI if needed and sets rotation to 180° and the start row to 80. Confirm the two buttons only for active-low GPIO23 and GPIO24. If SPI needs a reboot, reboot and rerun `./install.sh` from the checkout. Other panels need their own wiring profile.
+
+For X306 V1.3 on Zero 2 W, follow [the dedicated installation and electrical safety guide](power/X306-V1.3.md). Answer No to the Waveshare installer question; select the autonomous UPS through Settings after installation.

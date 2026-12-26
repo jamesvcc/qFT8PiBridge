@@ -8,3 +8,5 @@
 ## Limits
 
 HDMI on Lite remains experimental. Test wake, network switching and independent SSH recovery at home. UPS runtime is an estimate for the Pi. [Field checks](standards/FIELD-ACCEPTANCE.md) describe the required evidence. Report new faults through [Support](../SUPPORT.md).
+
+X306 V1.3: no software battery telemetry, external power detection or automatic low-battery shutdown; power transitions, display fit and Pi firmware access are not physically qualified. [Guide and evidence](power/X306-V1.3.md).

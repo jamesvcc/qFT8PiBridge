@@ -100,3 +100,7 @@ On 21 December 2026 the owner requested all dedicated 3.50 arguments in the cons
 ### Radio instrumentation and bridge compatibility
 
 Treat the [radio capability register](docs/architecture/RADIO_TELEMETRY.md) and [bridge option register](docs/architecture/BRIDGE_OPTIONS.md) as reviewed contracts. Keep CAT and audio under qFT8 ownership. New fields require authoritative sources and non-transmitting runtime evidence. Distinguish radio readings from Pi UPS readings and observation age from actual measurement age. SDR serial selection is gated to dedicated 3.51; clear it before older software. Require exact-head CI, independent applicable review and separate field qualification before promotion.
+
+## Beta 11 · Autonomous UPS
+
+The owner authorises selection of X306 V1.3 or external power via the existing settings; no remote sensor commissioning, sensor probing, inferred measurements, automatic shutdown or power control. Keep Waveshare locally commissioned and preserve its settings. Retain the separate physical qualification gate. See [X306 guide](docs/power/X306-V1.3.md).

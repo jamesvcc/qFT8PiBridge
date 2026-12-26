@@ -72,7 +72,8 @@ def fixture():
         bridge_settings=settings(name="Field demo",tx_volume=25,advanced=True,sdr_serial_supported=True,
             receivers=bridge_options.RECEIVERS, options=bridge_options.DEFAULTS,
             arguments=bridge_options.arguments({}, "[hidden]", 25)),
-        power_settings=settings(mode="configured",shunt="0.01",capacity_mah=1000,interval=3),
+        power_settings=settings(mode="configured",shunt="0.01",capacity_mah=1000,interval=3,
+                                profile="local",local_commissioned=True,nominal_capacity_mah=None),
         power=dict(revision=REV,**sample(dict(estimate_state="tracking",direction="discharging",
             battery_percent=67,runtime_minutes=100,bus_voltage_v=3.88,battery_current_ma=-402,
             battery_power_w_estimate=-1.56,capacity_mah=1000))),
@@ -88,7 +89,7 @@ PANELS = [
  ('settings','Label the station','identity-name Set the console title|identity-call Add an optional callsign|identity-save Save both labels|identity-restore Recover the last pair'),
  ('display','Select a local page','display-page Rotate or pin a page|display-interval Set seconds per page|settings-apply Apply the page and interval|settings-restore Undo the last save'),
  ('screens','Set up the screen','hw-mode Select installed, virtual or off|hw-width Set pixel width|hw-height Set pixel height|hw-custom Override the button map|hw-a_short Tap A|hw-b_short Tap B|hw-a_long Hold A|hw-b_long Hold B|hw-both Hold both|hw-save Apply output and buttons|hw-restore Recover the previous setup'),
- ('power-controls','Configure the monitor','power-mode Select monitoring mode|power-shunt Match the sensing resistor|power-interval Set seconds between readings|power-warning Set an optional warning in mV|power-save Apply monitoring changes|power-restore Recover the previous profile'),
+ ('power-controls','Configure the monitor','ups-profile Select locally commissioned hardware|power-mode Select monitoring mode|power-shunt Match the sensing resistor|power-interval Set seconds between readings|power-warning Set an optional warning in mV|power-save Apply monitoring changes|power-restore Recover the previous profile'),
  ('preferences','Apply bridge settings','bridge-name Name the bridge|bridge-volume Set TX audio level|bridge-save Confirm and restart|bridge-restore Restore previous settings')
 ]
 
@@ -368,6 +369,20 @@ def capture(page, out):
     data["information_server"]["value"].update(activity="receiving",keyed=False)
     view("bridge")
     shot("radio","Last TX and unavailable supply readings (sample data)","#radio-instruments")
+    from qft8_appliance import power_settings as ps
+    data=fixture()
+    prefs=dict(ps.DEFAULT, profile=ps.X306, nominal_capacity_mah=3500)
+    data["power_settings"].update(prefs, local_commissioned=False)
+    data["power"]=dict(state="autonomous", value=None, revision=REV, hardware=ps.describe(prefs, False))
+    data["system"]["power_health"]=sample(dict(undervoltage_supported=False,undervoltage_now=None,undervoltage_occurred=None,
+                                               throttled_now=False))
+    view("power")
+    shot("power","Autonomous UPS and Pi firmware indicators","#power",
+         "profile-power Configured identity and nameplate capacity|pi-power-health Pi firmware flags, not battery status")
+    view("settings")
+    page.locator(".power-config").evaluate("e=>e.open=true")
+    shot("power-controls","Configure an autonomous UPS",".power-config",
+         "ups-profile Choose X306 V1.3|ups-capacity Optional operator-supplied capacity|power-save Save the selection")
     return figures
 
 

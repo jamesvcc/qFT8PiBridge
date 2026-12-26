@@ -280,14 +280,20 @@ def values(status, selected=None):
             if not item.blocked and (selected is None or item.id in selected)}
 
 
+def incompatible(status, item_id):
+    return (mapping(mapping(status).get("power")).get("state") in
+            ("autonomous", "not_configured", "disabled") and
+            any(item.group == "Pi battery" and item.id == item_id for item in ITEMS))
+
+
 def catalogue(status):
     live = values(status)
     ups = mapping(mapping(status).get("power")).get("state")
     rows = []
     for item in ITEMS:
         available = "Unavailable" if live.get(item.id) in (UNKNOWN, None) else "Available"
-        if item.group == "Pi battery" and ups in ("not_configured", "disabled"):
-            available = "UPS required"
+        if item.group == "Pi battery" and ups in ("not_configured", "disabled", "autonomous"):
+            available = "No battery telemetry" if ups == "autonomous" else "UPS required"
         rows.append(dict(id=item.id, name=item.name, group=item.group, slots=item.slots,
                          description=item.description, example=EXAMPLES[item.id],
                          availability=item.blocked or available))

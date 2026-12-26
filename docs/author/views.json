@@ -213,6 +213,7 @@
     "file": "view-20.png",
     "area": "#settings > details:nth-of-type(8)",
     "notes": {
+      "#ups-profile": "Select locally commissioned hardware",
       "#power-mode": "Select monitoring mode",
       "#power-shunt": "Match the sensing resistor",
       "#power-interval": "Set seconds between readings",
@@ -568,5 +569,26 @@
     "file": "view-61.png",
     "area": "#radio-instruments",
     "notes": {}
+  },
+  {
+    "chapter": "power",
+    "title": "Autonomous UPS and Pi firmware indicators",
+    "file": "view-62.png",
+    "area": "#power",
+    "notes": {
+      "#profile-power": "Configured identity and nameplate capacity",
+      "#pi-power-health": "Pi firmware flags, not battery status"
+    }
+  },
+  {
+    "chapter": "power-controls",
+    "title": "Configure an autonomous UPS",
+    "file": "view-63.png",
+    "area": ".power-config",
+    "notes": {
+      "#ups-profile": "Choose X306 V1.3",
+      "#ups-capacity": "Optional operator-supplied capacity",
+      "#power-save": "Save the selection"
+    }
   }
 ]

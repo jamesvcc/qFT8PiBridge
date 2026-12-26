@@ -161,11 +161,21 @@ def snapshot(data):
                 power=select(value("power"), "backend bus_voltage_v shunt_voltage_mv battery_current_ma "
                              "battery_percent runtime_minutes sampling_interval average_draw_ma estimate_state "
                              "low_voltage_warning warning_mv shunt_ohms capacity_mah unmeasured_seconds"),
+                ups_state=data.get("power", {}).get("state"),
+                ups_profile=dict(select(data.get("power", {}).get("hardware", {}),
+                    "profile kind manufacturer model hardware_revision battery_type nominal_capacity_mah "
+                    "identity_source detection physical_qualification locally_commissioned"),
+                    capabilities=select(data.get("power", {}).get("hardware", {}).get("capabilities", {}),
+                        "battery_voltage battery_current battery_power charge_estimate charging_status "
+                        "runtime_estimate external_power nominal_capacity software_power_control")),
+                pi_power_health=dict(select(data.get("system", {}).get("power_health", {}), "state source"),
+                    flags=select(data.get("system", {}).get("power_health", {}).get("value") or {},
+                                 "undervoltage_supported undervoltage_now undervoltage_occurred throttled_now")),
                 display=display_snapshot(data),
                 settings={key:select(data.get(key) or {}, fields) for key, fields in (
                     ("hardware_settings", "state mode rotation width height origin grid"),
                     ("display_settings", "state page interval"),
-                    ("power_settings", "state mode shunt interval warning_mv"),
+                    ("power_settings", "state mode shunt interval warning_mv profile nominal_capacity_mah"),
                     ("bridge_settings", "state tx_volume"))},
                 network=select(value("recovery"),"mode associated mdns"), wifi_dbm=value("wifi_dbm") or None,
                 synced=value("clock") or None, software=select(updates, "os_name commit channel reboot enabled"),

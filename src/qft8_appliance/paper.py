@@ -216,7 +216,9 @@ def render(status, cfg, phase):
         if items.get("activity") == "TX":
             flag = "TX reported"
         label(flag, 148, 0, 97, 25, (14, 12), align="right")
-        slots = cfg["slots"]
+        # Hide unsuitable readings for this frame only; never overwrite saved regions.
+        slots = {slot: "off" if complications.incompatible(status, key) else key
+                 for slot, key in cfg["slots"].items()}
         for slot, y, height, sizes in (("A", 25, 15, (13, 11)), ("B", 40, 22, (16, 13)),
                                        ("C", 62, 20, (18, 14, 12))):
             key = slots[slot]
@@ -284,5 +286,9 @@ def preview(status, options):
         raise ValueError("Unknown preview")
     cfg = validate(options["values"])
     if options["source"] == "demo":
-        return render(complications.DEMO, cfg, "Operating")
+        example = complications.DEMO
+        if status.get("power", {}).get("state") == "autonomous":
+            # Never illustrate a synthetic battery reading for this selected profile.
+            example = {**example, "power": status["power"]}
+        return render(example, cfg, "Operating")
     return render(status, cfg, "Standby" if options["source"] == "standby" else state(status))
