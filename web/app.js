@@ -190,12 +190,47 @@ function renderBattery(s, p) {
 }
 
 function renderPower(s) {
-  const p = s.availability === 'current' ? known(s.power) : null;
+  const live = s.availability === 'current';
+  const p = live ? known(s.power) : null;
+  const hardware = live ? s.power?.hardware : null;
+  const autonomous = hardware?.kind === 'autonomous';
+  const external = hardware?.kind === 'external';
+  const noSensor = autonomous || external;
+  byId('battery-session').hidden = noSensor;
+  byId('profile-power').hidden = !noSensor;
+  byId('pi-power-health').hidden = !live;
+  const health = live ? known(s.system?.power_health) : null;
+  const healthText = byId('pi-power-reading');
+  healthText.textContent = !health ? 'Firmware power indications unavailable' :
+    [health.undervoltage_supported === false ? 'Undervoltage detection not supported on Pi Zero' :
+      health.undervoltage_now ? 'Undervoltage detected now' :
+      health.undervoltage_occurred ? 'Undervoltage detected previously' : 'No undervoltage flag reported',
+      health.throttled_now === true ? 'Pi currently throttled' : health.throttled_now === false ? 'No throttling flag reported' : 'Throttling status unavailable'].filter(Boolean).join(' · ');
+  healthText.classList.toggle('alert', Boolean(health?.undervoltage_now || health?.throttled_now));
   renderBattery(s, p);
+  if (noSensor) {
+    byId('profile-power-heading').textContent = autonomous ? 'Geekworm X306 V1.3' : 'Unmonitored power';
+    byId('profile-power-description').textContent = autonomous ?
+      'The configured UPS manages charging and power delivery independently. Check the board’s physical LEDs for battery information. Hardware connection is not verified.' :
+      'No software battery monitoring is configured.';
+    const details = byId('profile-power-cards');
+    details.replaceChildren();
+    if (autonomous) {
+      details.append(item('Battery type', hardware.battery_type));
+      if (Number.isInteger(hardware.nominal_capacity_mah))
+        details.append(item('Nominal capacity', hardware.nominal_capacity_mah + ' mAh', 'Operator supplied'));
+    }
+    const overview = byId('overview-power');
+    if (autonomous) {
+      overview.hidden = false;
+      overview.replaceChildren(icon('power'), 'X306 V1.3 · Check physical LEDs');
+    }
+  }
   const cards = byId('power-cards'); cards.replaceChildren();
   const summary = byId('power-summary');
   byId('power-details').hidden = !p;
-  summary.textContent = p?.low_voltage_warning ? 'Low voltage' : p ? (Number.isFinite(p.battery_percent) ? direction(p) : '') :
+  summary.textContent = noSensor ? (autonomous ? 'Autonomous UPS' : 'Unmonitored power') :
+    p?.low_voltage_warning ? 'Low voltage' : p ? (Number.isFinite(p.battery_percent) ? direction(p) : '') :
     s.power?.state === 'disabled' ? 'Paused' : 'Offline';
   summary.classList.toggle('alert', Boolean(p?.low_voltage_warning));
   if (!p) return;
@@ -221,7 +256,7 @@ const disclosures = {
   'Display · Radio Face':['paper','E-paper layout and refresh timing'],
   'Display pages':['overview','First page and rotation interval'],
   'Screen and buttons':['screen','Output, orientation and shortcuts'],
-  'Battery':['power','Monitor and low battery alert'],
+  'UPS hardware and battery':['power','Select UPS and configure available readings'],
   'Bridge Configuration':['settings','Radio, SDR, network and status']
 };
 for (const row of document.querySelectorAll('details > summary')) {
@@ -539,7 +574,7 @@ function renderPaper(s) {
     loadFace(cfg);
   } else {
     if (changed) selectArea(selectedArea);
-    if (returning && byId('paper').open) previewPaper();
+    if ((returning || changed) && byId('paper').open) previewPaper();
   }
   byId('paper-state').textContent=faceRevision!==cfg.revision ?
     'Saved settings changed elsewhere. Cancel to load the latest revision.' :
@@ -792,9 +827,25 @@ byId('hw-restore').addEventListener('click', () => {
     saveHardware({action:'restore',revision:hwRevision});
 });
 let powerRevision = null, powerDirty = false, powerBusy = false, powerWritable = false;
-const powerIds = ['power-mode','power-shunt','power-interval','power-warning'];
+const powerIds = ['ups-profile','ups-capacity','power-mode','power-shunt','power-interval','power-warning'];
+let localUpsCommissioned = false;
+function showUpsOptions() {
+  const profile = byId('ups-profile').value;
+  const waveshare = profile === 'waveshare-c';
+  const x306 = profile === 'geekworm-x306-v1.3';
+  byId('sensor-config').hidden = !waveshare;
+  byId('x306-config').hidden = !x306;
+  for (const id of ['power-mode','power-shunt','power-interval','power-warning'])
+    byId(id).disabled = !powerWritable || !waveshare;
+  byId('ups-capacity').disabled = !powerWritable || !x306;
+  byId('ups-profile-note').textContent = x306 ?
+    'Zero 2 W only. This selection does not detect hardware or enable battery sensing.' :
+    waveshare ? 'Uses the existing locally commissioned Waveshare sensor profile.' :
+    'No battery readings. Existing Raspberry Pi power-health observations remain available.';
+}
 for (const id of powerIds) byId(id).addEventListener('input', () => {
   powerDirty = true;
+  showUpsOptions();
   byId('power-result').textContent = '';
 });
 function renderPowerSettings(s) {
@@ -804,9 +855,15 @@ function renderPowerSettings(s) {
   powerWritable = valid && cfg.browser_write === true;
   for (const id of [...powerIds,'power-save']) byId(id).disabled = !powerWritable;
   byId('power-restore').disabled = !powerWritable || !cfg.can_restore;
+  localUpsCommissioned = cfg?.local_commissioned ?? ['known','disabled'].includes(s.power?.state);
+  byId('ups-profile').querySelector('[value="waveshare-c"]').disabled = !localUpsCommissioned;
   byId('power-config-status').textContent = !valid ? 'Preferences unavailable' :
+    s.power?.hardware?.kind === 'autonomous' || s.power?.hardware?.kind === 'external' ||
     s.power?.revision === cfg.revision ? '' : 'Waiting for monitor…';
   if (valid && (powerRevision !== cfg.revision || !powerDirty)) {
+    byId('ups-profile').value = !cfg.profile || cfg.profile === 'local' ?
+      (localUpsCommissioned ? 'waveshare-c' : 'none') : cfg.profile;
+    byId('ups-capacity').value = cfg.nominal_capacity_mah ?? '';
     byId('power-mode').value = cfg.mode;
     byId('power-shunt').value = cfg.shunt;
 
@@ -814,6 +871,7 @@ function renderPowerSettings(s) {
     byId('power-warning').value = cfg.warning_mv ?? '';
     powerDirty = false;
   }
+  showUpsOptions();
   powerRevision = valid ? cfg.revision : null;
 }
 async function savePower(payload) {
@@ -832,11 +890,15 @@ async function savePower(payload) {
 }
 byId('power-form').addEventListener('submit', e => {
   e.preventDefault();
-  if (!powerRevision || !confirm('Apply UPS monitoring preferences? Confirm the shunt and advisory threshold against the hardware.')) return;
+  const profile = byId('ups-profile').value;
+  if (!powerRevision || !confirm(profile === 'waveshare-c' ?
+    'Apply UPS monitoring preferences? Confirm the shunt and advisory threshold against the hardware.' :
+    'Save the configured UPS hardware? This does not change or verify the physical power supply.')) return;
   const optional = id => byId(id).value === '' ? null : Number(byId(id).value);
   savePower({action:'apply',revision:powerRevision,mode:byId('power-mode').value,
+    profile, nominal_capacity_mah:optional('ups-capacity'),
     shunt:byId('power-shunt').value,capacity_mah:1000,
-    interval:Number(byId('power-interval').value),warning_mv:optional('power-warning')});
+    interval:Number(byId('power-interval').value || 3),warning_mv:optional('power-warning')});
 });
 byId('power-restore').addEventListener('click', () => {
   if (powerRevision && confirm('Restore previous UPS monitoring preferences?'))
@@ -1938,6 +2000,8 @@ const fieldHelp = {
   'hw-width':'Width of the virtual preview in pixels. This setting leaves physical screens unchanged.',
   'hw-height':'Height of the virtual preview in pixels. Match the target aspect ratio.',
   'hw-custom':'Choose what each physical gesture does. Clear this option to use the installed button map.',
+  'ups-profile':'Select unmonitored external power, locally commissioned Waveshare, or X306 V1.3. Selection is not physical detection.',
+  'ups-capacity':'Optional nameplate capacity in mAh for X306 V1.3; not measured by the Pi.',
   'power-mode':'Pause readings when the battery monitor is disconnected. Resume monitoring to see charge and warnings.',
   'power-shunt':'Use the installed profile unless you know the resistor marking. An incorrect value distorts current and power readings.',
   'power-interval':'Seconds between sensor readings. A shorter interval responds sooner to changes.',

@@ -169,3 +169,7 @@ On 21 December 2026 the owner requested all dedicated 3.50 arguments in the cons
 ## 26 December 2026 — bounded read-only radio instrumentation
 
 Keep qFT8 sole CAT/audio owner, use existing collector and two in-memory TX observations, separate observation age from radio measurement age, and expose no inferred supply values. Preserve the managed profile and restrict the new SDR serial modifier to reviewed 3.51. No widening of LAN exposure or RF authority. See [evidence](RADIO_TELEMETRY.md).
+
+## Beta 11 · Autonomous UPS identity and capabilities
+
+Owner instruction 26 December 2026: permit the explicit autonomous X306 V1.3 and no-UPS software selection via existing bounded settings. This does not authorise remote sensor commissioning, arbitrary wiring or power control. The locally commissioned Waveshare profile remains prerequisite for enabling that monitor. Separate operator configuration from readings; publish capability metadata, null telemetry and Pi firmware observations. No additional service, dependency or persistent record. Keep former face selections, render inaccessible battery regions Off. See [evidence and qualification](../power/X306-V1.3.md).

@@ -11,5 +11,6 @@
  "power-controls":["How charge becomes time","Shunt drop|Current|Charge used","Cell voltage|Starting point|Reserve","Reserve|Recent draw|Time left"],
  "screens":["Changing a display","Settings|Device profile|Backend","Status page|Rendered frame|Driver","Button press|Gesture map|Page action"],
  "settings":["Two different passwords","Hotspot choice|Wi-Fi profile|Rejoin Wi-Fi","Bridge choice|Restart bridge|Reconnect app","Pi login|SSH session|Local account"],
- "offers":["Review and recover","Check source|Review offer|Confirm idle","Stage code|Switch|Verify","Failed switch|Restore|Verify again"]
+ "offers":["Review and recover","Check source|Review offer|Confirm idle","Stage code|Switch|Verify","Failed switch|Restore|Verify again"],
+ "x306":["X306 V1.3 power architecture","USB-C supply|X306 V1.3|Pi Zero 2 W","18650 cell|X306 regulator|Pogo contacts","Pi firmware|Local collector|Power health"]
 }

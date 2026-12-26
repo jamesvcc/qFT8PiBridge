@@ -19,7 +19,7 @@
       "Display & Brightness": "screens",
       "Screen and buttons": "screens",
       "Display · Radio Face": "screens",
-      "Battery": "power-controls",
+      "UPS hardware and battery": "power-controls",
       "Bridge Configuration": "preferences",
       "Radio and device sharing": "preferences",
       "SDR receiver": "preferences",
@@ -301,6 +301,25 @@
         "chapter": "screens",
         "limits": {
           "type": "checkbox"
+        },
+        "choices": []
+      },
+      "ups-profile": {
+        "chapter": "power-controls",
+        "limits": {},
+        "choices": [
+          "none",
+          "waveshare-c",
+          "geekworm-x306-v1.3"
+        ]
+      },
+      "ups-capacity": {
+        "chapter": "power-controls",
+        "limits": {
+          "type": "number",
+          "min": "100",
+          "max": "10000",
+          "step": "1"
         },
         "choices": []
       },
@@ -617,7 +636,7 @@
       }
     }
   },
-  "version": "1.1.0-beta.10",
+  "version": "1.1.0-beta.11",
   "chapters": {
     "start": "Start here",
     "layout": "Station layout",
@@ -631,6 +650,7 @@
     "symbols": "Console symbols and prompts",
     "radio": "Radio panel by panel",
     "power": "Power and battery life",
+    "x306": "Geekworm X306 V1.3 autonomous UPS",
     "power-controls": "Battery controls and readings",
     "station": "Station tasks",
     "field": "Clock and station controls",
@@ -664,7 +684,8 @@
     "release-100": "Release notes · 1.1.0-beta.1",
     "release-110-beta2": "Release notes · 1.1.0-beta.2",
     "release-110-beta9": "Release notes · 1.1.0-beta.9",
-    "release-110-beta10": "Release notes · 1.1.0-beta.10"
+    "release-110-beta10": "Release notes · 1.1.0-beta.10",
+    "release-110-beta11": "Release notes · 1.1.0-beta.11"
   },
   "controls": {
     "#skip-workspace": "preferences",
@@ -759,6 +780,8 @@
     "#ep-defaults": "screens",
     "/manual#screens": "screens",
     "summary-9": "power-controls",
+    "#ups-profile": "power-controls",
+    "#ups-capacity": "power-controls",
     "#power-mode": "power-controls",
     "#power-shunt": "power-controls",
     "#power-interval": "power-controls",
@@ -983,6 +1006,12 @@
       "Check source|Review offer|Confirm idle",
       "Stage code|Switch|Verify",
       "Failed switch|Restore|Verify again"
+    ],
+    "x306": [
+      "X306 V1.3 power architecture",
+      "USB-C supply|X306 V1.3|Pi Zero 2 W",
+      "18650 cell|X306 regulator|Pogo contacts",
+      "Pi firmware|Local collector|Power health"
     ]
   },
   "figures": [
@@ -1200,6 +1229,7 @@
       "file": "view-20.png",
       "area": "#settings > details:nth-of-type(8)",
       "notes": {
+        "#ups-profile": "Select locally commissioned hardware",
         "#power-mode": "Select monitoring mode",
         "#power-shunt": "Match the sensing resistor",
         "#power-interval": "Set seconds between readings",
@@ -1555,6 +1585,27 @@
       "file": "view-61.png",
       "area": "#radio-instruments",
       "notes": {}
+    },
+    {
+      "chapter": "power",
+      "title": "Autonomous UPS and Pi firmware indicators",
+      "file": "view-62.png",
+      "area": "#power",
+      "notes": {
+        "#profile-power": "Configured identity and nameplate capacity",
+        "#pi-power-health": "Pi firmware flags, not battery status"
+      }
+    },
+    {
+      "chapter": "power-controls",
+      "title": "Configure an autonomous UPS",
+      "file": "view-63.png",
+      "area": ".power-config",
+      "notes": {
+        "#ups-profile": "Choose X306 V1.3",
+        "#ups-capacity": "Optional operator-supplied capacity",
+        "#power-save": "Save the selection"
+      }
     }
   ],
   "inputs": {
@@ -1565,8 +1616,8 @@
     "src/qft8_appliance/bridge_settings.py": "3bd7c57d035c539dd116e3f3b2cc529239649ba1d9cb6401b810420adda24127",
     "src/qft8_appliance/bridge_transport.py": "e6ed77f1bd16896386718c08172eca479d12c609b0ed9b5730bf019850b8e381",
     "src/qft8_appliance/browser_settings.py": "42d6076b8ecf78d9ecb563c48a6e3e4def25de8bcd3e1673406ec66201438c7f",
-    "src/qft8_appliance/complications.py": "da29bee355033c0c0f64e2c227535c2d6a3968101e2acaf455cc5ebf92d6a736",
-    "src/qft8_appliance/display.py": "6d011371fb66418787568c5474a5c661437f75633eac1f17136f6fb83e1537f9",
+    "src/qft8_appliance/complications.py": "093a6534331b07d43e2fbd9a9a437a590936299c1072900bbe05eae32948595b",
+    "src/qft8_appliance/display.py": "c16e22942649090b1fcc400939fbe64f0dbc66be52d4f7b9731355476fdf0918",
     "src/qft8_appliance/display_input.py": "b94145012a52ec6cb00e2a24044718448655dcdd51b469747948cc11973fcf55",
     "src/qft8_appliance/epd_v4.py": "fd8b2f8fe4f08967e8a71a1e67257b9b59176c4c7e50a86bba6af2a9274d35c6",
     "src/qft8_appliance/hardware.py": "cc9a35af438c8953ef92c65615aae45df0f79ba5d8b1301627a3974ba76d1950",
@@ -1575,27 +1626,27 @@
     "src/qft8_appliance/info.py": "bcc2674c40487afe5ee32738cf63ba494b9ad54711cbe874984d26740426c2bd",
     "src/qft8_appliance/instrumentation.py": "18321061c2dabcc2bedebbf7ea426dc744dda3955f37939e6e4e2cf12cfdd43d",
     "src/qft8_appliance/network.py": "1bf12e8b0164a26ca38cf691fafcfeb080ea6ea7b63e873d94fab0598e34a6f0",
-    "src/qft8_appliance/paper.py": "f669ee0e1b9d89f6ef048183676f3e2023301091963185768e065d1b83a95e1c",
-    "src/qft8_appliance/power.py": "6cb012992c1a72cd8dd1859de83fb532095461bbae748654bc3c0a66a1b75f59",
-    "src/qft8_appliance/power_settings.py": "9e56b123cbc57d91f021ceff60132e04ade379f2a737afd7710c9f4fea423cd3",
+    "src/qft8_appliance/paper.py": "a27f79408b738d95b55b2862fafebcffc954dff629d9a29e704ef679ed1513dc",
+    "src/qft8_appliance/power.py": "62450f249ab6f9c6b457d5d2d7c0f78783ab01bf52f8f6a9db996eeb368d680a",
+    "src/qft8_appliance/power_settings.py": "d26bba13e92173f61cec673c44e350388971d91c375caa65489b25bb8e9213be",
     "src/qft8_appliance/qualification.py": "92208cbece62ede98addae3c8e1813b023bfb5eda9007b8629a2f82e3e4d8f5d",
     "src/qft8_appliance/radio.py": "6919be4f359f44d1bea9d8f86b90be366d08f92bfd0249489cc46e17d2cee8d8",
     "src/qft8_appliance/server.py": "599b85387ebf3debb3d23c0a9fd1bf14580f48f70799640c00634ddb4a55b4b6",
     "src/qft8_appliance/settings.py": "ffc03b566be31968cc7452dea798d2de9a0ed0ef413570a2277ba131d88c29dc",
     "src/qft8_appliance/st7789.py": "044de22d10ab2675ae83f02da448abf00cfd10a3772ca4c115855c61437145b4",
-    "src/qft8_appliance/status.py": "0d8ad56a81c277851a514103fac8108fb1abaf09f031f0fc164d146cb7b5821d",
+    "src/qft8_appliance/status.py": "668453161289b8f1b8e4406c4d54e84ba323fc43f7a027a3e451e050aac2f220",
     "src/qft8_appliance/terminal.py": "309f371c6938c0823f7c7f84e1d75f20f016d4091d4598e80e7ccdfa632ccb16",
     "scripts/build_manual.py": "6a22a0fd20c39be760dc87c81496980b4e2650a6d20718953f9ee358f30dc01c",
-    "scripts/capture_manual.py": "9129277781265a09ab9182ab101a03187225a2d3d33c97eee9902076c71e4be3",
+    "scripts/capture_manual.py": "e496954f2304c0319554d6a7fdcc975f4c70626dabe47646915b4b5ac60776f0",
     "scripts/configure_github.py": "642d2026d4e908eb74c282bb49571d7aacd502b8304922092ab6e04cc8e934c8",
     "scripts/diagrams.py": "203cf2936e6a421a7533d09061f2671f89f53a57b025c821ecb5a8c594ce7c5f",
     "scripts/handbook.py": "8683d69be2e6043a12a34dc677a35f48aa5198bb5b20c33908e6c00f2caa5f1a",
     "scripts/install.py": "29360254478c02f686c0bc11b17840376dff6d641c59aa64de202922319bc31d",
     "scripts/maintenance.py": "a5a944d755d706e8e4c22fc062fa4a1b1a7700a49359effefd3e23269a72e51a",
     "scripts/recover_install.py": "77490d9a12dc38e94832c9bc6e744e2003e2a3695e85126daf49f35e24822c7b",
-    "scripts/support.py": "90ca72d4d184d0c1eaa33df47717bfbb963d8d3ed51148341edf13868c49b4bc",
-    "web/app.js": "68e3e9328f0d97e565e51fa2d614b0a45d3c8d6d30deb225b5013923757874a2",
-    "web/index.html": "c12b5223ed342e8ef18c5b69f145fa02aa1cde33be544296c9e5fe018d33237a",
+    "scripts/support.py": "a822cc43cacc646a78750482aa22da5f193e36586102f461bf7d2a87cd5451ac",
+    "web/app.js": "a387a927a86973d3f1298e2bbc34dac78f058a256ba3d3193be7ee13dfa8a07d",
+    "web/index.html": "83cc22509c12fc7c761245e163d33f2b3510f7b579d1564a7c873667e1cbffef",
     "web/login.html": "374ca842d2fa782387cbd90ca5ae48450cf5c58cf86069d4b87bba38eefac9df",
     "web/style.css": "eba99b82e5c06b43c13c9ca2b9cd8ff9380bc65609bc8c3e5d627275837418da",
     "web/terminal.css": "aef594a8835c6b322c504617de52b5c8a70fca58483aae26d882984b0c4ef497",
@@ -1615,11 +1666,11 @@
     "systemd/qft8-updates@.service": "f8eb2ee95ecb1a6cf624dc09a60afa0698dac7054f9a41dfa10714c1001725e2",
     "install.sh": "d9e8a40f56cb6458aaf7f98d46715a64456c229345715f0e5c692e49018a7113",
     "assets/brand/tokens.css": "5efb0238e80901f5a73be0505cd1a12b7cd6d71bbc87f9f36a26f5ec04ac0619",
-    "VERSION": "d9bd1d835fb62ce3fa15a99b703d8577c4c2e6e5c57d472ed46d7ce6a5e94910"
+    "VERSION": "cc730a765e77cb2027e979955fd1fd5b6ed37c66ce8c154024eb20e618e764af"
   },
   "illustrations": {
     "client-only.png": "5e819bf8b133077e5a9d3d4a76dcaaa88d98232a151bbdf534f4b0d51d544c41",
-    "cover.png": "d5fd03d3216fe782324149ac58e956d24135918582da8c924b5977792cb512e6",
+    "cover.png": "31e37e155ff480eebdc4f0416bfeeaa44cab16811b28695a9523740aaf9ca4e5",
     "favicon.png": "295ea57a57da2748f1b9cced6dc17c4a160d3a57e5505b7e9e7558bffabe9c3f",
     "icons.png": "de152c88b61179be5ebdc989592e59806df0e29c3b5764e05d03d1bd6666578b",
     "instruments.png": "1a92d235e4e471ac977d9cfceed5f7cd6f46234ce029be9b701ccae3a55ac208",
@@ -1642,6 +1693,7 @@
     "path-screens.png": "5a17b2df35d26555c7379ca6c8874776a641aeaa651d6785f0aee169d315b62d",
     "path-settings.png": "b6c0583440fc70b27ae10e8528e309e5771947766ef8f9597c4948a3ec5cf1bc",
     "path-wifi.png": "1f86ebce4cb099d6dcaa34fa62a7e86414d6782ae65dd7b703d6bfe40eec513f",
+    "path-x306.png": "f50bf320aff8fb3fb66bf5f1ef0810f74878ba36ae76d1cd37fef4a47e51a481",
     "radio-face.png": "b5c4c9af62b6ef14180c3e8fc086466252aa122eb6ff6e1e3a3c011823028906",
     "radio-only.png": "ceb03e2fc27e3384da94bb9b7c98fce0bd799fe0e9856e70f7d5f039d77825ba",
     "shutdown.png": "a8c830d1e198ed63310ef985a00213d45dd14b7babc10280431a6f97acc043e4",
@@ -1652,21 +1704,21 @@
     "view-03.png": "6d9e0669a9eee82d501abab61b1cca066e28a59abe650825cb0e30ce265cf3e7",
     "view-04.png": "a166b9797af7dc8efeff7218512502074c70b6e51359c1096667852d37e4455d",
     "view-05.png": "b3fde14b5f89c42299bb19dcb9a28923b238c07f4b5e09ac51677258b2bd1175",
-    "view-06.png": "04e7654b075b3ed338ba69989024f1e6af9e57a1af89eef68fa9854ba744d65f",
+    "view-06.png": "6b3815acb3aefbe1c145b3ff8da9c34898d8f08c73fd604fce9158a7e2f336d0",
     "view-07.png": "e5d7aee5adc9155b8d496bfc5bd9df8170d74f6517a2e7dc88153bd5cd398a3b",
     "view-08.png": "f4890ea69c39b166f090a3a38458f4ca09a34e2f7c4fd2ba6216e030152550fa",
     "view-09.png": "06f1ee8fecbfe891c8c3dffe95d72a44a1ae49f2f2b94bd64569c9bf02860c35",
     "view-10.png": "e4f396d150bcf3b1e0b3d1c774d597c9ffc58e1816ec851f5f02d32caf1c2605",
     "view-11.png": "51b3efbf0f5a29d87fc71ba32f0f0ea1f51bfddb1f87230eb22be36a73883a3d",
     "view-12.png": "c3eb6980cd52def88367103f9bbb1552b5df402ba79693767ee2a15bfedc9f9e",
-    "view-13.png": "e77d54f4e251998464543745f48773c5298b21bb6dcb7cb84ef0ee14292386d0",
-    "view-14.png": "f531136447b241398ba89020518ababc44d2dbef93bfc083624b5b2eaae71d9c",
+    "view-13.png": "16ebfcb12e9a26940b3e5eb88a0790e0b6a12cec89590384df55a116a06938bd",
+    "view-14.png": "3729cef7fe6598aa0d311a349b59a1a34ad7565e53ff1cd52dbec22cef6445e6",
     "view-15.png": "b3bdf8deadf505491808ec5bcbb970fb79ce73cc3af7a257f84e675c081c6fea",
     "view-16.png": "1fbbc33b6cb6367bfc60a62080961f77675d131a1785077c88e3fd10c3a6f4dd",
     "view-17.png": "02a5cae13683e4f4d567a2b0b5446c2e8c0ec93da467df9a1b17503c4bd857ab",
     "view-18.png": "dc6d3d09d2d87ac8ceab2c88447ccd908dbad9663bcb9e21f2ac99214c505339",
     "view-19.png": "9542eec83945479b70c30c5b70a1c8ad19f880711f93418d0bc6248d43d64a3a",
-    "view-20.png": "1a367e1a0796445f933ff31cb25c6aad9046237c64878ba7513e7f5256e3638c",
+    "view-20.png": "d042b7e67e87ceb64930e08ae7464ea46598bc8fba2a3c2cdb1672eb29aeae99",
     "view-21.png": "96da1050c8b2735b0d00b8cc996d27c5c0f5af1bb5c161e7f0084bd8998d0220",
     "view-22.png": "5fd728c557caf08b4e1ba90b8e451443237ba3c53cf64ddfb780d471028f5bad",
     "view-23.png": "c58fc75ad35477c850b5fb212bc337e2130055254d4c45a128706acd3323c9ce",
@@ -1675,7 +1727,7 @@
     "view-26.png": "d9d7f8c036358e39b71a4aec92b943766caf386985061368b6930b72aede2d49",
     "view-27.png": "39d21262700bebb71b4d72d371d4cd69c115faf6b15fcce89d1abf913565a508",
     "view-28.png": "b9cc89ec06a422ca65d9b71174767bc3fa6a16cd3409fca360bb2e8e2ea22931",
-    "view-29.png": "d15bd57a767eab478b0a7f380888760a9f4a0170f9687dcbf6dc4b35c7fb570d",
+    "view-29.png": "8e8f0a5148ab66e8b290299995ee25c37bbbbef311b90ae668e5d7ec95be52a2",
     "view-30.png": "88d027b298b87ae821e2c4d50da43f9a4b765019aa108f61ff63c1f3359174ce",
     "view-31.png": "fdea7508340d95798678d9b657f657c3d313b06c735464c803cead1bd43b4b89",
     "view-32.png": "b8b37cc2d8ea9630dabefc6aed13493b7bd63b5b5b8d1861431531736d4323d6",
@@ -1690,23 +1742,26 @@
     "view-41.png": "6e996ec3afab228d4538b18bd4b011dfc36aa3071a09bbede5b538996f21c276",
     "view-42.png": "311742b895a010ef3d8103bc97d2d6776eed6fa316adbb09d63faba7a10776e2",
     "view-43.png": "8d3b18893560f0a56adfd46f31c0df61728d96d500f7e89478d67abd68ba0335",
-    "view-44.png": "b0b070999c58ae3348059f4ecd707050a41a04cadbf03ebf7f7ae4c1bf1c624b",
+    "view-44.png": "29dd07008118766500cc9afc3b20090225120d90fc12995a6a7fe446888d901e",
     "view-45.png": "91e1647dab1ad7473c1d7dbb780180d67c3ae63c545664582b55cf4b8da37c4c",
     "view-46.png": "fd3b5d935cf48ffd81a853156384ed84654b287da66a0f1d031abd3bcdc81d65",
     "view-47.png": "6cbbb1a37e7f40b33f1d4a802c9208419c072c0c8ed611d655776ed1375b424f",
     "view-48.png": "79dfd7523c01dfeed8e2816b492e986757b783cd6f3aaeabc734325d920bd33a",
-    "view-49.png": "e15ea9fa92cb14402c3b49e24317a7788a7d2a7bacadb6f2a5d91c4049734533",
+    "view-49.png": "5755bd254c3655cadd4e4b1590d185b29596515ff8234602598cf2fec2af9230",
     "view-50.png": "a5d0645b53be746e0e466225714d2d9fd762d49c74e29a7800a83a2e01c1c6d8",
-    "view-51.png": "b0d9b82667bc113945a9953ed317605541f5ba582a403ec72099e0a9e46c1b59",
+    "view-51.png": "5465aa2c341805a7a39573c64b6cd6486babd7aad1a951d7aa9709dbf5a9d6df",
     "view-52.png": "be95d102e64813843bf8f616a0c5e919711687027ef5bffa58cb00c5b53d59df",
     "view-53.png": "a39ba4e0233dcedb57423739aff62e53a297022fa82085ba4379a69d6a25ecfd",
     "view-54.png": "64af1ce617185b200f6c5ae11069c293829d35ebd761816b4ef13369fb513793",
     "view-55.png": "ebe62f31b53d62b069c7ac94181367ca14cdb01760014de32f15278c94fea398",
     "view-56.png": "963ea99c65d4bbab06c1023f0c9566aa19e215c8e7dc5221a77c690dcd3d8fc1",
     "view-57.png": "5a521eb8c473f02f6763020a1b56cc77d15a0ad04e4a26995d61b25ea5eab8fe",
-    "view-58.png": "4ea663153311113aaa1a4f58b0e037057704e31a1589bf6f392a714ec537a3be",
-    "view-59.png": "94b9aa7d7826872c9ca41fe3fd9dffe233bc41d156137c6008a5b576f3770969",
+    "view-58.png": "d9fba853e34dcf7088925486988f4865355b4af814d1448d7ece9224b1f65f06",
+    "view-59.png": "2eb9fcead152791e2748242909841ad59cffe39a79c672c946c031a47d0631a2",
     "view-60.png": "d79cdf7b98b418e81bfc1b6eb1d5c94c39fb62acbc5577bccb24f7adca3e0b6f",
-    "view-61.png": "1746c8a24f15991587ab1c7dbd5c772a860e8587c7afa61776a32ac99d5f7545"
+    "view-61.png": "1746c8a24f15991587ab1c7dbd5c772a860e8587c7afa61776a32ac99d5f7545",
+    "view-62.png": "689cc01d491d3b29416dfcf161ebbbbdbb0e153085b669505f9b0a4c1d147641",
+    "view-63.png": "120012f5b0da9ce4fde7b1fcc115a4b80bf984c3a74ead6a14cc4a0803a69713",
+    "x306-fit.png": "e5efd6b8434aa1e82dc7b4d5f3d9feb9c52428a67745fac0c12f429b8b122473"
   }
 }

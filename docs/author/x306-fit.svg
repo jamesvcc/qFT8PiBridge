@@ -1,0 +1,55 @@
+<!--
+  =============================================================================
+   qFT8PiBridge
+   Raspberry Pi Appliance for qFT8 Bridge
+  =============================================================================
+
+   Copyright (C) 2026 James Currie-Cathey (G5JCC)
+
+   SPDX-License-Identifier: GPL-3.0-or-later
+
+   This program is free software: you can redistribute it and/or modify
+   it under the terms of the GNU General Public License as published by
+   the Free Software Foundation, either version 3 of the License, or
+   (at your option) any later version.
+
+   This program is distributed in the hope that it will be useful,
+   but WITHOUT ANY WARRANTY; without even the implied warranty of
+   MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+
+   See the LICENSE file for the full licence terms.
+
+   Project:     https://github.com/jamesvcc/qFT8PiBridge
+   Author:      James Currie-Cathey (G5JCC)
+   Maintainer:  James Currie-Cathey (G5JCC)
+
+   Purpose:     Illustrate the underside UPS installation concept.
+
+  =============================================================================
+-->
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 560">
+<title>X306 V1.3 mounting concept, not to scale</title>
+<rect width="1200" height="560" rx="24" fill="#0B1E34"/>
+<g font-family="DejaVu Sans" fill="#F4F6F8">
+<text x="45" y="65" font-size="40" font-weight="bold">Mounting concept · side elevation</text>
+<text x="45" y="101" font-size="25">Not to scale · consult the V1.3 photographs before fitting</text>
+<!-- Deliberately schematic: not a dimensional drawing or pin assignment. -->
+<rect x="100" y="155" width="720" height="40" rx="12" fill="#224362" stroke="#66DED4" stroke-width="3" stroke-dasharray="12 8"/>
+<text x="460" y="184" font-size="26" text-anchor="middle">Optional top-side display · clearance to verify</text>
+<g stroke="#E7AB62" stroke-width="5" fill="none"><path d="M230 195v53M730 195v53"/></g>
+<rect x="100" y="250" width="720" height="58" rx="10" fill="#224362"/>
+<text x="460" y="288" font-size="30" font-weight="bold" text-anchor="middle">Raspberry Pi Zero 2 W</text>
+<g stroke="#66DED4" stroke-width="7" fill="none"><path d="M385 308v50M535 308v50"/></g>
+<text x="850" y="343" font-size="27">Pogo contacts</text>
+<path d="M820 336h-265" stroke="#E7AB62" stroke-width="3" fill="none"/>
+<rect x="100" y="360" width="720" height="57" rx="10" fill="#095958"/>
+<text x="460" y="397" font-size="30" font-weight="bold" text-anchor="middle">Geekworm X306 V1.3</text>
+<rect x="260" y="434" width="400" height="72" rx="36" fill="#224362" stroke="#66DED4" stroke-width="3"/>
+<text x="460" y="480" font-size="27" text-anchor="middle">18650 cell and holder</text>
+<text x="850" y="392" font-size="26">USB-C input on UPS</text>
+<path d="M845 402h-24" stroke="#E7AB62" stroke-width="4"/>
+<text x="850" y="460" font-size="24">Verify cell polarity,</text>
+<text x="850" y="491" font-size="24">insulation and fit.</text>
+<text x="100" y="542" font-size="22">No additional sensor or GPIO wiring. Do not stack another UPS.</text>
+</g></svg>

@@ -82,3 +82,5 @@ python3 -m unittest discover -s tests -p test_paper.py
 ## RF instrumentation (3.51 review)
 
 Field arrangement: choose radio model in 1, dial in 2 or 3 as supported, Last TX power and Last TX SWR in 4 and 5 and battery in 6. Alternatively use TX RF output and TX SWR for TX-only samples. These are configurable placements within the existing fixed layout, not an additional layout format. Last TX values expire after 120 s and clear when radio/session/dial changes. Radio supply fields are unavailable through the reviewed API; use appliance battery readings only when labelled as such. See the [capability register](../architecture/RADIO_TELEMETRY.md).
+
+For X306 V1.3 the picker marks Pi battery readings incompatible. Stored incompatible areas render Off without rewriting the layout; choose other readings or switch back to compatible commissioned hardware. See [autonomous UPS](../power/X306-V1.3.md).

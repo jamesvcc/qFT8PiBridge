@@ -51,3 +51,7 @@ The Beta worker uses the same stop and verification sequence as maintenance for 
 The existing console serves GET /api/paper-catalogue on demand. POST /api/paper-preview accepts a values object and a source of demo, live or standby. It returns a 250 × 122 PNG without writing. POST /api/settings/paper accepts revision with either values or test set to true. Use the current revision from /api/status. The server rejects incompatible slots, unexpected fields, invalid types, stale revisions and rapid writes. The trusted LAN can read and change preferences over unencrypted HTTP. The editor does not commission hardware.
 
 Values use version 2, interval in seconds, flip as a Boolean and six named slots. See [Radio Face](../display/RADIO_FACE.md) for defaults, recovery and capability rules.
+
+### UPS profile (Beta 11)
+
+The existing power.json revisioned current/previous record adds profile (local, none, waveshare-c, geekworm-x306-v1.3) and nominal_capacity_mah (null or 100–10000 whole mAh). Local is the backward-compatible choice resolved from the locally commissioned sensor profile, otherwise external power. Waveshare cannot be activated remotely without local commissioning. Old records migrate in memory; new saves use atomic writes. The fixed Waveshare 1000 mAh capacity remains unchanged. See [upgrade/rollback](../power/X306-V1.3.md#upgrade-and-rollback).

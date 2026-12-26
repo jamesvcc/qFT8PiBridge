@@ -80,3 +80,11 @@ A local synthetic instrumentation run averaged 6.4 microseconds per update (100,
 The rebuilt A4 and US Letter manuals contain 96 and 99 pages, respectively. EPUBCheck 5.4.0 found zero errors, warnings or notices; edition checksums verified. Selected PDF pages and the two RF captures were visually inspected. Full print, Apple Books and independent publication review remain outstanding. Beta Pages deployment remains prohibited by the approved branch policy.
 
 26 December 2026, Beta 10 publication preflight: the current open-bug inventory (#37 and #57) passes the release checker after adding both references and workarounds. Owner field-test authorisation and outstanding qualifications are in the final release chapter. A4 (96 pages), US Letter (99 pages) and EPUB rebuilt; EPUBCheck zero errors/warnings and edition digests pass. The revised A4 release page was visually inspected and the Letter last-page text inspected. No screenshots, implementation or physical qualification changed.
+
+## 1.1.0-beta.11 · 26 December 2026 · Candidate
+
+X306 physical revision, mounting, charge, power transition, independent review, resource floor and display combination evidence are NOT RUN. See the [qualification procedure](../power/X306-V1.3.md#owner-physical-qualification). Automated fixtures cannot establish physical operation. No publication authorised.
+
+Local synthetic Chromium browser and offline reader checks passed; 48 chapters, 159 controls and 63 actual console captures were generated. A4 and Letter editions built; EPUBCheck 5.3.0 returned zero errors/warnings. The new Power and Settings examples were inspected. Physical print and Apple Books remain unverified; exact-head CI and independent review remain required.
+
+Local clean-tree regression: 251 tests passed without skips; workflow boundaries, shell/JavaScript syntax, Python compilation, documentation impact, handbook and edition digest checks passed. The local SVG command used a librsvg/Cairo adapter, not the distribution's native rsvg-convert executable. A4 101 pages and Letter 105 pages; selected affected pages reviewed visually. Distribution parity, packaged offline-reader navigation, complete Git source inventory and SHA-256 release manifest verified locally. These checks are not exact-head hosted CI, independent review or a physical qualification.

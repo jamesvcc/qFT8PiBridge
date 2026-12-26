@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.0-beta.11 · 26 December 2026 · Field test candidate
+
+- Geekworm X306 V1.3 autonomous UPS selection and optional nameplate capacity (Zero 2 W only). No invented measurements, shutdown or control.
+- Capability-aware Power and Overview, compatible Radio Face regions and separately labelled Pi firmware flags.
+- Preserve commissioned Waveshare settings; [installation and physical test procedure](docs/power/X306-V1.3.md). Physical qualification and independent review remain outstanding.
+- Existing issues [#37](https://github.com/jamesvcc/qFT8PiBridge/issues/37) and [#57](https://github.com/jamesvcc/qFT8PiBridge/issues/57): use the current LAN address; wait for fresh station evidence before retrying maintenance.
+
 ## 1.1.0-beta.10 · 26 December 2026 · Field test only
 
 Review dedicated Bridge 3.51, preserve existing settings, and gate its SDR serial-number option. Add read-only, session-scoped RF output and SWR samples, distinctly labelled last TX history, radio identity and configurable Radio Face RF complications. Supply voltage/current are not exposed in the verified API. The owner reports the 3.51 connectivity correction; physical telemetry, display, upgrade and resource qualification are outstanding. See the [capability register](docs/architecture/RADIO_TELEMETRY.md). Owner authorised this field-test publication on 26 December 2026 with physical and independent qualification and the separate field preset still outstanding. Known issues: [#57](https://github.com/jamesvcc/qFT8PiBridge/issues/57) status throttling during maintenance; [#37](https://github.com/jamesvcc/qFT8PiBridge/issues/37) local name resolution after hotspot return.

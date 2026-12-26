@@ -89,3 +89,7 @@ Read-only RF instruments and explicit missing supply capability add new console 
 ## Beta 10 publication preflight · 26 December 2026
 
 Add the two currently open bug links, safe workarounds and owner field-test authorisation to the final release chapter and changelog. Rebuild all manual editions and checksums. Screens, commands, settings, implementation and illustrations are unchanged; no new capture is necessary.
+
+## 1.1.0-beta.11 · 26 December 2026
+
+UPS hardware selection, new profile metadata, optional nameplate capacity, independent firmware flags, battery-region compatibility, diagnostics and rollback affect Power, Overview, Settings, local faces and hardware references. Capture actual fixture console, regenerate power architecture illustration and all editions. Existing radio, update control, network, terminal and TX ownership are unchanged; no new CLI or wiring for X306. Retain existing WaveShare probe documentation.

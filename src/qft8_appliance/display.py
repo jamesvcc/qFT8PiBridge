@@ -137,7 +137,7 @@ def page_for(status, elapsed, interval=8, requested="auto"):
 
 
 def available_pages(status):
-    return PAGES if status.get("power", {}).get("state") in ("known", "unavailable") else PAGES[:-1]
+    return PAGES if status.get("power", {}).get("state") in ("known", "unavailable", "autonomous") else PAGES[:-1]
 
 
 def power_indicator(status):
@@ -228,6 +228,17 @@ def page_rows(status, page):
             fmt(value(status, "wifi_dbm"), " dBm") if mode == "Wi-Fi" else
             ("Field hotspot" if recovery.get("manual") else "Auto recovery" if recovery.get("manual") is False else "") if hotspot else "")
     if page == "power":
+        if status.get("power", {}).get("state") == "autonomous":
+            hardware = status["power"]["hardware"]
+            health = value(status, "system", "power_health") or {}
+            details = [("UPS", "X306 V1.3"), ("Battery", "18650 Li-ion")]
+            if hardware.get("nominal_capacity_mah") is not None:
+                details.append(("Nominal", f'{hardware["nominal_capacity_mah"]} mAh'))
+            details.append(("Pi voltage", "Not supported" if health.get("undervoltage_supported") is False else
+                         "Low" if health.get("undervoltage_now") else
+                         "Low previously" if health.get("undervoltage_occurred") else
+                         "No low-voltage flag" if health else "Unknown"))
+            return "Power status", details, "Check physical LEDs"
         power = value(status, "power") or {}
         if not power:
             state = status.get("power", {}).get("state")
@@ -358,7 +369,9 @@ def hdmi_model(status):
          "error" if error else "success" if info.get("health") == "ok" else "muted"),
         ("UTC sync", {"yes": "In sync", "no": "Check clock"}.get(clock, "Unknown"),
          "success" if clock == "yes" else "warning"),
-        (power_label, power[0].lstrip("+-") if power else "No monitor", power[1] if power else "muted"),
+        (power_label, power[0].lstrip("+-") if power else
+         "X306 V1.3" if status.get("power", {}).get("state") == "autonomous" else "No monitor",
+         power[1] if power else "muted"),
     ]
     if shared and not error:
         cards += [("CAT", "Connected" if fields["CAT"] == "ok" else fields["CAT"], "success" if fields["CAT"] == "ok" else "warning"),

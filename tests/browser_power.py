@@ -146,6 +146,39 @@ def check(page):
     expect(page.locator("#power-summary")).to_have_text("Battery steady")
     expect(page.locator("#load-log")).to_contain_text("0.00 W · Battery steady")
 
+    from qft8_appliance import power_settings as ps
+    x306 = snapshot()
+    prefs = dict(ps.DEFAULT, profile=ps.X306, nominal_capacity_mah=3500)
+    x306["power"] = dict(state="autonomous", value=None, hardware=ps.describe(prefs, False))
+    x306["power_settings"].update(prefs, local_commissioned=False)
+    x306["system"] = dict(power_health=dict(state="known", value=dict(
+        undervoltage_supported=False, undervoltage_now=None, undervoltage_occurred=None, throttled_now=False)))
+    update(x306)
+    expect(page.locator("#battery-session")).to_be_hidden()
+    expect(page.locator("#power-details")).to_be_hidden()
+    expect(page.locator("#profile-power")).to_contain_text("Geekworm X306 V1.3")
+    expect(page.locator("#profile-power")).to_contain_text("3500 mAh")
+    expect(page.locator("#pi-power-reading")).to_contain_text("Undervoltage detection not supported on Pi Zero")
+    page.locator('[data-view="overview"]').click()
+    expect(page.locator("#overview-power")).to_contain_text("Check physical LEDs")
+    page.locator('[data-view="settings"]').click()
+    page.locator(".power-config > summary").click()
+    expect(page.locator("#ups-profile")).to_have_value(ps.X306)
+    expect(page.locator("#ups-capacity")).to_have_value("3500")
+    expect(page.locator("#sensor-config")).to_be_hidden()
+    assert page.locator('#ups-profile option[value="waveshare-c"]').evaluate("e=>e.disabled")
+    page.locator("#ups-capacity").fill("3400")
+    page.once("dialog", lambda dialog: dialog.accept())
+    with page.expect_response(lambda r: r.url.endswith("/api/settings/power")):
+        page.locator("#power-save").click()
+    assert posts[-1]["profile"] == ps.X306 and posts[-1]["nominal_capacity_mah"] == 3400
+    posts.clear()  # Isolate the later maintenance-request counting assertions.
+    # Exercise actual narrow layout without replacing saved hardware preferences.
+    page.set_viewport_size({"width":320,"height":800})
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    page.locator(".power-config > summary").click()
+    page.set_viewport_size({"width":1280,"height":720})
+
     def sample(v):
         return {"state":"known","value":v}
     station = snapshot()
