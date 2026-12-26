@@ -145,13 +145,13 @@ class HardwareTests(unittest.TestCase):
         checksum = hashlib.sha256(blob).hexdigest()
         with patch.object(install,"UPSTREAM",self.root),patch.object(install,"prepare_upstream_permissions"), \
                 patch.object(install.urllib.request,"urlopen",side_effect=lambda *a,**kw:io.BytesIO(blob)) as get:
-            dest = install.stage_upstream("3.47",checksum)
-            install.stage_upstream("3.47",checksum)
+            dest = install.stage_upstream("3.47",checksum,"full")
+            install.stage_upstream("3.47",checksum,"full")
             self.assertEqual(get.call_count,1)
             next(dest.parent.glob(".*.tree")).unlink()
-            install.stage_upstream("3.47",checksum)
+            install.stage_upstream("3.47",checksum,"full")
             self.assertEqual(get.call_count,2)
             (dest/"qFT8").write_bytes(b"changed")
             with self.assertRaisesRegex(RuntimeError,"verified package"):
-                install.stage_upstream("3.47",checksum)
+                install.stage_upstream("3.47",checksum,"full")
             self.assertEqual((dest/"qFT8").read_bytes(),b"changed")

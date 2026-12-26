@@ -68,7 +68,7 @@ def display_inventory(env=DISPLAY_ENV):
                 raise ValueError("Unsupported environment.")
             values[match[1]] = match[2]
         backend = values.get("DISPLAY_BACKEND", "image")
-        if backend not in ("image", "hdmi", "st7789"):
+        if backend not in ("image", "hdmi", "st7789", "epd-v4"):
             raise ValueError("Unknown display backend.")
         result = {"state": "configured", "backend": backend}
         if backend == "st7789":

@@ -143,6 +143,12 @@ class BridgeTests(unittest.TestCase):
                 self.assertEqual(bridge.parse_env(env.read_text())["tx_volume"], 40)
                 with self.assertRaises(ValueError):
                     bridge_settings.profile(request, lambda: None)
+                backup = Path(tmp) / "bridge-settings.previous"
+                backup.write_text(ENV.replace("100", "45"))
+                with self.assertRaisesRegex(ValueError, "Settings changed"):
+                    bridge_settings.profile(dict(action="restore", revision=result["revision"],
+                                                 confirmed=True), self.fail)
+                backup.write_text(ENV)
                 bridge_settings.profile(dict(action="restore", revision=result["revision"],
                                              confirmed=True), lambda: None)
                 self.assertEqual(bridge.parse_env(env.read_text()), bridge.parse_env(ENV))

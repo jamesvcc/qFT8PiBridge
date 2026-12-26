@@ -51,6 +51,25 @@ def fixture():
 
 
 class InfoTests(unittest.TestCase):
+    def test_operator_order_checks_unshared_activity(self):
+        doc = fixture()
+        doc["bridge"]["client_pushes_status"] = False
+        doc["faults"] = [dict(component="bridge", code="LINK_LOST", active=False)] * 10
+        for arm, state, allowed in [(None, None, True), (False, "receiving", True),
+                                    (True, None, False), (None, "transmitting", False),
+                                    (0, "idle", False), (False, "unexpected", False)]:
+            doc["activity"] = dict(tx_armed=arm, state=state)
+            with patch.object(info, "fetch", side_effect=[doc, {"state":"ok"}]):
+                result = info.snapshot()
+                self.assertIs(result["operator_update"], allowed)
+                self.assertFalse(result["maintenance_safe"])
+                self.assertFalse(result["maintenance_idle"])
+        doc["activity"] = dict(tx_armed=None, state=None)
+        for keyed in (True, None, 0):
+            doc["radio"]["keyed"] = keyed
+            with patch.object(info, "fetch", side_effect=[doc, {"state":"ok"}]):
+                self.assertFalse(info.snapshot()["operator_update"])
+
     def test_lost_link_requires_positive_recovery(self):
         doc = fixture()
         doc["bridge"]["clients_connected"] = 0
@@ -110,6 +129,26 @@ class InfoTests(unittest.TestCase):
                 self.assertTrue(data["maintenance_idle"])
                 self.assertEqual(data["faults"], [])
 
+    def test_interruptible_is_distinct_from_commissioning_idle(self):
+        for field, name, value, allowed in [
+                ("activity", "state", "receiving", True), ("activity", "state", "idle", True),
+                ("activity", "state", "decoding", True), ("activity", "state", "transmitting", False),
+                ("activity", "state", None, False), ("activity", "tx_armed", True, False),
+                ("activity", "tx_armed", None, False), ("activity", "tx_armed", 0, False),
+                ("radio", "keyed", True, False), ("radio", "keyed", None, False),
+                ("bridge", "client_pushes_status", False, False),
+                ("bridge", "clients_connected", 2, False)]:
+            doc = fixture()
+            doc[field][name] = value
+            with self.subTest(name=name, value=value), patch.object(
+                    info, "fetch", side_effect=[doc, {"state": "ok"}]):
+                result = info.snapshot()
+                self.assertIs(result["maintenance_safe"], allowed)
+                self.assertFalse(result["maintenance_idle"])
+        for health in ("degraded", "fault", None):
+            with patch.object(info, "fetch", side_effect=[fixture(), {"state": health}]):
+                self.assertFalse(info.snapshot()["maintenance_safe"])
+
     def test_full_and_bridge_only(self):
         doc = fixture()
         with patch.object(info, "fetch", side_effect=[doc, {"state":"ok"}]):
@@ -159,6 +198,62 @@ class InfoTests(unittest.TestCase):
             self.assertIsNone(info.fetch("/status"))
             connection.request.side_effect = TimeoutError()
             self.assertIsNone(info.fetch("/health"))
+
+    def test_explicit_throttle_detection(self):
+        with patch.object(info.http.client, "HTTPConnection") as http:
+            connection = http.return_value
+            connection.getresponse.return_value.status = 429
+            self.assertIsNone(info.fetch("/health"))
+            with self.assertRaises(info.RateLimited):
+                info.fetch("/health", report_throttle=True)
+            connection.getresponse.return_value.status = 503
+            self.assertIsNone(info.fetch("/health", report_throttle=True))
+
+    def test_maintenance_retries_complete_fresh_snapshot_after_429(self):
+        idle = fixture()
+        idle["bridge"]["clients_connected"] = 0
+        idle["activity"] = dict(tx_armed=None, state=None)
+        # Sixth rapid GET can be /health: discard that partial snapshot.
+        for first in ([info.RateLimited()], [idle, info.RateLimited()]):
+            with self.subTest(first=first), patch.object(info, "fetch",
+                    side_effect=[*first, idle, {"state": "ok"}]) as fetch, \
+                    patch.object(info.time, "sleep") as sleep:
+                self.assertTrue(info.snapshot(maintenance=True)["maintenance_idle"])
+                self.assertEqual([call.args[0] for call in fetch.call_args_list[-2:]],
+                                 ["/status", "/health"])
+                sleep.assert_called_once_with(info.THROTTLE_WAIT)
+
+    def test_throttle_never_accepts_cached_or_unsafe_evidence(self):
+        idle = fixture()
+        idle["bridge"]["clients_connected"] = 0
+        idle["activity"] = dict(tx_armed=None, state=None)
+        active = fixture()
+        # No backoff through observed clients, keyed TX, active fault,
+        # or malformed upstream status; even a later good response is irrelevant.
+        for unsafe in (active, {**idle, "radio": {"keyed": True}},
+                       {**idle, "faults": [{"component": "bridge", "code": "LINK_LOST", "active": True}]},
+                       {**idle, "activity": {}}):
+            with self.subTest(unsafe=unsafe), patch.object(info, "fetch",
+                    side_effect=[unsafe, info.RateLimited(), idle, {"state": "ok"}]) as fetch, \
+                    patch.object(info.time, "sleep") as sleep:
+                self.assertFalse(info.snapshot(maintenance=True)["maintenance_idle"])
+                self.assertEqual(fetch.call_count, 2)
+                sleep.assert_not_called()
+        # A client appearing during the wait must prevent approval.
+        with patch.object(info, "fetch", side_effect=[idle, info.RateLimited(), active, {"state": "ok"}]), \
+                patch.object(info.time, "sleep"):
+            self.assertFalse(info.snapshot(maintenance=True)["maintenance_idle"])
+        with patch.object(info, "fetch", side_effect=[info.RateLimited()] * info.THROTTLE_ATTEMPTS), \
+                patch.object(info.time, "sleep") as sleep:
+            result = info.snapshot(maintenance=True)
+            self.assertFalse(result["maintenance_idle"])
+            self.assertIn("throttled", info.maintenance_reason(result))
+            self.assertEqual(sleep.call_count, info.THROTTLE_ATTEMPTS - 1)
+        for report in (None, {"state": "fault"}, {"state": "degraded"}):
+            with patch.object(info, "fetch", side_effect=[idle, report]), \
+                    patch.object(info.time, "sleep") as sleep:
+                self.assertFalse(info.snapshot(maintenance=True)["maintenance_idle"])
+                sleep.assert_not_called()
 
     def test_independent_of_tcp_checks(self):
         with patch.object(status, "command", return_value="active"), \

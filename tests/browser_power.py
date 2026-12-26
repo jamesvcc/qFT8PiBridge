@@ -28,6 +28,9 @@
 
 """Optional browser regression test. All requests are served by local fixtures."""
 
+import io
+import json
+import sys
 import os
 from pathlib import Path
 
@@ -35,6 +38,9 @@ from playwright.sync_api import expect, sync_playwright
 
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
+from qft8_appliance import complications, paper, bridge_options
+
 REVISION = "0123456789abcdef"
 REFERENCE = "a" * 32
 FILES = {"/": "web/index.html", "/app.js": "web/app.js", "/style.css": "web/style.css",
@@ -64,12 +70,28 @@ def check(page):
         path = route.request.url.removeprefix("http://localhost")
         if path in FILES:
             route.fulfill(path=ROOT / FILES[path])
+        elif path == "/api/paper-catalogue":
+            route.fulfill(json=complications.catalogue(complications.DEMO))
+        elif path == "/api/paper-preview":
+            png = io.BytesIO()
+            paper.preview(current, route.request.post_data_json).save(png, format="PNG")
+            route.fulfill(content_type="image/png", body=png.getvalue())
+        elif path == "/api/settings/paper":
+            route.fulfill(json=dict(revision="b"*32, **route.request.post_data_json.get("values",paper.DEFAULT)))
         elif path == "/api/status":
             route.fulfill(json=current)
         elif path == "/api/settings/bridge":
             data = route.request.post_data_json
+            if data["action"] == "show-password":
+                route.fulfill(json={"secret": "synthetic-reveal"})
+                return
+            cfg = data.get("options", bridge_options.DEFAULTS)
             route.fulfill(json=dict(name=data.get("name", "Field"), tx_volume=35,
-                                    revision=REVISION, can_restore=True))
+                                    advanced=True, receivers=bridge_options.RECEIVERS, options=cfg,
+                                    arguments=bridge_options.arguments(cfg, "[hidden]", 35),
+                                    revision=REVISION, can_restore=True,
+                                    schema={"version": 1, "name": {"option": "--name", "limit": 64},
+                                            "tx_volume": {"option": "--tx-volume", "min": 1, "max": 100}}))
         elif path == "/api/installation-log":
             route.fulfill(content_type="text/plain", body="Installation complete")
         elif path == "/api/hardware-check":
@@ -124,6 +146,39 @@ def check(page):
     expect(page.locator("#power-summary")).to_have_text("Battery steady")
     expect(page.locator("#load-log")).to_contain_text("0.00 W · Battery steady")
 
+    from qft8_appliance import power_settings as ps
+    x306 = snapshot()
+    prefs = dict(ps.DEFAULT, profile=ps.X306, nominal_capacity_mah=3500)
+    x306["power"] = dict(state="autonomous", value=None, hardware=ps.describe(prefs, False))
+    x306["power_settings"].update(prefs, local_commissioned=False)
+    x306["system"] = dict(power_health=dict(state="known", value=dict(
+        undervoltage_supported=False, undervoltage_now=None, undervoltage_occurred=None, throttled_now=False)))
+    update(x306)
+    expect(page.locator("#battery-session")).to_be_hidden()
+    expect(page.locator("#power-details")).to_be_hidden()
+    expect(page.locator("#profile-power")).to_contain_text("Geekworm X306 V1.3")
+    expect(page.locator("#profile-power")).to_contain_text("3500 mAh")
+    expect(page.locator("#pi-power-reading")).to_contain_text("Undervoltage detection not supported on Pi Zero")
+    page.locator('[data-view="overview"]').click()
+    expect(page.locator("#overview-power")).to_contain_text("Check physical LEDs")
+    page.locator('[data-view="settings"]').click()
+    page.locator(".power-config > summary").click()
+    expect(page.locator("#ups-profile")).to_have_value(ps.X306)
+    expect(page.locator("#ups-capacity")).to_have_value("3500")
+    expect(page.locator("#sensor-config")).to_be_hidden()
+    assert page.locator('#ups-profile option[value="waveshare-c"]').evaluate("e=>e.disabled")
+    page.locator("#ups-capacity").fill("3400")
+    page.once("dialog", lambda dialog: dialog.accept())
+    with page.expect_response(lambda r: r.url.endswith("/api/settings/power")):
+        page.locator("#power-save").click()
+    assert posts[-1]["profile"] == ps.X306 and posts[-1]["nominal_capacity_mah"] == 3400
+    posts.clear()  # Isolate the later maintenance-request counting assertions.
+    # Exercise actual narrow layout without replacing saved hardware preferences.
+    page.set_viewport_size({"width":320,"height":800})
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    page.locator(".power-config > summary").click()
+    page.set_viewport_size({"width":1280,"height":720})
+
     def sample(v):
         return {"state":"known","value":v}
     station = snapshot()
@@ -148,23 +203,50 @@ def check(page):
         page.set_viewport_size({"width":width,"height":800})
         for view in ("overview","bridge","network","settings","update","terminal","power"):
             page.locator('[data-view="'+view+'"]').click()
-            expect(page.locator('nav [aria-current]')).to_have_attribute('aria-controls', view)
+            expect(page.locator('[data-view][aria-current]')).to_have_attribute('aria-controls', view)
             skip.focus()
             page.keyboard.press('Enter')
             expect(page.locator('#'+view+' h1')).to_be_focused()
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), (width,view)
     # Exercise every disclosure, including the dynamically built gesture fields.
     page.locator('[data-view="settings"]').click()
-    expect(page.locator('#settings summary .glyph')).to_have_count(8)
+    expect(page.locator('#settings summary .glyph')).to_have_count(9)
     page.locator('#settings details').evaluate_all('nodes=>nodes.forEach(n=>n.open=true)')
     expect(page.locator("#bridge-name")).to_have_value("Field")
+    page.locator("#bridge-inspect").click()
+    expect(page.locator("#bridge-preview")).to_contain_text("--name [hidden] --tx-volume 35")
+    page.locator("#bridge-name").fill("--show-password")
+    page.locator("#bridge-save").click()
+    expect(page.locator("#bridge-result")).to_contain_text("hyphen")
     page.locator("#bridge-name").fill("Office")
+    with page.expect_download() as download:
+        page.locator("#bridge-export").click()
+    assert json.loads(download.value.path().read_text()) == {"schema": 1, "tx_volume": 35}
+    page.locator("#bridge-inspect").click()
     page.once("dialog", lambda dialog: dialog.accept())
     with page.expect_request("http://localhost/api/settings/bridge") as changed:
         page.locator("#bridge-save").click()
     assert changed.value.post_data_json == dict(action="apply", revision=REVISION,
-                                                name="Office", tx_volume=35, confirmed=True)
+                                                name="Office", tx_volume=35, confirmed=True, options=bridge_options.DEFAULTS)
     expect(page.locator("#bridge-result")).to_contain_text("Settings applied")
+    expect(page.locator("#bo-receiver option")).to_have_count(22)
+    page.locator("#bo-only").fill("QMX\n16d0:0afd")
+    page.locator("#bo-mode").select_option("sdr")
+    expect(page.locator("#bridge-volume")).not_to_be_visible()
+    page.locator("#bo-receiver").select_option("kiwi")
+    page.locator("#bo-host").fill("receiver.test")
+    page.locator("#bo-rate").fill("48000")
+    page.once("dialog", lambda dialog: dialog.accept())
+    with page.expect_request("http://localhost/api/settings/bridge") as capture:
+        page.locator("#bridge-save").click()
+    opts = capture.value.post_data_json["options"]
+    assert opts["only"] == ["QMX", "16d0:0afd"] and opts["mode"] == "sdr"
+    expect(page.locator("#bridge-preview")).to_contain_text("--sdr kiwi:receiver.test,rate=48000")
+    page.once("dialog", lambda dialog: dialog.accept())
+    page.locator("#bo-show-password").click()
+    expect(page.locator("#bo-secret")).to_have_text("synthetic-reveal")
+    page.locator("#bo-show-password").click()
+    expect(page.locator("#bo-secret")).to_have_text("")
     for width, appearance in [(320,'dark'),(375,'light'),(768,'dark'),(1080,'light')]:
         page.set_viewport_size(dict(width=width,height=800))
         page.emulate_media(color_scheme=appearance)
@@ -300,6 +382,14 @@ def check(page):
     page.locator("#target").select_option("hotspot")
     expect(page.locator("#password-save")).to_be_disabled()
     page.locator('[data-view="update"]').click()
+    expect(page.locator("#channel option")).to_have_text(["Current Release", "Beta Release"])
+    station["qft8_version"] = "3.49"
+    station["qft8_distribution"] = "Full distribution"
+    station["updates"]["jobs"]["bridge"]["label"] = "3.49 · Dedicated bridge"
+    update(station)
+    expect(page.locator("#update-bridge")).to_contain_text("3.49 · Full distribution")
+    expect(page.locator("#update-bridge")).to_contain_text("3.49 · Dedicated bridge available")
+
     station["bridge"].update(tcp_connections=sample(0),tcp_peers=sample([]))
     station["bridge"]["tcp_idle"] = sample(True)
     for reading, message in [(None, "Check qFT8 status"), (dict(clients=1), "Disconnect the qFT8 client"),
@@ -308,6 +398,18 @@ def check(page):
         update(station)
         expect(page.locator("#update-os")).to_contain_text(message)
         expect(page.locator("#update-os").get_by_text("Install update")).to_be_disabled()
+    station["information_server"] = sample(dict(clients=1, maintenance_safe=True, tx_armed=False))
+    update(station)
+    expect(page.locator("#update-os").get_by_text("Install update")).to_be_disabled()
+    station["bridge"].update(tcp_connections=sample(1), tcp_idle=sample(False))
+    update(station)
+    expect(page.locator("#update-os").get_by_text("Install update")).to_be_enabled()
+    expect(page.locator("#recover-radio")).to_be_enabled()
+    station["information_server"] = sample(dict(clients=1, maintenance_safe=True, tx_armed=True))
+    update(station)
+    expect(page.locator("#update-os").get_by_text("Install update")).to_be_disabled()
+    expect(page.locator("#recover-radio")).to_be_disabled()
+    station["bridge"].update(tcp_connections=sample(0))
     station["information_server"] = sample(dict(clients=0, maintenance_idle=True))
     for idle, reason in [(False,"Connection closing"), (None,"Connection status unavailable"), (True,"")]:
         station["bridge"]["tcp_idle"] = sample(idle)
@@ -341,6 +443,34 @@ def check(page):
         apply.click()
     assert sent.value.post_data_json == dict(action="install", component="bridge",
                                             revision="checked", confirmed=True)
+    page.wait_for_function("() => !updateBusy")
+    prior = station["information_server"]
+    limited = dict(clients=1,maintenance_safe=False,operator_update=True,keyed=False,
+                   tx_armed=None,activity=None,health="ok")
+    station["information_server"]=sample(limited)
+    station["bridge"].update(tcp_connections=sample(1),tcp_idle=sample(False))
+    update(station)
+    force=page.locator("#force-update")
+    expect(force).to_be_enabled()
+    expect(page.locator("#update-appliance").get_by_text("Install update")).to_be_disabled()
+    expect(page.locator("#update-appliance")).to_contain_text("Limited client status")
+    before=len(posts)
+    page.once("dialog", lambda dialog: dialog.dismiss())
+    force.click()
+    assert len(posts)==before
+    page.once("dialog", lambda dialog: dialog.accept())
+    with page.expect_request("http://localhost/api/updates") as sent:
+        force.click()
+    assert sent.value.post_data_json==dict(component="appliance",action="install",confirmed=True,
+                                           rf_inhibited=True,revision="checked")
+    page.wait_for_function("() => !updateBusy")
+    for change in [dict(keyed=True),dict(tx_armed=True),dict(operator_update=False)]:
+        station["information_server"]=sample({**limited,**change})
+        update(station)
+        expect(force).to_be_disabled()
+    station["information_server"]=prior
+    station["bridge"].update(tcp_connections=sample(0),tcp_idle=sample(True))
+    update(station)
     page.locator('[data-view="network"]').click()
     expect(page.locator("#station-checks")).to_be_visible()
     expect(page.locator("#station-links")).to_be_hidden()
@@ -376,6 +506,58 @@ def check(page):
     station["display_output"]["light"] = "unsupported"
     update(station)
     expect(page.locator('#light-off')).to_be_disabled()
+    station["paper"] = dict(paper.DEFAULT, revision="initial",
+                            diagnostics=dict(reason="Panel settling", next_check=1797873357))
+    station["display_output"].update(backend="epd-v4", revision=station["paper"]["revision"])
+    update(station)
+    page.locator('[data-view="network"]').click()
+    page.locator('#task-support').click()
+    expect(page.locator("#ep-test")).to_be_visible()
+    page.once("dialog", lambda dialog: dialog.accept())
+    with page.expect_request("http://localhost/api/settings/paper") as physical:
+        page.locator("#ep-test").click()
+    assert physical.value.post_data_json == dict(revision="initial", test=True)
+    expect(page.locator("#ep-test-result")).to_contain_text("requested")
+    station["paper"]["revision"] = "b"*32
+    station["display_output"]["revision"] = "b"*32
+    update(station)
+    page.locator('[data-view="settings"]').click()
+    page.locator("#paper > summary").click()
+    expect(page.locator("#paper > summary svg.glyph")).to_be_visible()
+    expect(page.locator("#ep-support")).to_be_hidden()
+    expect(page.locator("#paper-timing,#ep-source,#ep-diagnostics,#paper #ep-test")).to_have_count(0)
+    expect(page.locator("#paper")).not_to_contain_text("Panel settling")
+    expect(page.locator("#ep-areas button")).to_have_text(list("123456"))
+    expect(page.locator("#ep-caption")).to_contain_text("Layout preview")
+    expect(page.locator("#ep-interval")).to_have_value("15")
+    expect(page.locator("#ep-test")).to_be_enabled()
+    for area in "ABCDEF":
+        page.locator("#area-" + area).press("Enter")
+        expect(page.locator("#area-" + area)).to_have_attribute("aria-pressed", "true")
+        page.locator("#ep-choice").select_option("off")
+    expect(page.locator("#ep-test")).to_be_disabled()
+    page.locator("#ep-cancel").click()
+    expect(page.locator("#ep-choice")).to_have_value("armed")
+    page.locator("#ep-image[src]").wait_for()
+    expect(page.locator("#ep-areas button")).to_have_text(list("123456"))
+    page.locator("#target-D").click()
+    page.locator("#ep-choice").select_option("bars")
+    expect(page.locator("#ep-label")).to_have_text("Area 4 content")
+    expect(page.locator("#area-D")).to_have_text("4")
+    expect(page.locator("#area-D")).to_have_attribute("aria-label", "Area 4, Wi-Fi bars")
+    page.locator("#ep-interval").select_option("30")
+    page.locator("#ep-flip").check()
+    page.once("dialog", lambda dialog: dialog.accept())
+    with page.expect_request("http://localhost/api/settings/paper") as request:
+        page.locator("#ep-save").click()
+    assert request.value.post_data_json["values"] == dict(
+        paper.DEFAULT, slots=dict(paper.DEFAULT["slots"], D="bars"), interval=30, flip=True)
+    expect(page.locator("#ep-note")).to_contain_text("saved")
+    page.locator("#ep-defaults").click()
+    expect(page.locator("#ep-interval")).to_have_value("15")
+    page.locator("#ep-cancel").click()
+    expect(page.locator("#ep-interval")).to_have_value("30")
+    page.locator("#paper > summary").click()
     page.locator('[data-view="network"]').click()
     page.locator('#task-links').click()
     page.locator('#retry-delay').select_option("0")

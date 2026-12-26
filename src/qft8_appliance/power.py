@@ -152,7 +152,6 @@ def resume(snapshot, identity, now):
 
 
 def monitor(profile_path=PROFILE, snapshot=SNAPSHOT):
-    from smbus import SMBus
     from . import power_settings
     from .battery import BatteryTracker
     from .settings import revision
@@ -166,9 +165,22 @@ def monitor(profile_path=PROFILE, snapshot=SNAPSHOT):
     tracker = None
     previous_identity = None
     logged = {}
+    inactive = False
     while True:
         prefs = power_settings.current(writable=True) if managed else {
             **power_settings.DEFAULT, "state": "known", "revision": None}
+        # No battery samples, I²C import or status writes for non-sensor profiles.
+        # An existing commissioned service remains dormant to allow switching back.
+        if prefs["state"] == "known" and power_settings.selected_profile(prefs, True) != "waveshare-c":
+            if not inactive:
+                snapshot.unlink(missing_ok=True)
+                tracker = None
+                previous_identity = None
+                advisory = Advisory()
+                inactive = True
+            time.sleep(8)
+            continue
+        inactive = False
         rev = prefs.get("revision")
         identity = revision([1, boot, config, prefs]) if boot else None
         if tracker is None:
@@ -191,6 +203,7 @@ def monitor(profile_path=PROFILE, snapshot=SNAPSHOT):
             else:
                 shunt = (config["shunt_ohms"] if prefs["shunt"] == "profile" else
                          None if prefs["shunt"] == "unknown" else float(prefs["shunt"]))
+                from smbus import SMBus
                 bus = SMBus(config["bus"])
                 try:
                     sample = WaveshareC(bus, config["address"], shunt).sample()
@@ -222,26 +235,43 @@ def monitor(profile_path=PROFILE, snapshot=SNAPSHOT):
         time.sleep(interval)
 
 
-def power_status(profile_path=PROFILE, snapshot=SNAPSHOT, now=None):
+def power_status(profile_path=PROFILE, snapshot=SNAPSHOT, now=None, prefs=None):
+    from . import power_settings
+    commissioned = profile_path.is_file()
+    prefs = power_settings.current(writable=True, commissioned=commissioned) if prefs is None else prefs
     source = "Independent UPS monitor"
-    if not profile_path.is_file():
-        return {"state": "not_configured", "value": None, "source": source}
+    if prefs.get("state") != "known":
+        return {"state": "unavailable", "value": None, "source": "UPS preferences"}
+    hardware = power_settings.describe(prefs, commissioned)
+    base = {"value": None, "source": source, "hardware": hardware,
+            "revision": prefs.get("revision")}
+    if hardware["kind"] == "autonomous":
+        return {**base, "state": "autonomous", "source": "Operator configuration"}
+    if hardware["kind"] == "external":
+        return {**base, "state": "not_configured", "source": "Operator configuration"}
+    if not commissioned:
+        return {**base, "state": "unavailable"}
+    if prefs.get("mode") == "disabled":
+        return {**base, "state": "disabled"}
     try:
         record = json.loads(snapshot.read_text())
         if type(record["monotonic"]) not in (int, float):
             raise ValueError("Invalid sample clock")
         json.dumps(record, allow_nan=False)
         age = (time.monotonic() if now is None else now) - record["monotonic"]
+        # A previous hardware selection's sample must never become live again.
+        if prefs.get("can_restore") and record.get("revision") != prefs.get("revision"):
+            raise ValueError("Settings changed")
         if 0 <= age <= 12:
             if record["state"] == "known" and isinstance(record["value"], dict):
-                return {"state": "known", "value": record["value"], "source": source,
+                return {**base, "state": "known", "value": record["value"],
                         "revision": record.get("revision")}
             if record["state"] in ("disabled", "unavailable"):
-                return {"state": record["state"], "value": None, "source": source,
+                return {**base, "state": record["state"],
                         "diagnostics": record.get("diagnostics"), "revision": record.get("revision")}
     except (OSError, ValueError, KeyError, TypeError, RecursionError, OverflowError):
         pass
-    return {"state": "unavailable", "value": None, "source": source}
+    return {**base, "state": "unavailable"}
 
 
 def main():

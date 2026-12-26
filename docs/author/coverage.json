@@ -18,17 +18,16 @@
       "Display pages": "display",
       "Display & Brightness": "screens",
       "Screen and buttons": "screens",
-      "Battery": "power-controls",
-      "Bridge settings": "preferences"
+      "Display · Radio Face": "screens",
+      "UPS hardware and battery": "power-controls",
+      "Bridge Configuration": "preferences",
+      "Radio and device sharing": "preferences",
+      "SDR receiver": "preferences",
+      "Network and security": "preferences",
+      "Information server": "preferences",
+      "Inspect the installed bridge": "preferences"
     },
     "settings": {
-      "qr-key": {
-        "chapter": "field",
-        "limits": {
-          "type": "password"
-        },
-        "choices": []
-      },
       "fallback-delay": {
         "chapter": "wifi",
         "limits": {},
@@ -70,8 +69,7 @@
         "limits": {},
         "choices": [
           "stable",
-          "beta",
-          "development"
+          "beta"
         ]
       },
       "hotspot-name": {
@@ -281,6 +279,50 @@
         },
         "choices": []
       },
+      "ep-choice": {
+        "chapter": "screens",
+        "limits": {},
+        "choices": []
+      },
+      "ep-interval": {
+        "chapter": "screens",
+        "limits": {},
+        "choices": [
+          "5",
+          "10",
+          "15",
+          "30",
+          "60",
+          "120",
+          "300"
+        ]
+      },
+      "ep-flip": {
+        "chapter": "screens",
+        "limits": {
+          "type": "checkbox"
+        },
+        "choices": []
+      },
+      "ups-profile": {
+        "chapter": "power-controls",
+        "limits": {},
+        "choices": [
+          "none",
+          "waveshare-c",
+          "geekworm-x306-v1.3"
+        ]
+      },
+      "ups-capacity": {
+        "chapter": "power-controls",
+        "limits": {
+          "type": "number",
+          "min": "100",
+          "max": "10000",
+          "step": "1"
+        },
+        "choices": []
+      },
       "power-mode": {
         "chapter": "power-controls",
         "limits": {},
@@ -333,6 +375,203 @@
           "min": "1",
           "max": "100",
           "step": "1"
+        },
+        "choices": []
+      },
+      "bo-mode": {
+        "chapter": "preferences",
+        "limits": {},
+        "choices": [
+          "radio",
+          "sdr"
+        ]
+      },
+      "bo-max_tx": {
+        "chapter": "preferences",
+        "limits": {
+          "type": "number",
+          "min": "1",
+          "max": "86400"
+        },
+        "choices": []
+      },
+      "bo-only": {
+        "chapter": "preferences",
+        "limits": {
+          "maxlength": "4800"
+        },
+        "choices": []
+      },
+      "bo-serial": {
+        "chapter": "preferences",
+        "limits": {
+          "maxlength": "4800"
+        },
+        "choices": []
+      },
+      "bo-receiver": {
+        "chapter": "preferences",
+        "limits": {},
+        "choices": [
+          "rtl-usb"
+        ]
+      },
+      "bo-host": {
+        "chapter": "preferences",
+        "limits": {
+          "maxlength": "253"
+        },
+        "choices": []
+      },
+      "bo-sdr_port": {
+        "chapter": "preferences",
+        "limits": {
+          "maxlength": "253"
+        },
+        "choices": []
+      },
+      "bo-gain": {
+        "chapter": "preferences",
+        "limits": {
+          "maxlength": "253"
+        },
+        "choices": []
+      },
+      "bo-ppm": {
+        "chapter": "preferences",
+        "limits": {
+          "maxlength": "253"
+        },
+        "choices": []
+      },
+      "bo-rate": {
+        "chapter": "preferences",
+        "limits": {
+          "maxlength": "253"
+        },
+        "choices": []
+      },
+      "bo-centre": {
+        "chapter": "preferences",
+        "limits": {
+          "maxlength": "253"
+        },
+        "choices": []
+      },
+      "bo-sdr_serial": {
+        "chapter": "preferences",
+        "limits": {
+          "maxlength": "64"
+        },
+        "choices": []
+      },
+      "bo-input": {
+        "chapter": "preferences",
+        "limits": {
+          "maxlength": "253"
+        },
+        "choices": []
+      },
+      "bo-dial": {
+        "chapter": "preferences",
+        "limits": {
+          "maxlength": "253"
+        },
+        "choices": []
+      },
+      "bo-hf_direct": {
+        "chapter": "preferences",
+        "limits": {
+          "type": "checkbox"
+        },
+        "choices": []
+      },
+      "bo-swap": {
+        "chapter": "preferences",
+        "limits": {
+          "type": "checkbox"
+        },
+        "choices": []
+      },
+      "bo-bias_tee": {
+        "chapter": "preferences",
+        "limits": {
+          "type": "checkbox"
+        },
+        "choices": []
+      },
+      "bo-port": {
+        "chapter": "preferences",
+        "limits": {
+          "type": "number",
+          "min": "1024",
+          "max": "65535"
+        },
+        "choices": []
+      },
+      "bo-bind": {
+        "chapter": "preferences",
+        "limits": {},
+        "choices": []
+      },
+      "bo-discovery": {
+        "chapter": "preferences",
+        "limits": {
+          "type": "checkbox"
+        },
+        "choices": []
+      },
+      "bo-encryption": {
+        "chapter": "preferences",
+        "limits": {
+          "type": "checkbox"
+        },
+        "choices": []
+      },
+      "bo-outside": {
+        "chapter": "preferences",
+        "limits": {
+          "type": "checkbox"
+        },
+        "choices": []
+      },
+      "bo-info_port": {
+        "chapter": "preferences",
+        "limits": {
+          "type": "number",
+          "min": "1024",
+          "max": "65535"
+        },
+        "choices": []
+      },
+      "bo-access": {
+        "chapter": "preferences",
+        "limits": {},
+        "choices": [
+          "device",
+          "local",
+          "anywhere"
+        ]
+      },
+      "bo-https": {
+        "chapter": "preferences",
+        "limits": {
+          "type": "checkbox"
+        },
+        "choices": []
+      },
+      "bo-key": {
+        "chapter": "preferences",
+        "limits": {
+          "type": "password",
+          "maxlength": "128"
+        },
+        "choices": []
+      },
+      "bo-remove": {
+        "chapter": "preferences",
+        "limits": {
+          "type": "checkbox"
         },
         "choices": []
       },
@@ -397,7 +636,7 @@
       }
     }
   },
-  "version": "1.0.0",
+  "version": "1.1.0",
   "chapters": {
     "start": "Start here",
     "layout": "Station layout",
@@ -411,6 +650,7 @@
     "symbols": "Console symbols and prompts",
     "radio": "Radio panel by panel",
     "power": "Power and battery life",
+    "x306": "Geekworm X306 V1.3 autonomous UPS",
     "power-controls": "Battery controls and readings",
     "station": "Station tasks",
     "field": "Clock and station controls",
@@ -441,18 +681,23 @@
     "maintainers": "Manual and repository utilities",
     "terms": "Glossary and further reading",
     "roadmap": "Roadmap",
-    "release-100": "Release notes · 1.0.0"
+    "release-100": "Release notes · 1.1.0-beta.1",
+    "release-110-beta2": "Release notes · 1.1.0-beta.2",
+    "release-110-beta9": "Release notes · 1.1.0-beta.9",
+    "release-110-beta10": "Release notes · 1.1.0-beta.10",
+    "release-110-beta11": "Release notes · 1.1.0-beta.11",
+    "release-110": "Release notes · 1.1.0"
   },
   "controls": {
     "#skip-workspace": "preferences",
     "/manual": "start",
+    "[data-view=terminal]": "terminal",
     "[data-view=overview]": "start",
     "[data-view=bridge]": "start",
     "[data-view=power]": "start",
     "[data-view=network]": "start",
     "[data-view=update]": "start",
     "[data-view=settings]": "start",
-    "[data-view=terminal]": "start",
     "#keep": "wifi",
     "#refresh-console": "overview",
     "#overview-power": "power",
@@ -463,10 +708,6 @@
     "#task-controls": "station",
     "#task-support": "station",
     "[data-command=\"hotspot\"]": "field",
-    "#console-qr": "field",
-    "#qr-key": "field",
-    "#wifi-qr": "field",
-    "#hide-qr": "field",
     "[data-command=\"clock\"]": "field",
     "#fallback-delay": "wifi",
     "#retry-delay": "wifi",
@@ -477,6 +718,7 @@
     "#hardware-case": "hardware-check",
     "#check-hardware": "hardware-check",
     "#hardware-download": "hardware-check",
+    "#ep-test": "support",
     "#collect": "support",
     "#install-log": "support",
     "#download": "support",
@@ -530,18 +772,69 @@
     "#hw-custom": "screens",
     "#hw-save": "screens",
     "#hw-restore": "screens",
-    "summary-8": "power-controls",
+    "summary-8": "screens",
+    "#ep-choice": "screens",
+    "#ep-interval": "screens",
+    "#ep-flip": "screens",
+    "#ep-save": "screens",
+    "#ep-cancel": "screens",
+    "#ep-defaults": "screens",
+    "/manual#screens": "screens",
+    "summary-9": "power-controls",
+    "#ups-profile": "power-controls",
+    "#ups-capacity": "power-controls",
     "#power-mode": "power-controls",
     "#power-shunt": "power-controls",
     "#power-interval": "power-controls",
     "#power-warning": "power-controls",
     "#power-save": "power-controls",
     "#power-restore": "power-controls",
-    "summary-9": "preferences",
+    "summary-10": "preferences",
     "#bridge-name": "preferences",
     "#bridge-volume": "preferences",
+    "#bo-mode": "preferences",
+    "summary-11": "preferences",
+    "#bo-max_tx": "preferences",
+    "#bo-only": "preferences",
+    "#bo-serial": "preferences",
+    "summary-12": "preferences",
+    "#bo-receiver": "preferences",
+    "#bo-host": "preferences",
+    "#bo-sdr_port": "preferences",
+    "#bo-gain": "preferences",
+    "#bo-ppm": "preferences",
+    "#bo-rate": "preferences",
+    "#bo-centre": "preferences",
+    "#bo-sdr_serial": "preferences",
+    "#bo-input": "preferences",
+    "#bo-dial": "preferences",
+    "#bo-hf_direct": "preferences",
+    "#bo-swap": "preferences",
+    "#bo-bias_tee": "preferences",
+    "summary-13": "preferences",
+    "#bo-port": "preferences",
+    "#bo-bind": "preferences",
+    "#bo-discovery": "preferences",
+    "#bo-encryption": "preferences",
+    "#bo-outside": "preferences",
+    "#bo-show-password": "preferences",
+    "#bo-new-password": "preferences",
+    "summary-14": "preferences",
+    "#bo-info_port": "preferences",
+    "#bo-access": "preferences",
+    "#bo-https": "preferences",
+    "#bo-key": "preferences",
+    "#bo-remove": "preferences",
+    "summary-15": "preferences",
+    "#bo-version": "preferences",
+    "#bo-help": "preferences",
+    "#bo-receivers": "preferences",
+    "#bo-devices": "preferences",
+    "#bo-reset": "preferences",
     "#bridge-save": "preferences",
     "#bridge-restore": "preferences",
+    "#bridge-inspect": "preferences",
+    "#bridge-export": "preferences",
     "#hw-a_short": "screens",
     "#hw-b_short": "screens",
     "#hw-a_long": "screens",
@@ -589,13 +882,13 @@
       "parser.add_argument('--expect')"
     ],
     "src/qft8_appliance/display.py": [
-      "parser.add_argument('--backend', choices=('image', 'hdmi', 'st7789'), required=True)",
+      "parser.add_argument('--backend', choices=('image', 'hdmi', 'st7789', 'epd-v4'), required=True)",
       "parser.add_argument('--profile', help='Explicit ST7789 wiring and geometry JSON')",
       "parser.add_argument('--input-profile', default=os.environ.get('DISPLAY_INPUT_PROFILE'), help='Optional two-button GPIO input JSON')",
       "parser.add_argument('--output', default='/tmp/qft8-status.png')",
       "parser.add_argument('--width', type=int, default=240)",
       "parser.add_argument('--height', type=int, default=240)",
-      "parser.add_argument('--page', choices=('auto', *PAGES), default='auto')",
+      "parser.add_argument('--page', choices=('auto', *PAGES, 'join', 'console'), default='auto')",
       "parser.add_argument('--interval', type=int, default=8, help='Seconds per page in automatic mode (3-60)')",
       "parser.add_argument('--once', action='store_true')",
       "parser.add_argument('--splash', action='store_true', help='Render the branded startup frame only')"
@@ -632,7 +925,8 @@
     ],
     "scripts/install.py": [
       "mode.add_argument('--check', action='store_true', help='Check OS and board only')",
-      "mode.add_argument('--verify', action='store_true', help='Check services, listener and active revision')"
+      "mode.add_argument('--verify', action='store_true', help='Check services, listener and active revision')",
+      "mode.add_argument('--full-bridge', action='store_true', help='Restore the full qFT8 distribution before returning to Main')"
     ]
   },
   "diagrams": {
@@ -713,6 +1007,12 @@
       "Check source|Review offer|Confirm idle",
       "Stage code|Switch|Verify",
       "Failed switch|Restore|Verify again"
+    ],
+    "x306": [
+      "X306 V1.3 power architecture",
+      "USB-C supply|X306 V1.3|Pi Zero 2 W",
+      "18650 cell|X306 regulator|Pogo contacts",
+      "Pi firmware|Local collector|Power health"
     ]
   },
   "figures": [
@@ -727,8 +1027,7 @@
         "[data-view=power]": "Check reserve",
         "[data-view=network]": "Manage the Pi",
         "[data-view=update]": "Maintain software",
-        "[data-view=settings]": "Change preferences",
-        "[data-view=terminal]": "Open Terminal"
+        "[data-view=settings]": "Change preferences"
       }
     },
     {
@@ -803,12 +1102,9 @@
       "chapter": "field",
       "title": "Take the station portable",
       "file": "view-10.png",
-      "area": "#network .tools:has(#console-qr)",
+      "area": "#network .tools:has(#network-block)",
       "notes": {
         "[data-command=\"hotspot\"]": "Start a temporary switch",
-        "#console-qr": "Show the console link",
-        "#qr-key": "Enter the current hotspot secret",
-        "#wifi-qr": "Show a private join code",
         "[data-command=\"clock\"]": "Copy this device’s time"
       }
     },
@@ -861,7 +1157,7 @@
       "chapter": "wifi",
       "title": "Join a network",
       "file": "view-15.png",
-      "area": "#settings details:nth-of-type(1)",
+      "area": "#settings > details:nth-of-type(1)",
       "notes": {
         "#hotspot-name": "Rename the portable network",
         "[data-command=\"rename\"]": "Apply its name",
@@ -877,7 +1173,7 @@
       "chapter": "settings",
       "title": "Change a password",
       "file": "view-16.png",
-      "area": "#settings details:nth-of-type(2)",
+      "area": "#settings > details:nth-of-type(2)",
       "notes": {
         "#target": "Choose the hotspot or bridge",
         "#secret": "Enter the new secret",
@@ -889,7 +1185,7 @@
       "chapter": "settings",
       "title": "Label the station",
       "file": "view-17.png",
-      "area": "#settings details:nth-of-type(3)",
+      "area": "#settings > details:nth-of-type(3)",
       "notes": {
         "#identity-name": "Set the console title",
         "#identity-call": "Add an optional callsign",
@@ -901,7 +1197,7 @@
       "chapter": "display",
       "title": "Select a local page",
       "file": "view-18.png",
-      "area": "#settings details:nth-of-type(4)",
+      "area": "#settings > details:nth-of-type(4)",
       "notes": {
         "#display-page": "Rotate or pin a page",
         "#display-interval": "Set seconds per page",
@@ -913,7 +1209,7 @@
       "chapter": "screens",
       "title": "Set up the screen",
       "file": "view-19.png",
-      "area": "#settings details:nth-of-type(6)",
+      "area": "#settings > details:nth-of-type(6)",
       "notes": {
         "#hw-mode": "Select installed, virtual or off",
         "#hw-width": "Set pixel width",
@@ -932,8 +1228,9 @@
       "chapter": "power-controls",
       "title": "Configure the monitor",
       "file": "view-20.png",
-      "area": "#settings details:nth-of-type(7)",
+      "area": "#settings > details:nth-of-type(8)",
       "notes": {
+        "#ups-profile": "Select locally commissioned hardware",
         "#power-mode": "Select monitoring mode",
         "#power-shunt": "Match the sensing resistor",
         "#power-interval": "Set seconds between readings",
@@ -946,7 +1243,7 @@
       "chapter": "preferences",
       "title": "Apply bridge settings",
       "file": "view-21.png",
-      "area": "#settings details:nth-of-type(8)",
+      "area": "#settings > details:nth-of-type(9)",
       "notes": {
         "#bridge-name": "Name the bridge",
         "#bridge-volume": "Set TX audio level",
@@ -1122,11 +1419,11 @@
     },
     {
       "chapter": "offers",
-      "title": "Wait for an appliance update",
+      "title": "Interrupt a reconnecting client",
       "file": "view-44.png",
       "area": "#update-appliance",
       "notes": {
-        "#force-update": "Retry a busy installer"
+        "#force-update": "Confirm physical RF inhibition and stop the bridge"
       }
     },
     {
@@ -1203,44 +1500,156 @@
       "file": "view-52.png",
       "area": "#network",
       "notes": {}
+    },
+    {
+      "chapter": "screens",
+      "title": "Choose an area on Radio Face",
+      "file": "view-53.png",
+      "area": "#ep-layout",
+      "notes": {
+        "#ep-preview": "Select a region on the example",
+        "#ep-areas": "Select area 1 to 6 by keyboard"
+      }
+    },
+    {
+      "chapter": "screens",
+      "title": "Choose content and refresh interval",
+      "file": "view-54.png",
+      "area": "#ep-select",
+      "notes": {
+        "#ep-choice": "Pick a compatible reading or Off",
+        "#ep-detail": "Read the description",
+        "#ep-interval": "Set the opportunity to refresh",
+        "#ep-flip": "Turn the image upside down"
+      }
+    },
+    {
+      "chapter": "screens",
+      "title": "Apply or discard edits",
+      "file": "view-55.png",
+      "area": "#paper-form .form-actions",
+      "notes": {
+        "#ep-save": "Confirm the new face",
+        "#ep-cancel": "Return to saved settings",
+        "#ep-defaults": "Preview the original layout"
+      }
+    },
+    {
+      "chapter": "screens",
+      "title": "Find Radio Face in Settings",
+      "file": "view-56.png",
+      "area": "#paper > summary",
+      "notes": {}
+    },
+    {
+      "chapter": "support",
+      "title": "Test a commissioned V4 display",
+      "file": "view-57.png",
+      "area": "#ep-support",
+      "notes": {
+        "#ep-test": "Confirm the test pattern"
+      }
+    },
+    {
+      "chapter": "preferences",
+      "title": "Configure a receive-only source",
+      "file": "view-58.png",
+      "area": "#bo-sdr",
+      "notes": {
+        "#bo-receiver": "Choose the receiver",
+        "#bo-host": "Enter the network source",
+        "#bo-gain": "Use a supported gain",
+        "#bo-bias_tee": "Check antenna DC compatibility"
+      }
+    },
+    {
+      "chapter": "preferences",
+      "title": "Limit the devices offered to clients",
+      "file": "view-59.png",
+      "area": "#bo-radio",
+      "notes": {
+        "#bo-max_tx": "Set the continuous limit",
+        "#bo-only": "Add filters on separate lines",
+        "#bo-serial": "Include extra serial ports"
+      }
+    },
+    {
+      "chapter": "radio",
+      "title": "Radio instrumentation during TX (sample data)",
+      "file": "view-60.png",
+      "area": "#radio-instruments",
+      "notes": {}
+    },
+    {
+      "chapter": "radio",
+      "title": "Last TX and unavailable supply readings (sample data)",
+      "file": "view-61.png",
+      "area": "#radio-instruments",
+      "notes": {}
+    },
+    {
+      "chapter": "power",
+      "title": "Autonomous UPS and Pi firmware indicators",
+      "file": "view-62.png",
+      "area": "#power",
+      "notes": {
+        "#profile-power": "Configured identity and nameplate capacity",
+        "#pi-power-health": "Pi firmware flags, not battery status"
+      }
+    },
+    {
+      "chapter": "power-controls",
+      "title": "Configure an autonomous UPS",
+      "file": "view-63.png",
+      "area": ".power-config",
+      "notes": {
+        "#ups-profile": "Choose X306 V1.3",
+        "#ups-capacity": "Optional operator-supplied capacity",
+        "#power-save": "Save the selection"
+      }
     }
   ],
   "inputs": {
     "src/qft8_appliance/__init__.py": "4e3ac89f0635d6009ff7eddbf29cda9dfee4f50a689790c6ac48bd7e4aaf6ce0",
     "src/qft8_appliance/battery.py": "e2747244c3f84f97f0b8e8b9f0d38e4248afb918b7c9be154a9713782030008e",
-    "src/qft8_appliance/bridge.py": "91a364994ab13b79aabdcffcb28a62740290ccda1723b2b093fdc7065668673e",
-    "src/qft8_appliance/bridge_settings.py": "ad133f41811047021d2d3ccdae8e544c9e3d20b48099543e1a1d65914605a56f",
-    "src/qft8_appliance/bridge_transport.py": "a77f3f3c90ff16306fc8c261760a08faa3040c3edc769cfb41f1967b2ce2bcca",
-    "src/qft8_appliance/browser_settings.py": "ba851d5f44d7747e98268ccb231214d21ac8aecbea3460c89165beee4ee8ce59",
-    "src/qft8_appliance/display.py": "c1b6c2679e93ad2721aa8eeced526488ea905136dbdae2e7c14037c2cc83868a",
+    "src/qft8_appliance/bridge.py": "571b313c91774c449e1bc977fd0f59778ba27f0567ffc0df56ec3f644dc5cfa1",
+    "src/qft8_appliance/bridge_options.py": "691464a9fe1ffbe7a7d1cd9e3b662e5870c1b9cfb3ede76494d6ea85c68035f8",
+    "src/qft8_appliance/bridge_settings.py": "3bd7c57d035c539dd116e3f3b2cc529239649ba1d9cb6401b810420adda24127",
+    "src/qft8_appliance/bridge_transport.py": "e6ed77f1bd16896386718c08172eca479d12c609b0ed9b5730bf019850b8e381",
+    "src/qft8_appliance/browser_settings.py": "42d6076b8ecf78d9ecb563c48a6e3e4def25de8bcd3e1673406ec66201438c7f",
+    "src/qft8_appliance/complications.py": "093a6534331b07d43e2fbd9a9a437a590936299c1072900bbe05eae32948595b",
+    "src/qft8_appliance/display.py": "c16e22942649090b1fcc400939fbe64f0dbc66be52d4f7b9731355476fdf0918",
     "src/qft8_appliance/display_input.py": "b94145012a52ec6cb00e2a24044718448655dcdd51b469747948cc11973fcf55",
-    "src/qft8_appliance/hardware.py": "95a5ab284a640a3e7a3ff2ebf343ad98bbf6bb8b645cadeea2d14c7c93dcfc2b",
-    "src/qft8_appliance/hardware_settings.py": "60932ef9d3cb125a04b38e8eab37379c5f445e3bf0c0457b0dce30d31f27e2f4",
+    "src/qft8_appliance/epd_v4.py": "fd8b2f8fe4f08967e8a71a1e67257b9b59176c4c7e50a86bba6af2a9274d35c6",
+    "src/qft8_appliance/hardware.py": "cc9a35af438c8953ef92c65615aae45df0f79ba5d8b1301627a3974ba76d1950",
+    "src/qft8_appliance/hardware_settings.py": "3e3417ba0b2837c1ba65f44a1d965605e7a16b4d325f048db2158fb90cede596",
     "src/qft8_appliance/identity.py": "9e923e12cf83b9d817dc45bd36e0c4a1edea96a421422fe8989c55737b2af7fa",
-    "src/qft8_appliance/info.py": "42687c0ad1ecdf1b27271aff0564877b6a9989ffe779dc44d03713310b2d3729",
+    "src/qft8_appliance/info.py": "bcc2674c40487afe5ee32738cf63ba494b9ad54711cbe874984d26740426c2bd",
+    "src/qft8_appliance/instrumentation.py": "18321061c2dabcc2bedebbf7ea426dc744dda3955f37939e6e4e2cf12cfdd43d",
     "src/qft8_appliance/network.py": "1bf12e8b0164a26ca38cf691fafcfeb080ea6ea7b63e873d94fab0598e34a6f0",
-    "src/qft8_appliance/power.py": "6cb012992c1a72cd8dd1859de83fb532095461bbae748654bc3c0a66a1b75f59",
-    "src/qft8_appliance/power_settings.py": "9e56b123cbc57d91f021ceff60132e04ade379f2a737afd7710c9f4fea423cd3",
+    "src/qft8_appliance/paper.py": "a27f79408b738d95b55b2862fafebcffc954dff629d9a29e704ef679ed1513dc",
+    "src/qft8_appliance/power.py": "62450f249ab6f9c6b457d5d2d7c0f78783ab01bf52f8f6a9db996eeb368d680a",
+    "src/qft8_appliance/power_settings.py": "d26bba13e92173f61cec673c44e350388971d91c375caa65489b25bb8e9213be",
     "src/qft8_appliance/qualification.py": "92208cbece62ede98addae3c8e1813b023bfb5eda9007b8629a2f82e3e4d8f5d",
     "src/qft8_appliance/radio.py": "6919be4f359f44d1bea9d8f86b90be366d08f92bfd0249489cc46e17d2cee8d8",
-    "src/qft8_appliance/server.py": "033451754a820fe9ce229dc629da8692a2da141f8dd31111d90fd4c1ea768a8f",
-    "src/qft8_appliance/settings.py": "1c9dfea6365de3b6edf044b148ead9b2df255cb42c00bfc9bf1b7cb98c13af2a",
+    "src/qft8_appliance/server.py": "599b85387ebf3debb3d23c0a9fd1bf14580f48f70799640c00634ddb4a55b4b6",
+    "src/qft8_appliance/settings.py": "ffc03b566be31968cc7452dea798d2de9a0ed0ef413570a2277ba131d88c29dc",
     "src/qft8_appliance/st7789.py": "044de22d10ab2675ae83f02da448abf00cfd10a3772ca4c115855c61437145b4",
-    "src/qft8_appliance/status.py": "e63fa8169582d0d4050da826744605f2b7159416fe230e221f1b38587ccd6f5c",
+    "src/qft8_appliance/status.py": "668453161289b8f1b8e4406c4d54e84ba323fc43f7a027a3e451e050aac2f220",
     "src/qft8_appliance/terminal.py": "309f371c6938c0823f7c7f84e1d75f20f016d4091d4598e80e7ccdfa632ccb16",
-    "scripts/build_manual.py": "6a22a0fd20c39be760dc87c81496980b4e2650a6d20718953f9ee358f30dc01c",
-    "scripts/capture_manual.py": "b60382d2b25347d1dc4c2cf5d6297d26f0ff1db8320c20396648c142e0410847",
+    "scripts/build_manual.py": "ab6234f60fd36bd3cc5615339fd233e71cf90f9da4b173aab106ab28a87d4d6c",
+    "scripts/capture_manual.py": "e496954f2304c0319554d6a7fdcc975f4c70626dabe47646915b4b5ac60776f0",
     "scripts/configure_github.py": "642d2026d4e908eb74c282bb49571d7aacd502b8304922092ab6e04cc8e934c8",
-    "scripts/diagrams.py": "6bd48e1279c7ee07f25f51551884930de75137b03e5dbd0accb323d1aba927cf",
-    "scripts/handbook.py": "0bd3bcd0c628510f5748d46cc006a80e887fad24f6996108e8a4984d6dd8302e",
-    "scripts/install.py": "a344ddea3433fdd6470bd0ef4b8d861cc71ef1fff3bfc449e5db6069ddaa767a",
-    "scripts/maintenance.py": "cbf03c5bfd5adae14679a344f621180da7b5e49b786d96340d6beca4ac3fab78",
+    "scripts/diagrams.py": "203cf2936e6a421a7533d09061f2671f89f53a57b025c821ecb5a8c594ce7c5f",
+    "scripts/handbook.py": "8f58bf689923981b77c68de708fc40835e433b5c5278c909a3d9edcbf572005c",
+    "scripts/install.py": "cfd363964c9bbf4cd7cbe1ee4591f6a61374effb901d5107711524e0df8fce3d",
+    "scripts/maintenance.py": "f5724e0a413fa2f318d377dc1f6f9b4be3d1ddaf02c20959df7d619b6d8ad310",
     "scripts/recover_install.py": "77490d9a12dc38e94832c9bc6e744e2003e2a3695e85126daf49f35e24822c7b",
-    "scripts/support.py": "cb05bd6d82e8037f8a87dd03dd3cb3e82ea8097eb5aff9b1a61da0f0ed8f5c58",
-    "web/app.js": "793a2c085c367f591a90a9f8faf72e2bf2d58216e2caa3401f5d09420bd766fc",
-    "web/index.html": "d6338a07aa12a0f26020e333ba250f1e5ed086b862bcc52df13f6c4cda93a8a0",
+    "scripts/support.py": "a822cc43cacc646a78750482aa22da5f193e36586102f461bf7d2a87cd5451ac",
+    "web/app.js": "a387a927a86973d3f1298e2bbc34dac78f058a256ba3d3193be7ee13dfa8a07d",
+    "web/index.html": "83cc22509c12fc7c761245e163d33f2b3510f7b579d1564a7c873667e1cbffef",
     "web/login.html": "374ca842d2fa782387cbd90ca5ae48450cf5c58cf86069d4b87bba38eefac9df",
-    "web/style.css": "8a36ce3d0130e7142179c131213246a8b6035ee1c551af77cd6f517e7ea4388a",
+    "web/style.css": "eba99b82e5c06b43c13c9ca2b9cd8ff9380bc65609bc8c3e5d627275837418da",
     "web/terminal.css": "aef594a8835c6b322c504617de52b5c8a70fca58483aae26d882984b0c4ef497",
     "web/terminal.js": "f91ac0a1d42a8a01ba7eca8f5000693e0aea8d8ec227c4d03fa63e063be0b170",
     "systemd/qft8-appliance.service": "b6aa1bd07273efd5792632fce3a340c04f2a15a421aed2deb53971f0f5d32a12",
@@ -1258,12 +1667,13 @@
     "systemd/qft8-updates@.service": "f8eb2ee95ecb1a6cf624dc09a60afa0698dac7054f9a41dfa10714c1001725e2",
     "install.sh": "d9e8a40f56cb6458aaf7f98d46715a64456c229345715f0e5c692e49018a7113",
     "assets/brand/tokens.css": "5efb0238e80901f5a73be0505cd1a12b7cd6d71bbc87f9f36a26f5ec04ac0619",
-    "VERSION": "59854984853104df5c353e2f681a15fc7924742f9a2e468c29af248dce45ce03"
+    "VERSION": "1575e1af4a95f12f70b4ee6a6adce8160953d93ea17dc2611b90883ccc3ad3b8"
   },
   "illustrations": {
-    "cover.png": "d99214bd5ba26df43393e1a8b74fcc943ef553dcaa73e62381ef496151757abe",
+    "client-only.png": "5e819bf8b133077e5a9d3d4a76dcaaa88d98232a151bbdf534f4b0d51d544c41",
+    "cover.png": "b1426eb096ced92dfd7b07b996289f85070992bcc5b721e12b0b235498a8c03e",
     "favicon.png": "295ea57a57da2748f1b9cced6dc17c4a160d3a57e5505b7e9e7558bffabe9c3f",
-    "icons.png": "a35a22f9d8ae453787119b7d6e54463caef9defbc605222d1d7cc22e841ad7a2",
+    "icons.png": "de152c88b61179be5ebdc989592e59806df0e29c3b5764e05d03d1bd6666578b",
     "instruments.png": "1a92d235e4e471ac977d9cfceed5f7cd6f46234ce029be9b701ccae3a55ac208",
     "panel-hdmi.png": "ac5dc971977cdfd51b466ae060e554072e3d1b88c66d8d682798f42aae9fd24d",
     "panel-network.png": "f92f899ca763d02cfa0cd20fc6eff75f32f4415bdd08dfeb8e57796266387317",
@@ -1284,58 +1694,75 @@
     "path-screens.png": "5a17b2df35d26555c7379ca6c8874776a641aeaa651d6785f0aee169d315b62d",
     "path-settings.png": "b6c0583440fc70b27ae10e8528e309e5771947766ef8f9597c4948a3ec5cf1bc",
     "path-wifi.png": "1f86ebce4cb099d6dcaa34fa62a7e86414d6782ae65dd7b703d6bfe40eec513f",
+    "path-x306.png": "f50bf320aff8fb3fb66bf5f1ef0810f74878ba36ae76d1cd37fef4a47e51a481",
+    "radio-face.png": "b5c4c9af62b6ef14180c3e8fc086466252aa122eb6ff6e1e3a3c011823028906",
+    "radio-only.png": "ceb03e2fc27e3384da94bb9b7c98fce0bd799fe0e9856e70f7d5f039d77825ba",
+    "shutdown.png": "a8c830d1e198ed63310ef985a00213d45dd14b7babc10280431a6f97acc043e4",
+    "standby.png": "1c9f144f8767e9b4a8cdad9850bc8bb961fc1c831fffce03e27cfb0221758e53",
     "station-map.png": "4bd5785cb1a82780b40b130d90a242ec228dc3068f3bcbaafdb6ea17aa888f54",
-    "view-01.png": "70a3937462da438005558260afdc54704044a9239cd75d4aba781dfcaef2809a",
-    "view-02.png": "a0ab9ea4da711f7b8fe0b4a6ea0c460f24f459070e02ca599f56a5f93a139cf1",
-    "view-03.png": "2cfef95c331cec3c4e7bf9570bdd4409f697f6a2260398e250273e96357c8373",
-    "view-04.png": "be6eaa76d7f9ee92d1da4526c05e7a6bb717a7fcaf448a2bc256db0014596a9a",
-    "view-05.png": "d2fc326c287d1de579791196434a0bf17b114cb87b74e9617aa48e5ae45fcc92",
-    "view-06.png": "f8427c25b00eb19257bf8c3bf59abe2de658ba534df516d1c715fe297e2d66c2",
-    "view-07.png": "52c903aa5c81899d36207bb38b179cbdcde0fd6a71e37080d10a3112498fdd57",
-    "view-08.png": "28327f2636b6eb2df7d6c6fcb3e3c139713ced1b4888257b97c7c8edaae93e3a",
-    "view-09.png": "57e763d49a6e455f78749fa26661be146c886d3363d23927920200f9f7f23c5a",
-    "view-10.png": "36296f49838c354e35da7b3f421b0d36b618541e4e4ce1ada1ba05646a636db2",
-    "view-11.png": "6294465d67589de01f1c8e1b9ea9ee308b0d2a807f91ed673df07f73656a16cb",
-    "view-12.png": "80493e764455e6e0e09d4e8176e8e2edeb7b323777209761bf0fe57bd4cf767c",
-    "view-13.png": "2bad6a1fd777b70cf7ccdfb35013cb14aa47992f222cf2ee0d6789fb9cd1bc31",
-    "view-14.png": "5d2e16892882ff814f60f6c37fd7d8bb843e0c41f0b793e40bd867ce4f577ca5",
-    "view-15.png": "07f3fd0611dc2fd58547ca10c1982bdb567ee54413827e5c4cd25c6bfa713e7b",
-    "view-16.png": "c2f901d01a8496d144689ecc469bc060ebfc6e65037781de72713d723d873244",
-    "view-17.png": "b945e668309de026adcc13e6f4ca807a97fa2d456105af3bf910a5d030bfefc2",
-    "view-18.png": "4d90647ce87062fd313e4419bbef5da91b966c69dd6c1283d1db35e84c6fe474",
-    "view-19.png": "c60120f7a79e920a62e2cdd97ecc40339d4e4bafcde8cd5b2d91309e9063963c",
-    "view-20.png": "3c520f2991615ec76dcae7377c4dbb50393403c1b2665a2c45ef7eba9884e282",
-    "view-21.png": "c298d5f2dbb98f2283851b945a26448e7c306ad89e97afaffe704fdca75d502e",
-    "view-22.png": "9b7d46eb77335b6607f97b3d265baf5a2438b2ee90afdb7db1d38dfcc787d226",
-    "view-23.png": "cfed9f2997e36258b8147a7ff4fa2dc21ed2d466f46701d28017fda894851d62",
-    "view-24.png": "253496a989c9ca7108daa80678c06b3c12fc20dc2996ce10ef4a81a84239f320",
-    "view-25.png": "6cb330ed9eb6caa4f622fd9a15420b4157f3f418cb1af9ba00cbc26f8427c81a",
-    "view-26.png": "445310287399ceb8170789a8e9377774cdc4eb5b5879fe42c2382a81df48ae7f",
-    "view-27.png": "b1888ce71b8e4cc960382cd013ed2695f125434327d7444cf13ae67ba55b3e0a",
-    "view-28.png": "d3978b4b8c5227e8858d98c5518cca98b62dec738ff26ff10820ea17f5a71767",
-    "view-29.png": "8811f20a3239e98f27755b3dc732e479a26fda0ad19fa54a38eff2ec286f58d5",
-    "view-30.png": "f424b97f7c25cfdb8f559983929f89cb9a77afe2b55aacafe6de088c2b5144d3",
-    "view-31.png": "d155b034f0d97b66bfb8e998c582f350a1d374485b8a8af3bfa5e34bea79ea48",
-    "view-32.png": "9f0c2dd026097164668e7486be76a37b2fa84795c20999baa828505221855656",
-    "view-33.png": "c5bfcfc9976b3501bede35bb3da405a084dc5ca6ad588f0fc6d943f70fcacae6",
-    "view-34.png": "f8b7d4634deaf3ebd8410d5cc29be1c2b5937d153b2384f23fe59ff5cb0b6c8f",
-    "view-35.png": "d8ab47e76f352c5e98a117c354bbf8dc95fb550aba0a5186a70b32f39c82a881",
-    "view-36.png": "8e5beff6750e0231415a4f819438d0c4521b92b649e878e1e0c7fcb0707844c1",
-    "view-37.png": "a3bc508acd9af9030a5d2bc0f088ee7ab6e301367aeaa65411988820ca77733a",
-    "view-38.png": "5c2848a86341d9d963e54c697f39a54458c34a767b58e2fff387d198f85ba83d",
-    "view-39.png": "936b32d52fce9971d784dbc0b79cb7c8e27e61ef6adccc5336ea89c256401238",
-    "view-40.png": "9b0005dcf7b8f8f3e5e233f78acec14302ac5339745261cd354ae411bd237856",
-    "view-41.png": "e0e6d3f196ca4be6a25e6076234625c793de8824160401a8a41c1e73a97b2415",
-    "view-42.png": "b8f00a13fdf7a416d4cc8371dfd137e144b841febd94e3397e1138ca69a7fe71",
+    "view-01.png": "f7eaf6dc9b6ab44d03d9beaa51866868974183c1a93379bad3d2f0d393d2add4",
+    "view-02.png": "ee9aaf567ed74ab77056917874bd8b55cd6db2272e9e2704fbc55958192ffd1d",
+    "view-03.png": "6d9e0669a9eee82d501abab61b1cca066e28a59abe650825cb0e30ce265cf3e7",
+    "view-04.png": "a166b9797af7dc8efeff7218512502074c70b6e51359c1096667852d37e4455d",
+    "view-05.png": "b3fde14b5f89c42299bb19dcb9a28923b238c07f4b5e09ac51677258b2bd1175",
+    "view-06.png": "6b3815acb3aefbe1c145b3ff8da9c34898d8f08c73fd604fce9158a7e2f336d0",
+    "view-07.png": "e5d7aee5adc9155b8d496bfc5bd9df8170d74f6517a2e7dc88153bd5cd398a3b",
+    "view-08.png": "f4890ea69c39b166f090a3a38458f4ca09a34e2f7c4fd2ba6216e030152550fa",
+    "view-09.png": "06f1ee8fecbfe891c8c3dffe95d72a44a1ae49f2f2b94bd64569c9bf02860c35",
+    "view-10.png": "e4f396d150bcf3b1e0b3d1c774d597c9ffc58e1816ec851f5f02d32caf1c2605",
+    "view-11.png": "51b3efbf0f5a29d87fc71ba32f0f0ea1f51bfddb1f87230eb22be36a73883a3d",
+    "view-12.png": "c3eb6980cd52def88367103f9bbb1552b5df402ba79693767ee2a15bfedc9f9e",
+    "view-13.png": "65093efbfa71e93bd499e4640a6f7c11973749c1f43663318e7971ec20288e14",
+    "view-14.png": "b85de5978b3ca7b85a9ad47734ab7f06fe1a4d5d1a15960b30e0440ff8aca9c3",
+    "view-15.png": "b3bdf8deadf505491808ec5bcbb970fb79ce73cc3af7a257f84e675c081c6fea",
+    "view-16.png": "1fbbc33b6cb6367bfc60a62080961f77675d131a1785077c88e3fd10c3a6f4dd",
+    "view-17.png": "02a5cae13683e4f4d567a2b0b5446c2e8c0ec93da467df9a1b17503c4bd857ab",
+    "view-18.png": "dc6d3d09d2d87ac8ceab2c88447ccd908dbad9663bcb9e21f2ac99214c505339",
+    "view-19.png": "9542eec83945479b70c30c5b70a1c8ad19f880711f93418d0bc6248d43d64a3a",
+    "view-20.png": "d042b7e67e87ceb64930e08ae7464ea46598bc8fba2a3c2cdb1672eb29aeae99",
+    "view-21.png": "96da1050c8b2735b0d00b8cc996d27c5c0f5af1bb5c161e7f0084bd8998d0220",
+    "view-22.png": "5fd728c557caf08b4e1ba90b8e451443237ba3c53cf64ddfb780d471028f5bad",
+    "view-23.png": "c58fc75ad35477c850b5fb212bc337e2130055254d4c45a128706acd3323c9ce",
+    "view-24.png": "50f84b2d1445660667e9f8291b5505af1fdadf27f97c7adeb82ea5d0bb285bb7",
+    "view-25.png": "c1c0ce5ce2814a082b0a3028b2c2cfef45681e789f9bd5d33a4ec4953c5170cb",
+    "view-26.png": "d9d7f8c036358e39b71a4aec92b943766caf386985061368b6930b72aede2d49",
+    "view-27.png": "39d21262700bebb71b4d72d371d4cd69c115faf6b15fcce89d1abf913565a508",
+    "view-28.png": "b9cc89ec06a422ca65d9b71174767bc3fa6a16cd3409fca360bb2e8e2ea22931",
+    "view-29.png": "8e8f0a5148ab66e8b290299995ee25c37bbbbef311b90ae668e5d7ec95be52a2",
+    "view-30.png": "88d027b298b87ae821e2c4d50da43f9a4b765019aa108f61ff63c1f3359174ce",
+    "view-31.png": "fdea7508340d95798678d9b657f657c3d313b06c735464c803cead1bd43b4b89",
+    "view-32.png": "b8b37cc2d8ea9630dabefc6aed13493b7bd63b5b5b8d1861431531736d4323d6",
+    "view-33.png": "46710f9d50aafe39dfbbe1d3794b6c4d20e722884d0de87d7e8ae4e8059b6597",
+    "view-34.png": "1211a1c91586cc6d0b6171af47b0c3cfd9139dce00ea1f6ffb0d3fd9af6804dc",
+    "view-35.png": "790564ba38ed03f858e6cda5e563daafed9211682b99181adbd7da911f7c4013",
+    "view-36.png": "5ff3d8c47577ebb7339819f3d750dc7283065be8be2a2725066dc1cf915424b9",
+    "view-37.png": "de5e827f5ab5d407381fafbcc923b6e22e1b33e54cbe28fe738e31e23621b287",
+    "view-38.png": "6f7ab9c43042ca724af26ba2a4fd2c6e22fb79ab6492a75eb10fd9bb4095973c",
+    "view-39.png": "1870402b0ea72586854b367d599cb0ff6c0b8e9e61dac24caef9032f57d69d5d",
+    "view-40.png": "0fdc1b2b2f6bdaef6965537570a530ef849027b62df6814b8f9881b8b8e125d7",
+    "view-41.png": "6e996ec3afab228d4538b18bd4b011dfc36aa3071a09bbede5b538996f21c276",
+    "view-42.png": "311742b895a010ef3d8103bc97d2d6776eed6fa316adbb09d63faba7a10776e2",
     "view-43.png": "8d3b18893560f0a56adfd46f31c0df61728d96d500f7e89478d67abd68ba0335",
-    "view-44.png": "24940cab743d846556b57839bc8d8a873a0455599f8ed08725bbb5d747c57599",
-    "view-45.png": "719dd2a0fede719d4353ac67d6bf1391479c5a5f593e8ae8b902f08ffc97dd3e",
-    "view-46.png": "5de062fc26bed10dc04ccc5e44d43f95de2b535f71ddd8f1e2638055fe9441b4",
-    "view-47.png": "a83ac263b42d79dc50578ea9c76fcb6ace2395aed979490898defe54851aaac8",
-    "view-48.png": "7c9aae67f149066abf7e54e917976fda0e387e3a265511ffdbf2fbc213c4dd1b",
-    "view-49.png": "efd1ebb9259d079a540b43d3c9ff88c94c3008372756ee8e8dc6d7fe86f7a848",
-    "view-50.png": "b58a3c045787246db596cb0c4f19306ef18118914b5ba01f04ef8c6a749b88d9",
-    "view-51.png": "0ce4ca5887589b0a4b82bee35170201844c4c876ab5fc87c59dcf4f175e1c5f2",
-    "view-52.png": "fdcaf3247d5d38d2e337a4c2c035c7ff11f1c14e80ffdb48b2e20050ce22a766"
+    "view-44.png": "e68963cdf39680e9b526569898d6d2692a5891dc1ca62315c2f5ec741b73e077",
+    "view-45.png": "91e1647dab1ad7473c1d7dbb780180d67c3ae63c545664582b55cf4b8da37c4c",
+    "view-46.png": "fd3b5d935cf48ffd81a853156384ed84654b287da66a0f1d031abd3bcdc81d65",
+    "view-47.png": "6cbbb1a37e7f40b33f1d4a802c9208419c072c0c8ed611d655776ed1375b424f",
+    "view-48.png": "79dfd7523c01dfeed8e2816b492e986757b783cd6f3aaeabc734325d920bd33a",
+    "view-49.png": "5755bd254c3655cadd4e4b1590d185b29596515ff8234602598cf2fec2af9230",
+    "view-50.png": "a5d0645b53be746e0e466225714d2d9fd762d49c74e29a7800a83a2e01c1c6d8",
+    "view-51.png": "5465aa2c341805a7a39573c64b6cd6486babd7aad1a951d7aa9709dbf5a9d6df",
+    "view-52.png": "be95d102e64813843bf8f616a0c5e919711687027ef5bffa58cb00c5b53d59df",
+    "view-53.png": "a39ba4e0233dcedb57423739aff62e53a297022fa82085ba4379a69d6a25ecfd",
+    "view-54.png": "64af1ce617185b200f6c5ae11069c293829d35ebd761816b4ef13369fb513793",
+    "view-55.png": "ebe62f31b53d62b069c7ac94181367ca14cdb01760014de32f15278c94fea398",
+    "view-56.png": "963ea99c65d4bbab06c1023f0c9566aa19e215c8e7dc5221a77c690dcd3d8fc1",
+    "view-57.png": "5a521eb8c473f02f6763020a1b56cc77d15a0ad04e4a26995d61b25ea5eab8fe",
+    "view-58.png": "d9fba853e34dcf7088925486988f4865355b4af814d1448d7ece9224b1f65f06",
+    "view-59.png": "2eb9fcead152791e2748242909841ad59cffe39a79c672c946c031a47d0631a2",
+    "view-60.png": "d79cdf7b98b418e81bfc1b6eb1d5c94c39fb62acbc5577bccb24f7adca3e0b6f",
+    "view-61.png": "1746c8a24f15991587ab1c7dbd5c772a860e8587c7afa61776a32ac99d5f7545",
+    "view-62.png": "689cc01d491d3b29416dfcf161ebbbbdbb0e153085b669505f9b0a4c1d147641",
+    "view-63.png": "120012f5b0da9ce4fde7b1fcc115a4b80bf984c3a74ead6a14cc4a0803a69713",
+    "x306-fit.png": "e5efd6b8434aa1e82dc7b4d5f3d9feb9c52428a67745fac0c12f429b8b122473"
   }
 }

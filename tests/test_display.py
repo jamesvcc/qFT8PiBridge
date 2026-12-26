@@ -143,54 +143,8 @@ class DisplayTests(unittest.TestCase):
         self.assertEqual(readings["Mode"], "Wi-Fi")
         self.assertEqual(readings["SSID"], "Field demo")
         self.assertEqual(readings["Console"], "10.0.0.165:8080")
-        physical = SimpleNamespace(backend="st7789")
-        self.assertIn("join", display.screen_pages(sample, physical, display.PAGES))
-        self.assertEqual(display.screen_pages(sample, SimpleNamespace(backend="image"),
-                                              display.PAGES), display.PAGES)
-        link.update(mode="Ethernet")
-        self.assertNotIn("join", display.screen_pages(sample, physical, display.PAGES))
-        self.assertEqual(display.hotspot_page(sample, physical, "network", 8, 8), "Open console")
         self.assertEqual(display.status_signal("CAT", "fault"), ("error", "×"))
         self.assertEqual(display.status_signal("Mode", "Unknown"), ("muted", "?"))
-
-    def test_private_hotspot_rotation(self):
-        from qft8_appliance.display import hotspot_page
-        from types import SimpleNamespace
-        driver = SimpleNamespace(backend="st7789")
-        sample = dict(availability="current", bridge={"process": {"value":"active"}},
-                      recovery={"value": {"mode":"hotspot"}})
-        def page(t):
-            return hotspot_page(sample, driver, "network", t, 8)
-        self.assertEqual([page(t) for t in (0, 8, 16, 24)], [None, "Join Wi-Fi", "Open console", None])
-        for driver.backend in ("none", "image"):
-            self.assertIsNone(page(8))
-        driver.backend = "hdmi"
-        sample["availability"] = "unavailable"
-        self.assertIsNone(page(8))
-        sample["availability"] = "current"
-        sample["recovery"]["value"]["mode"] = "home"
-        self.assertIsNone(page(8))
-
-    def test_hotspot_payload(self):
-        from qft8_appliance import display, server
-        from unittest.mock import patch
-        from types import SimpleNamespace
-        from PIL import Image
-        import io
-        buffer = io.BytesIO()
-        Image.new("RGB", (41,41)).save(buffer, "PNG")
-        driver = SimpleNamespace(width=240, height=240)
-        recovery = dict(ssid="Lab;test", address="192.168.50.1")
-        with patch.object(server, "worker", return_value=dict(recovery, password="fixture-only")) as get, patch.object(
-                display.subprocess, "run", return_value=SimpleNamespace(stdout=buffer.getvalue())) as encoder:
-            display.hotspot_image(driver, "Open console", recovery)
-            get.assert_not_called()
-            self.assertEqual(encoder.call_args.kwargs["input"], b"http://192.168.50.1:8080/")
-            display.hotspot_image(driver, "Join Wi-Fi", recovery)
-            self.assertEqual(encoder.call_args.kwargs["input"], rb"WIFI:T:WPA;S:Lab\;test;P:fixture-only;;")
-            self.assertNotIn("fixture-only", str(encoder.call_args.args))
-            with self.assertRaises(ValueError):
-                display.hotspot_image(driver, "Join Wi-Fi", dict(recovery, ssid="changed"))
 
     def test_system_instruments_distinguish_missing_and_zero(self):
         from qft8_appliance.display import render

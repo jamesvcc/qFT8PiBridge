@@ -19,3 +19,5 @@ After power returned, three readings from +546 to +569 mA showed a charge check.
 A 1,476-sample capture covered 73 minutes 57 seconds, including idle time and one excluded 4.7-second delay. Replaying the current and timing data reproduced 292.70 mAh used and 71% remaining from a configured 1,000 mAh. During the final ten minutes a five-minute rolling load gave forecasts from 100 to 114 minutes, compared with 90 to 125 minutes over a one-minute window. The recording ended before discharge was complete. Usable capacity and total endurance remain unmeasured.
 
 Automated tests cover charge pulses, sustained charging, gaps, restarts and the rolling forecast. The monitor keeps a short working window in memory and a restart checkpoint. It no longer creates downloadable discharge logs.
+
+X306 V1.3 qualification is separate and NOT RUN. Use the [owner test record](X306-V1.3.md#owner-physical-qualification).

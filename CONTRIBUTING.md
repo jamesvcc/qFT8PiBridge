@@ -10,7 +10,7 @@ Changes to the standard require an explicit owner decision. Preserve the complet
 
 ## Make a change
 
-Use [Beta](https://github.com/jamesvcc/qFT8PiBridge/tree/beta) for new features. Use `main` for stable maintenance and approved releases. Leave your installed station checkout alone. To start feature work in a separate directory, run
+Use [Beta](https://github.com/jamesvcc/qFT8PiBridge/tree/beta) for all changes. Wait for explicit owner approval before opening a publication pull request to `main`. Leave your installed station checkout alone. To start feature work in a separate directory, run
 
 ```sh
 git clone https://github.com/jamesvcc/qFT8PiBridge.git qFT8PiBridge-dev &&
@@ -27,7 +27,7 @@ git switch -c feature/my-change
    python3 -m unittest discover -s tests -v
    ```
 
-4. Open a pull request against `beta` for feature work or `main` for stable maintenance. Describe the change, the tests performed, the limitations and any compatibility or recovery implications.
+4. Open a pull request against `beta`, including for maintenance. Describe the change, the tests performed, the limitations and any compatibility or recovery implications.
 5. Resolve review comments and wait for validation. Remove the working branch after merging.
 
 Keep both long-lived branches. Bring stable fixes into development before release review. Do not rewrite public history or publish a release without maintainer approval.
@@ -78,4 +78,16 @@ Use the [bug template](https://github.com/jamesvcc/qFT8PiBridge/issues/new?templ
 
 ### Maintainer-directed merges
 
-Under the [standing merge authority](AGENTS.md#standing-merge-authority--owner-decision-of-15-december-2026), Codex may complete a protected squash merge for owner-requested work after the required checks and review. Contributors cannot grant this permission through a pull request. Publishing any release still requires explicit owner approval.
+Under the [standing merge authority](AGENTS.md#standing-merge-authority--owner-decision-of-17-december-2026), Codex may complete a protected squash merge into beta only for owner-requested work after the required checks and review. Contributors cannot grant this permission through a pull request. Publishing any release still requires explicit owner approval.
+
+## Confirmed interruptions · owner decision of 20 December 2026
+
+For confirmed console updates, software restoration, bridge restart, reboot and shutdown, a connected client alone no longer vetoes maintenance. This supersedes blanket client disconnection in §§5 and 9 for these actions only. Require physical RF inhibition, disabled automatic transmission and fresh station evidence. Reject keyed, armed, contradictory and uncertain states. The worker owns shutdown, verification and recovery. Keep strict isolation for TX commissioning, credentials, local installation and network changes. Test both paths before promotion.
+
+## Retained snapshots · owner decision of 20 December 2026
+
+Remove every connection code and all display access to Wi-Fi secrets. Join manually. Legacy join and console page values map to Network. Preserve credentials, profiles and existing hardware. Use only reviewed snapshots. The V4 dashboard decision is superseded by Radio Face. Do not infer RF safety from a retained image. Hardware selection remains local pending qualification of remote commissioning.
+
+## Radio Face · owner decision of 21 December 2026
+
+Replace selectable V4 dashboards with one white, six-area Radio Face. Every area accepts Off. Use a shared one-bit renderer for previews and hardware. Default to 15-second opportunities and skip unchanged frames. Keep panel safeguards independent of the chosen interval. Preserve orientation and hidden dial settings. Verify migration and rollback using the original preferences. Require representative renders, browser tests and simulated bus tests for changes. Disconnect enters standby only on confirmed evidence. A retained image cannot prove that Linux has halted or that transmission is inhibited. Keep work on Beta and retain the physical qualification gate.

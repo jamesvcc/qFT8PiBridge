@@ -1,0 +1,7 @@
+{
+  "version": "1.1.0",
+  "candidate": "20582d2b4e08064d26b2681275b7360ba5b3cd80c4c8a97fc4474420833c3762",
+  "decision": "owner-attestation-v1.1.0",
+  "date": "2026-12-26",
+  "evidence": "docs/qualification/OWNER-1.1.0.md"
+}

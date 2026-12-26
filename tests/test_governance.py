@@ -62,6 +62,24 @@ class GovernanceTests(unittest.TestCase):
             with patch.object(policy, 'VERSION', '1.0.1'), self.assertRaises(ValueError):
                 policy.qualification(dict(record, version='1.0.1'), 'tree', reports)
 
+    def test_v110_owner_attestation_is_version_and_candidate_bound(self):
+        path = 'docs/qualification/OWNER-1.1.0.md'
+        reports = {path: 'Owner reported completion and approved this release without detailed records.'}
+        record = dict(version='1.1.0', candidate='fixture', date='2026-12-26',
+                      decision='owner-attestation-v1.1.0', evidence=path)
+        with patch.object(policy, 'VERSION', '1.1.0'):
+            policy.qualification(record, 'fixture', reports)
+            for bad in (dict(record, candidate='other'), dict(record, reviewer='person'),
+                        dict(record, date='2026-12-27'), dict(record, evidence='other'),
+                        dict(record, gates={})):
+                with self.assertRaises(ValueError):
+                    policy.qualification(bad, 'fixture', reports)
+            with self.assertRaises(ValueError):
+                policy.qualification(record, 'fixture', {})
+        for version in ('1.0.0', '1.1.0-rc.1', '1.1.1', '1.2.0'):
+            with patch.object(policy, 'VERSION', version), self.assertRaises(ValueError):
+                policy.qualification(dict(record, version=version), 'fixture', reports)
+
     def test_publication_channels(self):
         for suffix, channel in [('', 'Stable'), ('-dev.1', 'Development'), ('-alpha.2', 'Development'),
                                 ('-beta.1', 'Beta'), ('-rc.1', 'Beta')]:

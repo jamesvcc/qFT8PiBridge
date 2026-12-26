@@ -85,7 +85,7 @@ def rows(status):
         title, note = "Maintenance hotspot", link.get("ssid") or "Unknown"
     else:
         title = "Station overview"
-        note = "TX armed" if info.get("tx_armed") else ""
+        note = "TX armed" if info.get("tx_armed") else "SDR receive only" if info.get("sdr_receiver") else ""
     def detected(items):
         return "Unknown" if items is None else "Detected" if items else "None detected"
     count = info.get("clients")
@@ -130,8 +130,6 @@ def page_for(status, elapsed, interval=8, requested="auto"):
     if value(status, "bridge", "process") != "active":
         return "overview"
     recovery = value(status, "recovery") or {}
-    if requested in ("join", "console"):
-        return requested
     if (value(status, "connection") is None and recovery.get("mode") == "hotspot") or value(status, "network") == []:
         return "network"
     pages = available_pages(status)
@@ -139,7 +137,7 @@ def page_for(status, elapsed, interval=8, requested="auto"):
 
 
 def available_pages(status):
-    return PAGES if status.get("power", {}).get("state") in ("known", "unavailable") else PAGES[:-1]
+    return PAGES if status.get("power", {}).get("state") in ("known", "unavailable", "autonomous") else PAGES[:-1]
 
 
 def power_indicator(status):
@@ -179,11 +177,23 @@ def page_rows(status, page):
                 hz = info.get("frequency_hz")
                 title = f"{hz/1e6:.6f}".rstrip("0").rstrip(".") + " MHz" if hz else "qFT8 radio"
                 mode = " ".join(filter(None, (info.get("band"), info.get("mode"), info.get("radio_mode"))))
+                from .instrumentation import compact
+                measurements = status.get("radio_instruments", {})
+                rf = []
+                for key, title_text in (("power_w", "RF"), ("swr", "SWR")):
+                    entry = measurements.get(key, {})
+                    sample = compact(entry)
+                    last = compact(entry, history=True)
+                    if sample or last:
+                        rf.append((title_text, ("TX " + sample) if sample else ("Last " + last)))
+                    else:
+                        rf.append((title_text, "No sample"))
                 return title, [
                     ("Mode", mode or "Unknown"), ("CAT", info.get("cat") or "Unknown"),
                     ("Audio", "Clipping" if info.get("clipping") else "Closed" if info.get("input_open") is False else fmt(info.get("level_dbfs"), " dBFS")),
-                    ("Last slot", fmt(info.get("slot_decodes"))),
-                    ("10 min", fmt(info.get("recent_decodes"))),
+                    *(rf if any(v != "No sample" for _, v in rf) else [
+                        ("Last slot", fmt(info.get("slot_decodes"))),
+                        ("10 min", fmt(info.get("recent_decodes")))]),
                 ], "Transmitting" if info.get("keyed") else info.get("activity") or ""
             return "Client connected", [
                 ("Serial", stream("serial_open")), ("Capture", stream("input_open")),
@@ -218,6 +228,17 @@ def page_rows(status, page):
             fmt(value(status, "wifi_dbm"), " dBm") if mode == "Wi-Fi" else
             ("Field hotspot" if recovery.get("manual") else "Auto recovery" if recovery.get("manual") is False else "") if hotspot else "")
     if page == "power":
+        if status.get("power", {}).get("state") == "autonomous":
+            hardware = status["power"]["hardware"]
+            health = value(status, "system", "power_health") or {}
+            details = [("UPS", "X306 V1.3"), ("Battery", "18650 Li-ion")]
+            if hardware.get("nominal_capacity_mah") is not None:
+                details.append(("Nominal", f'{hardware["nominal_capacity_mah"]} mAh'))
+            details.append(("Pi voltage", "Not supported" if health.get("undervoltage_supported") is False else
+                         "Low" if health.get("undervoltage_now") else
+                         "Low previously" if health.get("undervoltage_occurred") else
+                         "No low-voltage flag" if health else "Unknown"))
+            return "Power status", details, "Check physical LEDs"
         power = value(status, "power") or {}
         if not power:
             state = status.get("power", {}).get("state")
@@ -320,6 +341,8 @@ def hdmi_model(status):
         state = "Bridge fault" if active else "Check bridge"
     elif armed:
         state = "TX armed"
+    elif info.get("sdr_receiver"):
+        state = "SDR receive only"
     elif info.get("clients") == 0:
         state = "Waiting for client"
     elif shared:
@@ -346,12 +369,15 @@ def hdmi_model(status):
          "error" if error else "success" if info.get("health") == "ok" else "muted"),
         ("UTC sync", {"yes": "In sync", "no": "Check clock"}.get(clock, "Unknown"),
          "success" if clock == "yes" else "warning"),
-        (power_label, power[0].lstrip("+-") if power else "No monitor", power[1] if power else "muted"),
+        (power_label, power[0].lstrip("+-") if power else
+         "X306 V1.3" if status.get("power", {}).get("state") == "autonomous" else "No monitor",
+         power[1] if power else "muted"),
     ]
     if shared and not error:
         cards += [("CAT", "Connected" if fields["CAT"] == "ok" else fields["CAT"], "success" if fields["CAT"] == "ok" else "warning"),
                   ("Audio in", fields["Audio"], "warning" if fields["Audio"] in ("Closed", "Clipping") else "text"),
-                  ("Decodes · 10 min", fields["10 min"], "text")]
+                  (("RF / SWR", fields.get("RF", "No sample") + " · " + fields.get("SWR", "No sample"), "text")
+                   if "RF" in fields else ("Decodes · 10 min", fields["10 min"], "text"))]
     else:
         cards += [("Clients", str(info.get("clients", "Unknown")) if active else "Unknown", "text"),
                   ("Serial", fields.get("Serial", "Unknown") if not shared else "Unknown", "text"),
@@ -731,67 +757,6 @@ class ManagedOutput:
             pass
 
 
-def screen_pages(status, driver, pages):
-    if getattr(driver, "backend", None) not in ("hdmi", "st7789"):
-        return pages
-    link = live_link(status)
-    if not link.get("address"):
-        return pages
-    extra = ("join", "console") if link["mode"] in ("Wi-Fi", "Hotspot") else ("console",)
-    return pages[:3] + extra + pages[3:]
-
-
-def hotspot_page(status, driver, selected, now, interval):
-    if selected in ("join", "console") and driver.backend in ("hdmi", "st7789"):
-        return "Join Wi-Fi" if selected == "join" else "Open console"
-    if (selected != "network" or status.get("availability") != "current"
-            or status.get("button_notice") or driver.backend not in ("st7789", "hdmi")
-            or value(status, "bridge", "process") != "active"
-            or (not live_link(status).get("address") and
-                (value(status, "recovery") or {}).get("mode") != "hotspot")):
-        return None
-    if live_link(status)["mode"] not in ("Wi-Fi", "Hotspot") and live_link(status).get("address"):
-        return (None, "Open console")[int(now // max(8, interval)) % 2]
-    return (None, "Join Wi-Fi", "Open console")[int(now // max(8, interval)) % 3]
-
-
-def hotspot_image(driver, label, recovery):
-    """Render in memory only. Never send the key to an image backend or argv."""
-    from PIL import Image, ImageDraw, ImageFont
-    from .server import worker
-    from ipaddress import IPv4Address
-    address = str(IPv4Address(recovery["address"]))
-    if label == "Join Wi-Fi":
-        device = recovery.get("device")
-        profile = worker({"action": "display-wifi", "device": device} if device else
-                         {"action": "display-hotspot"}, 3)
-        if profile["ssid"] != recovery["ssid"] or profile["address"] != address:
-            raise ValueError("Hotspot changed")
-
-        def escape(field):
-            return "".join(("\\" if c in '\\;,:"' else "") + c for c in field)
-
-        kind = profile.get("kind", "WPA")
-        key = "" if kind == "nopass" else f'P:{escape(profile["password"])};'
-        payload = f'WIFI:T:{kind};S:{escape(profile["ssid"])};{key};'
-    else:
-        payload = f"http://{address}:8080/"
-    png = subprocess.run(["qrencode", "-s", "1", "-m", "4", "-o", "-"],
-                         input=payload.encode(), capture_output=True, check=True, timeout=2)
-    code = Image.open(io.BytesIO(png.stdout)).convert("RGBA").convert("RGB")
-    w, h = driver.width, driver.height
-    bar = max(18, min(w, h) // 8)
-    size = min(w, h - bar) // code.width * code.width
-    if size < 2 * code.width:
-        raise ValueError("Display too small")
-    image = Image.new("RGB", (w, h), "white")
-    font = ImageFont.truetype("DejaVuSans-Bold.ttf", int(bar * .56))
-    ImageDraw.Draw(image).text((w // 2, bar // 2), label, font=font, fill="black", anchor="mm")
-    image.paste(code.resize((size, size), Image.Resampling.NEAREST),
-                ((w - size) // 2, (h + bar - size) // 2))
-    return image
-
-
 def request_network():
     from .server import worker
     try:
@@ -953,14 +918,12 @@ def run(driver, once=False, splash_only=False, page="auto", interval=8, buttons=
                 pages = available_pages(status)
                 if page == "power" and page not in pages:
                     pages = PAGES
-                pages = screen_pages(status, driver, pages)
                 if status.get("availability") == "current" and pages != nav.pages:
                     old_page = nav.page
                     nav.pages = pages
                     nav.index = pages.index(old_page) if old_page in pages else 0
                 next_read = now + 1
-            nav.interval = max(8, interval) if nav.page in ("join", "console") else interval
-            # HDMI Auto stays on Overview. Manual page and QR requests still win.
+            nav.interval = interval
             monitor = getattr(driver, "backend", None) == "hdmi"
             if not monitor:
                 nav.tick(now)
@@ -987,9 +950,6 @@ def run(driver, once=False, splash_only=False, page="auto", interval=8, buttons=
                 last_sleep = False
             if monitor and status.get("network_trial") and selected == "overview":
                 selected = "network"
-            qr_choice = selected
-            if selected in ("join", "console"):
-                selected = "network"
             dashboard = monitor and selected == "overview" and not status.get("network_trial")
             try:
                 charging = (value(status, "power") or {}).get("direction") == "charging"
@@ -1005,13 +965,6 @@ def run(driver, once=False, splash_only=False, page="auto", interval=8, buttons=
                 status, selected = {"availability": "unavailable"}, "overview"
                 model = (selected, page_rows(status, selected))
             grid = getattr(driver, "grid", False) and driver.backend == "st7789"
-            label = None if grid or once or not isinstance(driver, ManagedOutput) else (
-                hotspot_page(status, driver, qr_choice, now, interval)
-                if qr_choice != "network" or nav.paused or "console" not in nav.pages else None)
-            if label:
-                recovery = live_link(status)
-                model = (label, recovery.get("ssid"), recovery.get("address"), driver.revision,
-                         recovery.get("device"), int(now // 15) if nav.paused else None)
             if grid:
                 model = ("grid", driver.revision)
             shade = status["lighting"]["shade"] if light == "dim" else 100
@@ -1022,12 +975,6 @@ def run(driver, once=False, splash_only=False, page="auto", interval=8, buttons=
                 image = (alignment_grid(driver.width, driver.height) if grid else
                          hdmi_image(monitor_data, driver.width, driver.height) if dashboard else
                          render(status, driver.width, driver.height, selected, phase))
-                if label:
-                    try:
-                        image = hotspot_image(driver, label, recovery)
-                    except Exception:
-                        image = render(dict(status, button_notice="QR unavailable"),
-                                       driver.width, driver.height, "network")
                 if shade < 100:
                     from PIL import ImageEnhance
                     image = ImageEnhance.Brightness(image).enhance(shade / 100)
@@ -1049,20 +996,27 @@ def run(driver, once=False, splash_only=False, page="auto", interval=8, buttons=
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--backend", choices=("image", "hdmi", "st7789"), required=True)
+    parser.add_argument("--backend", choices=("image", "hdmi", "st7789", "epd-v4"), required=True)
     parser.add_argument("--profile", help="Explicit ST7789 wiring and geometry JSON")
     parser.add_argument("--input-profile", default=os.environ.get("DISPLAY_INPUT_PROFILE"),
                         help="Optional two-button GPIO input JSON")
     parser.add_argument("--output", default="/tmp/qft8-status.png")
     parser.add_argument("--width", type=int, default=240)
     parser.add_argument("--height", type=int, default=240)
-    parser.add_argument("--page", choices=("auto", *PAGES), default="auto")
+    parser.add_argument("--page", choices=("auto", *PAGES, "join", "console"), default="auto")
     parser.add_argument("--interval", type=int, default=8,
                         help="Seconds per page in automatic mode (3-60)")
     parser.add_argument("--once", action="store_true")
     parser.add_argument("--splash", action="store_true",
                         help="Render the branded startup frame only")
     args = parser.parse_args()
+    if args.page in ("join", "console"):
+        args.page = "network"
+    if args.backend == "epd-v4":
+        from .epd_v4 import serve
+        if args.input_profile or args.splash or args.once:
+            parser.error("V4 requires continuous service without button assignments or splash")
+        return serve(read_snapshot)
     if not 3 <= args.interval <= 60:
         parser.error("--interval must be 3-60 seconds")
     def factory(rotation=-1, origin=-1):

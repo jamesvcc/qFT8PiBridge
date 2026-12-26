@@ -37,14 +37,15 @@ for (const button of document.querySelectorAll('[data-view]')) {
   button.addEventListener('click', () => {
     for (const b of document.querySelectorAll('[data-view]')) b.removeAttribute('aria-current');
     button.setAttribute('aria-current', 'page');
-    clearCode();
     const shell = byId('pi-shell');
     if (button.dataset.view === 'terminal') {
       if (!shell.hasAttribute('src')) shell.src = '/terminal/login';
     } else shell.removeAttribute('src');
-    byId('wifi-key').value = byId('qr-key').value = '';
+    byId('wifi-key').value = '';
+    if (button.dataset.view !== "settings") { closePreview(); faceCatalogue=null; }
     if (button.dataset.view !== 'settings') byId('secret').value = byId('repeat').value = '';
     for (const name of ['overview','bridge','power','network','update','settings','terminal']) byId(name).hidden = name !== button.dataset.view;
+    if (button.dataset.view==='settings') openFace();
   });
 }
 const icons = {
@@ -66,6 +67,7 @@ const icons = {
   pulse:'M2 12h5l3-8 4 16 3-8h5',
   power:'M14 2 5 14h6l-1 8 9-12h-6z',
   sun:'M7 12a5 5 0 1 0 10 0a5 5 0 1 0-10 0M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2',
+  paper:'M3 4h18v16H3zM6 8h12M6 12h5m-5 4h5m3-4h4v4h-4z',
   screen:'M2 4h20v13H2zM12 17v4m-5 0h10',
   link:'M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-2 2M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l2-2'
 };
@@ -188,12 +190,47 @@ function renderBattery(s, p) {
 }
 
 function renderPower(s) {
-  const p = s.availability === 'current' ? known(s.power) : null;
+  const live = s.availability === 'current';
+  const p = live ? known(s.power) : null;
+  const hardware = live ? s.power?.hardware : null;
+  const autonomous = hardware?.kind === 'autonomous';
+  const external = hardware?.kind === 'external';
+  const noSensor = autonomous || external;
+  byId('battery-session').hidden = noSensor;
+  byId('profile-power').hidden = !noSensor;
+  byId('pi-power-health').hidden = !live;
+  const health = live ? known(s.system?.power_health) : null;
+  const healthText = byId('pi-power-reading');
+  healthText.textContent = !health ? 'Firmware power indications unavailable' :
+    [health.undervoltage_supported === false ? 'Undervoltage detection not supported on Pi Zero' :
+      health.undervoltage_now ? 'Undervoltage detected now' :
+      health.undervoltage_occurred ? 'Undervoltage detected previously' : 'No undervoltage flag reported',
+      health.throttled_now === true ? 'Pi currently throttled' : health.throttled_now === false ? 'No throttling flag reported' : 'Throttling status unavailable'].filter(Boolean).join(' · ');
+  healthText.classList.toggle('alert', Boolean(health?.undervoltage_now || health?.throttled_now));
   renderBattery(s, p);
+  if (noSensor) {
+    byId('profile-power-heading').textContent = autonomous ? 'Geekworm X306 V1.3' : 'Unmonitored power';
+    byId('profile-power-description').textContent = autonomous ?
+      'The configured UPS manages charging and power delivery independently. Check the board’s physical LEDs for battery information. Hardware connection is not verified.' :
+      'No software battery monitoring is configured.';
+    const details = byId('profile-power-cards');
+    details.replaceChildren();
+    if (autonomous) {
+      details.append(item('Battery type', hardware.battery_type));
+      if (Number.isInteger(hardware.nominal_capacity_mah))
+        details.append(item('Nominal capacity', hardware.nominal_capacity_mah + ' mAh', 'Operator supplied'));
+    }
+    const overview = byId('overview-power');
+    if (autonomous) {
+      overview.hidden = false;
+      overview.replaceChildren(icon('power'), 'X306 V1.3 · Check physical LEDs');
+    }
+  }
   const cards = byId('power-cards'); cards.replaceChildren();
   const summary = byId('power-summary');
   byId('power-details').hidden = !p;
-  summary.textContent = p?.low_voltage_warning ? 'Low voltage' : p ? (Number.isFinite(p.battery_percent) ? direction(p) : '') :
+  summary.textContent = noSensor ? (autonomous ? 'Autonomous UPS' : 'Unmonitored power') :
+    p?.low_voltage_warning ? 'Low voltage' : p ? (Number.isFinite(p.battery_percent) ? direction(p) : '') :
     s.power?.state === 'disabled' ? 'Paused' : 'Offline';
   summary.classList.toggle('alert', Boolean(p?.low_voltage_warning));
   if (!p) return;
@@ -216,10 +253,11 @@ const disclosures = {
   'Passwords':['link','Bridge and hotspot access'],
   'Station name and callsign':['bridge','Station identity'],
   'Display & Brightness':['sun','Wake, dim and sleep'],
+  'Display · Radio Face':['paper','E-paper layout and refresh timing'],
   'Display pages':['overview','First page and rotation interval'],
   'Screen and buttons':['screen','Output, orientation and shortcuts'],
-  'Battery':['power','Monitor and low battery alert'],
-  'Bridge settings':['settings','Bridge name and TX audio level']
+  'UPS hardware and battery':['power','Select UPS and configure available readings'],
+  'Bridge Configuration':['settings','Radio, SDR, network and status']
 };
 for (const row of document.querySelectorAll('details > summary')) {
   const title = row.textContent.trim();
@@ -235,10 +273,15 @@ for (const row of document.querySelectorAll('details > summary')) {
 function indicator(symbol, label, actual, expected) {
   const card = item(label, actual ?? 'Unknown');
   card.querySelector('.glyph')?.remove();
-  const state = actual == null ? 'unknown' : actual === expected ? 'ok' : 'missing';
+  const state = actual == null ? 'unknown' :
+    ['Not detected','Inactive','Waiting','Waiting for client'].includes(actual) ? 'idle' :
+    actual === 'Maintenance' ? 'maintenance' :
+    ['failed','fault','Failed'].includes(actual) ? 'fault' : actual === expected ? 'ok' : 'missing';
+  card.dataset.state = state;
   const seal = document.createElement('span');
   seal.className = 'seal ' + state;
-  seal.append(icon(symbol), icon(state));
+  seal.append(icon(symbol));
+  if (!['idle','maintenance'].includes(state)) seal.append(icon(state === 'fault' ? 'missing' : state));
   card.prepend(seal);
   return card;
 }
@@ -254,6 +297,7 @@ function dashboard(s) {
   if (!live) {
     if (summary.textContent) summary.textContent = '';
     byId('headline').textContent = 'Waiting for station';
+    station.append(item('Station','No current readings','Waiting for a fresh report'));
     checks.append(item('Station','No current readings'));
     interfaces.append(item('Network','No current readings'));
     return;
@@ -264,11 +308,16 @@ function dashboard(s) {
   const connection = known(s.connection);
   const hotspot = connection ? connection.mode === 'Hotspot' : recovery?.mode === 'hotspot';
   const clock = known(s.clock);
-  const detected = list => list == null ? null : list.length ? 'Detected' : 'Missing';
+  const detected = list => list == null ? null : list.length ? 'Detected' : 'Not detected';
   const sync = clock == null ? null : clock === 'yes' ? 'In sync' : 'Out of sync';
   const link = ips == null ? null : ips.length ? 'Connected' : 'No address';
   const info = known(s.information_server);
-  byId('headline').textContent = info?.model || (process === 'active' ? 'Station overview' : 'Check bridge');
+  const installing = Object.values(s.updates?.jobs || {}).some(job => job.state === 'installing');
+  const listening = known(s.bridge?.tcp_listener);
+  const service = process === 'failed' || info?.health === 'fault' ? 'Failed' :
+    installing ? 'Maintenance' : process === 'active' ?
+      (listening === false ? 'Port closed' : 'Running') : process === 'inactive' ? 'Inactive' : process;
+  byId('headline').textContent = info?.model || 'Station overview';
   const networkName = connection?.ssid || (hotspot ? recovery?.ssid : ips?.[0]) || '';
   if (summary.textContent !== networkName) summary.textContent = networkName;
   const open = v => v == null ? null : v ? 'Open' : 'Closed';
@@ -279,11 +328,18 @@ function dashboard(s) {
       indicator('audio','Audio out',open(info.output_open),'Open'));
   } else {
     station.append(indicator('usb','Radio',detected(ports),'Detected'),
-      indicator('bridge','Bridge',process === 'active' ? 'Running' : process,'Running'),
+      indicator('bridge','Bridge',service,'Running'),
       indicator('audio','Audio',detected(audio),'Detected'));
   }
-  cards.append(indicator('clock','Pi clock',sync,'In sync'),item('Network',hotspot ? 'Hotspot' : link));
-  const listening = known(s.bridge?.tcp_listener);
+  if (info?.clients === 1) cards.append(indicator('bridge','Bridge',service,'Running'));
+  const client = info?.clients === 1 ? 'Connected' : info?.clients === 0 && listening === true ?
+    'Waiting for client' : null;
+  cards.append(indicator('clients','Client',client,'Connected'),
+    indicator('clock','Pi clock',sync,'In sync'),item('Network',hotspot ? 'Hotspot' : link),
+    item('Temperature',numeric(known(s.system?.temperature_c),1,' °C')),
+    item('Software',s.qft8_version ? 'qFT8 '+s.qft8_version : 'Unknown',
+      Object.values(s.updates?.jobs || {}).some(job => job.state === 'ready') ? 'Update available' :
+        s.appliance_version ? 'Appliance '+s.appliance_version : ''));
   const tests = [
     ['bridge','Bridge',process,'active'],
     ['port','Bridge link',listening == null ? null : listening ? 'Listening' : 'Closed','Listening'],
@@ -326,6 +382,239 @@ function dashboard(s) {
 
 let settingsRevision = null, settingsDirty = false, settingsWritable = false;
 let settingsBusy = false, settingsCanRestore = false;
+// Keep the revision that opened the editor until a save succeeds or edits are discarded.
+const faceDefaults = {version:2,slots:{A:'client',B:'meter',C:'dial',D:'wifi',E:'clock',F:'armed'},interval:15,flip:false};
+const faceAreas = Object.keys(faceDefaults.slots);
+const ep = key => byId('ep-'+key);
+let faceSaved, faceDraft, faceRevision, facePrior, faceWritable, faceActive, faceBusy=false;
+let selectedArea='A', previewRequest=0, previewURL, previewTimer;
+
+function closePreview() {
+  previewRequest++;
+  clearTimeout(previewTimer);
+  if (previewURL) URL.revokeObjectURL(previewURL);
+  previewURL=null;
+  ep('image').removeAttribute('src');
+  ep('targets').hidden=true;
+}
+function previewPaper() {
+  closePreview();
+  if (!faceDraft || !byId('paper').open || document.hidden || byId('settings').hidden) return;
+  const request=previewRequest;
+  ep('caption').textContent='Preparing preview…';
+  previewTimer=setTimeout(async ()=>{
+    try {
+      const response=await post('paper-preview',{values:faceDraft,source:'demo'},5000);
+      if (!response.ok) throw Error();
+      const blob=await response.blob();
+      if (request!==previewRequest) return;
+      previewURL=URL.createObjectURL(blob);
+      ep('image').src=previewURL;
+      ep('image').alt='Radio Face layout with sample readings';
+      ep('caption').textContent='Layout preview · Sample values';
+      ep('targets').hidden=false;
+      ep('targets').classList.toggle('turned',faceDraft.flip);
+    } catch {
+      if (request===previewRequest) ep('caption').textContent='Preview unavailable. Check the appliance and try again.';
+    }
+  },150);
+}
+// Load metadata only while editing. Keep the regular appliance snapshots small.
+let faceSnapshot, faceCatalogue, loadingCatalogue=false, catalogueFailed=false;
+function openFace() {
+  closePreview();
+  if (!byId('paper').open || document.hidden || byId('settings').hidden) {
+    faceCatalogue=null;
+    return;
+  }
+  catalogueFailed=false;
+  if (faceSnapshot) renderPaper(faceSnapshot);
+  if (faceSnapshot?.availability==='current' && faceSnapshot?.paper?.catalogue) previewPaper();
+}
+async function fetchCatalogue() {
+  loadingCatalogue=true;
+  byId('paper-state').textContent='Loading layout…';
+  try {
+    const response=await fetch('/api/paper-catalogue',{cache:'no-store',signal:AbortSignal.timeout(5000)});
+    if (!response.ok) throw Error();
+    const catalogue=await response.json();
+    if (!Array.isArray(catalogue) || !catalogue.length) throw Error();
+    if (!byId('paper').open || document.hidden || byId('settings').hidden) return;
+    faceCatalogue=catalogue;
+    renderPaper(faceSnapshot);
+    previewPaper();
+  } catch {
+    catalogueFailed=true;
+    byId('paper-state').textContent='Could not load choices. Close and reopen Radio Face to retry.';
+  } finally {
+    loadingCatalogue=false;
+  }
+}
+byId('paper').addEventListener('toggle',openFace);
+document.addEventListener('visibilitychange',openFace);
+
+
+function faceDirty() {
+  return faceDraft && faceSaved && (faceDraft.interval!==faceSaved.interval ||
+    faceDraft.flip!==faceSaved.flip || faceAreas.some(k=>faceDraft.slots[k]!==faceSaved.slots[k]));
+}
+function faceButtons() {
+  const dirty=faceDirty(), locked=faceBusy || !faceWritable || faceSaved?.revision!==faceRevision;
+  ep('save').disabled=locked || !dirty;
+  ep('test').disabled=faceBusy || !faceWritable || Boolean(dirty) || !faceActive;
+  ep('cancel').disabled=faceBusy || (!dirty && faceSaved?.revision===faceRevision);
+  ep('defaults').disabled=faceBusy || !faceSaved;
+  for (const key of ['interval','choice','flip']) ep(key).disabled=faceBusy;
+}
+function faceDetail() {
+  const value=faceDraft.slots[selectedArea];
+  const choice=faceSaved.catalogue.find(c=>c.id===value);
+  ep('description').textContent=choice ? choice.description+
+    (choice.availability==='Available'?'':' '+choice.availability) : 'Choose another reading.';
+  for (const [index,area] of faceAreas.entries()) {
+    const name=faceSaved.catalogue.find(c=>c.id===faceDraft.slots[area])?.name || 'Unavailable';
+    const number=String(index+1);
+    byId('area-'+area).textContent=number;
+    byId('area-'+area).setAttribute('aria-label','Area '+number+', '+name);
+    byId('area-'+area).title=name;
+    byId('area-'+area).setAttribute('aria-pressed',String(area===selectedArea));
+    byId('target-'+area).classList.toggle('selected',area===selectedArea);
+  }
+}
+function selectArea(area) {
+  selectedArea=area;
+  ep('label').textContent='Area '+(faceAreas.indexOf(area)+1)+' content';
+  const picker=ep('choice'), groups=new Map();
+  picker.replaceChildren();
+  for (const item of faceSaved.catalogue) {
+    if (!item.slots.includes(area)) continue;
+    if (!groups.has(item.group)) {
+      const group=document.createElement('optgroup');
+      group.label=item.group;
+      groups.set(item.group,group);
+      picker.append(group);
+    }
+    const option=new Option(item.name+(item.availability==='Available'?'':' · '+item.availability),item.id);
+    option.disabled=!['Available','Unavailable'].includes(item.availability);
+    groups.get(item.group).append(option);
+  }
+  picker.value=faceDraft.slots[area];
+  faceDetail();
+}
+for (const area of faceAreas) {
+  const key=document.createElement('button'), target=document.createElement('span');
+  key.type='button';
+  key.id='area-'+area;
+  target.id='target-'+area;
+  key.onclick=()=>selectArea(area);
+  target.onclick=()=>{selectArea(area);key.focus({preventScroll:true});};
+  ep('areas').append(key);
+  ep('targets').append(target);
+}
+function loadFace(cfg) {
+  faceDraft={version:2,slots:{...cfg.slots},flip:cfg.flip,interval:cfg.interval};
+  ep('editor').hidden=false;
+  ep('interval').value=cfg.interval;
+  ep('flip').checked=cfg.flip;
+  selectArea(selectedArea);
+  faceButtons();
+  previewPaper();
+}
+function editFace() {
+  faceDraft.interval=Number(ep('interval').value);
+  faceDraft.flip=ep('flip').checked;
+  ep('note').textContent=faceDirty()?'Unsaved changes':'';
+  faceButtons();
+  previewPaper();
+}
+ep('interval').onchange=ep('flip').onchange=editFace;
+ep('choice').onchange=()=>{
+  faceDraft.slots[selectedArea]=ep('choice').value;
+  faceDetail();
+  editFace();
+};
+ep('cancel').onclick=()=>{
+  faceRevision=faceSaved.revision;
+  loadFace(faceSaved);
+  ep('note').textContent='Showing saved settings.';
+};
+ep('defaults').onclick=()=>{
+  loadFace(faceDefaults);
+  ep('note').textContent=faceDirty()?'Defaults previewed. Apply to save.':'Defaults already in use.';
+};
+function renderPaper(s) {
+  const returning=faceSnapshot?.availability!=='current';
+  faceSnapshot=s;
+  const cfg=s.availability==='current' && s.paper && {...s.paper,catalogue:s.paper.catalogue ?? faceCatalogue};
+  const output=s.display_output;
+  if (cfg && facePrior && cfg.revision===facePrior.revision && performance.now()<facePrior.until) return;
+  faceWritable=Boolean(cfg && s.hardware_settings?.browser_write);
+  const active=output?.backend==='epd-v4';
+  faceActive=active && output.state==='active' && output.revision===cfg?.revision;
+  ep('support').hidden=!active;
+  if (cfg && !cfg.catalogue) {
+    faceButtons();
+    if (byId('paper').open && !document.hidden && !byId('settings').hidden &&
+        !loadingCatalogue && !catalogueFailed) fetchCatalogue();
+    return;
+  }
+  if (!cfg || !Array.isArray(cfg.catalogue)) {
+    faceWritable=false;
+    byId('paper-state').textContent='Settings unavailable';
+    closePreview();
+    faceButtons();
+    return;
+  }
+  facePrior=null;
+  const dirty=faceDirty();
+  const changed=JSON.stringify(faceSaved?.catalogue)!==JSON.stringify(cfg.catalogue);
+  faceSaved=cfg;
+  if (!dirty && !faceBusy && faceRevision!==cfg.revision) {
+    faceRevision=cfg.revision;
+    loadFace(cfg);
+  } else {
+    if (changed) selectArea(selectedArea);
+    if ((returning || changed) && byId('paper').open) previewPaper();
+  }
+  byId('paper-state').textContent=faceRevision!==cfg.revision ?
+    'Saved settings changed elsewhere. Cancel to load the latest revision.' :
+    !faceWritable ? 'Read only' : '';
+  faceButtons();
+}
+async function savePaper(test) {
+  const result=ep(test?'test-result':'note');
+  if (faceBusy || ep(test?'test':'save').disabled) return;
+  if (!confirm(test?'Show a test pattern on the physical panel?':'Apply Radio Face? Station details can remain visible after power loss.')) return;
+  faceBusy=true;
+  faceButtons();
+  const revision=test?faceSnapshot.paper.revision:faceRevision;
+  const payload={revision,...(test?{test:true}:{values:faceDraft})};
+  try {
+    const response=await post('settings/paper',payload);
+    if (!response.ok) {
+      result.textContent=response.status===409?'Settings changed. Reload and try again.':
+        response.status===429?'Please wait a moment and retry.':'Request rejected. Check settings and retry.';
+      return;
+    }
+    const saved=await response.json();
+    facePrior={revision,until:performance.now()+12000};
+    if (!test) {
+      faceSaved={...faceSaved,...payload.values,...saved};
+      faceRevision=saved.revision;
+    }
+    faceActive=false;
+    byId('paper-state').textContent='';
+    result.textContent=test?'Display test requested.':'Changes saved.';
+    poll();
+  } catch {
+    result.textContent='Could not confirm the result. Reload before retrying.';
+  } finally {
+    faceBusy=false;
+    faceButtons();
+  }
+}
+byId('paper-form').onsubmit=e=>{e.preventDefault();savePaper(false);};
+ep('test').onclick=()=>savePaper(true);
 const pages = ['auto','overview','radio','network','system','power'];
 function buttons() {
   byId('settings-apply').disabled = !settingsDirty || !settingsWritable || settingsBusy;
@@ -337,6 +626,7 @@ for (const id of ['display-page','display-interval'])
     byId('settings-result').textContent = '';
   });
 function renderSettings(s) {
+  renderPaper(s);
   if (settingsBusy) return;
   const cfg = s.availability === 'current' ? s.display_settings : null;
   const valid = cfg?.state === 'known' && /^[0-9a-f]{16}$/.test(cfg.revision)
@@ -475,7 +765,7 @@ function hwControls() {
   }
   for (const id of ['hw-origin','hw-grid','hw-rotation']) {
     const field = byId(id);
-    const hide = byId('hw-mode').value !== 'configured' || installedScreen === 'hdmi';
+    const hide = byId('hw-mode').value !== 'configured' || ['hdmi','epd-v4'].includes(installedScreen);
     field.hidden = field.closest('.field-row').hidden = hide;
   }
   byId('hw-actions').hidden = !byId('hw-custom').checked;
@@ -493,6 +783,7 @@ function renderHardwareSettings(s) {
   byId('hardware-config-status').textContent = !valid ? 'Screen unavailable' :
     s.display_output?.state === 'fallback' ? 'Using the backup display' :
     s.display_output?.backend === 'hdmi' ? 'HDMI output active' :
+    installedScreen === 'epd-v4' ? 'Waveshare 2.13″ V4 · Edit the layout in Radio Face.' :
     ({ready:'Buttons ready',missing:'Buttons need a wiring profile. Run the installer over SSH.',
       failed:'Buttons unavailable. Check the wiring profile and GPIO access.'})[s.display_output?.buttons] || '';
   if (valid && (hwRevision !== cfg.revision || !hwDirty)) {
@@ -536,9 +827,25 @@ byId('hw-restore').addEventListener('click', () => {
     saveHardware({action:'restore',revision:hwRevision});
 });
 let powerRevision = null, powerDirty = false, powerBusy = false, powerWritable = false;
-const powerIds = ['power-mode','power-shunt','power-interval','power-warning'];
+const powerIds = ['ups-profile','ups-capacity','power-mode','power-shunt','power-interval','power-warning'];
+let localUpsCommissioned = false;
+function showUpsOptions() {
+  const profile = byId('ups-profile').value;
+  const waveshare = profile === 'waveshare-c';
+  const x306 = profile === 'geekworm-x306-v1.3';
+  byId('sensor-config').hidden = !waveshare;
+  byId('x306-config').hidden = !x306;
+  for (const id of ['power-mode','power-shunt','power-interval','power-warning'])
+    byId(id).disabled = !powerWritable || !waveshare;
+  byId('ups-capacity').disabled = !powerWritable || !x306;
+  byId('ups-profile-note').textContent = x306 ?
+    'Zero 2 W only. This selection does not detect hardware or enable battery sensing.' :
+    waveshare ? 'Uses the existing locally commissioned Waveshare sensor profile.' :
+    'No battery readings. Existing Raspberry Pi power-health observations remain available.';
+}
 for (const id of powerIds) byId(id).addEventListener('input', () => {
   powerDirty = true;
+  showUpsOptions();
   byId('power-result').textContent = '';
 });
 function renderPowerSettings(s) {
@@ -548,9 +855,15 @@ function renderPowerSettings(s) {
   powerWritable = valid && cfg.browser_write === true;
   for (const id of [...powerIds,'power-save']) byId(id).disabled = !powerWritable;
   byId('power-restore').disabled = !powerWritable || !cfg.can_restore;
+  localUpsCommissioned = cfg?.local_commissioned ?? ['known','disabled'].includes(s.power?.state);
+  byId('ups-profile').querySelector('[value="waveshare-c"]').disabled = !localUpsCommissioned;
   byId('power-config-status').textContent = !valid ? 'Preferences unavailable' :
+    s.power?.hardware?.kind === 'autonomous' || s.power?.hardware?.kind === 'external' ||
     s.power?.revision === cfg.revision ? '' : 'Waiting for monitor…';
   if (valid && (powerRevision !== cfg.revision || !powerDirty)) {
+    byId('ups-profile').value = !cfg.profile || cfg.profile === 'local' ?
+      (localUpsCommissioned ? 'waveshare-c' : 'none') : cfg.profile;
+    byId('ups-capacity').value = cfg.nominal_capacity_mah ?? '';
     byId('power-mode').value = cfg.mode;
     byId('power-shunt').value = cfg.shunt;
 
@@ -558,6 +871,7 @@ function renderPowerSettings(s) {
     byId('power-warning').value = cfg.warning_mv ?? '';
     powerDirty = false;
   }
+  showUpsOptions();
   powerRevision = valid ? cfg.revision : null;
 }
 async function savePower(payload) {
@@ -576,18 +890,22 @@ async function savePower(payload) {
 }
 byId('power-form').addEventListener('submit', e => {
   e.preventDefault();
-  if (!powerRevision || !confirm('Apply UPS monitoring preferences? Confirm the shunt and advisory threshold against the hardware.')) return;
+  const profile = byId('ups-profile').value;
+  if (!powerRevision || !confirm(profile === 'waveshare-c' ?
+    'Apply UPS monitoring preferences? Confirm the shunt and advisory threshold against the hardware.' :
+    'Save the configured UPS hardware? This does not change or verify the physical power supply.')) return;
   const optional = id => byId(id).value === '' ? null : Number(byId(id).value);
   savePower({action:'apply',revision:powerRevision,mode:byId('power-mode').value,
+    profile, nominal_capacity_mah:optional('ups-capacity'),
     shunt:byId('power-shunt').value,capacity_mah:1000,
-    interval:Number(byId('power-interval').value),warning_mv:optional('power-warning')});
+    interval:Number(byId('power-interval').value || 3),warning_mv:optional('power-warning')});
 });
 byId('power-restore').addEventListener('click', () => {
   if (powerRevision && confirm('Restore previous UPS monitoring preferences?'))
     savePower({action:'restore',revision:powerRevision});
 });
 let bridgeRevision = null, bridgeBusy = false;
-const bridgeIds = ['bridge-name','bridge-volume','bridge-save','bridge-restore'];
+const bridgeIds = ['bridge-name','bridge-volume','bridge-save','bridge-restore','bridge-export'];
 for (const id of bridgeIds.slice(0,2)) byId(id).addEventListener('input', () => {
   byId('bridge-result').textContent = '';
 });
@@ -637,6 +955,37 @@ function connectionBlock(s) {
   if (info?.clients > 0) return 'Disconnect the qFT8 client';
   if (info?.keyed === true) return 'Stop transmitting';
   return info?.maintenance_idle === true ? '' : (info?.maintenance_reason || 'Check qFT8 status and disable TX');
+}
+
+// Only the confirmed maintenance worker may disconnect clients. Configuration,
+// recovery and network operations keep the stricter connectionBlock checks.
+function maintenanceBlock(s) {
+  if (s.availability !== 'current') return 'Wait for fresh station status';
+  const info = known(s.information_server);
+  if (info?.keyed || info?.activity === 'transmitting') return 'Stop transmitting and disable TX';
+  if (info?.tx_armed) return 'Disable TX in qFT8';
+  if (info?.maintenance_safe === true) {
+    if (info.clients === 0) return connectionBlock(s);
+    if (info.clients !== 1 || known(s.bridge?.tcp_connections) !== 1 ||
+        known(s.bridge?.tcp_listener) !== true || known(s.bridge?.tcp_idle) !== false)
+      return 'Client readings disagree. Wait for fresh status and check Radio.';
+    return '';
+  }
+  if (info?.maintenance_safe === false) return info.client_closed ?
+    'Reconnect and disconnect normally in qFT8, then retry' :
+    'Disable TX, disconnect in qFT8 and check Radio for a fresh health report';
+  return connectionBlock(s);
+}
+
+function interruption(command) {
+  const after = {
+    reboot:'The Pi will restart. Reconnect after startup.',
+    shutdown:'The Pi will stay off until you restore power.',
+    restart:'The bridge will restart.',
+    rollback:'The previous appliance will be restored. Reload the console afterwards.'
+  }[command] || 'The appliance will attempt to restore the previous bridge state afterwards.';
+  return ' The bridge will stop and connected clients will be disconnected. '+after+
+    '\n\nConfirm RF is physically inhibited, TX is disabled and you have a recovery path.';
 }
 
 function sessionLabel(info) {
@@ -689,12 +1038,12 @@ function renderInstruments(strip,data,s) {
   const count = level == null ? 0 : Math.round((90 + level) * 32 / 90);
   for (let i=0; i<32; i++) {
     bars.append(svgNode('rect',{x:i*10,y:0,width:8,height:16,rx:2,
-      fill:i<27?'currentColor':'var(--brand-copper)',opacity:i<count?1:.19}));
+      fill:i<27 || (level != null && data.clipping)?'currentColor':'var(--brand-copper)',opacity:i<count?1:.19}));
   }
   const audioLabel = document.createElement("b");
   audioLabel.append("Audio in",readingButton("Audio in"));
   signal.append(audioLabel,bars,level == null ? 'No reading' : data.clipping ? 'Clipping' : numeric(level,1,' dBFS'));
-  if (sharing && data.clipping) signal.classList.add('armed');
+  if (level != null && data.clipping) signal.classList.add('clipping');
   strip.append(signal);
   const mode = live && sharing ? data.mode?.trim() : '';
   const period = mode?.toUpperCase()==='FT8' ? 15000 : mode?.toUpperCase()==='FT4' ? 7500 : null;
@@ -748,7 +1097,7 @@ function renderInstruments(strip,data,s) {
     tile('clock','Pi clock',!live || !known(s.clock) ? '—' : known(s.clock)==='yes'?'In sync':'Out of sync');
   }
   const tx = data?.keyed || data?.activity==='transmitting' ? 'On air' :
-    !sharing || data.tx_armed==null ? '—' : data.tx_armed ? 'Armed' : 'Disarmed';
+    data?.sdr_receiver && !data.tx_armed ? 'RX only' : !sharing || data.tx_armed==null ? '—' : data.tx_armed ? 'Armed' : 'Disarmed';
   const state = tile('power','TX',tx);
   if (tx==='On air'||tx==='Armed') state.className='armed';
   strip.append(stats);
@@ -805,6 +1154,41 @@ access.addEventListener('submit', async event => {
   }
 });
 
+// The collector owns measurement history; rendering never polls another source.
+function instrumentValue(reading) {
+  if (!reading || !['tx_sample','last_tx'].includes(reading.state) ||
+      !Number.isFinite(reading.value)) return '—';
+  return reading.value.toFixed(2).replace(/\.?0+$/, '') +
+    (reading.unit === 'ratio' ? ':1' : ' ' + reading.unit);
+}
+function instrumentState(reading, age=0) {
+  if (!reading) return 'Unknown';
+  if (['tx_sample','last_tx'].includes(reading.state)) {
+    const seconds = Math.max(0, Math.floor((reading.observed_age_s ?? 0)+age));
+    return (reading.state === 'tx_sample' ? 'TX sample' : 'Last TX') +
+      ' · seen ' + seconds + ' s ago';
+  }
+  return ({not_exposed:'Not exposed by qFT8',tx_only:'TX only · no sample',
+           stale:'Last TX expired', invalid:'Invalid report', unavailable:'No reading',
+           unknown:'Unknown'})[reading.state] || 'Unknown';
+}
+function renderRF(container, s, summary=false) {
+  const measurements = s.availability === 'current' ? s.radio_instruments : null;
+  container.replaceChildren();
+  const keys = summary ? ['power_w','swr'] : ['power_w','swr','voltage_v','current_a','input_power_w'];
+  const labels = {power_w:'RF output',swr:'SWR',voltage_v:'Radio supply voltage',
+                  current_a:'Radio supply current',input_power_w:'Radio input power'};
+  for (const key of keys) {
+    const el = document.createElement('div'), title=document.createElement('small');
+    const val=document.createElement('strong'), detail=document.createElement('small');
+    title.textContent = labels[key];
+    val.textContent = instrumentValue(measurements?.[key]);
+    detail.textContent = instrumentState(measurements?.[key], s.age_seconds || 0);
+    el.append(title,val,detail);
+    container.append(el);
+  }
+}
+
 function renderSession(s) {
   const data = s.availability === 'current' && known(s.information_server);
   const panel = byId('session'), strip = byId('session-overview');
@@ -841,6 +1225,15 @@ function renderSession(s) {
   const preview = headline.cloneNode(true);
   if (!/^(FT4|FT8)$/i.test(data.mode || "")) preview.querySelector("small")?.remove();
   strip.append(preview);
+  if (data.model) {
+    const radioIdentity = document.createElement('small');
+    radioIdentity.textContent = data.model;
+    strip.append(radioIdentity);
+  }
+  const rf = document.createElement('div');
+  rf.className = 'rf-instruments rf-summary';
+  renderRF(rf,s,true);
+  strip.append(rf);
   renderInstruments(strip,data,s);
   panel.append(headline);
   const grid = document.createElement('div');
@@ -859,7 +1252,7 @@ function renderSession(s) {
     meter.value = data.level_dbfs;
     meter.setAttribute('aria-label','Receive level in dBFS');
     const lane = document.createElement('div');
-    lane.className = 'rx-level';
+    lane.className = data.clipping ? 'rx-level clipping' : 'rx-level';
     lane.append(meter, numeric(data.level_dbfs,1,' dBFS') + (data.clipping ? ' · Clipping' : ''));
     panel.append(lane);
   }
@@ -882,6 +1275,7 @@ function renderSession(s) {
 
 function renderBridge(s) {
   renderSession(s);
+  renderRF(byId('radio-instruments'),s);
   const cards = byId('bridge-cards'); cards.replaceChildren();
   const live = s.availability === 'current';
   const b = live ? s.bridge : null;
@@ -902,15 +1296,157 @@ function renderBridge(s) {
 }
 
 const bridgePanel = document.querySelector('.bridge-config');
+let bridgeProfile, secretTimer;
+const advanced = byId('bridge-advanced');
+const optionField = key => byId('bo-'+key);
+function switchReceiver() {
+  const sdr = optionField('mode').value === 'sdr';
+  optionField('radio').hidden = sdr;
+  optionField('sdr').hidden = !sdr;
+  optionField('sdr').open = sdr;
+  byId('bridge-volume').closest('.field-row').hidden = sdr;
+}
+optionField('mode').onchange = switchReceiver;
+function clearSecret() {
+  clearTimeout(secretTimer);
+  optionField('secret').textContent = '';
+  optionField('show-password').textContent = 'Show bridge password';
+}
+optionField('secret').closest('details').addEventListener('toggle', e=>{if(!e.target.open) clearSecret();});
+document.addEventListener('visibilitychange', clearSecret);
+window.addEventListener('pagehide', clearSecret);
+function fillOptions(cfg) {
+  advanced.hidden = !cfg.advanced;
+  optionField('reset').hidden = !cfg.advanced;
+  optionField('notice').textContent = cfg.advanced ? '' :
+    'Extended options require the managed launcher and dedicated bridge 3.50 or 3.51.';
+  if (!cfg.advanced) return;
+  optionField('receiver').replaceChildren(...cfg.receivers.map(key => new Option(key,key)));
+  for (const [key,value] of Object.entries(cfg.options)) {
+    const el = optionField(key);
+    if (typeof value === 'boolean') el.checked = value;
+    else el.value = Array.isArray(value) ? value.join('\n') : value;
+  }
+  optionField('sdr_serial').disabled = cfg.sdr_serial_supported !== true;
+  optionField('key-status').textContent = cfg.has_key ? 'Read key saved' : 'No read key saved';
+  optionField('key').value = '';
+  optionField('remove').checked = false;
+  byId('bridge-preview').textContent = 'Saved arguments\n'+cfg.arguments.map(v =>
+    /\s/.test(v) ? JSON.stringify(v) : v).join(' ');
+  switchReceiver();
+}
+optionField('reset').onclick = () => {
+  if (!bridgeProfile?.defaults || bridgeBusy) return;
+  if (!confirm('Reset extended settings and remove the API key? Name, bridge password and TX audio stay unchanged. Apply changes to restart.')) return;
+  fillOptions({...bridgeProfile, options:bridgeProfile.defaults});
+  optionField('remove').checked = true;
+};
+function readOptions() {
+  const options = {};
+  for (const [key,value] of Object.entries(bridgeProfile.options)) {
+    const el = optionField(key);
+    options[key] = typeof value === 'boolean' ? el.checked :
+      typeof value === 'number' ? Number(el.value) :
+      Array.isArray(value) ? el.value.split('\n').map(s=>s.trim()).filter(Boolean) : el.value.trim();
+  }
+  return options;
+}
+function delta(target) {
+  const current = bridgeProfile.options;
+  if (!current) return '';
+  const changes = Object.entries(target.options || {}).filter(([k,v]) =>
+    JSON.stringify(current[k]) !== JSON.stringify(v));
+  return changes.map(([k,v])=>'\n'+k.replaceAll('_',' ')+': '+JSON.stringify(v)).join('')+
+    (target.key === undefined ? '' : target.key ? '\nReplace API key' : '\nRemove API key');
+}
+for (const action of ['devices','version','receivers','help','show-password','new-password']) {
+  optionField(action).onclick = async () => {
+    if (bridgeBusy || !bridgeRevision) return;
+    const result = byId('bridge-result');
+    const visible = optionField('secret').textContent;
+    clearSecret();
+    if (action === 'show-password' && visible) return;
+    const risk = action.endsWith('password');
+    const warning = risk ? 'Anyone monitoring HTTP can see the password. Use only an isolated network.\n' : '';
+    const interruption = ['devices','new-password'].includes(action) ?
+      'This restarts the bridge. Physically inhibit RF, disable TX and disconnect clients.\n' : '';
+    if (!confirm(warning+interruption+optionField(action).textContent+'?')) return;
+    const payload = {action,revision:bridgeRevision,confirmed:true};
+    if (risk) payload.risk = true;
+    bridgeBusy = advanced.disabled = true;
+    optionField('output').textContent = '';
+    result.textContent = 'Checking the installed bridge…';
+    try {
+      const r = await fetch('/api/settings/bridge',{method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify(payload),signal:AbortSignal.timeout(185000)});
+      const data = await r.json();
+      if (!r.ok) throw Error(data.error || 'Bridge action failed.');
+      result.textContent = '';
+      if (action === 'show-password' && bridgePanel.open && !document.hidden) {
+        optionField('secret').textContent = data.secret;
+        optionField(action).textContent = 'Hide password';
+        secretTimer = setTimeout(clearSecret,15000);
+      } else if (action === 'new-password') {
+        result.textContent = data.output;
+        bridgeRevision = null;
+        for (const id of bridgeIds) byId(id).disabled = true;
+      } else optionField('output').textContent = data.output || '';
+    } catch(e) { result.textContent = e.message; }
+    finally { bridgeBusy = false; advanced.disabled = !bridgeRevision; }
+  };
+}
+byId('bridge-inspect').onclick = () => {
+  const details = byId('bridge-details');
+  details.hidden = !details.hidden;
+  byId('bridge-inspect').setAttribute('aria-expanded', String(!details.hidden));
+};
+byId('bridge-export').onclick = () => {
+  if (!bridgeProfile || bridgeBusy) return;
+  // Positive list only. Never serialise a response, revision or discovery name.
+  const safe = {schema:bridgeProfile.schema?.version ?? null, tx_volume:bridgeProfile.tx_volume};
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(new Blob([JSON.stringify(safe,null,2)],{type:'application/json'}));
+  link.download = 'bridge-settings.json';
+  link.click();
+  setTimeout(()=>URL.revokeObjectURL(link.href),60000);
+};
+function describeBridge(cfg) {
+  return cfg.name + ' · ' + (cfg.options?.mode==='sdr' ? cfg.options.receiver+' · Receive only' : cfg.tx_volume + '% TX audio');
+}
 async function saveBridge(payload) {
   if (bridgeBusy) return;
   const reading = payload.action === 'read';
   if (!reading) {
-    if (!bridgeRevision || !confirm((payload.action === 'restore' ? 'Restore previous settings' : 'Apply changes') +
-        ' and restart qFT8? Confirm RF is physically inhibited, TX is disabled and all clients are disconnected. Check audio drive before transmitting.')) return;
+    if (!bridgeRevision || !bridgeProfile) return;
+    const restore = payload.action === 'restore';
+    const target = restore ? bridgeProfile.previous : payload;
+    if (target && target.name === bridgeProfile.name && target.tx_volume === bridgeProfile.tx_volume && !restore && !delta(target)) {
+      byId('bridge-result').textContent = 'Already installed. No restart needed.';
+      return;
+    }
+    const summary = target ? describeBridge(target) : 'Previous settings';
+    const c = target?.options;
+    if (c && (c.outside || !c.encryption || c.access !== 'device' || (c.mode==='sdr' && c.bias_tee))) {
+      const warnings = [
+        c.outside && 'Bridge accepts clients outside the LAN. Use a long password.',
+        !c.encryption && 'Audio and commands will travel unencrypted. Match the client.',
+        c.access !== 'device' && 'The status API will be accessible beyond this Pi: '+c.access+'.',
+        c.mode==='sdr' && c.bias_tee && 'DC on antenna input. Check compatibility before enabling.'
+      ].filter(Boolean);
+      if (!confirm(warnings.join('\n')+'\nConfirm these settings?')) return;
+      payload.risk = true;
+    }
+    if (!confirm((restore ? 'Restore previous settings' : 'Apply changes') +
+        ' and restart qFT8?\n\nFrom ' + describeBridge(bridgeProfile) + '\nTo ' + summary + (target ? delta(target) : '') + (restore ? '\nRestore the previous API credential too.' : '') +
+        '\n\nConfirm RF is physically inhibited, TX is disabled and all clients are disconnected. Check audio drive before transmitting.')) return;
     payload.confirmed = true;
   }
   bridgeBusy = true;
+  advanced.disabled = true;
+  clearSecret();
+  bridgeProfile = null;
+  byId('bridge-installed').textContent = '';
+  byId('bridge-preview').textContent = '';
   const result = byId('bridge-result');
   result.textContent = reading ? 'Reading settings…' : 'Checking the station and restarting qFT8…';
   for (const id of bridgeIds) byId(id).disabled = true;
@@ -918,29 +1454,52 @@ async function saveBridge(payload) {
     const r = await fetch('/api/settings/bridge',{method:'POST',headers:{'Content-Type':'application/json'},
       body:JSON.stringify(payload),signal:AbortSignal.timeout(185000)});
     const cfg = await r.json();
-    if (!r.ok || !cfg.revision) throw Error(cfg.error || 'Reopen Bridge settings to check the installed values.');
+    if (!r.ok || !cfg.revision) throw Error(cfg.error || 'Reopen Bridge Configuration to check the installed values.');
     bridgeRevision = cfg.revision;
+    bridgeProfile = cfg;
+    byId('bridge-installed').textContent = 'Installed · ' + describeBridge(cfg);
+    if (cfg.schema?.version === 1) {
+      const {name,tx_volume} = cfg.schema;
+      byId('bridge-name').maxLength = name.limit;
+      byId('bridge-volume').min = tx_volume.min;
+      byId('bridge-volume').max = tx_volume.max;
+      byId('bridge-preview').textContent = 'Schema 1 · ' + name.option + ' [hidden] ' +
+        tx_volume.option + ' ' + cfg.tx_volume;
+    } else {
+      byId('bridge-preview').textContent = 'Schema unavailable. Check the worker version.';
+    }
     byId('bridge-name').value = cfg.name;
     byId('bridge-volume').value = cfg.tx_volume;
+    fillOptions(cfg);
+    advanced.disabled = !cfg.advanced;
     for (const id of bridgeIds) byId(id).disabled = false;
     byId('bridge-restore').disabled = !cfg.can_restore;
     result.textContent = reading ? '' : 'Settings applied. Bridge listener verified. Check audio before enabling TX.';
   } catch(e) {
     bridgeRevision = null;
-    result.textContent = e.message + ' Close and reopen Bridge settings to reload.';
+    result.textContent = e.message + ' Close and reopen Bridge Configuration to reload.';
   } finally { bridgeBusy = false; }
 }
 bridgePanel.addEventListener('toggle', () => {
+  clearSecret();
+  optionField('key').value = '';
+  optionField('output').textContent = '';
   if (bridgePanel.open) saveBridge({action:'read'});
 });
 byId('bridge-form').addEventListener('submit', e => {
   e.preventDefault();
   const name = byId('bridge-name').value.trim(), tx_volume = Number(byId('bridge-volume').value);
-  if (!/^[A-Za-z0-9 ._-]{1,64}$/.test(name)) {
-    byId('bridge-result').textContent = 'Use 1–64 letters, numbers, spaces, dots, underscores or hyphens.';
+  if (name.startsWith('-') || !/^[A-Za-z0-9 ._-]{1,64}$/.test(name)) {
+    byId('bridge-result').textContent = 'Use 1–64 letters, numbers, spaces, dots, underscores or hyphens. Start without a hyphen.';
     return;
   }
-  saveBridge({action:'apply',revision:bridgeRevision,name,tx_volume});
+  const payload = {action:'apply',revision:bridgeRevision,name,tx_volume};
+  if (bridgeProfile?.advanced) {
+    payload.options = readOptions();
+    if (optionField('remove').checked) payload.key = '';
+    else if (optionField('key').value) payload.key = optionField('key').value;
+  }
+  saveBridge(payload);
 });
 byId('bridge-restore').onclick = () => saveBridge({action:'restore',revision:bridgeRevision});
 byId('install-log').onclick = async () => {
@@ -960,7 +1519,7 @@ let loadedRevision;
 const software = {
   os: ['Raspberry Pi OS','chip','Install package updates for this OS release? Services may restart. Keep a current backup.'],
   bridge: ['qFT8','bridge','Install the latest stable ARM64 build from the qFT8 author? The bridge will restart.'],
-  appliance: ['qFT8PiBridge','overview','Install the checked appliance version? The console and active display will restart.']
+  appliance: ['qFT8PiBridge','overview','Install this revision? Switching releases can install older software. The console and active display will restart.']
 };
 let updateBusy = false;
 let lastUpdates = {};
@@ -1003,9 +1562,16 @@ for (const [key,[name,symbol]] of Object.entries(software)) {
   apply.onclick = () => requestUpdate(key,true);
 }
 
+function operatorUpdateAllowed(s) {
+  const info = known(s?.information_server);
+  return s?.availability === 'current' && info?.operator_update === true &&
+    info.keyed === false && !info.tx_armed && info.activity !== 'transmitting';
+}
 let forceWaiting = false;
 function renderUpdates(s) {
   lastUpdates = s;
+  byId('bridge-runtime').textContent = s.availability === 'current' && s.qft8_version ?
+    ['qFT8 ' + s.qft8_version,s.qft8_distribution].filter(Boolean).join(' · ') : 'Version unavailable';
   const info = s.availability === 'current' && s.updates;
   const jobs = info?.jobs || {};
   if (info?.commit && !loadedRevision) loadedRevision = info.commit;
@@ -1017,11 +1583,13 @@ function renderUpdates(s) {
   byId('refresh-console').hidden = !info?.commit || info.commit === loadedRevision;
   const active = Object.keys(software).find(key=>['checking','installing'].includes(jobs[key]?.state));
   const pending = updateBusy || Boolean(active);
-  const blocked = connectionBlock(s);
+  const blocked = maintenanceBlock(s);
   for (const [key,view] of Object.entries(updatePanels)) {
     const job = jobs[key] || {};
     view.panel.hidden = false;
-    const installed = {os:info?.os_name,bridge:s.qft8_version,
+    view.panel.setAttribute('aria-busy',String(['installing','checking'].includes(job.state)));
+    view.panel.dataset.state = job.state || 'unknown';
+    const installed = {os:info?.os_name,bridge:[s.qft8_version,s.qft8_distribution].filter(Boolean).join(' · '),
       appliance:[s.appliance_version,info?.commit].filter(Boolean).join(' · ')}[key];
     view.version.textContent = info && installed ? installed : '';
     const messages = {current:key === 'bridge' ? 'Up to date' : key === 'os' ? 'No eligible upgrades' : 'Up to date',ready:job.label+' available',checking:'Checking…',
@@ -1032,7 +1600,9 @@ function renderUpdates(s) {
     if (job.state === 'ready' && info.enabled) {
       const reason = active ? software[active][0] + ' maintenance in progress' :
         updateBusy ? 'Waiting for station' : blocked;
-      if (reason) status += ' · ' + reason;
+      if (key === 'appliance' && !active && !updateBusy && blocked && operatorUpdateAllowed(s))
+        status += ' · Limited client status. Force update can disconnect the client.';
+      else if (reason) status += ' · '+reason;
     }
     if (view.state.textContent !== status) view.state.textContent = status;
     view.check.disabled = !info?.enabled || pending;
@@ -1041,8 +1611,8 @@ function renderUpdates(s) {
     if (view.force) {
       view.force.textContent = forceWaiting ? 'Cancel wait' : job.state === 'ready' ? 'Force update' : 'Force check';
       view.force.disabled = !forceWaiting && (!info?.enabled || updateBusy ||
-        (job.state === 'ready' && Boolean(blocked)));
-      view.recover.disabled = !info?.enabled || updateBusy || Boolean(blocked);
+        (job.state === 'ready' && Boolean(blocked) && !operatorUpdateAllowed(s)));
+      view.recover.disabled = !info?.enabled || pending || Boolean(connectionBlock(s));
     }
   }
 }
@@ -1053,16 +1623,20 @@ async function requestUpdate(key, install, force=false, recover=false) {
   const job = lastUpdates.updates.jobs[key] || {};
   const payload = {component:key,action:install ? 'install' : 'check'};
   if (recover) {
-    if (!confirm('Restore the previous appliance after an interrupted update? Disable TX and disconnect clients first.')) return;
+    if (!confirm('Restore the previous appliance after an interrupted update? Physically inhibit RF, disable TX and disconnect clients first.')) return;
     Object.assign(payload,{action:'recover',confirmed:true});
   }
   if (force && !install && !confirm('Wait up to three minutes to check for updates? No update will be installed.')) return;
   if (install) {
     const [name,,question] = software[key];
     const wait = force ? 'Wait up to three minutes for other work to finish. Keep this page open.\n\n' : '';
-    if (!confirm(wait+name+' · '+job.label+'\n\n'+question+
-      '\n\nConfirm the station is idle, TX is disabled, clients are disconnected and you have a recovery path.')) return;
+    const runtime = key === 'bridge' ? '\nThe dedicated bridge may install OpenJDK 21 Headless via APT. OS packages are not rolled back.' : '';
+    const ordered = force && key === 'appliance' && operatorUpdateAllowed(lastUpdates);
+    const notice = ordered ? 'Operator override. Client activity or arming may be unavailable. The bridge will disconnect clients, including any that reconnect. They may reconnect after restart. Confirm automatic TX is disabled on every client and RF is physically inhibited until verification.\n\n' : '';
+    if (!confirm(notice+wait+name+' · '+job.label+'\n\n'+question+runtime+
+      interruption('install'))) return;
     Object.assign(payload,{confirmed:true,revision:job.revision});
+    if (ordered) payload.rf_inhibited=true;
   }
   updateBusy = true;
   view.feedback.textContent = '';
@@ -1084,7 +1658,7 @@ async function requestUpdate(key, install, force=false, recover=false) {
       renderUpdates(lastUpdates);
       view.feedback.textContent = result.error + ' Waiting for access…';
       await new Promise(resolve=>setTimeout(resolve,3000));
-      if (!forceWaiting || performance.now() >= deadline || (install && connectionBlock(lastUpdates))) {
+      if (!forceWaiting || performance.now() >= deadline || (install && maintenanceBlock(lastUpdates) && !(payload.rf_inhibited && operatorUpdateAllowed(lastUpdates)))) {
         view.feedback.textContent = !forceWaiting ? 'Wait cancelled' : 'Wait ended. Check station status.';
         return;
       }
@@ -1109,8 +1683,9 @@ function renderTools(s) {
   const allowed = live && u.enabled && s.identity?.browser_write;
   const block = live ? connectionBlock(s) : 'Waiting for station';
   const recovery = known(s.recovery);
-  const idleActions = ['restart','reboot','shutdown','hotspot','join','rollback','clock'];
-  byId('station-block').textContent = block;
+  const safety = maintenanceBlock(s);
+  byId('station-block').textContent = safety;
+  byId('network-block').textContent = block;
   byId('keep').hidden = !live || !s.network_trial;
   byId('collect').disabled = collecting;
   byId('about').textContent = [s.appliance_version && 'qFT8PiBridge '+s.appliance_version,
@@ -1134,7 +1709,8 @@ function renderTools(s) {
       button.hidden = !u.previous;
       button.textContent = 'Restore '+u.previous;
     }
-    button.disabled = !allowed || managing || (idleActions.includes(action) && !!block) ||
+    button.disabled = !allowed || managing || (['hotspot','join','clock'].includes(action) && !!block) ||
+      (['restart','reboot','shutdown','rollback'].includes(action) && !!safety) ||
       (['join','forget'].includes(action) && !list.value) ||
       (['hotspot','rename'].includes(action) && recovery?.mode !== 'lan') ||
       (action === 'clock' && known(s.clock) === 'yes') || !byId('working').hidden;
@@ -1175,52 +1751,14 @@ for (const button of document.querySelectorAll('[data-command]')) button.onclick
     if (payload.password.length < 8) { feedback.textContent = 'Use 8–63 characters.'; return; }
   }
   const message = ['channel','save','rename','forget'].includes(command) ? '' :
+    ['restart','reboot','shutdown','rollback'].includes(command) ? interruption(command) :
     ' Disable TX and disconnect radio clients first.';
   const switching = ['hotspot','join'].includes(command) ? ' You will need to reconnect and confirm within two minutes.' : '';
   if (!confirm(button.textContent+'?'+message+switching)) return;
   byId('wifi-key').value = '';
   operate(payload);
 };
-let qrTimer, qrGeneration=0, collecting=false;
-function clearCode() {
-  qrGeneration++;
-  clearTimeout(qrTimer);
-  const image = byId('join-code');
-  if (image.src) URL.revokeObjectURL(image.src);
-  image.removeAttribute('src');
-  image.hidden = byId('hide-qr').hidden = true;
-  byId('qr-note').textContent = '';
-}
-async function code(wifi) {
-  clearCode();
-  const generation = qrGeneration;
-  const recovery = known(lastUpdates.recovery);
-  const note = byId('qr-note');
-  let text = location.origin+'/';
-  if (wifi) {
-    if (!recovery?.ssid) { note.textContent='Hotspot unavailable'; return; }
-    const key = byId('qr-key').value;
-    if (!key) { byId('qr-key').focus(); note.textContent='Enter the current hotspot password.'; return; }
-    byId('qr-key').value = '';
-    const escape = s=>s.replace(/[\\;,:"]/g,'\\$&');
-    text = 'WIFI:T:WPA;S:'+escape(recovery.ssid)+';P:'+escape(key)+';;';
-  }
-  try {
-    const r = await post('qr',{text});
-    if (!r.ok) throw new Error();
-    const blob = await r.blob();
-    if (generation !== qrGeneration) return;
-    const image = byId('join-code');
-    image.src = URL.createObjectURL(blob);
-    image.hidden = byId('hide-qr').hidden = false;
-    note.textContent = wifi ? 'Uses the password you entered. Hide after scanning.' : text;
-    qrTimer = setTimeout(clearCode,60000);
-  } catch { note.textContent = 'QR unavailable'; }
-}
-byId('wifi-qr').onclick = () => code(true);
-byId('console-qr').onclick = () => code(false);
-byId('hide-qr').onclick = clearCode;
-document.addEventListener('visibilitychange',()=>{ if (document.hidden) clearCode(); });
+let collecting=false;
 const hardwareCase = byId('hardware-case');
 const hardwareDownload = byId('hardware-download');
 function clearHardwareReport() {
@@ -1285,11 +1823,9 @@ byId('recover-radio').onclick = () => document.querySelector('[data-command="res
 function renderField(s) {
   const restart = document.querySelector('[data-command="restart"]');
   byId('recover-radio').disabled = restart.disabled;
-  const info = known(s.information_server);
   const reason = byId('station-block').textContent;
-  byId('recovery-reason').textContent = info?.client_closed ?
-    'Client closed. Reconnect, then use Disconnect in qFT8. Wait for the bridge to report idle.' :
-    reason || (restart.disabled ? 'Waiting for station controls' : 'Station idle. Disable TX before restarting.');
+  byId('recovery-reason').textContent = reason || (restart.disabled ?
+    'Waiting for station controls' : 'Restart disconnects clients. Disable TX and physically inhibit RF first.');
 
   const live = s.availability === 'current';
   const cfg = s.lighting;
@@ -1395,7 +1931,9 @@ function render(s) {
       flags.some((flag,i) => faults.children[i].textContent !== flag)) {
     faults.replaceChildren(...flags.map(f=>{
       const badge = document.createElement('span');
-      badge.append(icon('missing'),f);
+      badge.dataset.state = ['Bridge fault','CAT fault','Audio fault','Client link lost'].includes(f)
+        ? 'fault' : ['Previous link loss','Client closed connection'].includes(f) ? 'history' : 'warning';
+      badge.append(icon(badge.dataset.state === 'history' ? 'clock' : 'missing'),f);
       return badge;
     }));
   }
@@ -1442,9 +1980,8 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) { re
 const fieldHelp = {
   'fallback-delay':'How long to wait for a connection before starting the recovery hotspot. Allow more time if your router starts slowly.',
   'retry-delay':'An automatic hotspot may retry home Wi-Fi when idle with nobody joined. Never leaves that hotspot running until you switch.',
-  'qr-key':'Enter the current hotspot password to make a join code. Anyone who sees it can join. Hide the code after scanning.',
   'hardware-case':'Choose the symptom that best describes this setup. It labels the hardware report and changes no settings.',
-  channel:'Stable follows final releases. Beta includes release candidates. Development follows changes on main. Save the channel, then check for updates.',
+  channel:'Choose Current Release for everyday use or Beta Release to test changes. Save the channel, then check for updates.',
   'hotspot-name':'The network name phones and laptops see when the Pi provides Wi-Fi. Reconnect using the new name after renaming.',
   'wifi-list':'Choose a network saved in this console. Join switches to it. Forget removes its saved connection.',
   'wifi-name':'Enter the exact Wi-Fi name, including spaces and capital letters. Saving an existing name replaces its details.',
@@ -1454,8 +1991,8 @@ const fieldHelp = {
   repeat:'Type the same new password again to catch typing mistakes before saving.',
   'identity-name':'The name shown in the console. Changing this label leaves the Pi network address unchanged.',
   'identity-call':'Optional text for the station display. Leave it empty to keep your callsign off the screen.',
-  'display-page':'Automatic rotates the small panel and keeps a dashboard on HDMI. Choose Network to show connection details and available QR codes.',
-  'display-interval':'Time on each rotating page. QR codes get at least eight seconds. The HDMI dashboard stays in place.',
+  'display-page':'Automatic rotates the small panel and keeps a dashboard on HDMI. Choose Network to show connection details.',
+  'display-interval':'Time on each rotating page. The HDMI dashboard stays in place.',
   'hw-mode':'Installed screen uses the local hardware profile. Virtual image writes a preview. Screen off stops output. Keep the console open when changing this.',
   'hw-origin':'Choose the visible part of a 240 × 240 TFT. Use the installed profile unless the picture is shifted or cropped.',
   'hw-grid':'Temporarily show corner marks to check alignment. Clear this option and apply again to restore status.',
@@ -1463,6 +2000,8 @@ const fieldHelp = {
   'hw-width':'Width of the virtual preview in pixels. This setting leaves physical screens unchanged.',
   'hw-height':'Height of the virtual preview in pixels. Match the target aspect ratio.',
   'hw-custom':'Choose what each physical gesture does. Clear this option to use the installed button map.',
+  'ups-profile':'Select unmonitored external power, locally commissioned Waveshare, or X306 V1.3. Selection is not physical detection.',
+  'ups-capacity':'Optional nameplate capacity in mAh for X306 V1.3; not measured by the Pi.',
   'power-mode':'Pause readings when the battery monitor is disconnected. Resume monitoring to see charge and warnings.',
   'power-shunt':'Use the installed profile unless you know the resistor marking. An incorrect value distorts current and power readings.',
   'power-interval':'Seconds between sensor readings. A shorter interval responds sooner to changes.',
@@ -1481,8 +2020,6 @@ for (const [key,name] of gestures) {
 }
 for (const task of document.querySelectorAll('.station-switch button')) {
   task.onclick = () => {
-    clearCode();
-    byId('qr-key').value = '';
     for (const other of document.querySelectorAll('.station-switch button')) {
       other.setAttribute('aria-pressed',String(other === task));
       byId(other.getAttribute('aria-controls')).hidden = other !== task;
@@ -1527,6 +2064,14 @@ guide.addEventListener('toggle', () => {
   if (!guide.matches(':popover-open')) setHelpAnchor(null);
 });
 for (const field of document.querySelectorAll('section input, section select')) {
+  if (field.dataset.hint) fieldHelp[field.id] = field.dataset.hint;
+  if (field.closest("#paper")) {
+    fieldHelp[field.id] = {
+      'ep-choice':'Choose a compatible reading for the selected area. Off leaves it blank. Unavailable readings can return when telemetry resumes.',
+      'ep-interval':'How often to check for visible changes. Shorter intervals can use more power. Panel protection takes priority.',
+      'ep-flip':'Rotate the physical image by half a turn for an inverted enclosure.'
+    }[field.id];
+  }
   const label = field.labels[0], title = label.textContent.trim();
   const row = document.createElement('div'), heading = document.createElement('div');
   row.className = 'field-row';
@@ -1551,18 +2096,18 @@ const readingHelp = {
   Network:'A local connection lets you open the console. Internet access is separate.',
   'Wi-Fi':'Received strength in dBm. A less negative number is stronger. In hotspot mode the count is the number of devices joined.',
   Hotspot:'Standby means the fallback is ready. Active means the Pi is providing a network.',
-  'Station controls':'Restart bridge affects only qFT8. Restart appliance reboots the Pi. Shut down stops the Pi. Disable TX and disconnect clients first.',
-  'Portable hotspot':'Start hotspot changes the Pi network. Console QR shares access to this console. Hotspot QR lets a phone join the hotspot. Keep the join code private.',
+  'Station controls':'Restart bridge affects only qFT8. Restart appliance reboots the Pi. Shut down stops the Pi. Physically inhibit RF and disable TX first. Clients will lose their connection.',
+  "Portable hotspot":"Start hotspot changes the Pi network. Connect using the saved password, then open the Pi address on port 8080.",
   'Offline clock':'Copy time from this device only if its clock is accurate. The qFT8 client keeps a separate clock.',
   'Network recovery':'Choose how long to wait before fallback and when to retry home Wi-Fi. Save the two delays together.',
   'Recent connections':'Changes of connection type since the console started. Times use this browser’s local clock.',
   'Raspberry Pi':'Check the board, temperature and free space before maintenance.',
   'Hardware check':'Export a snapshot of the detected equipment. Review it before sharing.',
   'Report a problem':'This bundle includes recent events. Remove sensitive information before sharing.',
-  'Bridge recovery':'Disconnect normally before restarting. A lost client link may require a reconnect first.',
+  'Bridge recovery':'Disable TX and physically inhibit RF. If the client link was lost, reconnect and disconnect normally before retrying.',
   'Recent battery flow':'Up to ten one-minute samples of power through the battery. Battery steady means little or no net flow. Charger input and total system load are not measured.',
   'Installation history':'Recent update outcomes, newest first. Check the running revision after an installation.',
-  qFT8PiBridge:'The console and station services. A force check retries a busy installer. Force update waits for exclusive access and still checks station safety. Recover appliance restores a previous working installation when available.',
+  qFT8PiBridge:'The console and station services. A force check retries a busy installer. Force update can interrupt a reconnecting client after physical RF inhibition. The worker checks bridge health and TX again. Recover appliance restores a previous working installation when available.',
   qFT8:'The radio bridge on this Pi. This update leaves the client on your phone or computer unchanged.',
   'Raspberry Pi OS':'Eligible packages within the current operating system release. A restart may be required.',
   'Radio computer':'The Raspberry Pi board running this appliance.',
@@ -1585,7 +2130,7 @@ const readingHelp = {
   'Audio out':'Playback to the radio. An open stream alone does not mean transmission.',
   Serial:'The serial port carries control messages between the bridge and radio.',
   Encryption:'Applies to the qFT8 connection only. The web console uses unencrypted HTTP.',
-  Client:'A qFT8 device connected to this bridge. Disconnect in qFT8 before maintenance.',
+  Client:'A qFT8 device connected to this bridge. Confirmed maintenance may end a receive session.',
   Connection:'A TCP connection alone cannot confirm a live radio session.',
   CAT:'Computer control of the radio. Check the serial connection if the dial reading stops updating.',
   'Client version':'The version on the connected phone, tablet or computer. The bridge has its own version.',

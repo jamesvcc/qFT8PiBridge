@@ -49,6 +49,8 @@ SERVICE = "qft8-display.service"
 
 
 def validate(page, interval):
+    if page in ("join", "console"):
+        page = "network"
     if page not in PAGES or type(interval) is not int or not 3 <= interval <= 60:
         raise ValueError("Select a supported page and a rotation interval of 3-60 seconds.")
     return {"page": page, "interval": interval}

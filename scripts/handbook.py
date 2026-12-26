@@ -50,10 +50,11 @@ STATES = {'modes':'Waiting for client|Bridge only|Radio unavailable|Connected|Id
           'instruments':'Armed|Disarmed|Clipping|On air|No reading|Even|Odd',
           'power-controls':'Sampling|Tracking|Charging|Checking charge|Battery steady|Setup|Low voltage',
           'offers':'Checking|Installing|Up to date|No eligible upgrades|Check again|Installed|Restart required|Failed'}
-EXTRA = {'#skip-workspace':'preferences',**dict.fromkeys(('#task-checks','#task-links','#task-controls','#task-support'),'station'),'#hardware-download':'hardware-check','#keep':'wifi','#refresh-console':'overview','#overview-power':'power','#hide-qr':'field',
+EXTRA = {'[data-view=terminal]':'terminal','#bridge-inspect':'preferences','#bridge-export':'preferences','#skip-workspace':'preferences',**dict.fromkeys(('#task-checks','#task-links','#task-controls','#task-support'),'station'),'#hardware-download':'hardware-check','#keep':'wifi','#refresh-console':'overview','#overview-power':'power',
          '#download':'support','/manual':'start','/licence':'support',
          'https://github.com/jamesvcc/qFT8PiBridge/releases':'offers'}
-for i,c in enumerate('radio support wifi settings settings display screens screens power-controls preferences'.split()):
+EXTRA["/manual#screens"]="screens"
+for i,c in enumerate('radio support wifi settings settings display screens screens screens power-controls preferences'.split()):
     EXTRA[f'summary-{i}']=c
 
 
@@ -96,7 +97,7 @@ def console_inventory(ui, interactive, chapters, views):
         require(all(field in js for field in fields.values()),ref+' fields changed')
         require(any(v['chapter']==ref for v in views),ref+' has no illustration')
     settings={}
-    for field in ui.select('input,select'):
+    for field in ui.select('input,select,textarea'):
         name=field['id']
         settings[name]={'chapter':interactive['#'+name],
                         'limits':{k:field[k] for k in ('type','min','max','maxlength','minlength','step')
@@ -123,8 +124,13 @@ def compile_book():
     for shot in views:
         controls.update(dict.fromkeys(shot['notes'],shot['chapter']))
     ui=BeautifulSoup((ROOT/'web/index.html').read_text(),'html.parser')
+    controls.update({'#'+el['id']:'preferences' for el in ui.select('#bridge-advanced [id]')})
+    for i,summary in enumerate(ui.select('summary')):
+        if summary.find_parent(id='bridge-advanced'):
+            controls['summary-'+str(i)]='preferences'
+    controls['#bo-reset']='preferences'
     interactive={}
-    for el in ui.select('button, input, select, summary, a'):
+    for el in ui.select('button, input, select, textarea, summary, a'):
         key=f'[data-view={el["data-view"]}]' if el.has_attr('data-view') else None
         if el.has_attr('id'):
             key='#'+el['id']
@@ -166,7 +172,7 @@ def compile_book():
                 continue
             figure+=1
             title2=escape(v['title'])
-            small=int(v['file'][5:7])>=22
+            small=22<=int(v['file'][5:7])<60
             items=''.join('<li>'+escape(t)+'</li>' for t in v['notes'].values())
             notes='<ol>'+items+'</ol>' if items else ''
             kind='compact' if small else 'plate'
@@ -187,7 +193,7 @@ def compile_book():
 <link rel="icon" href="favicon.png" type="image/png">
 <link rel="stylesheet" href="guide.css"><script defer src="guide.js"></script></head>
 <body><a href="#reading" class="skip">Skip to article</a>
-<header><h1><a href="#start">qFT8PiBridge</a></h1> <span>{VERSION} · Field edition</span>
+<header><h1><a href="#start">qFT8PiBridge</a></h1> <span>{VERSION} · {"Field edition" if "-" in VERSION else "Release edition"}</span>
 <button hidden id="menu" aria-controls="contents" aria-expanded="false">Chapters</button></header>
 <div class="layout"><nav id="contents" aria-label="Chapters">
 <label hidden id="finder">Search the manual<input type="search" id="query"></label>

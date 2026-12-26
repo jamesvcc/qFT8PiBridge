@@ -25,3 +25,5 @@ Select the R010 preset during installation for the Waveshare C. See [Power and b
 - A low-voltage advisory, lost calibration, changed preferences or a clock discontinuity invalidate tracking. Three consecutive low discharging readings are still required for an advisory.
 - A short service restart on the same boot can recover the counter with matching hardware and preferences. It counts as a gap. A reboot or a separate stop and start triggers a fresh automatic estimate.
 - Load confidence starts low. A continuous 45-second window within 25% of its mean can reach medium. A 60-second window within 10% can reach high. Gaps, restarts or a charging pulse cap confidence at low for the session. This rating cannot verify the battery capacity. A missing estimate has no confidence rating.
+
+For the non-sensor Geekworm X306 V1.3 see [autonomous installation and field tests](X306-V1.3.md). Do not use the Waveshare probe or I²C settings for X306.
