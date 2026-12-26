@@ -2,7 +2,7 @@
 
 ## 1.1.0-beta.10 · 26 December 2026 · Field test only
 
-Review dedicated Bridge 3.51, preserve existing settings, and gate its SDR serial-number option. Add read-only, session-scoped RF output and SWR samples, distinctly labelled last TX history, radio identity and configurable Radio Face RF complications. Supply voltage/current are not exposed in the verified API. The owner reports the 3.51 connectivity correction; physical telemetry, display, upgrade and resource qualification are outstanding. See the [capability register](docs/architecture/RADIO_TELEMETRY.md). Existing known issues remain open.
+Review dedicated Bridge 3.51, preserve existing settings, and gate its SDR serial-number option. Add read-only, session-scoped RF output and SWR samples, distinctly labelled last TX history, radio identity and configurable Radio Face RF complications. Supply voltage/current are not exposed in the verified API. The owner reports the 3.51 connectivity correction; physical telemetry, display, upgrade and resource qualification are outstanding. See the [capability register](docs/architecture/RADIO_TELEMETRY.md). Owner authorised this field-test publication on 26 December 2026 with physical and independent qualification and the separate field preset still outstanding. Known issues: [#57](https://github.com/jamesvcc/qFT8PiBridge/issues/57) status throttling during maintenance; [#37](https://github.com/jamesvcc/qFT8PiBridge/issues/37) local name resolution after hotspot return.
 
 ## 1.1.0-beta.9 · 21 December 2026 · Field test only
 

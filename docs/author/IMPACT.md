@@ -85,3 +85,7 @@ Bridge Configuration changes the installer, launcher, worker, endpoints, monitor
 ## 1.1.0-beta.10 · 26 December 2026
 
 Read-only RF instruments and explicit missing supply capability add new console and Radio Face examples. Update the bridge option register, configuration guidance and version-dependent editions. No changes to radio wiring or CAT ownership. Hardware performance and field qualification remain open.
+
+## Beta 10 publication preflight · 26 December 2026
+
+Add the two currently open bug links, safe workarounds and owner field-test authorisation to the final release chapter and changelog. Rebuild all manual editions and checksums. Screens, commands, settings, implementation and illustrations are unchanged; no new capture is necessary.
