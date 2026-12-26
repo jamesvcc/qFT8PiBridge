@@ -93,3 +93,8 @@ Add the two currently open bug links, safe workarounds and owner field-test auth
 ## 1.1.0-beta.11 · 26 December 2026
 
 UPS hardware selection, new profile metadata, optional nameplate capacity, independent firmware flags, battery-region compatibility, diagnostics and rollback affect Power, Overview, Settings, local faces and hardware references. Capture actual fixture console, regenerate power architecture illustration and all editions. Existing radio, update control, network, terminal and TX ownership are unchanged; no new CLI or wiring for X306. Retain existing WaveShare probe documentation.
+
+
+## 1.1.0-rc.1 preparation · 26 December 2026
+
+Update the local install and recovery references, version and release chapter. Console downgrade can refuse known incompatible stored accessory formats without changing them; the operator must use matching local backups. Installer verification reports optional services and advisory display state separately from core verification. Existing UI controls, radio/UPS measurements, dashboard layout, wiring, network configuration and RF guards are unchanged. Recapture versioned views; no new wiring or imagery is needed. Boot interruption with incompatible settings, optional service real behaviour and physical acceptance remain open.

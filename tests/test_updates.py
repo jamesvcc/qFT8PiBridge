@@ -473,6 +473,69 @@ class UpdateTests(unittest.TestCase):
             updates.stage_app("b"*40)
         stage.assert_not_called()
 
+    def test_downgrade_keeps_new_preferences_and_does_not_interrupt(self):
+        from src.qft8_appliance import paper, power_settings
+        prefs = self.root / "preferences"
+        prefs.mkdir()
+        previous, target = (updates.host.APP / "releases" / name for name in ("new", "old"))
+        previous.mkdir(parents=True)
+        target.mkdir()
+        (updates.host.APP / "current").symlink_to(previous)
+        (target / "VERSION").write_text("1.1.0-beta.10")
+        path = prefs / "power.json"
+        power = dict(current=power_settings.DEFAULT, previous=power_settings.DEFAULT, revision="a"*16)
+        path.write_text(json.dumps(power))
+        original = path.read_bytes()
+        with patch.object(updates, "PREFERENCES", prefs), patch.object(updates, "quiesce") as stop:
+            with self.assertRaisesRegex(updates.Refused, "UPS preferences require a matching backup"):
+                updates.activate(False, target)
+            stop.assert_not_called()
+            self.assertEqual(path.read_bytes(), original)
+            self.assertEqual((updates.host.APP / "current").resolve(), previous)
+            self.assertFalse((updates.host.STATE / "pending.json").exists())
+            (target / "VERSION").write_text("1.1.0-rc.1")
+            updates.require_compatible_preferences(target)
+            path.unlink()
+            (target / "VERSION").write_text("1.1.0-beta.3")
+            (prefs / "paper.json").write_text(json.dumps(dict(values=paper.DEFAULT)))
+            with self.assertRaisesRegex(updates.Refused, "Radio Face preferences require a matching backup"):
+                updates.require_compatible_preferences(target)
+            (prefs / "paper.json").unlink()
+            updates.require_compatible_preferences(target)
+            legacy = {k: v for k, v in power_settings.DEFAULT.items()
+                      if k not in ("profile", "nominal_capacity_mah")}
+            path.write_text(json.dumps(dict(current=legacy, previous=legacy, revision="a"*16)))
+            updates.require_compatible_preferences(target)
+            path.unlink()
+            path.symlink_to(self.root / "missing")
+            with self.assertRaisesRegex(updates.Refused, "UPS preferences unavailable"):
+                updates.require_compatible_preferences(target)
+
+    def test_optional_service_report_distinguishes_readiness_and_stale_data(self):
+        host = updates.host
+        path = self.root / "display.json"
+        with patch.object(host, "DISPLAY_REPORT", path), patch.object(
+                host.subprocess, "check_output", return_value="active"):
+            for state, good in (("fault", False), ("fallback", False), ("waiting", True),
+                                ("paused", True), ("active", True), ("testing", True)):
+                path.write_text(json.dumps(dict(monotonic=100, state=state)))
+                message, healthy = host.optional_service_report("qft8-display", since=99, now=101)
+                self.assertIn("display reports " + state, message)
+                self.assertIs(healthy, good)
+            self.assertIn("awaiting fresh", host.optional_service_report("qft8-display", since=101, now=102)[0])
+            self.assertIn("awaiting fresh", host.optional_service_report("qft8-display", now=113)[0])
+            path.unlink()
+            path.symlink_to(self.root / "missing")
+            self.assertIn("awaiting fresh", host.optional_service_report("qft8-display", now=101)[0])
+            self.assertEqual(host.optional_service_report("qft8-power")[1], True)
+        with patch.object(host.subprocess, "check_output", return_value="failed"):
+            self.assertEqual(host.optional_service_report("qft8-display"), ("failed", False))
+        with patch.object(host, "run", side_effect=[OSError(), None, None]), patch.object(
+                host, "optional_service_report", return_value=("service active", True)) as report:
+            failures = host.report_optional_services(["qft8-display", "qft8-power"], start=True)
+            self.assertEqual(failures, ["qft8-display"])
+            self.assertEqual(report.call_args.args[0], "qft8-power")
+
     def test_rollback_and_commit(self):
         for bridge in (True, False):
             root = updates.host.UPSTREAM if bridge else updates.host.APP
@@ -483,6 +546,7 @@ class UpdateTests(unittest.TestCase):
             link = root / "current"
             link.symlink_to(previous)
             (target / "REVISION").write_text("b"*40)
+            (target / "VERSION").write_text("1.1.0-beta.11")
             with patch.object(updates, "quiesce"), patch.object(updates, "stopped", return_value=True), patch.object(updates, "service_plan", return_value={}), \
                     patch.object(updates.host, "verify_revision"), patch.object(
                     updates, "restart", side_effect=[RuntimeError(), None, None]):

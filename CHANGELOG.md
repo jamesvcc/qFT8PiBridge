@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.0-rc.1 · 26 December 2026 · Candidate preparation
+
+- Refuse known incompatible Radio Face and UPS preference formats before a console downgrade; retain the records and running station. Recover older software locally from matching backups and hardware. Interrupted activation across schema boundaries still requires qualification.
+- Local installation reports optional service state separately from the verified core; distinguish a fresh display report, a pending report, a driver fault and fallback. Check the physical output yourself.
+- Reconcile physical maintenance procedures with the operator-confirmed interruption and appliance-only Force update policy.
+- Retain Bridge 3.51, Beta.11 capability scope and all mandatory Stable gates. Previous issues [#37](https://github.com/jamesvcc/qFT8PiBridge/issues/37), [#48](https://github.com/jamesvcc/qFT8PiBridge/issues/48) and [#57](https://github.com/jamesvcc/qFT8PiBridge/issues/57) are closed on GitHub; listed field retests remain unverified. No production approval.
+
 ## 1.1.0-beta.11 · 26 December 2026 · Field test candidate
 
 - Geekworm X306 V1.3 autonomous UPS selection and optional nameplate capacity (Zero 2 W only). No invented measurements, shutdown or control.

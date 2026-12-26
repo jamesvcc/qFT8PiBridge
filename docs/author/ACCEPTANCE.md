@@ -88,3 +88,12 @@ X306 physical revision, mounting, charge, power transition, independent review, 
 Local synthetic Chromium browser and offline reader checks passed; 48 chapters, 159 controls and 63 actual console captures were generated. A4 and Letter editions built; EPUBCheck 5.3.0 returned zero errors/warnings. The new Power and Settings examples were inspected. Physical print and Apple Books remain unverified; exact-head CI and independent review remain required.
 
 Local clean-tree regression: 251 tests passed without skips; workflow boundaries, shell/JavaScript syntax, Python compilation, documentation impact, handbook and edition digest checks passed. The local SVG command used a librsvg/Cairo adapter, not the distribution's native rsvg-convert executable. A4 101 pages and Letter 105 pages; selected affected pages reviewed visually. Distribution parity, packaged offline-reader navigation, complete Git source inventory and SHA-256 release manifest verified locally. These checks are not exact-head hosted CI, independent review or a physical qualification.
+
+
+## 1.1.0-rc.1 preparation · 26 December 2026
+
+Rebuild the matching editions and retain the earlier Beta editions. Local regression and browser fixtures must exercise the two corrective changes without transmitting. An active process or rendered fixture does not qualify the panel, sensor, radio or stable software. Exact-head review, physical tests, Apple Books, print and public Pages release remain separate gates.
+
+Local manual evidence: 49 chapters, 159 controls, 63 fixture-based actual console captures and 14 diagrams. Offline reader passed every chapter at 1280px light and 375px dark; browser power checks passed. A4 (102 pages) and Letter (107 pages) produced; EPUBCheck 5.3.0 zero errors or warnings, edition checksums passed. Selected A4 front and release pages inspected; full visual and independent review, physical print and Apple Books remain unrun. Workflow boundary, shell/JavaScript syntax and Python compilation checks passed. The local PDF/SVG tooling is a development-host substitute, not hosted CI.
+
+Committed candidate regression: 253 tests, zero failures, one optional asyncssh dependency skip. The documentation-impact/governance check against the published Beta.11 baseline passed. Hosted exact-revision checks must repeat the applicable tests including the unavailable dependency. No stable gate is marked PASS by this local run.

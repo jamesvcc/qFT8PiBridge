@@ -367,6 +367,43 @@ def apply_services(changes):
             host.run("systemd-analyze", "verify", *units)
 
 
+PREFERENCES = Path("/var/lib/qft8-display-preferences")
+
+
+def require_compatible_preferences(target):
+    """Refuse known incompatible downgrade formats before interrupting a station.
+
+    The target is a verified local software tree. Shared preferences are advisory
+    user-owned data; never rewrite them as root or expose their contents.
+    A local backup/card restoration remains necessary across old schema boundaries.
+    """
+    version = version_key((target / "VERSION").read_text().strip())
+    checks = (("paper.json", "1.1.0-beta.5", "Radio Face"),
+              ("power.json", "1.1.0-beta.11", "UPS"))
+    for name, earliest, label in checks:
+        if version >= version_key(earliest):
+            continue
+        try:
+            record = host.bounded_local_json(PREFERENCES / name)
+        except FileNotFoundError:
+            continue
+        except (OSError, ValueError, TypeError, RecursionError):
+            raise Refused(label + " preferences unavailable. Use local recovery.") from None
+        if not isinstance(record, dict):
+            raise Refused(label + " preferences unavailable. Use local recovery.")
+        if name == "paper.json":
+            values = record.get("values")
+            compatible = isinstance(values, dict) and set(values) == set(
+                "page profile order rotate minutes network name callsign battery frequency flip".split())
+        else:
+            keys = {"mode", "shunt", "capacity_mah", "interval", "warning_mv"}
+            compatible = all(isinstance(record.get(key), dict) and set(record[key]) == keys
+                             for key in ("current", "previous"))
+        if not compatible:
+            raise Refused(label + " preferences require a matching backup and hardware before downgrade. "
+                          "Use local recovery; no changes made.")
+
+
 def activate(bridge, target, progress=lambda stage: None, cycle=None, *, package=None):
     root = host.UPSTREAM if bridge else host.APP
     current = root / "current"
@@ -393,6 +430,8 @@ def activate(bridge, target, progress=lambda stage: None, cycle=None, *, package
             raise Refused("Clear SDR serial selection before changing bridge version")
         if not bridge and 'sdr_serial' not in (target / "src/qft8_appliance/bridge_options.py").read_text():
             raise Refused("Clear SDR serial selection before returning to an older appliance")
+    if not bridge:
+        require_compatible_preferences(target)
     changes = {} if bridge else service_plan(old, target)
     record = {"previous": str(old), "target": str(target)}
     if changes:

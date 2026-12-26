@@ -173,3 +173,8 @@ Keep qFT8 sole CAT/audio owner, use existing collector and two in-memory TX obse
 ## Beta 11 · Autonomous UPS identity and capabilities
 
 Owner instruction 26 December 2026: permit the explicit autonomous X306 V1.3 and no-UPS software selection via existing bounded settings. This does not authorise remote sensor commissioning, arbitrary wiring or power control. The locally commissioned Waveshare profile remains prerequisite for enabling that monitor. Separate operator configuration from readings; publish capability metadata, null telemetry and Pi firmware observations. No additional service, dependency or persistent record. Keep former face selections, render inaccessible battery regions Off. See [evidence and qualification](../power/X306-V1.3.md).
+
+
+## 26 December 2026 · Candidate preparation and accessory evidence
+
+Freeze the Beta.11 feature scope; the proposed RC.1 remains on a temporary branch targeting beta. Maintain explicit independent and physical Stable gates and Main promotion authority. Console downgrade refuses known incompatible paper and power records before interrupting the station. Use local matching backups; the privileged worker never rewrites operator-owned preferences. Use a bounded no-follow read of the fixed advisory record and disclose the remaining concurrency/boot recovery limitation. Local installation distinguishes verified core and optional service/report state, preserving core selection after optional failure. No new service, management privilege, radio command, wiring or power control is introduced.

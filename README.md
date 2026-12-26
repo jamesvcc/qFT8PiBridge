@@ -14,7 +14,7 @@
 
 *Example readings from the console. A client that shares only the bridge connection supplies less detail.*
 
-## Beta field test · 1.1.0-beta.11
+## Release-candidate preparation · 1.1.0-rc.1
 
 **Autonomous UPS.** Select Geekworm X306 V1.3 on Zero 2 W in Settings → UPS hardware and battery; optionally record nominal capacity. No battery sensor, gauge, estimate or automatic power control is provided. Check the physical LEDs and independent Pi firmware readings. See the [installation, limitations and physical test plan](docs/power/X306-V1.3.md).
 
@@ -31,6 +31,8 @@
 **Field test only.** This Beta uses upstream qFT8 3.49 or later's dedicated bridge JAR and Debian OpenJDK 21 Headless. Extended options target dedicated 3.50 and 3.51; 3.51 is the reviewed current upstream. SDR serial selection requires 3.51. Use a spare card or a restorable image; physical Pi, radio, audio and migration checks remain outstanding. Main remains the Current Release. Upgrade qFT8PiBridge to this Beta before migrating qFT8: beta.2 could refuse an idle station when the information API temporarily throttled requests. If the console cannot upgrade, use the local Beta installation instructions below; never bypass the safety checks.
 
 Existing Beta installations: update the appliance first, reload Update, then check qFT8 and confirm the Dedicated bridge offer. This can migrate a full installation at the same version number. A local Beta install migrates directly. The first migration may install the Java system package; keep power and Internet connected.
+
+**Release candidate preparation — field test only.** The Beta.11 functionality is the frozen scope. The production acceptance gates, physical qualification and independent review are outstanding. No release or Main promotion is authorised. See the [release assessment](docs/standards/READINESS-1.1.md).
 
 ## What you need
 
@@ -101,7 +103,7 @@ git status -sb &&
 ./install.sh --verify
 ```
 
-Confirm that Update lists **Full distribution**. Stop on any failure. Then:
+Confirm that Update lists **Full distribution**. Stop on any failure. Before returning across a display or UPS preference schema boundary, use a matching pre-upgrade card or restore the matching original preference backup with the services stopped and the correct physical equipment fitted. Newer layouts and autonomous UPS records are not readable by earlier releases. Do not discard them; keep a separate copy for retry. See [recovery](docs/UPDATES.md#recovery). Then:
 
 ```sh
 cd ~/qFT8PiBridge &&

@@ -36,7 +36,7 @@ git rev-parse HEAD
 cat /opt/qft8-appliance/current/REVISION
 ```
 
-Expect `Linger=yes`, server information, two active services and matching hashes immediately after local installation. A null audio endpoint is possible without a radio. Verification checks software and the service-owned listener. It cannot prove radio readiness.
+Expect `Linger=yes`, server information, two active services and matching hashes immediately after local installation. A null audio endpoint is possible without a radio. Verification checks core software and the service-owned listener. Optional service state is reported separately; an active service does not prove hardware operation. A display report may show waiting, paused, active, testing, fault or fallback; inspect the physical image. If a fresh report is unavailable, wait and repeat `./install.sh --verify`. A failed optional startup or reported fault/fallback stops installation with a clear message, but the verified core remains selected. Verification alone reports accessory observations as advisory. Check `systemctl status qft8-display.service` and `sudo journalctl -u qft8-display.service -b` for a configured display. No radio readiness or actual UPS measurement is established.
 
 ## If installation stops
 

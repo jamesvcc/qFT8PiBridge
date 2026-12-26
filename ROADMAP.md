@@ -1,5 +1,7 @@
 # Roadmap
 
+**1.1.0 feature freeze:** the Beta.11 functionality is the scope for corrective RC preparation. Hold production until the [release assessment](docs/standards/READINESS-1.1.md) and exact-revision gates pass.
+
 Beta 11 candidate: [X306 V1.3 autonomous UPS](docs/power/X306-V1.3.md). Qualify physical mounting, charge and switchover, Zero 2 W power health, display coexistence, migration and resource cost before Stable.
 
 Beta 10: [Bridge 3.51 and radio measurement register](docs/architecture/RADIO_TELEMETRY.md). Qualify RF readings, client combinations, SDR serial selection, clean upgrade, rollback and measured resource consumption on spare Pi media before production. Radio supply remains unavailable through the reviewed API.
@@ -12,7 +14,7 @@ Verify all four Radio Face connection combinations on the Zero 2 W with a QMX, i
 | Implemented | Bridge supervision, trusted-LAN console, recovery hotspot, optional displays and UPS | [Architecture](docs/architecture/README.md) |
 | Awaiting qualification | Installation, upgrade, interruption recovery and sustained operation | [Test both reference systems](docs/standards/FIELD-ACCEPTANCE.md) |
 | Experimental | Direct HDMI on Lite and board-specific accessories | Verify wake, rotation, controls, resource use and failure isolation on each combination |
-| Proposed for 1.1 | Wider radio and display coverage, stronger network diagnostics and measured battery estimates | Prioritise reproducible [field reports](SUPPORT.md) |
+| Post-1.1 consideration | Additional verified radio data (including supply voltage/current), display and UPS hardware, measured performance and battery estimates | Upstream capability and independent qualification are prerequisites; no committed dates |
 | Under consideration | Additional operating roles | Requires a separate design and RF safety review |
 
 See the [1.1 release assessment](docs/standards/READINESS-1.1.md) for open decisions and tests.

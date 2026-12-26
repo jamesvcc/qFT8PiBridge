@@ -90,6 +90,8 @@ If beta.2 reports qFT8 health unavailable during a migration but the old bridge 
 
 Keep independent access and physically inhibit TX. An offer can still be checked while connected. Installation needs fresh, healthy and interruptible qFT8 status and service ownership on ports 13498 and 13502. The local installer can migrate a pre-3.47 bridge using its transport checks. For failed telemetry on a newer bridge, first verify idle locally and inhibit TX. Only then stop the bridge for offline repair. See [Recover or upgrade locally](manual/index.html#recovery).
 
+Console activation checks the saved Radio Face and UPS record formats against known older-version boundaries before stopping the bridge. An incompatible record (or unreadable advisory record) requires local recovery; the worker does not rewrite it. Preserve newer records for retry. Restore the matched pre-upgrade card or original preference backups with services stopped, correct physical UPS and display fitted, RF inhibited and independent access. This guard does not retroactively protect earlier workers, prevent concurrent untrusted writes or migrate settings during boot recovery.
+
 A combined upgrade records both previous targets in pending.json. Missing or redirected destinations stop boot recovery. Keep the record, preserve the card and inspect the recovery unit over SSH. Package, secret and hardware profile changes remain outside switch recovery. One successful link switch alone does not establish station health.
 
 For deliberate testing on a spare Pi see [both switching commands](../README.md#switch-between-main-and-beta-for-testing). A console channel change does not move the source checkout.

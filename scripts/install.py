@@ -904,6 +904,82 @@ def verify():
                        "\n".join(details))
 
 
+def bounded_local_json(path, limit=8192):
+    """Read an advisory local record without following links or blocking on a FIFO."""
+    flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
+    parent = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        fd = os.open(path.name, flags, dir_fd=parent)
+        with os.fdopen(fd, "rb") as stream:
+            if not stat.S_ISREG(os.fstat(stream.fileno()).st_mode):
+                raise ValueError("Invalid local record")
+            data = stream.read(limit + 1)
+        if len(data) > limit:
+            raise ValueError("Local record too large")
+        return json.loads(data)
+    finally:
+        os.close(parent)
+
+
+DISPLAY_REPORT = Path("/run/qft8-display/hardware.json")
+OPTIONAL_SERVICES = ("qft8-radio-audio", "qft8-power", "qft8-display")
+
+
+def optional_service_report(service, *, since=None, now=None):
+    """Do not confuse an active process with operational accessory hardware."""
+    if service not in OPTIONAL_SERVICES:
+        raise ValueError("Unknown optional service")
+    try:
+        state = subprocess.check_output(
+            ["systemctl", "show", "-p", "ActiveState", "--value", service + ".service"],
+            text=True, timeout=5).strip()
+    except (OSError, subprocess.SubprocessError):
+        return "service state unavailable", False
+    if state != "active":
+        return (state if state in ("activating", "inactive", "failed", "deactivating")
+                else "service state unavailable"), False
+    if service != "qft8-display":
+        return "service active; check actual readings in the console", True
+    try:
+        report = bounded_local_json(DISPLAY_REPORT)
+        stamp = report["monotonic"]
+        age = (time.monotonic() if now is None else now) - stamp
+        if (type(stamp) not in (int, float) or not 0 <= age <= 12
+                or (since is not None and stamp < since)):
+            raise ValueError("Stale display report")
+        result = report["state"]
+    except (OSError, ValueError, KeyError, TypeError, RecursionError):
+        return "service active; awaiting fresh display report", True
+    if result in ("fault", "fallback"):
+        return "service active; display reports " + result + "; check hardware", False
+    if result in ("waiting", "paused", "testing", "active"):
+        return "service active; display reports " + result + "; inspect the output", True
+    return "service active; display state unavailable", True
+
+
+def report_optional_services(services, *, start=False):
+    """Keep core service verification separate; inspect every selected accessory."""
+    failures = []
+    for service in services:
+        if service not in OPTIONAL_SERVICES:
+            raise ValueError("Unknown optional service")
+        since = None
+        try:
+            if start:
+                run("systemctl", "enable", service + ".service")
+                since = time.monotonic()
+                run("systemctl", "restart", service + ".service")
+            message, healthy = optional_service_report(service, since=since)
+        except (OSError, subprocess.SubprocessError):
+            message, healthy = "could not start; check service logs", False
+        line = service + " · " + message
+        print(line, flush=True)
+        log_event(line)
+        if not healthy:
+            failures.append(service)
+    return failures
+
+
 def recover_pending():
     pending = STATE / "pending.json"
     if not pending.exists():
@@ -1172,10 +1248,11 @@ def install_locked(lock, full_bridge=False):
     clear(pending)
     progress(9, "Enabling maintenance and optional services")
     install_maintenance()
-    for service in optional:
-        run("systemctl", "enable", service + ".service")
-        run("systemctl", "restart", service + ".service")
-    progress(10, "Installation complete")
+    failures = report_optional_services(optional, start=True)
+    if failures:
+        raise RuntimeError("Core software verified; optional services need attention: " +
+                           ", ".join(failures) + ". Keep SSH access and check service logs.")
+    progress(10, "Core installation complete · accessory checks follow")
     if "qft8-display" in optional and answers.get("display") == "epd-v4":
         print("V4 e-paper · Allow five seconds before the first write, plus panel time.")
         print("Check with cat /run/qft8-display/hardware.json · waiting is normal during startup.")
@@ -1241,7 +1318,9 @@ if __name__ == "__main__":
             preflight()
             verify()
             verify_revision()
-            print("Software services and service-owned listener verified. Radio commissioning is separate.")
+            print("Core software services and service-owned listener verified. Radio commissioning is separate.")
+            report_optional_services([name for name in OPTIONAL_SERVICES
+                                      if (UNITS / (name + ".service")).exists()])
         else:
             install(full_bridge=args.full_bridge)
     except (OSError, RuntimeError, ValueError, subprocess.SubprocessError,
