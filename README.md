@@ -14,9 +14,11 @@
 
 *Example readings from the console. A client that shares only the bridge connection supplies less detail.*
 
-## Beta field test · 1.1.0-beta.9
+## Beta field test · 1.1.0-beta.10
 
-**Bridge Configuration.** Dedicated 3.50 adds [radio filters, SDR receivers, network and status options](docs/architecture/BRIDGE_OPTIONS.md). Anyone on the HTTP console can reveal the bridge password and change encryption or access scope. Use only an isolated network. Reset extended options and apply before changing bridge version. Hardware qualification remains open.
+**Radio instrumentation.** Read-only RF power and SWR from verified shared qFT8 status when available, with explicitly labelled retained TX samples. Radio supply readings are not exposed by the reviewed API. See the [capability register and field tests](docs/architecture/RADIO_TELEMETRY.md).
+
+**Bridge Configuration.** Dedicated 3.50/3.51 supports [radio filters, SDR receivers, network and status options](docs/architecture/BRIDGE_OPTIONS.md). Anyone on the HTTP console can reveal the bridge password and change encryption or access scope. Use only an isolated network. Reset extended options and apply before changing bridge version. Hardware qualification remains open.
 
 **Beta maintenance.** An update can interrupt one client sharing safe receive or idle status. Disable automatic TX and physically inhibit RF before confirming. Check the bridge again before removing inhibition. See [maintenance and recovery](docs/UPDATES.md).
 
@@ -24,7 +26,7 @@
 
 **Connection checks.** A client connected on a Zero 2 W with V4. A Pi 5 connection failure remains under investigation. A healthy service alone cannot confirm client compatibility.
 
-**Field test only.** This Beta uses upstream qFT8 3.49 or later's dedicated bridge JAR and Debian OpenJDK 21 Headless. Extended options target the dedicated 3.50 distribution. Use a spare card or a restorable image; physical Pi, radio, audio and migration checks remain outstanding. Main remains the Current Release. Upgrade qFT8PiBridge to this Beta before migrating qFT8: beta.2 could refuse an idle station when the information API temporarily throttled requests. If the console cannot upgrade, use the local Beta installation instructions below; never bypass the safety checks.
+**Field test only.** This Beta uses upstream qFT8 3.49 or later's dedicated bridge JAR and Debian OpenJDK 21 Headless. Extended options target dedicated 3.50 and 3.51; 3.51 is the reviewed current upstream. SDR serial selection requires 3.51. Use a spare card or a restorable image; physical Pi, radio, audio and migration checks remain outstanding. Main remains the Current Release. Upgrade qFT8PiBridge to this Beta before migrating qFT8: beta.2 could refuse an idle station when the information API temporarily throttled requests. If the console cannot upgrade, use the local Beta installation instructions below; never bypass the safety checks.
 
 Existing Beta installations: update the appliance first, reload Update, then check qFT8 and confirm the Dedicated bridge offer. This can migrate a full installation at the same version number. A local Beta install migrates directly. The first migration may install the Java system package; keep power and Internet connected.
 

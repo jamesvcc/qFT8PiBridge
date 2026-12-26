@@ -165,3 +165,7 @@ Owner decision on 21 December 2026 supersedes client-only activation. Radio Face
 ## Beta 9 · Bridge configuration
 
 On 21 December 2026 the owner requested all dedicated 3.50 arguments in the console and accepted the existing login-free HTTP channel for password reveal, off-LAN bridge access and encryption changes. This supersedes the fixed bridge and API ports and the blanket exclusion of those controls in §§4 and 6 for this profile. Retain local encrypted defaults, explicit risk confirmation, strict commissioning guards and a private management console. Never configure public forwarding. A confirmed bridge password reveal is a narrow exception to write-only access. Any LAN user can request it and HTTP traffic is observable. Keep keys, hotspot credentials and other secrets out of responses and logs. Preserve the current bridge.env transaction and credentials to avoid competing sources of truth. Represent aliases with one control and manage password operations against the effective override. See [option map](BRIDGE_OPTIONS.md).
+
+## 26 December 2026 — bounded read-only radio instrumentation
+
+Keep qFT8 sole CAT/audio owner, use existing collector and two in-memory TX observations, separate observation age from radio measurement age, and expose no inferred supply values. Preserve the managed profile and restrict the new SDR serial modifier to reviewed 3.51. No widening of LAN exposure or RF authority. See [evidence](RADIO_TELEMETRY.md).

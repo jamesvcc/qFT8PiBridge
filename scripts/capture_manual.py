@@ -55,7 +55,7 @@ def fixture():
                 level_dbfs=-42.5, encryption="on", serial_open=True, slot_decodes=14,
                 recent_decodes=196, sample_rate=48000, offset_ms=2, tx_armed=False)
     return dict(availability="current", observed_at=1800000006, age_seconds=0,
-        appliance_version=V, qft8_version="3.49", qft8_distribution="Dedicated bridge", information_server=sample(live),
+        appliance_version=V, qft8_version="3.51", qft8_distribution="Dedicated bridge", information_server=sample(live),
         bridge=dict(process=sample("active"),tcp_listener=sample(True),tcp_connections=sample(1),
                     tcp_idle=sample(False),tcp_peers=sample(["192.0.2.2"])),
         network=sample(["192.0.2.8"]),wifi_dbm=sample(-66),clock=sample("yes"),
@@ -69,7 +69,7 @@ def fixture():
         display_output=dict(state="active",buttons="ready"),
         hardware_settings=settings(mode="image",rotation=0,width=240,height=240,actions=dict(
             a_short="previous",b_short="next",a_long="pause",b_long="sleep",both="network")),
-        bridge_settings=settings(name="Field demo",tx_volume=25,advanced=True,
+        bridge_settings=settings(name="Field demo",tx_volume=25,advanced=True,sdr_serial_supported=True,
             receivers=bridge_options.RECEIVERS, options=bridge_options.DEFAULTS,
             arguments=bridge_options.arguments({}, "[hidden]", 25)),
         power_settings=settings(mode="configured",shunt="0.01",capacity_mah=1000,interval=3),
@@ -78,7 +78,7 @@ def fixture():
             battery_power_w_estimate=-1.56,capacity_mah=1000))),
         updates=dict(enabled=True,channel='stable',previous='1.0.0',os_name='Debian 13',
             jobs={k:dict(state='ready' if k!='appliance' else 'current',revision=REV,label=v)
-                  for k,v in dict(appliance=V,bridge='3.49 · Dedicated bridge',os='3 packages').items()}))
+                  for k,v in dict(appliance=V,bridge='3.51 · Dedicated bridge',os='3 packages').items()}))
 
 
 # Each entry binds the caption to the exact component used for its marker.
@@ -354,6 +354,20 @@ def capture(page, out):
     page.locator("#bo-only").blur()
     shot("preferences","Limit the devices offered to clients","#bo-radio",
          "bo-max_tx Set the continuous limit|bo-only Add filters on separate lines|bo-serial Include extra serial ports")
+    data=fixture()
+    from qft8_appliance.instrumentation import record
+    data["radio_instruments"] = {
+        "power_w":record("power_w","tx_sample","supported",4.8,2),
+        "swr":record("swr","tx_sample","supported",1.3,2),
+        **{k:record(k,"not_exposed","unsupported") for k in ("voltage_v","current_a","input_power_w")}}
+    data["information_server"]["value"].update(activity="transmitting",keyed=True)
+    view("bridge")
+    shot("radio","Radio instrumentation during TX (sample data)","#radio-instruments")
+    data["radio_instruments"]["power_w"].update(state="last_tx",observed_age_s=20)
+    data["radio_instruments"]["swr"].update(state="last_tx",observed_age_s=20)
+    data["information_server"]["value"].update(activity="receiving",keyed=False)
+    view("bridge")
+    shot("radio","Last TX and unavailable supply readings (sample data)","#radio-instruments")
     return figures
 
 

@@ -78,3 +78,7 @@ The [reference sheet](radio-face-reference.png) contains four columns of actual 
 PYTHONPATH=tests python3 -c 'from test_paper import reference_sheet; reference_sheet().save("docs/display/radio-face-reference.png")'
 python3 -m unittest discover -s tests -p test_paper.py
 ```
+
+## RF instrumentation (3.51 review)
+
+Field arrangement: choose radio model in 1, dial in 2 or 3 as supported, Last TX power and Last TX SWR in 4 and 5 and battery in 6. Alternatively use TX RF output and TX SWR for TX-only samples. These are configurable placements within the existing fixed layout, not an additional layout format. Last TX values expire after 120 s and clear when radio/session/dial changes. Radio supply fields are unavailable through the reviewed API; use appliance battery readings only when labelled as such. See the [capability register](../architecture/RADIO_TELEMETRY.md).

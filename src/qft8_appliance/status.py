@@ -44,6 +44,7 @@ from . import paper
 from .bridge import observe
 from . import radio as radio_diagnostics
 from . import info
+from .instrumentation import Instrumentation
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -249,6 +250,9 @@ def recent_readings(link, power, now):
     return dict(links=list(_links), load=[dict(watts=w, at=t, flow=flow) for _, w, t, flow in _loads])
 
 
+_instruments = Instrumentation()
+
+
 def collect():
     service = command("systemctl", "show", "qft8-bridge.service",
                       "--property=ActiveState", "--value")
@@ -334,4 +338,5 @@ def collect():
         "power_settings": power_settings.current(),
         "display_output": output,
         "information_server": reading(telemetry, "qFT8 API v1"),
+        "radio_instruments": _instruments.update(telemetry, time.monotonic()),
     }

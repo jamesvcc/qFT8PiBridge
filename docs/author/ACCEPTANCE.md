@@ -70,3 +70,9 @@ Exercise both devices independently and together, then disconnect both. Verify s
 ## Beta 9 · Bridge configuration
 
 On spare media validate migration from Beta 8, alternate ports, encrypted and private network operation, API key and certificate renewal, profile rollback, credential handling, display indications and each available receiver on Zero 2 W and Pi 5. Verify the settings survive power cycling. No equipment qualification is claimed.
+
+## 1.1.0-beta.10 · 26 December 2026 · Candidate
+
+The three upstream dedicated JARs were reviewed; 3.51 matched the published SHA-256 and started with Java 21 on an isolated Linux amd64 host. API v1 health and status were observed without radio or client. The owner reports the Pi 5 connectivity fix. RF, CAT/audio with clients, ARM64 install, physical recovery and display qualification remain open. See [capability and qualification register](../architecture/RADIO_TELEMETRY.md).
+
+A local synthetic instrumentation run averaged 6.4 microseconds per update (100,000 in-process calls on the development host; not a before/after appliance benchmark). The 245-test local regression run had no failures and one optional terminal dependency skip. Actual Chromium captures exercised 61 views, the control browser checks passed, and the offline reader exercised 46 chapters at 1280px light and 375px dark. These do not establish Pi performance or independent hardware qualification. Require complete generated edition verification, exact-head GitHub CI and applicable review before publication.

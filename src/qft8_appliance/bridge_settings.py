@@ -35,7 +35,11 @@ from . import bridge, bridge_options as opts
 
 
 def available():
-    return Path("/opt/qft8/current").resolve().name == "3.50-bridge"
+    return Path("/opt/qft8/current").resolve().name in ("3.50-bridge", "3.51-bridge")
+
+
+def supports_sdr_serial():
+    return Path("/opt/qft8/current").resolve().name == "3.51-bridge"
 
 
 def credential_version():
@@ -56,7 +60,7 @@ def describe(text, previous_text):
     options = values.get("options", {})
     args = opts.arguments(options, "[hidden]", values["tx_volume"])
     return dict(values, revision=bridge.revision([values, previous, bridge.ENV.stat().st_mtime_ns, credential_version()]),
-                schema=bridge.PROFILE_SCHEMA, advanced=advanced,
+                schema=bridge.PROFILE_SCHEMA, advanced=advanced, sdr_serial_supported=supports_sdr_serial(),
                 defaults=opts.DEFAULTS if advanced else {}, receivers=opts.RECEIVERS if advanced else [], arguments=args,
                 previous=previous, can_restore=bool(previous and text != previous_text))
 
@@ -108,7 +112,7 @@ def profile(request, require_idle, *, apply_profile=None):
         options = request.get("options")
         if "options" in request:
             if not current["advanced"]:
-                raise ValueError("Requires dedicated bridge 3.50.")
+                raise ValueError("Requires dedicated bridge 3.50 or 3.51.")
             options = opts.validate(options)
         new = bridge.proposed(old, request["name"], request["tx_volume"], options,
                               key=request.get("key"))
@@ -118,6 +122,8 @@ def profile(request, require_idle, *, apply_profile=None):
     cfg = target.get("options", opts.DEFAULTS)
     if "options" in target and not current["advanced"]:
         raise ValueError("Check the installed launcher and bridge version.")
+    if cfg["sdr_serial"] and not supports_sdr_serial():
+        raise ValueError("Receiver serial selection requires dedicated bridge 3.51.")
     if cfg["access"] == "anywhere" and not target.get("has_key"):
         raise ValueError("Anywhere access requires an information key.")
     if sensitive(cfg) and request.get("risk") is not True:

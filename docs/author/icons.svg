@@ -70,8 +70,10 @@
 <text x="690" y="424" font-size="30" font-family="DejaVu Sans" fill="white">Power</text>
 <path transform="translate(922 390) scale(2)" d="M7 12a5 5 0 1 0 10 0a5 5 0 1 0-10 0M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2" stroke-width="2" stroke="#69DDD2" fill="none"/>
 <text x="984" y="424" font-size="30" font-family="DejaVu Sans" fill="white">Brightness</text>
-<path transform="translate(40 480) scale(2)" d="M2 4h20v13H2zM12 17v4m-5 0h10" stroke-width="2" stroke="#69DDD2" fill="none"/>
-<text x="102" y="514" font-size="30" font-family="DejaVu Sans" fill="white">Display</text>
-<path transform="translate(334 480) scale(2)" d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-2 2M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l2-2" stroke-width="2" stroke="#69DDD2" fill="none"/>
-<text x="396" y="514" font-size="30" font-family="DejaVu Sans" fill="white">Link</text>
+<path transform="translate(40 480) scale(2)" d="M3 4h18v16H3zM6 8h12M6 12h5m-5 4h5m3-4h4v4h-4z" stroke-width="2" stroke="#69DDD2" fill="none"/>
+<text x="102" y="514" font-size="30" font-family="DejaVu Sans" fill="white">Radio Face</text>
+<path transform="translate(334 480) scale(2)" d="M2 4h20v13H2zM12 17v4m-5 0h10" stroke-width="2" stroke="#69DDD2" fill="none"/>
+<text x="396" y="514" font-size="30" font-family="DejaVu Sans" fill="white">Display</text>
+<path transform="translate(628 480) scale(2)" d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-2 2M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l2-2" stroke-width="2" stroke="#69DDD2" fill="none"/>
+<text x="690" y="514" font-size="30" font-family="DejaVu Sans" fill="white">Link</text>
 </svg>

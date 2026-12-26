@@ -29,6 +29,10 @@ The owner's 21 December 2026 Linux ARM64 capture of the installed 3.50 dedicated
 | `--help` | diagnostic | Display bounded command help. SDR help uses --sdr help. |
 | `--bridge` | wrapper | Only the compatibility launcher consumes this historical switch. |
 
+## Dedicated 3.51 review
+
+The 23 top-level options above are unchanged in the actual 3.49, 3.50 and 3.51 dedicated help reports. 3.51 SHA-256 and isolated runtime evidence are in [the capability register](RADIO_TELEMETRY.md). New nested modifier `serial=NUMBER` appears in 3.51 normal help; it is not listed in its SDR-only help. An isolated `--sdr rtl-usb,serial=FIXTURE01` parsed in 3.51 and was rejected by 3.50. This verifies syntax, not reception or physical device selection. The profile field `sdr_serial` defaults to empty and accepts at most 64 ASCII letters, digits, period, underscore and hyphen (first character alphanumeric); the UI limits it to USB RTL and Airspy receivers, with Airspy hardware qualification pending. Restart and ordinary commissioning safety checks apply. Empty values are omitted in stored JSON. Clear the selector before changing to an unreviewed bridge or older appliance. The existing managed configuration and credential separation remain unchanged.
+
 ## Receivers and persistence
 
 The 22 receiver identifiers are rtl-net, kiwi, hpsdr1, airspy-net, remote-host, hpsdr2, tci-iq, netsdr, flex-rx, rtp-iq, web-audio, web-wide, app-server, rtl-usb, airspyhf-usb, airspy-usb, hackrf-usb, hydrasdr-usb, r8600-usb, sdrplay, pluto and soundcard-iq. Options are gain=DB or auto, ppm=N, rate=N, hf-direct, centre=KHZ, swap, input=NAME, dial=HZ and bias-tee. Unsupported combinations can fail when a client opens the source. Do not assume a listener proves reception.

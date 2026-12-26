@@ -338,6 +338,19 @@ def bridge_identity(name):
     return match[1], "bridge" if match[2] else "full"
 
 
+def profile_requires_351(text):
+    """Inspect only the managed profile; do not log credentials."""
+    rows = [line for line in text.splitlines() if line.startswith("BRIDGE_OPTIONS=")]
+    if not rows:
+        return False
+    if len(rows) != 1 or not rows[0].startswith("BRIDGE_OPTIONS='") or not rows[0].endswith("'"):
+        raise RuntimeError("Invalid managed bridge profile.")
+    profile = json.loads(rows[0][16:-1])
+    if not isinstance(profile, dict):
+        raise RuntimeError("Invalid managed bridge profile.")
+    return bool(profile.get("sdr_serial"))
+
+
 def bridge_version_key(version):
     return tuple(map(int, version.split(".")))
 
@@ -1056,8 +1069,11 @@ def install_locked(lock, full_bridge=False):
     first = not config.exists()
     release = latest_bridge(full=full_bridge)
     if (not first and "BRIDGE_OPTIONS=" in config.read_text()
-            and (release["version"], release["variant"]) != ("3.50", "bridge")):
+            and (release["version"], release["variant"]) not in (("3.50", "bridge"), ("3.51", "bridge"))):
         raise RuntimeError("Reset extended options before changing bridge version.")
+    if (not first and profile_requires_351(config.read_text())
+            and (release["version"], release["variant"]) != ("3.51", "bridge")):
+        raise RuntimeError("Clear SDR serial selection before changing bridge version.")
     print("Latest stable qFT8:", release["version"], release["variant"])
     if first:
         print("Upstream qFT8 licence: https://github.com/lquesada/qFT8/blob/v" + release["version"] + "/LICENSE")

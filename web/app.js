@@ -1092,6 +1092,41 @@ access.addEventListener('submit', async event => {
   }
 });
 
+// The collector owns measurement history; rendering never polls another source.
+function instrumentValue(reading) {
+  if (!reading || !['tx_sample','last_tx'].includes(reading.state) ||
+      !Number.isFinite(reading.value)) return '—';
+  return reading.value.toFixed(2).replace(/\.?0+$/, '') +
+    (reading.unit === 'ratio' ? ':1' : ' ' + reading.unit);
+}
+function instrumentState(reading, age=0) {
+  if (!reading) return 'Unknown';
+  if (['tx_sample','last_tx'].includes(reading.state)) {
+    const seconds = Math.max(0, Math.floor((reading.observed_age_s ?? 0)+age));
+    return (reading.state === 'tx_sample' ? 'TX sample' : 'Last TX') +
+      ' · seen ' + seconds + ' s ago';
+  }
+  return ({not_exposed:'Not exposed by qFT8',tx_only:'TX only · no sample',
+           stale:'Last TX expired', invalid:'Invalid report', unavailable:'No reading',
+           unknown:'Unknown'})[reading.state] || 'Unknown';
+}
+function renderRF(container, s, summary=false) {
+  const measurements = s.availability === 'current' ? s.radio_instruments : null;
+  container.replaceChildren();
+  const keys = summary ? ['power_w','swr'] : ['power_w','swr','voltage_v','current_a','input_power_w'];
+  const labels = {power_w:'RF output',swr:'SWR',voltage_v:'Radio supply voltage',
+                  current_a:'Radio supply current',input_power_w:'Radio input power'};
+  for (const key of keys) {
+    const el = document.createElement('div'), title=document.createElement('small');
+    const val=document.createElement('strong'), detail=document.createElement('small');
+    title.textContent = labels[key];
+    val.textContent = instrumentValue(measurements?.[key]);
+    detail.textContent = instrumentState(measurements?.[key], s.age_seconds || 0);
+    el.append(title,val,detail);
+    container.append(el);
+  }
+}
+
 function renderSession(s) {
   const data = s.availability === 'current' && known(s.information_server);
   const panel = byId('session'), strip = byId('session-overview');
@@ -1128,6 +1163,15 @@ function renderSession(s) {
   const preview = headline.cloneNode(true);
   if (!/^(FT4|FT8)$/i.test(data.mode || "")) preview.querySelector("small")?.remove();
   strip.append(preview);
+  if (data.model) {
+    const radioIdentity = document.createElement('small');
+    radioIdentity.textContent = data.model;
+    strip.append(radioIdentity);
+  }
+  const rf = document.createElement('div');
+  rf.className = 'rf-instruments rf-summary';
+  renderRF(rf,s,true);
+  strip.append(rf);
   renderInstruments(strip,data,s);
   panel.append(headline);
   const grid = document.createElement('div');
@@ -1169,6 +1213,7 @@ function renderSession(s) {
 
 function renderBridge(s) {
   renderSession(s);
+  renderRF(byId('radio-instruments'),s);
   const cards = byId('bridge-cards'); cards.replaceChildren();
   const live = s.availability === 'current';
   const b = live ? s.bridge : null;
@@ -1212,7 +1257,7 @@ function fillOptions(cfg) {
   advanced.hidden = !cfg.advanced;
   optionField('reset').hidden = !cfg.advanced;
   optionField('notice').textContent = cfg.advanced ? '' :
-    'Extended options require the Beta 9 worker and dedicated bridge 3.50.';
+    'Extended options require the managed launcher and dedicated bridge 3.50 or 3.51.';
   if (!cfg.advanced) return;
   optionField('receiver').replaceChildren(...cfg.receivers.map(key => new Option(key,key)));
   for (const [key,value] of Object.entries(cfg.options)) {
@@ -1220,6 +1265,7 @@ function fillOptions(cfg) {
     if (typeof value === 'boolean') el.checked = value;
     else el.value = Array.isArray(value) ? value.join('\n') : value;
   }
+  optionField('sdr_serial').disabled = cfg.sdr_serial_supported !== true;
   optionField('key-status').textContent = cfg.has_key ? 'Read key saved' : 'No read key saved';
   optionField('key').value = '';
   optionField('remove').checked = false;

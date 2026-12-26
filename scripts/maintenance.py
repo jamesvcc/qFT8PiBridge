@@ -384,10 +384,15 @@ def activate(bridge, target, progress=lambda stage: None, cycle=None, *, package
             raise Refused("Restore the full bridge over SSH before returning to an older appliance. See Update and recovery.")
     config = host.ETC / "bridge.env"
     if config.exists() and "BRIDGE_OPTIONS=" in config.read_text():
-        if bridge and target.name != "3.50-bridge":
+        if bridge and target.name not in ("3.50-bridge", "3.51-bridge"):
             raise Refused("Reset extended options before changing bridge version")
         if not bridge and not (target / "src/qft8_appliance/bridge_options.py").is_file():
             raise Refused("Reset extended options before returning to an older appliance")
+    if config.exists() and host.profile_requires_351(config.read_text()):
+        if bridge and target.name != "3.51-bridge":
+            raise Refused("Clear SDR serial selection before changing bridge version")
+        if not bridge and 'sdr_serial' not in (target / "src/qft8_appliance/bridge_options.py").read_text():
+            raise Refused("Clear SDR serial selection before returning to an older appliance")
     changes = {} if bridge else service_plan(old, target)
     record = {"previous": str(old), "target": str(target)}
     if changes:
@@ -686,7 +691,7 @@ def inspect_bridge(settings, module):
     options = module.opts
     task = settings.get("action")
     if task not in options.ACTIONS or not module.available():
-        raise Refused("Requires the dedicated 3.50 bridge and local Beta 9 installer.")
+        raise Refused("Requires dedicated bridge 3.50 or 3.51 and the managed launcher.")
     current = module.profile({"action": "read"}, require_idle)
     if settings.get("confirmed") is not True or settings != dict(action=task, revision=current["revision"], confirmed=True):
         raise Refused("Reopen Bridge Configuration and confirm the inspection.")
