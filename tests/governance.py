@@ -38,7 +38,7 @@ from datetime import date
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-STANDARD = 'a3ed7b0122f77ff9c97e1028132e989d9e31c987e4f21829b74e22607db63367'
+STANDARD = '79751cc03984c0c21b3a15155fc3eeaf3cdeff2fce86bacd2730698fdef53562'
 GATES = {'rf_safety', 'security', 'dependencies', 'recovery', 'performance',
          'accessibility', 'documentation', 'hardware', 'independent_review'}
 CHECKS = {'Validate repository', 'Build PDF and EPUB', 'Analyze (python)',
@@ -84,6 +84,17 @@ def qualification(record, expected, reports):
                 message.strip() == b'Initial release of qFT8PiBridge v1.0.0',
                 'Owner acceptance applies only to the initial root')
         print('Owner acceptance for 1.0.0 only. No independent hardware claim.')
+        return
+    if record.get('decision') == 'owner-attestation-v1.1.0':
+        # Owner's explicit one-release exception to documentary evidence, not
+        # measured hardware qualification or an independent review.
+        require(VERSION == '1.1.0' and set(record) == {
+            'version', 'candidate', 'decision', 'date', 'evidence'
+        } and record['date'] == '2026-12-26' and
+            record['evidence'] == 'docs/qualification/OWNER-1.1.0.md' and
+            meaningful(reports.get(record['evidence'])), 'Invalid 1.1.0 owner attestation')
+        print('Owner-attested acceptance for 1.1.0 only. Detailed qualification records '
+              'not supplied; no independently verified physical or reviewer claim.')
         return
     reviewer = record.get('reviewer')
     require(isinstance(reviewer, str) and len(reviewer.strip()) >= 3

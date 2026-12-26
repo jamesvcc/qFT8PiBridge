@@ -81,6 +81,7 @@ def build(destination):
     headings = re.findall(r'<h2 id="([^"]+)">([^<]+)</h2>', body)
     if not headings:
         raise ValueError("Manual chapters have no contents anchors.")
+    edition = "Field edition" if "-" in version else "Release edition"
     contents = "".join(
         f'<li><a href="#{html.escape(anchor)}">{html.escape(title)}</a></li>'
         for anchor, title in headings
@@ -98,10 +99,10 @@ def build(destination):
         print_source = work / "manual.html"
         print_source.write_text(
             '<!doctype html><html lang="en-GB"><meta charset="utf-8">'
-            '<title>qFT8PiBridge · Field edition ' + version + '</title><body>'
+            '<title>qFT8PiBridge · ' + edition + ' ' + version + '</title><body>'
             '<section class="cover"><img src="cover.png" alt="qFT8PiBridge"></section>'
             '<section class="title"><h1>qFT8PiBridge</h1><h2>Operator and technical manual</h2>'
-            '<p>Field edition · ' + version + ' · December 2026</p>'
+            '<p>' + edition + ' · ' + version + ' · December 2026</p>'
             '<p>James Currie-Cathey · G5JCC</p><p>© 2026 James Currie-Cathey. '
             'Distributed with qFT8PiBridge under GPL-3.0-or-later. See LICENSE in the source distribution. '
             'qFT8 is supplied separately by its author.</p>'
@@ -138,7 +139,7 @@ def build(destination):
         run("pandoc", "--resource-path=" + str(work), str(epub_source), "--from=html", "--to=epub3",
             "--toc", "--toc-depth=2", "--metadata=identifier:urn:uuid:"+str(identifier),
             "--css="+str(ROOT/"docs/manual/reader.css"), "--split-level=2", "--metadata=lang:en-GB",
-            "--metadata=title:qFT8PiBridge · Operator and technical manual · Field edition " + version,
+            "--metadata=title:qFT8PiBridge · Operator and technical manual · " + edition + " " + version,
             "--metadata=author:James Currie-Cathey (G5JCC)",
             "--epub-cover-image=" + str(cover), "-o", str(epub))
         run("epubcheck", str(epub))

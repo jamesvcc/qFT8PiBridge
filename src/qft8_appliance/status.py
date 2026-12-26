@@ -28,6 +28,7 @@
 
 import json
 import os
+import re
 import platform
 import shutil
 import subprocess
@@ -39,9 +40,11 @@ from .browser_settings import current as display_settings
 from .identity import current as appliance_identity
 from .hardware import inventory
 from . import hardware_settings, power_settings
+from . import paper
 from .bridge import observe
 from . import radio as radio_diagnostics
 from . import info
+from .instrumentation import Instrumentation
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -89,6 +92,35 @@ def wifi_level():
     except (OSError, ValueError, IndexError):
         pass
     return None
+
+
+_power_health = (None, None)
+
+
+def pi_power_health(now=None, board=None):
+    """Read documented firmware flags at most once per 30 seconds, not battery telemetry."""
+    global _power_health
+    now = time.monotonic() if now is None else now
+    last, result = _power_health
+    if last is None or not 0 <= now - last < 30:
+        try:
+            raw = subprocess.run(["vcgencmd", "get_throttled"], capture_output=True,
+                                 text=True, timeout=.25, check=True).stdout.strip()
+            match = re.fullmatch(r"throttled=0x([0-9a-fA-F]{1,8})", raw)
+            flags = int(match[1], 16) if match else None
+            result = None if flags is None else dict(undervoltage_now=bool(flags & 1),
+                          undervoltage_occurred=bool(flags & (1 << 16)),
+                          throttled_now=bool(flags & 4))
+        except (OSError, subprocess.SubprocessError):
+            result = None
+        _power_health = (now, result)
+    # Raspberry Pi documents that the Zero range has no input undervoltage detector.
+    # A zero flag on those boards must not be treated as a supply-health measurement.
+    if isinstance(board, str) and board.startswith("Raspberry Pi Zero"):
+        result = dict(undervoltage_supported=False, undervoltage_now=None,
+                      undervoltage_occurred=None,
+                      throttled_now=result.get("throttled_now") if result else None)
+    return reading(result, "Pi firmware get_throttled")
 
 
 def system_readings():
@@ -140,7 +172,18 @@ def system_readings():
 
 def installed_bridge():
     try:
-        return Path(os.readlink("/opt/qft8/current")).name
+        name = Path(os.readlink("/opt/qft8/current")).name
+        match = re.fullmatch(r"(\d+\.\d+(?:\.\d+)?)(-bridge)?", name)
+        return match[1] if match else None
+    except OSError:
+        return None
+
+
+def bridge_distribution():
+    try:
+        name = Path(os.readlink("/opt/qft8/current")).name
+        match = re.fullmatch(r"\d+\.\d+(?:\.\d+)?(-bridge)?", name)
+        return ("Dedicated bridge" if match[1] else "Full distribution") if match else None
     except OSError:
         return None
 
@@ -180,7 +223,7 @@ def updates():
     except (OSError, ValueError, TypeError, KeyError, AttributeError):
         data = {}
     return dict(os_name=os_name, commit=revision, jobs=data,
-                channel=optional("/var/lib/qft8-update-channel", "beta"),
+                channel="beta" if optional("/var/lib/qft8-update-channel") == "beta" else "stable",
                 previous=optional("/opt/qft8-appliance/previous/VERSION"),
                 history=document("/var/lib/qft8-update-history", []),
                 last=document("/var/lib/qft8-last-update"),
@@ -228,12 +271,17 @@ def recent_readings(link, power, now):
     if not _links or _links[0]["mode"] != mode:
         _links.insert(0, dict(mode=mode, at=int(time.time())))
         del _links[8:]
+    if power.get("state") in ("autonomous", "not_configured"):
+        _loads.clear()
     watts = (power.get("value") or {}).get("battery_power_w_estimate")
     if type(watts) in (float, int) and (not _loads or now - _loads[0][0] >= 60):
         _loads.insert(0, (now, round(abs(watts), 2), int(time.time()),
                               power["value"].get("direction", "unknown")))
         del _loads[10:]
     return dict(links=list(_links), load=[dict(watts=w, at=t, flow=flow) for _, w, t, flow in _loads])
+
+
+_instruments = Instrumentation()
 
 
 def collect():
@@ -272,19 +320,27 @@ def collect():
             return reading(None, "qFT8", "unsupported")
         return reading(telemetry.get(key), "qFT8 API v1")
 
-    power = power_status()
+    hardware = inventory()
+    preferences = power_settings.current()
+    power = power_status(prefs=preferences)
+    output = hardware_settings.report()
+    face = paper.current()
+    if face:
+        face["diagnostics"] = output.get("face", {})
     return {
+        "hostname": platform.node(),
         "recent": recent_readings(link, power, time.monotonic()),
         "schema": 1, "observed_at": time.time(),
         "appliance_version": (ROOT / "VERSION").read_text().strip(),
         "qft8_version": installed_bridge(),
+        "qft8_distribution": bridge_distribution(),
         "updates": updates(),
         "bridge": {"process": reading(service, "systemd"),
                    "listener": upstream("listening"), "client": upstream("clients"),
-                   "tcp_listener": reading(transport["listener"], "Linux TCP port 13498; ownership unverified"),
+                   "tcp_listener": reading(transport["listener"], f"Linux TCP port {transport.get('port')}; ownership unverified"),
                    "tcp_peers": reading(transport["peers"], "Established TCP peer addresses"),
                    "tcp_idle": reading(transport["idle"], "TCP listener without active connections"),
-                   "tcp_connections": reading(transport["connections"], "Linux established TCP port 13498; not qFT8 sessions")},
+                   "tcp_connections": reading(transport["connections"], f"Linux established TCP port {transport.get('port')}; not qFT8 sessions")},
         "radio": {"serial_candidates": reading(serial, "Linux inventory"),
                   "cat": upstream("cat"), "model": upstream("model"), "frequency": upstream("frequency_hz"),
                   "band": upstream("band"), "mode": upstream("radio_mode")},
@@ -303,15 +359,17 @@ def collect():
         "recovery": reading(recovery, "Independent network recovery"),
         "clock": reading(command("timedatectl", "show", "-p",
                                  "NTPSynchronized", "--value"), "systemd"),
-        "system": system_readings(),
+        "system": {**system_readings(), "power_health": pi_power_health(board=hardware.get("board"))},
         "power": power,
         "display_settings": display_settings(),
+        "paper": face,
         "identity": appliance_identity(),
-        "hardware": inventory(),
+        "hardware": hardware,
         "hardware_settings": hardware_settings.current(),
         "lighting": hardware_settings.lighting(),
         "light_request": document(str(hardware_settings.PATH.with_name("light-request.json")), {}),
-        "power_settings": power_settings.current(),
-        "display_output": hardware_settings.report(),
+        "power_settings": preferences,
+        "display_output": output,
         "information_server": reading(telemetry, "qFT8 API v1"),
+        "radio_instruments": _instruments.update(telemetry, time.monotonic()),
     }

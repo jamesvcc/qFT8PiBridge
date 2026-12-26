@@ -19,3 +19,8 @@ Debian supplies python3-wsproto, python3-asyncssh and libjs-xterm with the fit a
 ## Headless user session
 
 The installer requests [dbus-user-session](https://packages.debian.org/trixie/dbus-user-session) through the Pi's configured APT sources. The package supplies the systemd user session bus used for audio setup. It is installed on the device, outside the repository. APT verifies repository metadata and package hashes. The summary log records the installed version. Inspect the distribution notices in `/usr/share/doc/dbus-user-session/copyright` on the target.
+
+
+## Dedicated qFT8 bridge runtime
+
+Beta obtains qFT8-vVERSION-bridge.jar directly from [upstream releases](https://github.com/lquesada/qFT8/releases/latest), with the published SHA-256, and does not redistribute it. Debian supplies OpenJDK 21 Headless (`openjdk-21-jre-headless`) through the configured APT sources; inspect its copyright notices in /usr/share/doc on the Pi. The upstream application and its embedded dependencies retain their own terms.

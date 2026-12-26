@@ -41,12 +41,12 @@ from pathlib import Path
 # Standalone invocation with python -I uses only the installed, root-owned code.
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-    from qft8_appliance import info
-    from qft8_appliance.bridge_transport import PORT, SOCKETS, classify, peer_address
+    from qft8_appliance import info, bridge_options
+    from qft8_appliance.bridge_transport import PORT, endpoint, sockets, classify, peer_address
     from qft8_appliance.settings import atomic, secure_path, revision
 else:
-    from . import info
-    from .bridge_transport import PORT, SOCKETS, classify, peer_address
+    from . import info, bridge_options
+    from .bridge_transport import PORT, endpoint, sockets, classify, peer_address
     from .settings import atomic, secure_path, revision
 
 SERVICE = "qft8-bridge.service"
@@ -62,7 +62,7 @@ def observe(command):
     """Use one socket snapshot for the count, peers and maintenance decision."""
     unknown = dict(listener=None, connections=None, peers=None, idle=None, port=PORT)
     try:
-        raw = command(*SOCKETS)
+        raw = command(*sockets())
     except (OSError, ValueError, subprocess.SubprocessError):
         return unknown
     if raw is None:
@@ -70,10 +70,20 @@ def observe(command):
     return classify(raw)
 
 
+# The installer and worker consume the same two settings. The service unit
+# expands each environment value as one argument, never through a shell.
+PROFILE_SCHEMA = {
+    "version": 1,
+    "name": {"option": "--name", "limit": 64},
+    "tx_volume": {"option": "--tx-volume", "min": 1, "max": 100},
+}
+
+
 def validate(name, tx_volume):
-    if not isinstance(name, str) or not re.fullmatch(r"[A-Za-z0-9 ._-]{1,64}", name) or not name.strip():
+    if not isinstance(name, str) or len(name) > PROFILE_SCHEMA["name"]["limit"] or not re.fullmatch(r"[A-Za-z0-9 ._-]+", name) or not name.strip():
         raise ValueError("Bridge name must use 1-64 simple characters.")
-    if type(tx_volume) is not int or not 1 <= tx_volume <= 100:
+    limits = PROFILE_SCHEMA["tx_volume"]
+    if type(tx_volume) is not int or not limits["min"] <= tx_volume <= limits["max"]:
         raise ValueError("TX audio level must be an integer from 1 to 100.")
     return {"name": name, "tx_volume": tx_volume}
 
@@ -81,29 +91,57 @@ def validate(name, tx_volume):
 def parse_env(text):
     values = {}
     for line in text.splitlines():
+        if line.startswith("BRIDGE_OPTIONS='") and line.endswith("'") and "options" not in values:
+            values["options"] = bridge_options.validate(json.loads(line[16:-1]))
+            continue
+        if line.startswith('QFT8_INFO_KEY="') and "key" not in values:
+            if not re.fullmatch(r'QFT8_INFO_KEY="[a-zA-Z0-9._~-]{8,128}"', line):
+                raise ValueError("Invalid information key.")
+            values["key"] = True
+            continue
         if not line.strip() or line.lstrip().startswith("#"):
             continue
         match = re.fullmatch(r'([A-Z_][A-Z0-9_]*)=(?:"([A-Za-z0-9 ._:/-]+)"|([A-Za-z0-9._:/-]+))', line)
         if not match or match[1] in values:
             raise ValueError("Unsupported bridge environment; use local maintenance.")
         values[match[1]] = match[2] if match[2] is not None else match[3]
-    if set(values) != {"BRIDGE_NAME", "TX_VOLUME", "XDG_RUNTIME_DIR", "PULSE_SERVER"}:
+    if set(values) - {"options", "key"} != {"BRIDGE_NAME", "TX_VOLUME", "XDG_RUNTIME_DIR", "PULSE_SERVER"}:
         raise ValueError("Unexpected bridge environment fields; use local maintenance.")
     if not re.fullmatch(r"/run/user/[0-9]+", values["XDG_RUNTIME_DIR"]) or values["PULSE_SERVER"] != "unix:" + values["XDG_RUNTIME_DIR"] + "/pulse/native":
         raise ValueError("Unexpected bridge audio environment.")
-    return validate(values["BRIDGE_NAME"], int(values["TX_VOLUME"]))
+    public = validate(values["BRIDGE_NAME"], int(values["TX_VOLUME"]))
+    if "options" in values:
+        public.update(options=values["options"], has_key=bool(values.get("key")))
+    return public
 
 
-def proposed(old, name, tx_volume):
+def proposed(old, name, tx_volume, options=None, has_key=False, key=None):
     parse_env(old)
     new = validate(name, tx_volume)
+    if name.lstrip().startswith("-"):
+        raise ValueError("Choose a bridge name that does not start with a hyphen.")
     lines = [line for line in old.splitlines()
              if not line.startswith(("BRIDGE_NAME=", "TX_VOLUME="))]
     lines.extend(('BRIDGE_NAME="' + new["name"] + '"', "TX_VOLUME=" + str(new["tx_volume"])))
+    if options is not None:
+        cfg = bridge_options.validate(options)
+        lines = [s for s in lines if not s.startswith("BRIDGE_OPTIONS=")]
+        if cfg != bridge_options.DEFAULTS or key or (key is None and "QFT8_INFO_KEY=" in old):
+            # Omit the new optional field when blank so earlier managed launchers
+            # can still parse an otherwise compatible profile during rollback.
+            persisted = {k: v for k, v in cfg.items() if k != "sdr_serial" or v}
+            lines.append("BRIDGE_OPTIONS='" + json.dumps(persisted, separators=(",", ":")) + "'")
+    if key is not None:
+        lines = [s for s in lines if not s.startswith("QFT8_INFO_KEY=")]
+        if key:
+            if not isinstance(key, str) or not re.fullmatch(r"[a-zA-Z0-9._~-]{8,128}", key):
+                raise ValueError("Use 8–128 letters, digits or . _ ~ - for the API key.")
+            lines.append('QFT8_INFO_KEY="' + key + '"')
     return "\n".join(lines) + "\n"
 
 
-def owned_listener(port=PORT):
+def owned_listener(port=None):
+    port = port or endpoint()["port"]
     group = run_output("systemctl", "show", SERVICE, "-p", "ControlGroup", "--value")
     if not group.startswith("/") or group == "/" or ".." in Path(group).parts:
         return False
@@ -127,10 +165,10 @@ def require_settled_installation():
 
 
 def idle_transport():
-    if not owned_listener() or not owned_listener(13502):
+    if not owned_listener() or not owned_listener(endpoint()["info_port"]):
         return False
     return ((info.snapshot() or {}).get("maintenance_idle") is True
-            and classify(run_output(*SOCKETS))["idle"])
+            and classify(run_output(*sockets()))["idle"])
 
 
 def restart_and_verify():
@@ -188,7 +226,8 @@ def main():
             if args.action == "restore":
                 backup = STATE / "bridge-settings.previous"
                 secure_path(backup)
-                new = proposed(old, **parse_env(backup.read_text()))
+                new = backup.read_text()
+                parse_env(new)
             elif args.action == "apply":
                 new = proposed(old, args.name, args.tx_volume)
             else:

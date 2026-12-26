@@ -58,10 +58,12 @@ SERVICES = ("qft8-bridge.service", "qft8-appliance.service")
 RECOVERY_UNITS = ("qft8-network.service", "qft8-network.timer")
 BOOT_RECOVERY = "qft8-install-recovery.service"
 SOURCES = ("scripts", "systemd", "VERSION", "src", "web", "assets/brand", "docs/manual", "LICENSE")
-DEPS = ("dbus-user-session", "qrencode", "ca-certificates", "pipewire", "pipewire-pulse", "wireplumber",
+DEPS = ("dbus-user-session", "python3-pil", "fonts-dejavu-core", "ca-certificates", "pipewire", "pipewire-pulse", "wireplumber",
         "pulseaudio-utils", "alsa-utils", "iproute2", "avahi-daemon", "avahi-utils",
-        "libasound2t64", "libx11-6", "libxext6", "libxi6", "libxrender1",
-        "libxtst6", "libfreetype6", "fontconfig")
+        "libasound2t64")
+# Full legacy distribution only; the headless JRE supplies its own dependencies.
+FULL_DEPS = ("libx11-6", "libxext6", "libxi6", "libxrender1",
+             "libxtst6", "libfreetype6", "fontconfig")
 
 
 LOCAL_LIB = Path("/usr/local/lib")
@@ -99,6 +101,16 @@ def progress(step, title):
     print(f"  [{'━' * (step*2)}{'·' * (20-step*2)}] {step*10:3}%  {title}", flush=True)
 
 
+def wait_packages(process, start, trace):
+    while True:
+        try:
+            return process.wait(timeout=20)
+        except subprocess.TimeoutExpired:
+            elapsed = int(time.monotonic() - start)
+            print(f"  Package operation · {elapsed}s elapsed · "
+                  f"{os.fstat(trace.fileno()).st_size} bytes in details.log", flush=True)
+
+
 def run(*args):
     if not logging_enabled:
         subprocess.run(args, check=True)
@@ -115,9 +127,14 @@ def run(*args):
     with (LOG / "details.log").open("ab") as trace:
         trace.write(("\n" + tool + "\n").encode())
         trace.flush()
-        result = subprocess.run(args, stdin=subprocess.DEVNULL,
-                                stdout=trace if tool in ("apt-get", "systemd-analyze") else subprocess.DEVNULL,
-                                stderr=trace, env=dict(os.environ, DEBIAN_FRONTEND="noninteractive"))
+        if tool == "apt-get":
+            with subprocess.Popen(args, stdin=subprocess.DEVNULL, stdout=trace, stderr=trace,
+                                  env=dict(os.environ, DEBIAN_FRONTEND="noninteractive")) as proc:
+                result = subprocess.CompletedProcess(args, wait_packages(proc, start, trace))
+        else:
+            result = subprocess.run(args, stdin=subprocess.DEVNULL,
+                                    stdout=trace if tool == "systemd-analyze" else subprocess.DEVNULL,
+                                    stderr=trace, env=dict(os.environ, DEBIAN_FRONTEND="noninteractive"))
     log_event(f"{tool} · exit {result.returncode} · {time.monotonic()-start:.1f} s")
     result.check_returncode()
     if tool == "apt-get" and args[1] == "install":
@@ -303,19 +320,72 @@ def github_json(path):
         return json.loads(response.read(4 * 1024 * 1024))
 
 
-def latest_bridge():
+BRIDGE_JAVA = Path("/usr/lib/jvm/java-21-openjdk-arm64/bin/java")
+BRIDGE_PACKAGE = "openjdk-21-jre-headless"
+BRIDGE_LAUNCHER = """#!/bin/sh
+# qFT8PiBridge compatibility launcher for the verified bridge-only JAR.
+# Existing service drop-ins pass --bridge; the dedicated JAR rejects it.
+if [ "${1:-}" = "--bridge" ]; then shift; fi
+exec /usr/lib/jvm/java-21-openjdk-arm64/bin/java -jar "$(dirname -- "$0")/bridge.jar" "$@"
+"""
+
+
+def bridge_identity(name):
+    """Keep legacy directories numeric and separate same-version bridge-only installations."""
+    match = re.fullmatch(r"(\d+\.\d+(?:\.\d+)?)(-bridge)?", name)
+    if not match:
+        raise RuntimeError("Unknown qFT8 installation.")
+    return match[1], "bridge" if match[2] else "full"
+
+
+def profile_requires_351(text):
+    """Inspect only the managed profile; do not log credentials."""
+    rows = [line for line in text.splitlines() if line.startswith("BRIDGE_OPTIONS=")]
+    if not rows:
+        return False
+    if len(rows) != 1 or not rows[0].startswith("BRIDGE_OPTIONS='") or not rows[0].endswith("'"):
+        raise RuntimeError("Invalid managed bridge profile.")
+    profile = json.loads(rows[0][16:-1])
+    if not isinstance(profile, dict):
+        raise RuntimeError("Invalid managed bridge profile.")
+    return bool(profile.get("sdr_serial"))
+
+
+def bridge_version_key(version):
+    return tuple(map(int, version.split(".")))
+
+
+def active_bridge():
+    current = UPSTREAM / "current"
+    dest = current.resolve(strict=True)
+    if not current.is_symlink() or dest.parent != UPSTREAM / "versions":
+        raise RuntimeError("Unknown qFT8 installation.")
+    return bridge_identity(dest.name)
+
+
+def bridge_upgrade(release, installed):
+    version, variant = installed
+    candidate = bridge_version_key(release["version"])
+    previous = bridge_version_key(version)
+    return candidate > previous or (candidate == previous and variant == "full"
+                                    and release["variant"] == "bridge")
+
+
+def latest_bridge(full=False):
     release = github_json("lquesada/qFT8/releases/latest")
     match = re.fullmatch(r"v(\d+\.\d+(?:\.\d+)?)", release.get("tag_name", ""))
     if not match or release.get("draft") or release.get("prerelease"):
         raise RuntimeError("No stable qFT8 release was found.")
     version = match[1]
-    if tuple(map(int, version.split("."))) < (3, 47):
-        raise RuntimeError("qFT8 3.47 or later is required.")
-    package = f"qFT8-v{version}-linux-arm64.tar.gz"
+    minimum = (3, 47) if full else (3, 49)
+    if bridge_version_key(version) < minimum:
+        raise RuntimeError("No eligible qFT8 release was found.")
+    variant = "full" if full else "bridge"
+    package = f"qFT8-v{version}-" + ("linux-arm64.tar.gz" if full else "bridge.jar")
     assets = [a for a in release["assets"] if a["name"] == package and a["state"] == "uploaded"]
     if len(assets) != 1 or not re.fullmatch("sha256:[a-f0-9]{64}", assets[0].get("digest") or ""):
-        raise RuntimeError("Latest official ARM64 archive or SHA-256 unavailable. Try again later.")
-    return {"version": version, "sha256": assets[0]["digest"][7:]}
+        raise RuntimeError("Official qFT8 package or SHA-256 unavailable. Try again later.")
+    return {"version": version, "sha256": assets[0]["digest"][7:], "variant": variant}
 
 
 def configure_buttons(panel, consent=None):
@@ -347,6 +417,70 @@ def bridge_default(host):
             else "qFT8-" + host)[:64]
 
 
+MINI_PROFILE = ROOT / "docs/display/mini-pitft-240.json"
+
+
+def choose_screen(path):
+    from qft8_appliance.st7789 import profile
+    print("Choose your display")
+    print("  1  No display")
+    print("  2  240 × 240 SPI · Mini PiTFT on Zero 2 W")
+    print("  3  HDMI")
+    print("  4  Custom ST7789 · existing panel.json")
+    print("  5  Virtual image")
+    print("  6  Waveshare 2.13 V4 B&W · Zero 2 W · SPI0 CE0 only")
+    choice = input("Screen [1]: ").strip().lower() or "1"
+    display = {"1": "none", "2": "mini", "3": "hdmi", "4": "st7789", "5": "image", "6": "epd-v4"}.get(choice, choice)
+    if display == "epd-v4":
+        if not Path("/proc/device-tree/model").read_text().startswith("Raspberry Pi Zero 2 W"):
+            raise RuntimeError("V4 requires the reviewed Zero 2 W pin layout.")
+        if not all(Path(node).is_char_device() for node in ("/dev/spidev0.0", "/dev/gpiochip0")):
+            raise RuntimeError("Check GPIO and enable SPI locally. Reboot if required and retry.")
+        print("Check the rear V4 marking, black and white panel and free BCM 8, 10, 11, 17, 18, 24, 25.")
+        if input("Panel verified, TFT and buttons removed with power off? Type V4: ").strip() != "V4":
+            raise RuntimeError("Display setup cancelled.")
+    if display in ("none", "image", "hdmi", "epd-v4"):
+        return {"display": display}
+    if display == "st7789":
+        if not path.is_file() or path.is_symlink():
+            raise RuntimeError("Install the panel wiring profile first. See the Screen chapter.")
+        profile(path)
+        return {"display": display}
+    if display != "mini":
+        raise ValueError("Unknown display")
+    if not Path("/proc/device-tree/model").read_text().startswith("Raspberry Pi Zero 2 W"):
+        raise RuntimeError("Use a custom panel profile on this board.")
+    if path.parent.is_symlink() or path.exists() or path.is_symlink():
+        raise RuntimeError("Existing panel.json preserved. Review it and choose 4 for custom wiring.")
+    profile(MINI_PROFILE)
+    print("Mini PiTFT · ST7789 · SPI0 CE0 · DC GPIO25 · backlight GPIO22 · no reset line")
+    print("4 MHz · 180 degrees · row 80. Buttons are optional.")
+    if input("Confirm this wiring and enable SPI if needed [y/N]? ").strip().lower() not in ("y", "yes"):
+        raise RuntimeError("Display setup cancelled. Check the wiring before retrying.")
+    return {"display": "st7789", "mini": True}
+
+
+def prepare_mini_spi():
+    device = Path("/dev/spidev0.0")
+    if not Path("/dev/gpiochip0").is_char_device():
+        raise RuntimeError("GPIO chip 0 unavailable. Check the board and wiring.")
+    if not device.is_char_device():
+        if not shutil.which("raspi-config"):
+            raise RuntimeError("Install raspi-config and enable SPI before retrying.")
+        run("raspi-config", "nonint", "do_spi", "0")
+        for _ in range(20):
+            if device.is_char_device():
+                return
+            time.sleep(0.1)
+        raise RuntimeError("SPI0 CE0 unavailable. Reboot and rerun ./install.sh. Check SPI if this persists.")
+
+
+def write_mini_profile(path):
+    if path.parent.is_symlink() or path.exists() or path.is_symlink():
+        raise RuntimeError("Cannot safely create panel.json. Existing files preserved.")
+    atomic_text(path, MINI_PROFILE.read_text(), 0o644)
+
+
 def collect_options(first):
     from qft8_appliance import network, identity
     result = {}
@@ -362,17 +496,41 @@ def collect_options(first):
             raise RuntimeError("Enable I2C using raspi-config and rerun the installer.")
     panel = Path("/etc/qft8-display/display.env")
     if not panel.exists() and not (UNITS / "qft8-display.service").exists():
-        display = input("Screen [none/image/st7789/hdmi] (none): ").strip().lower() or "none"
-        if display not in ("none", "st7789", "image", "hdmi"):
-            raise ValueError("Unknown display")
-        if display == "st7789" and not panel.with_name("panel.json").exists():
-            raise RuntimeError("Install the panel wiring profile first. See the Screen chapter.")
-        result["display"] = display
+        result.update(choose_screen(panel.with_name("panel.json")))
     env = panel.read_text() if panel.exists() else result.get("display", "")
     if "st7789" in env and "DISPLAY_INPUT_PROFILE" not in env:
-        result["buttons"] = ask_buttons(panel.with_name("buttons.json"))
+        buttons = panel.with_name("buttons.json")
+        result["buttons"] = ask_buttons(buttons)
+        if result.get("mini") and result["buttons"] and buttons.exists():
+            from qft8_appliance.display_input import input_profile
+            keys = input_profile(buttons)
+            if keys["gpiochip"] == "/dev/gpiochip0" and {keys["a"], keys["b"]} & {7, 8, 9, 10, 11, 22, 25}:
+                raise RuntimeError("Button wiring conflicts with the Mini PiTFT. Review buttons.json.")
     result["hotspot"] = network.prepare_hotspot(bridge_default(platform.node())[:32]) or False
     return result
+
+
+def display_packages(backend):
+    common = ("python3-pil", "fonts-dejavu-core", "librsvg2-bin",
+              "python3-spidev", "python3-libgpiod")
+    return common if backend == "epd-v4" else (*common, "python3-pygame")
+
+
+def configure_launcher(source):
+    directory = UNITS / "qft8-bridge.service.d"
+    managed = directory / "50-local-info.conf"
+    helper = LOCAL_LIB / "qft8-bridge-options.py"
+    legacy = ("[Service]\nExecStart=\nExecStart=/opt/qft8/current/qFT8 --bridge --name "
+              "${BRIDGE_NAME} --tx-volume ${TX_VOLUME} --info-port 13502 --info-access device\n")
+    cmd = f"/usr/bin/python3 -I -B {helper}"
+    directive = (f"[Service]\nExecStartPre=+{cmd} publish\nExecStart=\nExecStart={cmd}\n"
+                 f"ExecStartPost=+{cmd} pin\n")
+    if (managed.exists() and managed.read_text() not in (legacy, directive)) or any(
+            "ExecStart=" in f.read_text() for f in directory.glob("*.conf") if f != managed):
+        raise RuntimeError("Review custom bridge command locally before installing.")
+    helper.parent.mkdir(parents=True, exist_ok=True)
+    atomic_text(helper, (source / "src/qft8_appliance/bridge_options.py").read_text(), 0o644)
+    atomic_text(managed, directive, 0o644)
 
 
 def options(first, answers):
@@ -388,12 +546,7 @@ def options(first, answers):
         raise RuntimeError("Custom bridge password override. Review locally before installing.")
     atomic_text(override,
                 "[Service]\nEnvironmentFile=/etc/qft8-appliance/bridge-password.env\n", 0o644)
-    # Preserve an operator's existing information-server override.
-    if not any("--info-port" in f.read_text() for f in directory.glob("*.conf")):
-        if any("ExecStart=" in f.read_text() for f in directory.glob("*.conf")):
-            raise RuntimeError("Custom bridge command. Add device-only status on port 13502 first.")
-        atomic_text(directory / "50-local-info.conf", "[Service]\nExecStart=\nExecStart=/opt/qft8/current/qFT8 "
-                    "--bridge --name ${BRIDGE_NAME} --tx-volume ${TX_VOLUME} --info-port 13502 --info-access device\n", 0o644)
+    configure_launcher(ROOT)
     if first and not identity.PATH.exists():
         call = answers.get("call", "")
         values = identity.validate(identity.default()["name"], call)
@@ -412,8 +565,11 @@ def options(first, answers):
         atomic_text(profile, json.dumps(dict(backend="waveshare-c", bus=1, address=67, shunt_ohms=.01)), 0o644)
     if not panel.exists() and not (UNITS / "qft8-display.service").exists():
         display = answers.get("display", "none")
-        if display not in ("none", "st7789", "image", "hdmi"):
+        if display not in ("none", "st7789", "image", "hdmi", "epd-v4"):
             raise ValueError("Unknown display")
+        if answers.get("mini"):
+            panel.parent.mkdir(exist_ok=True)
+            write_mini_profile(panel.with_name("panel.json"))
         if display == "st7789" and not panel.with_name("panel.json").exists():
             raise RuntimeError("Install the panel wiring profile first. See the Screen chapter.")
         if display != "none":
@@ -424,14 +580,17 @@ def options(first, answers):
         run("apt-get", "install", "--no-remove", "-y", "python3-smbus")
         selected.append("qft8-power")
     if panel.exists() or (UNITS / "qft8-display.service").exists():
-        run("apt-get", "install", "--no-remove", "-y", "python3-pil", "fonts-dejavu-core", "librsvg2-bin",
-            "python3-spidev", "python3-libgpiod", "python3-pygame")
+        backend = panel.read_text().strip() if panel.exists() else ""
+        run("apt-get", "install", "--no-remove", "-y",
+            *display_packages(backend.removeprefix("DISPLAY_BACKEND=")))
         selected.append("qft8-display")
         if panel.exists() and "DISPLAY_BACKEND=hdmi" in panel.read_text():
             run("apt-get", "install", "--no-remove", "-y", "libsdl2-2.0-0", "libdrm2",
                 "libgbm1", "libegl1", "libegl-mesa0", "libgl1-mesa-dri")
             run("/usr/bin/python3", "-c", "import pygame, PIL, ctypes; ctypes.CDLL('libdrm.so.2'); ctypes.CDLL('libgbm.so.1')")
             log_event("HDMI · SDL KMSDRM selected · monitor check required")
+        if panel.exists() and "DISPLAY_BACKEND=epd-v4" in panel.read_text():
+            run("usermod", "-aG", "spi,gpio", "qft8-appliance")
         if panel.exists() and "st7789" in panel.read_text():
             run("usermod", "-aG", "spi,gpio", "qft8-appliance")
             configure_buttons(panel, answers.get("buttons", False))
@@ -455,14 +614,15 @@ def obtain_upstream():
     current = UPSTREAM / "current"
     if current.is_symlink():
         dest = current.resolve()
-        if dest.parent != UPSTREAM / "versions" or not re.fullmatch(r"\d+\.\d+(?:\.\d+)?", dest.name):
+        if dest.parent != UPSTREAM / "versions":
             raise RuntimeError("Unknown upstream installation.")
+        bridge_identity(dest.name)
         if not (dest / "qFT8").is_file():
             raise RuntimeError("Existing upstream launcher is missing.")
         prepare_upstream_permissions(dest)
         return
     release = latest_bridge()
-    switch(current, stage_upstream(release["version"], release["sha256"]))
+    switch(current, stage_upstream(release["version"], release["sha256"], release["variant"]))
 
 
 def upstream_digest(root):
@@ -485,7 +645,77 @@ def upstream_digest(root):
     return digest.hexdigest()
 
 
-def stage_upstream(version, checksum):
+def ensure_bridge_runtime(index_ready=False):
+    """Install only the reviewed headless runtime, before touching running links."""
+    if not BRIDGE_JAVA.is_file():
+        if not index_ready:
+            run("apt-get", "update", "--error-on=any")
+        run("apt-get", "install", "--no-remove", "-y", BRIDGE_PACKAGE)
+    if not BRIDGE_JAVA.is_file():
+        raise RuntimeError("OpenJDK 21 headless runtime unavailable.")
+
+
+def stage_upstream(version, checksum, variant="bridge", *, index_ready=False):
+    if not re.fullmatch(r"\d+\.\d+(?:\.\d+)?", version) or not re.fullmatch(r"[a-f0-9]{64}", checksum):
+        raise ValueError("Invalid upstream release.")
+    if variant == "full":
+        return stage_full_upstream(version, checksum)
+    if variant != "bridge":
+        raise ValueError("Unknown upstream distribution.")
+    package = f"qFT8-v{version}-bridge.jar"
+    url = f"https://github.com/lquesada/qFT8/releases/download/v{version}/{package}"
+    versions = UPSTREAM / "versions"
+    versions.mkdir(parents=True, exist_ok=True)
+    dest = versions / (version + "-bridge")
+    receipt = versions / ("." + dest.name + "-" + checksum + ".tree")
+    if versions.resolve() != versions or dest.is_symlink() or receipt.is_symlink():
+        raise RuntimeError("Unexpected upstream link.")
+    if not dest.exists() or not receipt.is_file():
+        with tempfile.TemporaryDirectory(dir=versions) as folder:
+            root = Path(folder) / "package"
+            root.mkdir()
+            jar = root / "bridge.jar"
+            print(f"Downloading official qFT8 {version} dedicated bridge.", flush=True)
+            with urllib.request.urlopen(url, timeout=60) as response, jar.open("xb") as stream:
+                total = 0
+                while chunk := response.read(65536):
+                    total += len(chunk)
+                    if total > 32 * 1024**2:
+                        raise RuntimeError("Upstream JAR exceeds staging limit.")
+                    stream.write(chunk)
+            with jar.open("rb") as stream:
+                if hashlib.file_digest(stream, "sha256").hexdigest() != checksum:
+                    raise RuntimeError("Upstream JAR SHA-256 does not match.")
+            launcher = root / "qFT8"
+            launcher.write_text(BRIDGE_LAUNCHER)
+            launcher.chmod(0o750)
+            expected = upstream_digest(root)
+            if not dest.exists():
+                os.rename(root, dest)
+                sync_dir(versions)
+            # Establish receipts from verified bytes, not from an existing cache.
+            atomic_text(receipt, expected)
+    if upstream_digest(dest) != receipt.read_text():
+        raise RuntimeError("Installed dedicated bridge differs from verified package.")
+    if (dest / "bridge.jar").is_symlink() or (dest / "qFT8").is_symlink():
+        raise RuntimeError("Unexpected dedicated bridge link.")
+    with (dest / "bridge.jar").open("rb") as stream:
+        if hashlib.file_digest(stream, "sha256").hexdigest() != checksum:
+            raise RuntimeError("Cached bridge JAR SHA-256 does not match.")
+    if (dest / "qFT8").read_text() != BRIDGE_LAUNCHER:
+        raise RuntimeError("Dedicated bridge launcher differs from expected launcher.")
+    ensure_bridge_runtime(index_ready=index_ready)
+    prepare_upstream_permissions(dest)
+    # This option exits without starting a server or touching the radio.
+    reported = subprocess.check_output(["runuser", "-u", "qft8-bridge", "--",
+                                        str(dest / "qFT8"), "--version"],
+                                       text=True, timeout=20).strip()
+    if reported != "qFT8 bridge " + version:
+        raise RuntimeError("Dedicated bridge reports an unexpected version.")
+    return dest
+
+
+def stage_full_upstream(version, checksum):
     if not re.fullmatch(r"\d+\.\d+(?:\.\d+)?", version) or not re.fullmatch(r"[a-f0-9]{64}", checksum):
         raise ValueError("Invalid upstream release.")
     package = f"qFT8-v{version}-linux-arm64.tar.gz"
@@ -572,7 +802,19 @@ def setup_audio():
     raise RuntimeError("Bridge user cannot reach its PulseAudio-compatible server.")
 
 
-def bridge_listener(port=13498):
+def api_module():
+    if __package__:
+        from src.qft8_appliance import info
+    elif (ROOT / "src/qft8_appliance").is_dir():
+        sys.path.insert(0, str(ROOT / "src"))
+        from qft8_appliance import info
+    else:
+        import info
+    return info
+
+
+def bridge_listener(port=None):
+    port = port or api_module().endpoint()["port"]
     group = output("systemctl", "show", "qft8-bridge.service", "-p", "ControlGroup", "--value")
     if not group.startswith("/") or group == "/" or ".." in Path(group).parts:
         return False
@@ -610,16 +852,34 @@ def verify_revision(expected=None):
     print("Verified appliance", version, revision)
 
 
+def verify_bridge_runtime():
+    """Confirm the dedicated process actually serves the expected API and version."""
+    version, variant = active_bridge()
+    if variant != "bridge":
+        return True
+    if not bridge_listener(api_module().endpoint()["info_port"]):
+        return False
+    doc = api_module().fetch("/status")
+    if not isinstance(doc, dict) or not isinstance(doc.get("bridge"), dict):
+        return False
+    return (type(doc.get("api_version")) is int and doc["api_version"] == 1
+            and doc.get("app") == "qFT8" and doc.get("served_by") == "bridge"
+            and doc.get("app_version") == version and doc["bridge"].get("role") == "server"
+            and doc["bridge"].get("port") == api_module().endpoint()["port"] and doc["bridge"].get("listening") is True
+            and type(doc.get("time_utc")) is int
+            and abs(time.time()*1000-doc["time_utc"]) <= 15000)
+
+
 def verify():
     for _ in range(30):
         try:
-            if console_ready() and bridge_listener() and all(output("systemctl", "is-active", s) == "active"
+            if console_ready() and bridge_listener() and verify_bridge_runtime() and all(output("systemctl", "is-active", s) == "active"
                                for s in SERVICES):
                 time.sleep(3)
-                if console_ready() and bridge_listener() and all(output("systemctl", "is-active", s) == "active"
+                if console_ready() and bridge_listener() and verify_bridge_runtime() and all(output("systemctl", "is-active", s) == "active"
                        for s in SERVICES):
                     return
-        except (OSError, ValueError, subprocess.SubprocessError):
+        except (OSError, ValueError, RuntimeError, subprocess.SubprocessError):
             pass
         time.sleep(2)
     details = []
@@ -642,6 +902,82 @@ def verify():
         details.append("Console health: unavailable")
     raise RuntimeError("Service verification failed before rollback:\n" +
                        "\n".join(details))
+
+
+def bounded_local_json(path, limit=8192):
+    """Read an advisory local record without following links or blocking on a FIFO."""
+    flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
+    parent = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        fd = os.open(path.name, flags, dir_fd=parent)
+        with os.fdopen(fd, "rb") as stream:
+            if not stat.S_ISREG(os.fstat(stream.fileno()).st_mode):
+                raise ValueError("Invalid local record")
+            data = stream.read(limit + 1)
+        if len(data) > limit:
+            raise ValueError("Local record too large")
+        return json.loads(data)
+    finally:
+        os.close(parent)
+
+
+DISPLAY_REPORT = Path("/run/qft8-display/hardware.json")
+OPTIONAL_SERVICES = ("qft8-radio-audio", "qft8-power", "qft8-display")
+
+
+def optional_service_report(service, *, since=None, now=None):
+    """Do not confuse an active process with operational accessory hardware."""
+    if service not in OPTIONAL_SERVICES:
+        raise ValueError("Unknown optional service")
+    try:
+        state = subprocess.check_output(
+            ["systemctl", "show", "-p", "ActiveState", "--value", service + ".service"],
+            text=True, timeout=5).strip()
+    except (OSError, subprocess.SubprocessError):
+        return "service state unavailable", False
+    if state != "active":
+        return (state if state in ("activating", "inactive", "failed", "deactivating")
+                else "service state unavailable"), False
+    if service != "qft8-display":
+        return "service active; check actual readings in the console", True
+    try:
+        report = bounded_local_json(DISPLAY_REPORT)
+        stamp = report["monotonic"]
+        age = (time.monotonic() if now is None else now) - stamp
+        if (type(stamp) not in (int, float) or not 0 <= age <= 12
+                or (since is not None and stamp < since)):
+            raise ValueError("Stale display report")
+        result = report["state"]
+    except (OSError, ValueError, KeyError, TypeError, RecursionError):
+        return "service active; awaiting fresh display report", True
+    if result in ("fault", "fallback"):
+        return "service active; display reports " + result + "; check hardware", False
+    if result in ("waiting", "paused", "testing", "active"):
+        return "service active; display reports " + result + "; inspect the output", True
+    return "service active; display state unavailable", True
+
+
+def report_optional_services(services, *, start=False):
+    """Keep core service verification separate; inspect every selected accessory."""
+    failures = []
+    for service in services:
+        if service not in OPTIONAL_SERVICES:
+            raise ValueError("Unknown optional service")
+        since = None
+        try:
+            if start:
+                run("systemctl", "enable", service + ".service")
+                since = time.monotonic()
+                run("systemctl", "restart", service + ".service")
+            message, healthy = optional_service_report(service, since=since)
+        except (OSError, subprocess.SubprocessError):
+            message, healthy = "could not start; check service logs", False
+        line = service + " · " + message
+        print(line, flush=True)
+        log_event(line)
+        if not healthy:
+            failures.append(service)
+    return failures
 
 
 def recover_pending():
@@ -717,19 +1053,17 @@ def check_station():
     state = subprocess.run(["systemctl", "is-active", "qft8-bridge.service"],
                            capture_output=True, text=True, timeout=5)
     from qft8_appliance import info
-    from qft8_appliance.bridge_transport import SOCKETS, classify
-    if state.returncode == 3 and state.stdout.strip() == "inactive" and not output(*SOCKETS):
+    from qft8_appliance.bridge_transport import endpoint, sockets, classify
+    if state.returncode == 3 and state.stdout.strip() == "inactive" and not output(*sockets()):
         return
-    version = (UPSTREAM / "current").resolve(strict=True).name
-    if not re.fullmatch(r"\d+\.\d+(?:\.\d+)?", version):
-        raise RuntimeError("Unknown qFT8 installation.")
-    if tuple(map(int, version.split("."))) >= (3, 47):
-        if not bridge_listener(13502):
+    version, _ = active_bridge()
+    if bridge_version_key(version) >= (3, 47):
+        if not bridge_listener(api_module().endpoint()["info_port"]):
             raise RuntimeError("qFT8 information listener unavailable. Check the bridge service.")
-        reading = info.snapshot()
+        reading = info.snapshot(maintenance=True)
         if (reading or {}).get("maintenance_idle") is not True:
             raise RuntimeError(info.maintenance_reason(reading))
-    if not bridge_listener() or not classify(output(*SOCKETS))["idle"]:
+    if not bridge_listener() or not classify(output(*sockets()))["idle"]:
         raise RuntimeError("Disconnect clients and check bridge ownership.")
 
 
@@ -771,7 +1105,7 @@ def activate_links(bridge_target, target):
     run("systemd-analyze", "verify", *(str(UNITS / s) for s in (*SERVICES, *RECOVERY_UNITS, BOOT_RECOVERY)))
 
 
-def install():
+def install(full_bridge=False):
     sys.path.insert(0, str(ROOT / "src"))
     preflight()
     os.umask(0o022)
@@ -782,17 +1116,17 @@ def install():
     ETC.chmod(0o700)
     STATE.chmod(0o700)
     with (STATE / "install.lock").open("w") as lock:
-        install_locked(lock)
+        install_locked(lock, full_bridge)
 
 
-def install_locked(lock):
+def install_locked(lock, full_bridge=False):
     try:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except BlockingIOError:
         raise RuntimeError(busy_reason()) from None
     print("This enables password, Wi-Fi, restart and shutdown controls on the trusted LAN.")
     print("This enables confirmed OS, qFT8 and appliance updates for anyone on the trusted LAN.")
-    print("Disable TX, disconnect operating clients and retain SSH access.")
+    print("Physically inhibit RF, disable TX, disconnect operating clients and retain SSH access.")
     if input("Confirm station is idle (type yes): ").strip() != "yes":
         raise RuntimeError("No changes made to running services.")
     if (STATE / "bridge-pending.json").exists():
@@ -809,22 +1143,30 @@ def install_locked(lock):
         check_unit(target, ROOT / "systemd" / service)
     config = ETC / "bridge.env"
     first = not config.exists()
-    release = latest_bridge()
-    print("Latest stable qFT8:", release["version"])
+    release = latest_bridge(full=full_bridge)
+    if (not first and "BRIDGE_OPTIONS=" in config.read_text()
+            and (release["version"], release["variant"]) not in (("3.50", "bridge"), ("3.51", "bridge"))):
+        raise RuntimeError("Reset extended options before changing bridge version.")
+    if (not first and profile_requires_351(config.read_text())
+            and (release["version"], release["variant"]) != ("3.51", "bridge")):
+        raise RuntimeError("Clear SDR serial selection before changing bridge version.")
+    print("Latest stable qFT8:", release["version"], release["variant"])
     if first:
         print("Upstream qFT8 licence: https://github.com/lquesada/qFT8/blob/v" + release["version"] + "/LICENSE")
         if input("Accept upstream terms for your use (type yes): ").strip() != "yes":
             raise RuntimeError("Upstream licence not accepted.")
         default = bridge_default(platform.node())
         name = input(f"Bridge name [{default}]: ").strip() or default
-        if not re.fullmatch(r"[A-Za-z0-9 ._-]{1,64}", name):
-            raise RuntimeError("Bridge name must use 1–64 simple characters.")
+        if name.startswith("-") or not re.fullmatch(r"[A-Za-z0-9 ._-]{1,64}", name):
+            raise RuntimeError("Use 1–64 simple characters without a leading hyphen.")
         volume = input("qFT8 TX audio level 1–100 (check your radio manual): ").strip()
         if not volume.isdecimal() or not 1 <= int(volume) <= 100:
             raise RuntimeError("Enter an explicit TX audio level from 1 to 100.")
     log_event("New configuration" if first else "Existing configuration")
     log_event("Revision " + output("git", "-c", "safe.directory=" + str(ROOT), "-C", str(ROOT), "rev-parse", "HEAD"))
     answers = collect_options(first)
+    if answers.get("mini"):
+        prepare_mini_spi()
     from qft8_appliance import network
     print("Choices recorded. Keep this session open. Progress follows installation stages.")
     progress(1, "Preparing appliance files")
@@ -833,7 +1175,8 @@ def install_locked(lock):
     progress(2, "Installing system packages")
     run("apt-get", "update", "--error-on=any")
     check_station()
-    run("apt-get", "install", "--no-remove", "-y", *DEPS)
+    run("apt-get", "install", "--no-remove", "-y", *DEPS,
+        *(FULL_DEPS if full_bridge else ()))
     if shutil.which("nmcli"):
         run("apt-get", "install", "--no-remove", "-y", "dnsmasq-base", "iw")
     check_station()
@@ -855,10 +1198,10 @@ def install_locked(lock):
     before = (UPSTREAM / "current").resolve() if (UPSTREAM / "current").is_symlink() else None
     if before:
         obtain_upstream()
-    if before and tuple(map(int, before.name.split("."))) > tuple(map(int, release["version"].split("."))):
+    if before and bridge_version_key(bridge_identity(before.name)[0]) > bridge_version_key(release["version"]):
         raise RuntimeError("Installed qFT8 is newer than the latest stable release. Refusing downgrade.")
     progress(4, "Checking qFT8 " + release["version"])
-    bridge_target = stage_upstream(release["version"], release["sha256"])
+    bridge_target = stage_upstream(release["version"], release["sha256"], release["variant"], index_ready=True)
     progress(5, "Configuring hardware")
     optional = options(first, answers)
     if first:
@@ -905,10 +1248,14 @@ def install_locked(lock):
     clear(pending)
     progress(9, "Enabling maintenance and optional services")
     install_maintenance()
-    for service in optional:
-        run("systemctl", "enable", service + ".service")
-        run("systemctl", "restart", service + ".service")
-    progress(10, "Installation complete")
+    failures = report_optional_services(optional, start=True)
+    if failures:
+        raise RuntimeError("Core software verified; optional services need attention: " +
+                           ", ".join(failures) + ". Keep SSH access and check service logs.")
+    progress(10, "Core installation complete · accessory checks follow")
+    if "qft8-display" in optional and answers.get("display") == "epd-v4":
+        print("V4 e-paper · Allow five seconds before the first write, plus panel time.")
+        print("Check with cat /run/qft8-display/hardware.json · waiting is normal during startup.")
     print("Software services running; no reboot required.")
     print("Installation log: Station → Support or /var/log/qft8-install/summary.log")
     print("Console: http://" + platform.node() + ".local:8080/")
@@ -962,6 +1309,7 @@ if __name__ == "__main__":
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--check", action="store_true", help="Check OS and board only")
     mode.add_argument("--verify", action="store_true", help="Check services, listener and active revision")
+    mode.add_argument("--full-bridge", action="store_true", help="Restore the full qFT8 distribution before returning to Main")
     args = parser.parse_args()
     try:
         if args.check:
@@ -970,9 +1318,11 @@ if __name__ == "__main__":
             preflight()
             verify()
             verify_revision()
-            print("Software services and service-owned listener verified. Radio commissioning is separate.")
+            print("Core software services and service-owned listener verified. Radio commissioning is separate.")
+            report_optional_services([name for name in OPTIONAL_SERVICES
+                                      if (UNITS / (name + ".service")).exists()])
         else:
-            install()
+            install(full_bridge=args.full_bridge)
     except (OSError, RuntimeError, ValueError, subprocess.SubprocessError,
             EOFError, KeyboardInterrupt, tarfile.TarError) as exc:
         if logging_enabled:

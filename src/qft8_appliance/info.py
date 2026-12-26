@@ -34,7 +34,18 @@ import json
 import math
 import time
 
+if __package__:
+    from .bridge_transport import endpoint
+else:
+    from bridge_transport import endpoint
+
 LIMIT = 65536
+THROTTLE_WAIT = 1.1
+THROTTLE_ATTEMPTS = 3
+
+
+class RateLimited(Exception):
+    """The upstream HTTP server explicitly refused a read with 429."""
 
 
 def unique_fields(pairs):
@@ -44,11 +55,31 @@ def unique_fields(pairs):
     return data
 
 
-def fetch(path):
-    connection = http.client.HTTPConnection("127.0.0.1", 13502, timeout=.6)
+def fetch(path, *, report_throttle=False):
+    api = endpoint()
+    port = api["info_port"]
+    headers = {"Connection": "close"}
+    if api.get("key"):
+        headers["Authorization"] = "Bearer " + api["key"]
+    if api.get("https"):
+        import ssl
+        if not api.get("certificate"):
+            return None
+        context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+        context.check_hostname = False
+        context.load_verify_locations(cadata=api["certificate"])
+        connection = http.client.HTTPSConnection("127.0.0.1", port, timeout=2, context=context)
+    else:
+        connection = http.client.HTTPConnection("127.0.0.1", port, timeout=.6)
     try:
-        connection.request("GET", path, headers={"Connection": "close"})
+        if api.get("https"):
+            connection.connect()
+            if connection.sock.getpeercert(binary_form=True) != ssl.PEM_cert_to_DER_cert(api["certificate"]):
+                return None
+        connection.request("GET", path, headers=headers)
         response = connection.getresponse()
+        if response.status == 429 and report_throttle:
+            raise RateLimited()
         if response.status != 200:
             return None
         data = response.read(LIMIT + 1)
@@ -90,7 +121,7 @@ def select(doc):
             return value
         return None
 
-    if field("bridge.role") != "server" or field("bridge.port", int) != 13498:
+    if field("bridge.role") != "server" or field("bridge.port", int) != endpoint()["port"]:
         return None
     clients = field("bridge.clients_connected", int)
     connected = clients == 1
@@ -121,6 +152,22 @@ def select(doc):
             ("recent_decodes", "activity.decodes_last_10min", int),
         ):
             data[key] = field(path, kind)
+        # The API timestamp describes the snapshot, not the radio sample.
+        # Keep session evidence to prevent cross-radio/reconnect history.
+        data["client_since"] = field("bridge.client_connected_since_utc", int)
+        data["snapshot_utc"] = field("time_utc", int)
+        radio = doc.get("radio")
+        data["rf_samples"] = {}
+        if isinstance(radio, dict):
+            for key in ("power_w", "swr"):
+                if key not in radio or radio[key] is None:
+                    data["rf_samples"][key] = {"state": "unavailable"}
+                else:
+                    n = field("radio." + key, float)
+                    data["rf_samples"][key] = (
+                        {"state": "reported", "value": n}
+                        if n is not None and n >= (1 if key == "swr" else 0)
+                        else {"state": "invalid"})
     return data
 
 
@@ -170,6 +217,8 @@ def maintenance_reason(data):
         if data.get("client_closed"):
             return "Client closed the connection. Reconnect and use Disconnect"
         return "Client link lost. Reconnect, then disconnect normally"
+    if data.get("rate_limited") is True:
+        return "qFT8 information requests throttled. Check again."
     if data.get("health") != "ok":
         return "qFT8 health " + (data.get("health") or "unavailable")
     if data.get("listening") is not True:
@@ -177,12 +226,53 @@ def maintenance_reason(data):
     return "Cannot confirm idle station. Check activity and TX state"
 
 
-def snapshot():
+def snapshot(*, maintenance=False):
+    """Ordinary telemetry stays non-retrying; maintenance retries explicit 429 only."""
+    if not maintenance:
+        return _snapshot(fetch)
+    for attempt in range(THROTTLE_ATTEMPTS):
+        try:
+            return _snapshot(lambda path: fetch(path, report_throttle=True))
+        except RateLimited:
+            if attempt + 1 < THROTTLE_ATTEMPTS:
+                time.sleep(THROTTLE_WAIT)
+    return {"maintenance_idle": False, "health": None, "rate_limited": True,
+            "maintenance_reason": "qFT8 information requests throttled. Check again."}
+
+
+def _snapshot(read):
     started = time.monotonic()
-    doc = fetch("/status")
+    doc = read("/status")
     data = select(doc)
     if data is not None:
-        report = fetch("/health") or {}
+        api = endpoint()
+        if api.get("mode") == "sdr":
+            data["sdr_receiver"] = api["receiver"]
+        data["faults"], link_clear = fault_history(doc)
+        activity = doc.get("activity")
+        # Do not retry past a status observation that is unsafe or incomplete.
+        status_idle = (
+            link_clear
+            and data["clients"] == 0 and data["listening"] is True
+            and data["keyed"] is False
+            and isinstance(activity, dict) and "tx_armed" in activity
+            and (activity["tx_armed"] is None or activity["tx_armed"] is False)
+            and "state" in activity and activity["state"] in (None, "idle")
+        )
+        # A single sharing client may be interrupted only after an explicit
+        # confirmation. Never reuse this permission for TX commissioning.
+        receiving = (
+            link_clear and data["clients"] == 1 and data["listening"] is True
+            and data["keyed"] is False and data["sharing"] is True
+            and data.get("tx_armed") is False
+            and data.get("activity") in ("idle", "receiving", "decoding")
+        )
+        try:
+            report = read("/health") or {}
+        except RateLimited:
+            if status_idle:
+                raise
+            report = {}
         health = report.get("state")
         # Classify the exact observed upstream string without publishing free text.
         data["client_closed"] = (health == "fault" and report.get("reason") ==
@@ -190,16 +280,18 @@ def snapshot():
         if time.monotonic() - started > 3:
             return None
         data["health"] = health if health in ("ok", "degraded", "fault") else None
-        data["faults"], link_clear = fault_history(doc)
-        # A disconnected bridge reports null client-only activity fields.
-        activity = doc.get("activity")
-        data["maintenance_idle"] = (
-            link_clear
-            and data["clients"] == 0 and data["listening"] is True
+        data["maintenance_idle"] = status_idle and data["health"] == "ok"
+        data["maintenance_safe"] = (status_idle or receiving) and data["health"] == "ok"
+        # Inspect raw activity even when sharing is off and select() omits it.
+        # The operator may confirm missing client-only fields for one update.
+        # This flag is never proof of station idle or physical RF inhibition.
+        limited = (
+            link_clear and data["clients"] == 1 and data["listening"] is True
             and data["keyed"] is False and data["health"] == "ok"
-            and isinstance(activity, dict) and "tx_armed" in activity
-            and (activity["tx_armed"] is None or activity["tx_armed"] is False)
-            and "state" in activity and activity["state"] in (None, "idle")
+            and isinstance(activity, dict)
+            and (activity.get("tx_armed") is False or activity.get("tx_armed") is None)
+            and activity.get("state") in (None, "idle", "receiving", "decoding")
         )
+        data["operator_update"] = data["maintenance_idle"] or limited
         data["maintenance_reason"] = None if data["maintenance_idle"] else maintenance_reason(data)
     return data

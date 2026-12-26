@@ -93,6 +93,43 @@ def select(obj, fields):
     return {k: obj[k] for k in fields.split() if k in obj and type(obj[k]) in (int,float,bool,str,type(None))}
 
 
+def display_snapshot(data):
+    """Export controller observations without the panel image or station identity."""
+    output = data.get("display_output") or {}
+    result = select(output, "mode backend state buttons")
+    if result.get("backend") != "epd-v4":
+        return result
+    paper = data.get("paper") or {}
+    face = output.get("face") or {}
+    if not isinstance(face, dict) or not isinstance(paper, dict):
+        return result
+    record = {}
+    fields = ("refreshed full recovered partials skipped errors wakes bytes "
+              "duration_ms changed_bytes next_check")
+    for key in fields.split():
+        value = face.get(key)
+        if type(value) is int and 0 <= value < 2**53:
+            record[key] = value
+    allowed = {
+        "state": ("Starting", "Operating", "Radio only", "Standby", "Connection unavailable",
+                  "Bridge unavailable", "Updating", "Shutting down", "Testing", "Low battery"),
+        "reason": ("Scheduled check", "Image unchanged", "Panel settling", "Waiting for radio or client",
+                   "Confirming disconnect", "Retry after display fault", "Display paused"),
+        "error_kind": ("OSError", "RuntimeError", "PermissionError", "ValueError", "KeyError",
+                       "TimeoutError", "TypeError", "ImportError", "ModuleNotFoundError",
+                       "FileNotFoundError", "AttributeError", "BlockingIOError", "Unknown"),
+    }
+    for key, choices in allowed.items():
+        if face.get(key) in choices:
+            record[key] = face[key]
+    if type(paper.get("interval")) is int:
+        record["interval"] = paper["interval"]
+    record["applied"] = bool(paper.get("revision") and output.get("revision") == paper["revision"]
+                             and output.get("state") == "active")
+    result["face"] = record
+    return result
+
+
 def snapshot(data):
     def value(name):
         return (data.get(name) or {}).get("value") or {}
@@ -114,7 +151,7 @@ def snapshot(data):
     audio = radio.get("bridge_audio") or {}
     hw = data.get("hardware") or {}
     updates = data.get("updates") or {}
-    return dict(version=select(data, "appliance_version qft8_version observed_at"),
+    return dict(version=select(data, "appliance_version qft8_version qft8_distribution observed_at"),
                 system={k: v.get("value") for k,v in data.get("system", {}).items()
                         if isinstance(v,dict) and type(v.get("value")) in (int,float)},
                 board=select(hw, "board kernel architecture"), usb=usb, session=info,
@@ -124,11 +161,21 @@ def snapshot(data):
                 power=select(value("power"), "backend bus_voltage_v shunt_voltage_mv battery_current_ma "
                              "battery_percent runtime_minutes sampling_interval average_draw_ma estimate_state "
                              "low_voltage_warning warning_mv shunt_ohms capacity_mah unmeasured_seconds"),
-                display=select(data.get("display_output",{}),"mode backend state buttons"),
+                ups_state=data.get("power", {}).get("state"),
+                ups_profile=dict(select(data.get("power", {}).get("hardware", {}),
+                    "profile kind manufacturer model hardware_revision battery_type nominal_capacity_mah "
+                    "identity_source detection physical_qualification locally_commissioned"),
+                    capabilities=select(data.get("power", {}).get("hardware", {}).get("capabilities", {}),
+                        "battery_voltage battery_current battery_power charge_estimate charging_status "
+                        "runtime_estimate external_power nominal_capacity software_power_control")),
+                pi_power_health=dict(select(data.get("system", {}).get("power_health", {}), "state source"),
+                    flags=select(data.get("system", {}).get("power_health", {}).get("value") or {},
+                                 "undervoltage_supported undervoltage_now undervoltage_occurred throttled_now")),
+                display=display_snapshot(data),
                 settings={key:select(data.get(key) or {}, fields) for key, fields in (
                     ("hardware_settings", "state mode rotation width height origin grid"),
                     ("display_settings", "state page interval"),
-                    ("power_settings", "state mode shunt interval warning_mv"),
+                    ("power_settings", "state mode shunt interval warning_mv profile nominal_capacity_mah"),
                     ("bridge_settings", "state tx_volume"))},
                 network=select(value("recovery"),"mode associated mdns"), wifi_dbm=value("wifi_dbm") or None,
                 synced=value("clock") or None, software=select(updates, "os_name commit channel reboot enabled"),
@@ -166,7 +213,7 @@ def bundle():
             add("clock",lambda: run("timedatectl","show","-p","NTPSynchronized,NTP,CanNTP").splitlines())
             add("throttling",lambda: run("vcgencmd","get_throttled"))
             packages = {"pipewire","pipewire-pulse","wireplumber","network-manager","python3","python3-pil",
-                        "python3-smbus","python3-spidev","qrencode","python3-libgpiod","python3-pygame","dnsmasq-base"}
+                        "python3-smbus","python3-spidev","python3-libgpiod","python3-pygame","dnsmasq-base"}
             add("packages",lambda: [row for row in run("dpkg-query","-W").splitlines()
                                     if row.split()[0].split(":")[0] in packages])
             add("storage",lambda: dict(free_bytes=shutil.disk_usage("/").free,

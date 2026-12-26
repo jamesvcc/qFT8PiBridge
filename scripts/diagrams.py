@@ -58,7 +58,7 @@ labels = dict(terminal='Terminal',sun='Brightness',overview='Overview',update='U
               missing='Attention',unknown='Unknown',clients='Client',port='Port',
               bridge='Bridge',usb='USB',audio='Audio',network='Wi-Fi',clock='Time',
               chip='Resources',temperature='Temperature',storage='Storage',pulse='Activity',
-              power='Power',screen='Display',link='Link')
+              power='Power',paper='Radio Face',screen='Display',link='Link')
 parts = [header,'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 560">',
          '<rect width="1200" height="560" rx="24" fill="#0B1E34"/>']
 for i,(key,d) in enumerate(re.findall(r"(\w+):'([^']+)'",icons)):

@@ -10,8 +10,7 @@
       "[data-view=power]": "Check reserve",
       "[data-view=network]": "Manage the Pi",
       "[data-view=update]": "Maintain software",
-      "[data-view=settings]": "Change preferences",
-      "[data-view=terminal]": "Open Terminal"
+      "[data-view=settings]": "Change preferences"
     }
   },
   {
@@ -86,12 +85,9 @@
     "chapter": "field",
     "title": "Take the station portable",
     "file": "view-10.png",
-    "area": "#network .tools:has(#console-qr)",
+    "area": "#network .tools:has(#network-block)",
     "notes": {
       "[data-command=\"hotspot\"]": "Start a temporary switch",
-      "#console-qr": "Show the console link",
-      "#qr-key": "Enter the current hotspot secret",
-      "#wifi-qr": "Show a private join code",
       "[data-command=\"clock\"]": "Copy this device’s time"
     }
   },
@@ -144,7 +140,7 @@
     "chapter": "wifi",
     "title": "Join a network",
     "file": "view-15.png",
-    "area": "#settings details:nth-of-type(1)",
+    "area": "#settings > details:nth-of-type(1)",
     "notes": {
       "#hotspot-name": "Rename the portable network",
       "[data-command=\"rename\"]": "Apply its name",
@@ -160,7 +156,7 @@
     "chapter": "settings",
     "title": "Change a password",
     "file": "view-16.png",
-    "area": "#settings details:nth-of-type(2)",
+    "area": "#settings > details:nth-of-type(2)",
     "notes": {
       "#target": "Choose the hotspot or bridge",
       "#secret": "Enter the new secret",
@@ -172,7 +168,7 @@
     "chapter": "settings",
     "title": "Label the station",
     "file": "view-17.png",
-    "area": "#settings details:nth-of-type(3)",
+    "area": "#settings > details:nth-of-type(3)",
     "notes": {
       "#identity-name": "Set the console title",
       "#identity-call": "Add an optional callsign",
@@ -184,7 +180,7 @@
     "chapter": "display",
     "title": "Select a local page",
     "file": "view-18.png",
-    "area": "#settings details:nth-of-type(4)",
+    "area": "#settings > details:nth-of-type(4)",
     "notes": {
       "#display-page": "Rotate or pin a page",
       "#display-interval": "Set seconds per page",
@@ -196,7 +192,7 @@
     "chapter": "screens",
     "title": "Set up the screen",
     "file": "view-19.png",
-    "area": "#settings details:nth-of-type(6)",
+    "area": "#settings > details:nth-of-type(6)",
     "notes": {
       "#hw-mode": "Select installed, virtual or off",
       "#hw-width": "Set pixel width",
@@ -215,8 +211,9 @@
     "chapter": "power-controls",
     "title": "Configure the monitor",
     "file": "view-20.png",
-    "area": "#settings details:nth-of-type(7)",
+    "area": "#settings > details:nth-of-type(8)",
     "notes": {
+      "#ups-profile": "Select locally commissioned hardware",
       "#power-mode": "Select monitoring mode",
       "#power-shunt": "Match the sensing resistor",
       "#power-interval": "Set seconds between readings",
@@ -229,7 +226,7 @@
     "chapter": "preferences",
     "title": "Apply bridge settings",
     "file": "view-21.png",
-    "area": "#settings details:nth-of-type(8)",
+    "area": "#settings > details:nth-of-type(9)",
     "notes": {
       "#bridge-name": "Name the bridge",
       "#bridge-volume": "Set TX audio level",
@@ -405,11 +402,11 @@
   },
   {
     "chapter": "offers",
-    "title": "Wait for an appliance update",
+    "title": "Interrupt a reconnecting client",
     "file": "view-44.png",
     "area": "#update-appliance",
     "notes": {
-      "#force-update": "Retry a busy installer"
+      "#force-update": "Confirm physical RF inhibition and stop the bridge"
     }
   },
   {
@@ -486,5 +483,112 @@
     "file": "view-52.png",
     "area": "#network",
     "notes": {}
+  },
+  {
+    "chapter": "screens",
+    "title": "Choose an area on Radio Face",
+    "file": "view-53.png",
+    "area": "#ep-layout",
+    "notes": {
+      "#ep-preview": "Select a region on the example",
+      "#ep-areas": "Select area 1 to 6 by keyboard"
+    }
+  },
+  {
+    "chapter": "screens",
+    "title": "Choose content and refresh interval",
+    "file": "view-54.png",
+    "area": "#ep-select",
+    "notes": {
+      "#ep-choice": "Pick a compatible reading or Off",
+      "#ep-detail": "Read the description",
+      "#ep-interval": "Set the opportunity to refresh",
+      "#ep-flip": "Turn the image upside down"
+    }
+  },
+  {
+    "chapter": "screens",
+    "title": "Apply or discard edits",
+    "file": "view-55.png",
+    "area": "#paper-form .form-actions",
+    "notes": {
+      "#ep-save": "Confirm the new face",
+      "#ep-cancel": "Return to saved settings",
+      "#ep-defaults": "Preview the original layout"
+    }
+  },
+  {
+    "chapter": "screens",
+    "title": "Find Radio Face in Settings",
+    "file": "view-56.png",
+    "area": "#paper > summary",
+    "notes": {}
+  },
+  {
+    "chapter": "support",
+    "title": "Test a commissioned V4 display",
+    "file": "view-57.png",
+    "area": "#ep-support",
+    "notes": {
+      "#ep-test": "Confirm the test pattern"
+    }
+  },
+  {
+    "chapter": "preferences",
+    "title": "Configure a receive-only source",
+    "file": "view-58.png",
+    "area": "#bo-sdr",
+    "notes": {
+      "#bo-receiver": "Choose the receiver",
+      "#bo-host": "Enter the network source",
+      "#bo-gain": "Use a supported gain",
+      "#bo-bias_tee": "Check antenna DC compatibility"
+    }
+  },
+  {
+    "chapter": "preferences",
+    "title": "Limit the devices offered to clients",
+    "file": "view-59.png",
+    "area": "#bo-radio",
+    "notes": {
+      "#bo-max_tx": "Set the continuous limit",
+      "#bo-only": "Add filters on separate lines",
+      "#bo-serial": "Include extra serial ports"
+    }
+  },
+  {
+    "chapter": "radio",
+    "title": "Radio instrumentation during TX (sample data)",
+    "file": "view-60.png",
+    "area": "#radio-instruments",
+    "notes": {}
+  },
+  {
+    "chapter": "radio",
+    "title": "Last TX and unavailable supply readings (sample data)",
+    "file": "view-61.png",
+    "area": "#radio-instruments",
+    "notes": {}
+  },
+  {
+    "chapter": "power",
+    "title": "Autonomous UPS and Pi firmware indicators",
+    "file": "view-62.png",
+    "area": "#power",
+    "notes": {
+      "#profile-power": "Configured identity and nameplate capacity",
+      "#pi-power-health": "Pi firmware flags, not battery status"
+    }
+  },
+  {
+    "chapter": "power-controls",
+    "title": "Configure an autonomous UPS",
+    "file": "view-63.png",
+    "area": ".power-config",
+    "notes": {
+      "#ups-profile": "Choose X306 V1.3",
+      "#ups-capacity": "Optional operator-supplied capacity",
+      "#power-save": "Save the selection"
+    }
   }
 ]

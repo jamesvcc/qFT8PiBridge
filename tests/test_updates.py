@@ -27,6 +27,7 @@
 # =============================================================================
 
 import json
+import io
 from pathlib import Path
 import sys
 import tempfile
@@ -40,6 +41,88 @@ from scripts import recover_install as recovery
 
 
 class UpdateTests(unittest.TestCase):
+    def test_private_password_action(self):
+        from src.qft8_appliance import bridge_settings as module
+        read = {"revision":"rev"}
+        request = dict(action="show-password", revision="rev", confirmed=True, risk=True)
+        with patch.object(module, "profile", return_value=read), patch.object(
+                module.bridge, "secure_path"), patch.object(module.bridge, "require_settled_installation"), \
+                patch.object(updates.host, "ETC", self.root), patch.object(updates, "bridge_password") as rotate:
+            (self.root/"bridge-password.env").write_text('QFT8_BRIDGE_PASSWORD="Example.1234"\n')
+            for change in ({"risk":False},{"confirmed":1},{"revision":"old"},{"unexpected":True}):
+                with self.assertRaises(updates.Refused):
+                    updates.credential_action(dict(request, **change), module)
+            self.assertEqual(updates.credential_action(request, module), {"secret":"Example.1234"})
+            rotated = updates.credential_action(dict(request, action="new-password"), module)
+            rotate.assert_called_once()
+            self.assertNotIn(rotate.call_args.args[0], str(rotated))
+
+    def test_migrate_only_managed_launcher(self):
+        h = updates.host
+        directory = self.root / "qft8-bridge.service.d"
+        directory.mkdir()
+        managed = directory/"50-local-info.conf"
+        with patch.multiple(h, LOCAL_LIB=self.root, UNITS=self.root):
+            managed.write_text("[Service]\nExecStart=/custom\n")
+            with self.assertRaises(RuntimeError):
+                h.configure_launcher(ROOT)
+            self.assertIn("/custom", managed.read_text())
+            managed.write_text("[Service]\nExecStart=\nExecStart=/opt/qft8/current/qFT8 --bridge "
+                               "--name ${BRIDGE_NAME} --tx-volume ${TX_VOLUME} --info-port 13502 --info-access device\n")
+            h.configure_launcher(ROOT)
+            h.configure_launcher(ROOT)
+            self.assertIn("ExecStartPre=+", managed.read_text())
+            self.assertIn("ExecStartPost=+", managed.read_text())
+            self.assertEqual((self.root/"qft8-bridge-options.py").read_bytes(),
+                             (ROOT/"src/qft8_appliance/bridge_options.py").read_bytes())
+
+    def test_devices_isolated_and_restarted_on_failure(self):
+        from src.qft8_appliance import bridge_settings as module
+        import pwd
+        import subprocess
+        with patch.object(module, "available", return_value=True), patch.object(
+                module, "profile", return_value={"options":module.opts.DEFAULTS, "revision":"r"}), \
+                patch.object(module.bridge, "require_settled_installation"), \
+                patch.object(updates, "quiesce") as stop, patch.object(updates, "resume") as restart, \
+                patch.object(pwd,"getpwnam"), patch.object(updates.os,"chown"), \
+                patch.object(subprocess,"run",side_effect=OSError) as run:
+            req = dict(action="devices", revision="r", confirmed=True)
+            with self.assertRaises(updates.Refused):
+                updates.inspect_bridge(dict(req, revision="stale"), module)
+            stop.assert_not_called()
+            with self.assertRaises(OSError):
+                updates.inspect_bridge(req, module)
+            stop.assert_called_once_with(commissioning=True)
+            restart.assert_called_once()
+            self.assertIn("--list-devices", run.call_args.args[0])
+
+    def test_commissioning_stops_before_write_and_verifies_rollback(self):
+        events = []
+        def command(*args):
+            events.append(args[1])
+        def save(path, value, mode):
+            self.assertEqual(mode, 0o600)
+            events.append((path, value))
+        with patch.object(updates, "require_idle") as idle, patch.object(
+                updates, "command", command), patch.object(updates, "stopped", return_value=True), patch.object(
+                updates.host, "verify", side_effect=[RuntimeError(), None]), patch.object(
+                updates, "record_result") as record:
+            with self.assertRaisesRegex(updates.Refused, "Previous settings restored"):
+                updates.apply_profile("old", "new", "env", "backup", save)
+            idle.assert_called_once_with()
+            self.assertEqual(events, ["stop", ("backup", "old"), ("env", "new"), "start",
+                                      ("env", "old"), "start"])
+            record.assert_called_once_with("control", "bridge settings", "failed")
+
+    def test_commissioning_refusal_leaves_live_configuration_untouched(self):
+        with patch.object(updates, "require_idle", side_effect=updates.Refused("TX")), patch.object(
+                updates, "command") as command, patch.object(updates, "record_result"):
+            writes = []
+            with self.assertRaisesRegex(updates.Refused, "TX"):
+                updates.apply_profile("old", "new", "env", "backup", lambda *args: writes.append(args))
+            command.assert_not_called()
+            self.assertEqual(writes, [])
+
     def test_service_upgrade_preserves_edits_and_restores_exact_bytes(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder).resolve()
@@ -76,17 +159,6 @@ class UpdateTests(unittest.TestCase):
             restore.assert_called_once()
             self.assertIn("revision", replies[0])
 
-    def test_active_wifi_rechecks_identity(self):
-        from unittest.mock import Mock
-        net = Mock()
-        net.active_uuid.return_value = "a"*36
-        net.addresses.return_value = [("wlan0","192.0.2.8")]
-        fields = ["infrastructure", "Field demo", "wpa-psk", "fixture-only"]
-        with patch.object(updates.subprocess, "check_output", side_effect=fields*2):
-            self.assertEqual(updates.active_wifi(net, "wlan0")["kind"], "WPA")
-            net.active_uuid.side_effect = ["a"*36, "b"*36]
-            with self.assertRaises(updates.Refused):
-                updates.active_wifi(net, "wlan0")
 
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
@@ -216,6 +288,115 @@ class UpdateTests(unittest.TestCase):
         with self.assertRaises(updates.Refused):
             updates.process(request, lambda result: None)
 
+    def test_confirmed_job_reaches_verified_state_without_browser(self):
+        check = dict(action="check", component="os")
+        with patch.object(updates, "candidate", return_value=("sha", "2 packages", True)):
+            updates.process(check, lambda _: None)
+        revision = updates.read_status()["os"]["revision"]
+        request = dict(check, action="install", confirmed=True, revision=revision)
+        with patch.object(updates, "LAST", self.root / "last"), patch.object(
+                updates.host, "preflight"), patch.object(updates, "require_idle"), patch.object(
+                updates, "apt_plan", return_value=("sha", 2)), patch.object(
+                updates, "command", side_effect=["", "inactive", "0", "", ""]), patch.object(
+                updates.host, "run"), patch.object(updates.host, "verify") as verify:
+            updates.process(request, lambda _: None)
+            verify.assert_called_once()
+            job = updates.read_status()["os"]
+            self.assertEqual((job["state"], job["phase"]), ("installed", "completed"))
+
+    def test_lifecycle_rejects_early_completion_and_handles_recovery(self):
+        stages = []
+        cycle = updates.Lifecycle(stages.append)
+        with self.assertRaises(updates.Refused):
+            cycle.move("completed")
+        for stage in ("quiescing", "stopping", "maintaining", "recovering", "restarting",
+                      "verifying", "failed"):
+            cycle.move(stage)
+        self.assertEqual(stages[-1], "failed")
+
+    def test_staging_runtime_requires_verified_stop(self):
+        root = updates.host.UPSTREAM
+        old = root / "versions" / "3.48"
+        old.mkdir(parents=True)
+        (root / "current").symlink_to(old)
+        target = old.with_name("3.50-bridge")
+        package = dict(version="3.50", variant="bridge", sha256="a"*64)
+        with patch.object(updates, "quiesce", side_effect=updates.Refused("Unsafe")), patch.object(
+                updates.host, "stage_upstream") as stage, self.assertRaisesRegex(updates.Refused, "Unsafe"):
+            updates.activate(True, target, package=package)
+        stage.assert_not_called()
+
+    def test_recovery_checks_station_even_with_broken_console(self):
+        with patch.object(updates.host, "console_ready", return_value=False), patch.object(
+                updates.host, "bridge_listener", return_value=True), patch.object(
+                updates, "command", return_value="LISTEN 0 50 *:13498 *:* ino:100"), patch.object(
+                updates.info, "snapshot", return_value={"maintenance_idle": True}) as snapshot:
+            with self.assertRaises(updates.Refused):
+                updates.require_idle(interrupt=True)
+            updates.require_idle(interrupt=True, recovery=True)
+            snapshot.return_value = dict(maintenance_idle=False, keyed=True)
+            with self.assertRaises(updates.Refused):
+                updates.require_idle(interrupt=True, recovery=True)
+
+    def test_connected_interrupt_has_two_consistent_samples(self):
+        rx = dict(maintenance_safe=True, maintenance_idle=False, clients=1)
+        peer = "ESTAB 0 0 192.0.2.1:13498 192.0.2.2:43001 ino:456"
+        sockets = "LISTEN 0 50 *:13498 *:* ino:123\n" + peer
+        with patch.object(updates.info, "snapshot", return_value=rx), patch.object(
+                updates.host, "bridge_listener", return_value=True), patch.object(
+                updates.host, "console_ready", return_value=True), patch.object(
+                updates, "command", return_value=sockets) as probe:
+            with self.assertRaises(updates.Refused):
+                updates.require_idle()
+            updates.require_idle(interrupt=True)
+            for later in (sockets.replace("43001", "43999"), sockets + "\n" + peer,
+                          sockets + "\nSYN-RECV 0 0", ""):
+                probe.side_effect = [sockets, later]
+                with self.assertRaises(updates.Refused):
+                    updates.quiesce()
+
+    def test_stop_verified_before_restart(self):
+        request = dict(action="control", command="restart", confirmed=True)
+        with patch.object(updates, "require_idle") as check, patch.object(
+                updates, "command", side_effect=["", "inactive", "0", "", ""]) as run, patch.object(
+                updates.host, "verify") as verify:
+            updates.control(request, lambda _: None)
+            self.assertEqual(run.call_args_list[0].args, ("systemctl", "stop", updates.BRIDGE_UNIT))
+            self.assertEqual(run.call_args_list[-1].args, ("systemctl", "start", updates.BRIDGE_UNIT))
+            check.assert_called_once_with(interrupt=True)
+            verify.assert_called_once()
+            for responses in (["", "active"], ["", "inactive", "123"], ["", "inactive", "0", "LISTEN"]):
+                run.side_effect = responses
+                with self.assertRaisesRegex(updates.Refused, "still active"):
+                    updates.control(request, lambda _: None)
+            verify.assert_called_once()
+
+    def test_power_handoff_and_failure(self):
+        for action in ("shutdown", "reboot"):
+            request = dict(action="control", command=action, confirmed=True)
+            with patch.object(updates, "quiesce") as stop, patch.object(
+                    updates, "command") as run, patch.object(updates, "resume") as restore:
+                with self.assertRaises(updates.Refused):
+                    updates.control(dict(request, confirmed=False), self.fail)
+                stop.assert_not_called()
+                updates.control(request, lambda _: None)
+                stop.assert_called_once()
+                restore.assert_not_called()
+                run.side_effect = OSError()
+                with self.assertRaises(OSError):
+                    updates.control(request, self.fail)
+                restore.assert_called_once()
+
+    def test_failed_packages_restore_bridge(self):
+        with patch.object(updates.host, "preflight"), patch.object(updates, "require_idle"), patch.object(
+                updates, "apt_plan", return_value=("reviewed", 1)), patch.object(
+                updates, "quiesce") as stop, patch.object(updates.host, "run", side_effect=OSError()), patch.object(
+                updates, "resume") as restore:
+            with self.assertRaises(OSError):
+                updates.install("os", {"target": "reviewed"})
+            stop.assert_called_once()
+            restore.assert_called_once()
+
     def test_clients_and_missing_listener_block_install(self):
         for sockets in ("", "ESTAB 0 0", "LISTEN 0 0\nSYN-RECV 0 0"):
             with patch.object(updates.info, "snapshot", return_value={"maintenance_idle": True}), patch.object(updates.host, "bridge_listener", return_value=True), patch.object(updates, "command", return_value=sockets), self.assertRaises(updates.Refused):
@@ -292,17 +473,81 @@ class UpdateTests(unittest.TestCase):
             updates.stage_app("b"*40)
         stage.assert_not_called()
 
+    def test_downgrade_keeps_new_preferences_and_does_not_interrupt(self):
+        from src.qft8_appliance import paper, power_settings
+        prefs = self.root / "preferences"
+        prefs.mkdir()
+        previous, target = (updates.host.APP / "releases" / name for name in ("new", "old"))
+        previous.mkdir(parents=True)
+        target.mkdir()
+        (updates.host.APP / "current").symlink_to(previous)
+        (target / "VERSION").write_text("1.1.0-beta.10")
+        path = prefs / "power.json"
+        power = dict(current=power_settings.DEFAULT, previous=power_settings.DEFAULT, revision="a"*16)
+        path.write_text(json.dumps(power))
+        original = path.read_bytes()
+        with patch.object(updates, "PREFERENCES", prefs), patch.object(updates, "quiesce") as stop:
+            with self.assertRaisesRegex(updates.Refused, "UPS preferences require a matching backup"):
+                updates.activate(False, target)
+            stop.assert_not_called()
+            self.assertEqual(path.read_bytes(), original)
+            self.assertEqual((updates.host.APP / "current").resolve(), previous)
+            self.assertFalse((updates.host.STATE / "pending.json").exists())
+            (target / "VERSION").write_text("1.1.0-rc.1")
+            updates.require_compatible_preferences(target)
+            path.unlink()
+            (target / "VERSION").write_text("1.1.0-beta.3")
+            (prefs / "paper.json").write_text(json.dumps(dict(values=paper.DEFAULT)))
+            with self.assertRaisesRegex(updates.Refused, "Radio Face preferences require a matching backup"):
+                updates.require_compatible_preferences(target)
+            (prefs / "paper.json").unlink()
+            updates.require_compatible_preferences(target)
+            legacy = {k: v for k, v in power_settings.DEFAULT.items()
+                      if k not in ("profile", "nominal_capacity_mah")}
+            path.write_text(json.dumps(dict(current=legacy, previous=legacy, revision="a"*16)))
+            updates.require_compatible_preferences(target)
+            path.unlink()
+            path.symlink_to(self.root / "missing")
+            with self.assertRaisesRegex(updates.Refused, "UPS preferences unavailable"):
+                updates.require_compatible_preferences(target)
+
+    def test_optional_service_report_distinguishes_readiness_and_stale_data(self):
+        host = updates.host
+        path = self.root / "display.json"
+        with patch.object(host, "DISPLAY_REPORT", path), patch.object(
+                host.subprocess, "check_output", return_value="active"):
+            for state, good in (("fault", False), ("fallback", False), ("waiting", True),
+                                ("paused", True), ("active", True), ("testing", True)):
+                path.write_text(json.dumps(dict(monotonic=100, state=state)))
+                message, healthy = host.optional_service_report("qft8-display", since=99, now=101)
+                self.assertIn("display reports " + state, message)
+                self.assertIs(healthy, good)
+            self.assertIn("awaiting fresh", host.optional_service_report("qft8-display", since=101, now=102)[0])
+            self.assertIn("awaiting fresh", host.optional_service_report("qft8-display", now=113)[0])
+            path.unlink()
+            path.symlink_to(self.root / "missing")
+            self.assertIn("awaiting fresh", host.optional_service_report("qft8-display", now=101)[0])
+            self.assertEqual(host.optional_service_report("qft8-power")[1], True)
+        with patch.object(host.subprocess, "check_output", return_value="failed"):
+            self.assertEqual(host.optional_service_report("qft8-display"), ("failed", False))
+        with patch.object(host, "run", side_effect=[OSError(), None, None]), patch.object(
+                host, "optional_service_report", return_value=("service active", True)) as report:
+            failures = host.report_optional_services(["qft8-display", "qft8-power"], start=True)
+            self.assertEqual(failures, ["qft8-display"])
+            self.assertEqual(report.call_args.args[0], "qft8-power")
+
     def test_rollback_and_commit(self):
         for bridge in (True, False):
             root = updates.host.UPSTREAM if bridge else updates.host.APP
-            previous = root / ("versions" if bridge else "releases") / "old"
-            target = previous.with_name("new")
+            previous = root / ("versions" if bridge else "releases") / ("3.48" if bridge else "old")
+            target = previous.with_name("3.49" if bridge else "new")
             previous.mkdir(parents=True)
             target.mkdir()
             link = root / "current"
             link.symlink_to(previous)
             (target / "REVISION").write_text("b"*40)
-            with patch.object(updates, "require_idle"), patch.object(updates, "service_plan", return_value={}), \
+            (target / "VERSION").write_text("1.1.0-beta.11")
+            with patch.object(updates, "quiesce"), patch.object(updates, "stopped", return_value=True), patch.object(updates, "service_plan", return_value={}), \
                     patch.object(updates.host, "verify_revision"), patch.object(
                     updates, "restart", side_effect=[RuntimeError(), None, None]):
                 with self.assertRaisesRegex(updates.Refused, "restored"):
@@ -330,6 +575,11 @@ class UpdateTests(unittest.TestCase):
         private = "PersonalSecret123"
         status = self.root / "status.json"
         status.write_text(json.dumps(dict(monotonic=0, status=dict(
+            display_output=dict(backend="epd-v4", state="active", revision=private,
+                                face=dict(state="Operating", reason="Panel settling",
+                                          error_kind=private, next_check=1000, partials=7,
+                                          errors=0, wakes=private, image=private)),
+            paper=dict(interval=15, revision=private, slots=dict(A=private)),
             identity=dict(callsign=private), recovery=dict(value=dict(ssid=private, mode="lan")),
             bridge_settings=dict(name=private), power=dict(value=dict(battery_percent=74)),
             bridge=dict(tcp_peers=dict(value=[private]))))))
@@ -346,27 +596,31 @@ class UpdateTests(unittest.TestCase):
                 self.assertIn(b"PermissionError",z.read("journal/qft8-bridge.json"))
                 self.assertIn("systemd",json.loads(z.read("manifest.json"))["missing"])
                 self.assertEqual(json.loads(z.read("station.json"))["data"]["power"]["battery_percent"],74)
+                face = json.loads(z.read("station.json"))["data"]["display"]["face"]
+                self.assertEqual(face, dict(state="Operating", reason="Panel settling", applied=True,
+                                            interval=15, next_check=1000, partials=7, errors=0))
                 for name in z.namelist():
                     self.assertNotIn(private.encode(), z.read(name))
 
-    def test_same_version_ancestry(self):
+    def test_branch_offers(self):
         folder = updates.host.APP / "current"
         folder.mkdir(parents=True)
-        (folder / "VERSION").write_text("1.0.0-rc.1")
-        old, new = "0f8e9de5dcd88a12397f917aad2f8ed2379655fc", "7c3bafa8323680f121781accb00f61e6d195a891"
-        tag = "v1.0.0-rc.1"
-        rows = f"{old} refs/tags/{tag}\n{new} refs/tags/{tag}^{{}}"
-        releases = [dict(tag_name=tag, prerelease=True, draft=False)]
-        for state in ("ahead", "behind", "diverged", None, "equal"):
-            (folder / "REVISION").write_text(new if state == "equal" else old)
-            with patch.object(updates, "channel", return_value="beta"), patch.object(
-                    updates.host, "github_json", side_effect=[releases, {"status": state}]), patch.object(
-                    updates, "command", return_value=rows):
-                if state in ("ahead", "equal"):
-                    self.assertEqual(updates.appliance_candidate(), (new, tag, state == "ahead"))
-                else:
+        sha = "b" * 40
+        for choice, branch, label in (("stable", "main", "Current Release"), ("beta", "beta", "Beta Release")):
+            ref = "refs/heads/" + branch
+            row = sha + "\t" + ref
+            with patch.object(updates, "command", return_value=row) as run:
+                for installed in ("a" * 40, sha):
+                    (folder / "REVISION").write_text(installed)
+                    self.assertEqual(updates.appliance_candidate(choice),
+                                     (sha, label + " · " + sha[:8], installed != sha))
+                    run.assert_called_with("git", "ls-remote", "--exit-code", "--heads", updates.REPO, ref)
+                for bad in ("", row + "\n" + row, row.replace("heads", "tags"), row[1:]):
+                    run.return_value = bad
                     with self.assertRaises(updates.Refused):
-                        updates.appliance_candidate()
+                        updates.appliance_candidate(choice)
+        with self.assertRaises(updates.Refused):
+            updates.stage_app(sha, "other")
 
     def test_running_revision(self):
         from io import BytesIO
@@ -387,63 +641,36 @@ class UpdateTests(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             updates.host.verify_revision("b"*40)
 
-    def test_hotspot_credentials_are_display_only(self):
-        from unittest.mock import Mock
-        from src.qft8_appliance import server
-        import struct
-        peer = Mock()
-        peer.getsockopt.return_value = struct.pack("3i", 19, 0, 0)
-        net = Mock()
-        net.CONFIG.read_text.return_value = json.dumps(dict(device="wifi", uuid="ap",
-            address="192.168.4.1", ssid="example", password="fixture-only"))
-        with patch.object(updates, "command", return_value="20") as pid, patch.object(
-                updates, "hotspot_module", return_value=net):
-            with self.assertRaises(updates.Refused):
-                updates.display_credentials(peer)
-            pid.return_value = "19"
-            net.active_uuid.return_value = "home"
-            with self.assertRaises(updates.Refused):
-                updates.display_credentials(peer)
-            net.active_uuid.return_value = "ap"
-            self.assertEqual(set(updates.display_credentials(peer)), {"address", "ssid", "password"})
-            net.verify_profile.assert_called_once()
-        with self.assertRaises(ValueError):
-            server.station_control({"action": "display-hotspot"})
-
     def test_rc_channel_selection(self):
         versions = ["0.9.0-beta.1", "1.0.0-beta.9", "1.0.0-rc.1", "1.0.0-rc.10", "1.0.0"]
         self.assertEqual(sorted(reversed(versions), key=updates.version_key), versions)
         for invalid in ("1.0.0-rc.01", "1.0-rc.1", "1.0.0-alpha.1", "1.0.0-rc", "v1.0.0"):
             with self.assertRaises(ValueError):
                 updates.version_key(invalid)
-        folder = updates.host.APP / "current"
-        folder.mkdir(parents=True)
-        (folder / "VERSION").write_text(versions[0])
-        (folder / "REVISION").write_text("a"*40)
-        releases = [dict(tag_name="v"+v, prerelease="-" in v, draft=False) for v in versions[1:-1]+["0.9.0"]]
-        releases.extend([dict(tag_name="v2.0.0-rc.1", prerelease=False, draft=False),
-                         dict(tag_name="v3.0.0", prerelease=False, draft=True)])
-        for channel, expected in (("beta", "1.0.0-rc.10"), ("stable", "0.9.0")):
-            with patch.object(updates, "channel", return_value=channel), patch.object(
-                    updates.host, "github_json", return_value=releases), patch.object(
-                    updates, "command", return_value="b"*40+" refs/tags/v"+expected):
-                self.assertEqual(updates.appliance_candidate(), ("b"*40, "v"+expected, True))
-                (folder / "VERSION").write_text("1.0.0")
-                self.assertFalse(updates.appliance_candidate()[2])
-                (folder / "VERSION").write_text(versions[0])
+
+    def test_saved_choice(self):
+        path = updates.host.APP.parent / "choice"
+        with patch.object(updates, "CHANNEL", path):
+            self.assertEqual(updates.channel(), "stable")
+            for old in ("development", "stable", "beta"):
+                path.write_text(old)
+                self.assertEqual(updates.channel(), "beta" if old == "beta" else "stable")
+            path.write_text("custom")
+            with self.assertRaises(updates.Refused):
+                updates.channel()
 
     def test_release_channels(self):
         self.assertLess(updates.version_key("0.9.0-beta.9"), updates.version_key("0.9.0-beta.10"))
         self.assertLess(updates.version_key("0.9.0-beta.10"), updates.version_key("0.9.0"))
         release = dict(tag_name="v4.01", draft=False, prerelease=False, assets=[
-            dict(name="qFT8-v4.01-linux-arm64.tar.gz",state="uploaded",digest="sha256:"+"a"*64)])
+            dict(name="qFT8-v4.01-bridge.jar",state="uploaded",digest="sha256:"+"a"*64)])
         with patch.object(updates.host, "github_json", return_value=release):
             self.assertEqual(updates.host.latest_bridge()["version"], "4.01")
             release["assets"][0]["digest"] = None
             with self.assertRaises(RuntimeError):
                 updates.host.latest_bridge()
 
-    @patch.object(updates.host, "latest_bridge", return_value=dict(version="3.47", sha256="a"*64))
+    @patch.object(updates.host, "latest_bridge", return_value=dict(version="3.49", sha256="a"*64, variant="bridge"))
     def test_qft8_digest_and_version(self, latest):
         with patch.object(updates.host, "APP", self.root):
             (self.root / "current").symlink_to(ROOT)
@@ -460,8 +687,124 @@ class UpdateTests(unittest.TestCase):
                     updates.host.stage_upstream(item["version"], item["sha256"])
             self.assertEqual((upstream / "current").resolve(), old)
 
+    def test_bridge_only_same_version_and_bad_catalogue(self):
+        h = updates.host
+        item = dict(version="3.49", sha256="a"*64, variant="bridge")
+        self.assertTrue(h.bridge_upgrade(item, ("3.49", "full")))
+        self.assertFalse(h.bridge_upgrade(item, ("3.49", "bridge")))
+        self.assertFalse(h.bridge_upgrade(item, ("3.50", "full")))
+        self.assertEqual(h.bridge_identity("3.49-bridge"), ("3.49", "bridge"))
+        with self.assertRaises(RuntimeError):
+            h.bridge_identity("3.49-other")
+        release = dict(tag_name="v3.49", draft=False, prerelease=False, assets=[
+            dict(name="qFT8-v3.49-linux-arm64.tar.gz", state="uploaded", digest="sha256:"+"a"*64)])
+        with patch.object(h, "github_json", return_value=release):
+            with self.assertRaises(RuntimeError):
+                h.latest_bridge()
+            self.assertEqual(h.latest_bridge(full=True)["variant"], "full")
+
+    def test_dedicated_verified_cache_and_tamper(self):
+        import hashlib
+        h = updates.host
+        payload = b"test bridge JAR fixture"
+        checksum = hashlib.sha256(payload).hexdigest()
+        with patch.object(h.urllib.request, "urlopen", side_effect=lambda *a, **kw: io.BytesIO(payload)) as get, \
+                patch.object(h, "ensure_bridge_runtime"), patch.object(h, "prepare_upstream_permissions"), \
+                patch.object(h.subprocess, "check_output", return_value="qFT8 bridge 3.49\n"):
+            dest = h.stage_upstream("3.49", checksum)
+            self.assertEqual(dest.name, "3.49-bridge")
+            self.assertEqual((dest / "bridge.jar").read_bytes(), payload)
+            self.assertIn('shift;', (dest / "qFT8").read_text())
+            self.assertEqual(h.stage_upstream("3.49", checksum), dest)
+            self.assertEqual(get.call_count, 1)
+            (dest / "qFT8").write_text("tampered")
+            with self.assertRaisesRegex(RuntimeError, "verified package"):
+                h.stage_upstream("3.49", checksum)
+
+    def test_dedicated_preflight_fails_before_switch(self):
+        import hashlib
+        h = updates.host
+        payload = b"test bridge"
+        with patch.object(h.urllib.request, "urlopen", side_effect=lambda *a, **kw: io.BytesIO(payload)), \
+                patch.object(h, "prepare_upstream_permissions"), patch.object(h, "ensure_bridge_runtime", side_effect=RuntimeError("Java unavailable")):
+            with self.assertRaisesRegex(RuntimeError, "Java unavailable"):
+                h.stage_upstream("3.49", hashlib.sha256(payload).hexdigest())
+            self.assertFalse((h.UPSTREAM / "current").exists())
+
+    def test_dedicated_blocks_legacy_appliance_rollback(self):
+        h = updates.host
+        dest = h.UPSTREAM / "versions/3.49-bridge"
+        dest.mkdir(parents=True)
+        (h.UPSTREAM / "current").symlink_to(dest)
+        previous, target = h.APP / "releases/new", h.APP / "releases/old"
+        for folder in (previous, target):
+            (folder / "scripts").mkdir(parents=True)
+        (target / "scripts/install.py").write_text("# legacy")
+        (h.APP / "current").symlink_to(previous)
+        with patch.object(updates, "require_idle"), self.assertRaisesRegex(updates.Refused, "Restore the full bridge"):
+            updates.activate(False, target)
+        self.assertEqual((h.APP / "current").resolve(), previous)
+
     def test_boot_recovery_rejects_invalid_location(self):
         with patch.object(recovery, "STATE", self.root):
             (self.root / "bridge-pending.json").write_text(json.dumps({"previous":str(self.root)}))
             with self.assertRaises(RuntimeError):
                 recovery.recover()
+
+    def test_operator_order_is_scoped_to_one_fresh_appliance_offer(self):
+        item = dict(state="ready", checked=5, revision="sample")
+        request = dict(action="install", component="appliance", revision="sample",
+                       rf_inhibited=True, confirmed=True)
+        for component in ("bridge", "os", "appliance"):
+            data = {component:item}
+            payload = dict(request, component=component)
+            if component == "appliance":
+                updates.validate(payload, data, 6)
+            else:
+                with self.assertRaises(updates.Refused):
+                    updates.validate(payload, data, 6)
+        for changes in (dict(confirmed=False), dict(rf_inhibited=1), dict(revision="old"),
+                        dict(rf_inhibited=False), dict(action="check"), dict(force=True)):
+            with self.assertRaises(updates.Refused):
+                updates.validate({**request, **changes}, {"appliance":item}, 6)
+        with self.assertRaises(updates.Refused):
+            updates.validate(request, {"appliance":item}, updates.TTL + 10)
+
+    def test_ordered_stop_with_reconnecting_client(self):
+        limited = dict(maintenance_safe=False, maintenance_idle=False, operator_update=True,
+                       clients=1, keyed=False, tx_armed=None, activity=None, health="ok")
+        listener = "LISTEN 0 50 *:13498 *:* ino:123"
+        sockets = listener+"\nTIME-WAIT 0 0 192.0.2.1:13498 192.0.2.2:49000\nESTAB 36 0 192.0.2.1:13498 192.0.2.2:49001"
+        with patch.object(updates.info, "snapshot", return_value=limited) as info, patch.object(
+                updates.host, "bridge_listener", return_value=True), patch.object(
+                updates.host, "console_ready", return_value=True), patch.object(
+                updates, "command") as command:
+            with self.assertRaises(updates.Refused):
+                updates.require_idle(interrupt=True)
+            command.assert_not_called()
+            command.side_effect = [sockets, sockets.replace("49001","49002"), "", "inactive", "0", ""]
+            cycle = updates.Lifecycle(lambda _: None, operator_update=True)
+            updates.quiesce(cycle=cycle)
+            self.assertEqual(cycle.state, "maintaining")
+            self.assertEqual(command.call_args_list[2].args, ("systemctl", "stop", updates.BRIDGE_UNIT))
+            for later in (None, dict(limited, keyed=True), dict(limited, tx_armed=True),
+                          dict(limited, activity="transmitting"), dict(limited, health="fault"),
+                          dict(limited, operator_update=False)):
+                command.reset_mock()
+                command.side_effect = [sockets]
+                info.side_effect = [limited, later]
+                with self.assertRaises(updates.Refused):
+                    updates.quiesce(cycle=updates.Lifecycle(lambda _: None, operator_update=True))
+                self.assertEqual(command.call_count, 1)
+
+    def test_operator_order_expires_during_transport_checks(self):
+        state = dict(operator_update=True, maintenance_idle=True, clients=0, keyed=False, health="ok")
+        with patch.object(updates.info, "snapshot", return_value=state), patch.object(
+                updates.host, "bridge_listener", return_value=True), patch.object(
+                updates.host, "console_ready", return_value=True), patch.object(
+                updates, "command", return_value="LISTEN 0 50 *:13498 *:* ino:123") as command, patch.object(
+                updates.time, "monotonic", side_effect=[0, 120]):
+            with self.assertRaisesRegex(updates.Refused, "too long"):
+                updates.quiesce(cycle=updates.Lifecycle(lambda _: None, operator_update=True))
+            self.assertEqual(command.call_count, 2)
+            self.assertTrue(all(call.args[0]=="ss" for call in command.call_args_list))

@@ -61,7 +61,7 @@ class Resilience(unittest.TestCase):
 import sys
 sys.path.insert(0, str(__import__('pathlib').Path.cwd()))
 import maintenance, info
-info.snapshot = lambda: None
+info.snapshot = lambda **kwargs: None
 try:
     maintenance.require_idle()
 except maintenance.Refused:

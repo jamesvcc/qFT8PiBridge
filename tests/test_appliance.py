@@ -50,6 +50,89 @@ spec.loader.exec_module(installer)
 
 
 class ApplianceTests(unittest.TestCase):
+    def test_v4_dependencies(self):
+        packages = installer.display_packages("epd-v4")
+        self.assertNotIn("python3-pygame", packages)
+        self.assertIn("python3-spidev", packages)
+        self.assertIn("python3-libgpiod", packages)
+        for backend in ("hdmi", ""):
+            self.assertIn("python3-pygame", installer.display_packages(backend))
+
+    def test_runtime_refresh(self):
+        for ready in (True, False):
+            with patch.object(installer, "BRIDGE_JAVA") as java, patch.object(installer, "run") as run:
+                java.is_file.side_effect = [False, True]
+                installer.ensure_bridge_runtime(index_ready=ready)
+                self.assertEqual([c.args[1] for c in run.call_args_list],
+                                 ["install"] if ready else ["update", "install"])
+
+    def test_package_wait(self):
+        import subprocess
+        from unittest.mock import Mock
+        proc = Mock()
+        proc.wait.side_effect = [subprocess.TimeoutExpired("private", 20), 100]
+        with tempfile.TemporaryFile() as trace, patch("builtins.print") as out:
+            self.assertEqual(installer.wait_packages(proc, time.monotonic(), trace), 100)
+            out.assert_called_once()
+            self.assertNotIn("private", str(out.call_args))
+
+
+    def test_mini_screen_and_existing_profile(self):
+        from qft8_appliance.st7789 import profile
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "panel.json"
+            read = Path.read_text
+            def model(file, *args, **kwargs):
+                if str(file) == "/proc/device-tree/model":
+                    return "Raspberry Pi Zero 2 W Rev 1.0"
+                return read(file, *args, **kwargs)
+            with patch.object(Path, "read_text", model):
+                with patch("builtins.input", side_effect=["2", "n"]), self.assertRaises(RuntimeError):
+                    installer.choose_screen(path)
+                self.assertFalse(path.exists())
+                with patch("builtins.input", side_effect=["2", "yes"]):
+                    self.assertEqual(installer.choose_screen(path), {"mini": True, "display": "st7789"})
+                installer.write_mini_profile(path)
+                config = profile(path)
+                self.assertEqual([config[k] for k in ("width", "height", "dc", "backlight", "bus", "cs",
+                                                     "rotation", "y_offset", "speed_hz", "reset")],
+                                 [240, 240, 25, 22, 0, 0, 180, 80, 4000000, None])
+                with patch("builtins.input", return_value="2"), self.assertRaises(RuntimeError):
+                    installer.choose_screen(path)
+                with patch("builtins.input", return_value="4"):
+                    self.assertEqual(installer.choose_screen(path), {"display": "st7789"})
+                path.write_text("local")
+                with self.assertRaises(RuntimeError):
+                    installer.write_mini_profile(path)
+                self.assertEqual(path.read_text(), "local")
+
+    def test_screen_choices_and_wrong_board(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "panel.json"
+            for choice, name in (("", "none"), ("1", "none"), ("3", "hdmi"), ("5", "image"), ("hdmi", "hdmi")):
+                with patch("builtins.input", return_value=choice):
+                    self.assertEqual(installer.choose_screen(path), {"display": name})
+            for choice in ("2", "4", "unknown"):
+                with patch("builtins.input", return_value=choice), patch.object(
+                        Path, "read_text", return_value="Raspberry Pi 5"), self.assertRaises((RuntimeError, ValueError)):
+                    installer.choose_screen(path)
+
+    def test_spi_activation_and_reboot(self):
+        with patch.object(installer, "run") as run, patch.object(installer.shutil, "which", return_value="raspi-config"), \
+                patch.object(installer.time, "sleep"), patch.object(Path, "is_char_device") as present:
+            present.side_effect = [True, True]
+            installer.prepare_mini_spi()
+            run.assert_not_called()
+            present.side_effect = [True, False, True]
+            installer.prepare_mini_spi()
+            run.assert_called_once_with("raspi-config", "nonint", "do_spi", "0")
+            present.side_effect = [True] + [False] * 21
+            with self.assertRaisesRegex(RuntimeError, "Reboot"):
+                installer.prepare_mini_spi()
+            present.side_effect = [False]
+            with self.assertRaisesRegex(RuntimeError, "GPIO"):
+                installer.prepare_mini_spi()
+
     def test_install_flow_clean_failure_and_retry(self):
         from qft8_appliance import network
         from contextlib import ExitStack
@@ -72,7 +155,7 @@ class ApplianceTests(unittest.TestCase):
                 if args[0] == "systemd-analyze" and calls.count(args[0]) == 1:
                     raise RuntimeError("injected failure")
             for key, value in dict(preflight=None, check_station=None, start_log=None,
-                                   obtain_upstream=None, latest_bridge=dict(version="3.48", sha256="a"*64),
+                                   obtain_upstream=None, latest_bridge=dict(version="3.49", sha256="a"*64, variant="bridge"),
                                    collect_options={"hotspot": False}, stage_release=target, output="abc",
                                    setup_audio="999", stage_upstream=release, options=[], verify=None,
                                    verify_revision=None, install_maintenance=None).items():
@@ -241,7 +324,7 @@ class ApplianceTests(unittest.TestCase):
             with patch.object(installer.urllib.request, "urlopen", side_effect=AssertionError("Unexpected network access")), patch.object(installer, "UPSTREAM", upstream), patch.object(
                 installer.shutil, "chown"
             ) as chown, patch.object(installer, "run") as run, patch.object(
-                installer, "latest_bridge", return_value=dict(version="3.47", sha256="a"*64)):
+                installer, "latest_bridge", return_value=dict(version="3.47", sha256="a"*64, variant="full")):
                 installer.obtain_upstream()
                 installer.obtain_upstream()
                 self.assertEqual(launcher.stat().st_mode & 0o777, 0o750)
