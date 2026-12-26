@@ -41,7 +41,7 @@ RECEIVERS = ("rtl-net kiwi hpsdr1 airspy-net remote-host hpsdr2 tci-iq netsdr fl
 DEFAULTS = dict(port=13498, bind="", discovery=True, encryption=True, outside=False,
                 max_tx=600, serial=[], only=[], mode="radio", receiver="rtl-usb", host="",
                 sdr_port="", gain="", ppm="", rate="", hf_direct=False, centre="",
-                swap=False, input="", dial="", bias_tee=False, info_port=13502,
+                swap=False, input="", dial="", bias_tee=False, sdr_serial="", info_port=13502,
                 access="device", https=False)
 ACTIONS = {"help": ["--help"], "version": ["--version"], "receivers": ["--sdr", "help"],
            "devices": ["--list-devices"]}
@@ -90,6 +90,10 @@ def validate(data):
         rule = r"-?[0-9]{1,10}(?:[.][0-9]{1,6})?" if key in ("gain", "ppm") else r"[0-9]{1,12}"
         check(re.fullmatch(rule, val), "Check numeric SDR field " + key)
     check(re.fullmatch(r"[a-zA-Z0-9 ._:/()+&-]{0,128}", cfg["input"]), "Invalid receiver input.")
+    check(re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}", cfg["sdr_serial"]) or not cfg["sdr_serial"],
+          "Use a receiver serial number of up to 64 letters, digits, dots, underscores or hyphens.")
+    check(not cfg["sdr_serial"] or cfg["receiver"] in ("rtl-usb", "airspy-usb", "airspyhf-usb"),
+          "Serial selection is available for RTL or Airspy USB receivers only.")
     return cfg
 
 
@@ -103,6 +107,8 @@ def spec(c):
             value += "," + field.replace("_", "-")
             if type(c[field]) is str:
                 value += "=" + c[field]
+    if c["sdr_serial"]:
+        value += ",serial=" + c["sdr_serial"]
     return value
 
 
@@ -183,6 +189,8 @@ def publish(c, certificate=""):
 
 if __name__ == "__main__":
     profile = validate(json.loads(os.environ.pop("BRIDGE_OPTIONS", "{}")))
+    if profile["sdr_serial"] and Path("/opt/qft8/current").resolve().name != "3.51-bridge":
+        raise SystemExit("Receiver serial selection requires reviewed dedicated bridge 3.51.")
     if sys.argv[1:] == ["publish"]:
         publish(profile)
     elif sys.argv[1:] == ["pin"]:

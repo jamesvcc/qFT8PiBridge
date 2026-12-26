@@ -1,5 +1,7 @@
 # Roadmap
 
+Beta 10: [Bridge 3.51 and radio measurement register](docs/architecture/RADIO_TELEMETRY.md). Qualify RF readings, client combinations, SDR serial selection, clean upgrade, rollback and measured resource consumption on spare Pi media before production. Radio supply remains unavailable through the reviewed API.
+
 Verify all four Radio Face connection combinations on the Zero 2 W with a QMX, including unplugging the radio after the last client disconnects.
 
 | Status | Scope | Evidence or next decision |

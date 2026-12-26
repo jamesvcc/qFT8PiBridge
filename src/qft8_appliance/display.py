@@ -177,11 +177,23 @@ def page_rows(status, page):
                 hz = info.get("frequency_hz")
                 title = f"{hz/1e6:.6f}".rstrip("0").rstrip(".") + " MHz" if hz else "qFT8 radio"
                 mode = " ".join(filter(None, (info.get("band"), info.get("mode"), info.get("radio_mode"))))
+                from .instrumentation import compact
+                measurements = status.get("radio_instruments", {})
+                rf = []
+                for key, title_text in (("power_w", "RF"), ("swr", "SWR")):
+                    entry = measurements.get(key, {})
+                    sample = compact(entry)
+                    last = compact(entry, history=True)
+                    if sample or last:
+                        rf.append((title_text, ("TX " + sample) if sample else ("Last " + last)))
+                    else:
+                        rf.append((title_text, "No sample"))
                 return title, [
                     ("Mode", mode or "Unknown"), ("CAT", info.get("cat") or "Unknown"),
                     ("Audio", "Clipping" if info.get("clipping") else "Closed" if info.get("input_open") is False else fmt(info.get("level_dbfs"), " dBFS")),
-                    ("Last slot", fmt(info.get("slot_decodes"))),
-                    ("10 min", fmt(info.get("recent_decodes"))),
+                    *(rf if any(v != "No sample" for _, v in rf) else [
+                        ("Last slot", fmt(info.get("slot_decodes"))),
+                        ("10 min", fmt(info.get("recent_decodes")))]),
                 ], "Transmitting" if info.get("keyed") else info.get("activity") or ""
             return "Client connected", [
                 ("Serial", stream("serial_open")), ("Capture", stream("input_open")),
@@ -351,7 +363,8 @@ def hdmi_model(status):
     if shared and not error:
         cards += [("CAT", "Connected" if fields["CAT"] == "ok" else fields["CAT"], "success" if fields["CAT"] == "ok" else "warning"),
                   ("Audio in", fields["Audio"], "warning" if fields["Audio"] in ("Closed", "Clipping") else "text"),
-                  ("Decodes · 10 min", fields["10 min"], "text")]
+                  (("RF / SWR", fields.get("RF", "No sample") + " · " + fields.get("SWR", "No sample"), "text")
+                   if "RF" in fields else ("Decodes · 10 min", fields["10 min"], "text"))]
     else:
         cards += [("Clients", str(info.get("clients", "Unknown")) if active else "Unknown", "text"),
                   ("Serial", fields.get("Serial", "Unknown") if not shared else "Unknown", "text"),

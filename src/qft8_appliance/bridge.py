@@ -127,7 +127,10 @@ def proposed(old, name, tx_volume, options=None, has_key=False, key=None):
         cfg = bridge_options.validate(options)
         lines = [s for s in lines if not s.startswith("BRIDGE_OPTIONS=")]
         if cfg != bridge_options.DEFAULTS or key or (key is None and "QFT8_INFO_KEY=" in old):
-            lines.append("BRIDGE_OPTIONS='" + json.dumps(cfg, separators=(",", ":")) + "'")
+            # Omit the new optional field when blank so earlier managed launchers
+            # can still parse an otherwise compatible profile during rollback.
+            persisted = {k: v for k, v in cfg.items() if k != "sdr_serial" or v}
+            lines.append("BRIDGE_OPTIONS='" + json.dumps(persisted, separators=(",", ":")) + "'")
     if key is not None:
         lines = [s for s in lines if not s.startswith("QFT8_INFO_KEY=")]
         if key:

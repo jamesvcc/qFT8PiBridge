@@ -96,3 +96,7 @@ Use fixed region numbers 1–6 over the existing A–F storage keys. Present one
 ## Beta 9 · Bridge configuration
 
 On 21 December 2026 the owner requested all dedicated 3.50 arguments in the console and accepted the existing login-free HTTP channel for password reveal, off-LAN bridge access and encryption changes. This supersedes the fixed bridge and API ports and the blanket exclusion of those controls in §§4 and 6 for this profile. Retain local encrypted defaults, explicit risk confirmation, strict commissioning guards and a private management console. Never configure public forwarding. A confirmed bridge password reveal is a narrow exception to write-only access. Any LAN user can request it and HTTP traffic is observable. Keep keys, hotspot credentials and other secrets out of responses and logs.
+
+### Radio instrumentation and bridge compatibility
+
+Treat the [radio capability register](docs/architecture/RADIO_TELEMETRY.md) and [bridge option register](docs/architecture/BRIDGE_OPTIONS.md) as reviewed contracts. Keep CAT and audio under qFT8 ownership. New fields require authoritative sources and non-transmitting runtime evidence. Distinguish radio readings from Pi UPS readings and observation age from actual measurement age. SDR serial selection is gated to dedicated 3.51; clear it before older software. Require exact-head CI, independent applicable review and separate field qualification before promotion.

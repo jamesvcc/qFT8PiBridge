@@ -152,6 +152,22 @@ def select(doc):
             ("recent_decodes", "activity.decodes_last_10min", int),
         ):
             data[key] = field(path, kind)
+        # The API timestamp describes the snapshot, not the radio sample.
+        # Keep session evidence to prevent cross-radio/reconnect history.
+        data["client_since"] = field("bridge.client_connected_since_utc", int)
+        data["snapshot_utc"] = field("time_utc", int)
+        radio = doc.get("radio")
+        data["rf_samples"] = {}
+        if isinstance(radio, dict):
+            for key in ("power_w", "swr"):
+                if key not in radio or radio[key] is None:
+                    data["rf_samples"][key] = {"state": "unavailable"}
+                else:
+                    n = field("radio." + key, float)
+                    data["rf_samples"][key] = (
+                        {"state": "reported", "value": n}
+                        if n is not None and n >= (1 if key == "swr" else 0)
+                        else {"state": "invalid"})
     return data
 
 

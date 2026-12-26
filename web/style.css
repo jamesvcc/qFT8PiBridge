@@ -613,3 +613,10 @@ input[type="checkbox"] { accent-color:var(--theme-button); min-width:24px; min-h
 #bridge-advanced button:not(.help-dot) { min-height:44px; margin:4px 4px 4px 0; }
 #bridge-advanced pre, #bridge-preview { white-space:pre-wrap; overflow-wrap:anywhere; }
 #bo-secret { display:block; font:1.1rem monospace; overflow-wrap:anywhere; }
+
+/* Read-only radio instrumentation. Labels and state remain visible without colour. */
+.rf-instruments { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr)); gap:16px; }
+.rf-instruments > div { display:flex; flex-direction:column; gap:3px; min-width:0; }
+.rf-instruments strong { font-variant-numeric:tabular-nums; font-size:clamp(1.3rem,3vw,2rem); line-height:1.2; }
+.rf-instruments small { overflow-wrap:anywhere; }
+.rf-summary { grid-template-columns:repeat(2,minmax(0,1fr)); border-top:1px solid var(--theme-border); margin:16px 0; padding-top:14px; }

@@ -172,7 +172,7 @@ def compile_book():
                 continue
             figure+=1
             title2=escape(v['title'])
-            small=int(v['file'][5:7])>=22
+            small=22<=int(v['file'][5:7])<60
             items=''.join('<li>'+escape(t)+'</li>' for t in v['notes'].values())
             notes='<ol>'+items+'</ol>' if items else ''
             kind='compact' if small else 'plate'

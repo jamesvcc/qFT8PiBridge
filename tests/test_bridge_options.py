@@ -55,7 +55,7 @@ def compare(help_text):
         raise ValueError("No long options detected.")
     table = inventory()
     expected = {flag for flag, kind in table.items() if kind != "wrapper"}
-    return {"target": "3.50", "policy": table, "added": sorted(observed - expected),
+    return {"target": "3.49–3.51 dedicated", "policy": table, "added": sorted(observed - expected),
             "absent_from_help": sorted(expected - observed)}
 
 
@@ -109,6 +109,16 @@ class CapabilityTests(unittest.TestCase):
             self.assertNotIn("--only", args)
             self.assertEqual(args[args.index("--sdr")+1], receiver +
                 ":host.test:1234,gain=auto,ppm=-2,rate=48000,hf-direct,centre=14074,swap,input=USB CODEC,dial=14074000,bias-tee")
+
+    def test_351_sdr_serial(self):
+        cfg=dict(mode="sdr", receiver="rtl-usb", sdr_serial="FIXTURE01")
+        args=opts.arguments(cfg, "N", 50)
+        self.assertEqual(args[args.index("--sdr")+1], "rtl-usb,serial=FIXTURE01")
+        for serial in ("--help", "x,swap", "a b", "x"*65):
+            with self.assertRaises(ValueError):
+                opts.validate({**cfg, "sdr_serial":serial})
+        with self.assertRaises(ValueError):
+            opts.validate({**cfg, "receiver":"rtl-net"})
 
     def test_validation(self):
         for data in [dict(port=8080), dict(bind="not-an-address"), dict(port=13502),

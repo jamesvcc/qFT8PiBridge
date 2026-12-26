@@ -37,6 +37,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from ipaddress import IPv4Address
 from typing import Callable
+from .instrumentation import compact
 
 UNKNOWN = "—"
 ALL = "ABCDEF"
@@ -81,6 +82,7 @@ class Snapshot:
         if s.get("availability") != "current":
             s = {}
         self.info = i = mapping(known(s.get("information_server")))
+        self.instruments = mapping(s.get("radio_instruments"))
         n = i.get("clients")
         self.count = n if type(n) is int and 0 <= n < 10**15 else None
         self.radio = r = i if self.count == 1 and i.get("sharing") is True else {}
@@ -97,6 +99,10 @@ class Snapshot:
         self.identity = identity if identity.get("state") == "known" else {}
         self.hostname = word(s.get("hostname"))
         self.demo = s is DEMO
+
+    def rf(self, key, history=False):
+        value = compact(self.instruments.get(key), history=history)
+        return ("Last " if history else "TX ") + value if value is not None else None
 
     def clients(self):
         if self.count is not None:
@@ -190,6 +196,13 @@ ITEMS = (
     Item("band_dial", "Band and frequency", "Radio", WIDE, "Shared band and dial.", lambda s: s.dial("band")),
     Item("dial", "Mode and frequency", "Radio", WIDE, "Shared operating mode and dial.", lambda s: s.dial("mode")),
     Item("radio", "Connected radio", "Radio", WIDE, "Shared radio model.", lambda s: word(s.radio.get("model"))),
+    Item("rf_power", "TX RF output", "RF", ALL, "Latest observed TX-only radio power in watts.", lambda s: s.rf("power_w")),
+    Item("rf_swr", "TX SWR", "RF", ALL, "Latest observed SWR during TX.", lambda s: s.rf("swr")),
+    Item("last_rf_power", "Last TX power", "RF", ALL, "Last valid TX sample observed within 120 seconds in the same session and dial.", lambda s: s.rf("power_w", True)),
+    Item("last_rf_swr", "Last TX SWR", "RF", ALL, "Last valid TX SWR observed within 120 seconds in the same session and dial.", lambda s: s.rf("swr", True)),
+    Item("radio_voltage", "Radio supply voltage", "RF", ALL, "The verified API does not expose radio supply voltage.", None, API),
+    Item("radio_current", "Radio supply current", "RF", ALL, "The verified API does not expose radio supply current.", None, API),
+    Item("radio_input_power", "Radio input power", "RF", ALL, "No contemporaneous supply measurements are exposed.", None, API),
     Item("cat", "CAT connection", "Radio", WIDE, "Client radio control status.",
          lambda s: "CAT connected" if s.radio.get("cat") == "ok" else word(s.radio.get("cat"))),
     Item("activity", "RX and TX", "Radio", ALL, "Last activity. Never an RF interlock.", Snapshot.activity),
@@ -253,7 +266,8 @@ CAPTIONS = {item.id: item.name for item in ITEMS}
 CAPTIONS.update(connected="Client", mode="Mode", radio_mode="Rig mode",
                 activity="Activity", armed="TX", audio_status="Audio",
                 wifi="Wi-Fi", network="Link", clock="Pi clock", battery="Pi charge",
-                voltage="Pi volts", temperature="CPU temp", cpu="CPU load")
+                voltage="Pi volts", temperature="CPU temp", cpu="CPU load",
+                rf_power="RF power TX", rf_swr="SWR TX", last_rf_power="Last power", last_rf_swr="Last SWR")
 
 
 def choices():
@@ -302,4 +316,5 @@ DEMO = dict(
     system=dict(temperature_c=_known(48), cpu_percent=_known(12), uptime_minutes=_known(202)))
 _EXAMPLE = Snapshot(DEMO)
 EXAMPLES = {item.id: str(item.show(_EXAMPLE)) for item in ITEMS}
-EXAMPLES.update(meter="−42 dBFS", ethernet="Connected", off="Blank")
+EXAMPLES.update(meter="−42 dBFS", ethernet="Connected", off="Blank",
+                rf_power="TX 4.8 W", rf_swr="TX 1.3:1", last_rf_power="Last 4.8 W", last_rf_swr="Last 1.3:1")

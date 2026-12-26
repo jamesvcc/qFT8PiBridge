@@ -36,7 +36,8 @@
 <section id="overview"><div class="section-heading"><h1 id="headline">Starting</h1><span id="summary" role="status"></span></div>
 <div id="faults" role="status"></div><div class="item" id="session-overview" hidden></div><div class="grid path" id="station"></div><a id="overview-power" href="#power" hidden></a><div class="grid" id="cards"></div></section>
 
-<section id="bridge" hidden><h1>Radio</h1><div class="grid path" id="bridge-cards"></div><div class="item" id="session" hidden></div><p id="audio-alert" role="status"></p>
+<section id="bridge" hidden><h1>Radio</h1><div class="grid path" id="bridge-cards"></div><div class="item" id="session" hidden></div><div class="item"><h2>Radio instrumentation</h2><div id="radio-instruments" class="rf-instruments"></div>
+<p class="note">RF samples come from the reporting qFT8 client. Age is time since observation, not the radio's measurement time. Radio supply is separate from Pi battery readings.</p></div><p id="audio-alert" role="status"></p>
 <div class="item tools" id="radio-recovery"><h2>Bridge recovery</h2>
 <p id="recovery-reason"></p><button id="recover-radio" aria-describedby="recovery-reason" disabled>Restart bridge</button></div><details class="item radio-diagnostics"><summary>USB devices</summary><div class="grid" id="radio-cards"></div></details></section>
 <section id="power" hidden>
@@ -209,6 +210,7 @@
 <label for="bo-ppm">Frequency correction (ppm)</label><input id="bo-ppm" data-hint="Use the signed correction for this receiver." maxlength="253">
 <label for="bo-rate">Sample rate (Hz)</label><input id="bo-rate" data-hint="Use a sample rate supported by the receiver." maxlength="253">
 <label for="bo-centre">Centre frequency (kHz)</label><input id="bo-centre" data-hint="Enter the centre in kilohertz for sound card I/Q." maxlength="253">
+<label for="bo-sdr_serial">USB receiver serial</label><input id="bo-sdr_serial" data-hint="Dedicated 3.51 only. Exact RTL or Airspy USB receiver serial; leave blank for the receiver default." maxlength="64"><small>Choose the exact receiver before enabling antenna DC. Confirm hardware compatibility.</small>
 <label for="bo-input">Input name</label><input id="bo-input" data-hint="Use the exact input name expected by the receiver." maxlength="253">
 <label for="bo-dial">Dial frequency (Hz)</label><input id="bo-dial" data-hint="Enter the dial in hertz, not kilohertz." maxlength="253">
 <label for="bo-hf_direct"><input type="checkbox" id="bo-hf_direct" data-hint="Use only on receivers with a suitable direct input."> HF direct sampling</label>

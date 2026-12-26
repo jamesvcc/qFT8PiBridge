@@ -554,5 +554,19 @@
       "#bo-only": "Add filters on separate lines",
       "#bo-serial": "Include extra serial ports"
     }
+  },
+  {
+    "chapter": "radio",
+    "title": "Radio instrumentation during TX (sample data)",
+    "file": "view-60.png",
+    "area": "#radio-instruments",
+    "notes": {}
+  },
+  {
+    "chapter": "radio",
+    "title": "Last TX and unavailable supply readings (sample data)",
+    "file": "view-61.png",
+    "area": "#radio-instruments",
+    "notes": {}
   }
 ]
